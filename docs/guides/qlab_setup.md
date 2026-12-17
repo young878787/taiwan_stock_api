@@ -39,7 +39,7 @@ DEEPSEEK_BASE_URL=https://api.deepseek.com/v1
 OPENAI_API_KEY=sk-...
 ```
 
-金鑰由 `kstock.config.settings.Settings` 統一載入，`qlab.rdagent_runner` 執行時自動注入子行程環境（OpenRouter 會映射成 `OPENAI_API_KEY` + `OPENAI_API_BASE` + `CHAT_MODEL`），不需另外 export。
+金鑰由 `kstock.config.settings.Settings` 統一載入，`qlab.agent.rdagent_runner` 執行時自動注入子行程環境（OpenRouter 會映射成 `OPENAI_API_KEY` + `OPENAI_API_BASE` + `CHAT_MODEL`），不需另外 export。
 
 ## 3. 資料匯出（kstock → Qlib）
 
@@ -100,7 +100,7 @@ RD-Agent 大量依賴**嚴格 JSON 結構化輸出**（因子規格生成、程�
 該模型**不支援 `response_format` / `structured_outputs`**（已由 OpenRouter models API
 `supported_parameters` 證實），原生行為是回長篇報告而非 JSON，導致 RD-Agent 無限重試。
 
-解法：`qlab/rdagent_instructor.py` 提供自訂 RD-Agent backend
+解法：`qlab/agent/rdagent_instructor.py` 提供自訂 RD-Agent backend
 `InstructorLiteLLMBackend`（繼承 `LiteLLMAPIBackend`），結構化輸出改走
 [instructor](https://github.com/567-labs/instructor) 的 `Mode.MD_JSON`：
 
@@ -108,7 +108,7 @@ RD-Agent 大量依賴**嚴格 JSON 結構化輸出**（因子規格生成、程�
 2. 解析回應中的 JSON（容忍 `<think>` 區塊、長篇報告、code block）；
 3. pydantic 驗證失敗時，instructor 會把「驗證錯誤 + 原回應」回灌模型自動重試。
 
-`qlab/rdagent_runner.py` 已自動注入 `BACKEND=qlab.rdagent_instructor.InstructorLiteLLMBackend`，
+`qlab/agent/rdagent_runner.py` 已自動注入 `BACKEND=qlab.agent.rdagent_instructor.InstructorLiteLLMBackend`，
 不需手動設定。相關環境變數：
 
 | 變數 | 預設 | 說明 |
@@ -192,12 +192,12 @@ uv run python -m qlab rdagent fin_factor      # 現在跑的是台股因子演�
   `volume_change_5d` 訊號在流動性前 100 失效後**移除**（結論見 strategy README / AGENTS.md）。
   宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`。
 - **基準**：backtest / OOS 報告的基準為**臺灣大盤 TAIEX 報酬指數（含息）**
-  （`qlab/benchmark.py` 經 FinMind `TaiwanStockTotalReturnIndex` 抓取，
+  （`qlab/backtest/benchmark.py` 經 FinMind `TaiwanStockTotalReturnIndex` 抓取，
   快取 `data/qlab/benchmark_taiex.parquet`，已涵蓋請求區間時離線重跑不再打 API；
   抓不到才 fallback 宇宙等權）。與策略復權含息口徑對齊，超額門檻以大盤為準。
 
 >
-> 相關處理已內建於 `qlab/rdagent_runner.py`：空值金鑰覆寫、`openai/` 前綴、
+> 相關處理已內建於 `qlab/agent/rdagent_runner.py`：空值金鑰覆寫、`openai/` 前綴、
 > `ENABLE_RESPONSE_SCHEMA=false`（OpenRouter 免費模型不支援 response_format，走 DeepSeek 式 JSON 降級路徑）、
 > 放寬 `MAX_RETRY`/`RETRY_WAIT_SECONDS` 應對免費模型限流、自動偵測 `~/miniconda3`
 > 並注入 `CONDA_DEFAULT_ENV=rdagent`（fin_factor 因子程式碼以 conda run 執行）。

@@ -13,7 +13,7 @@ from kstock.config.settings import PROJECT_ROOT, settings
 from kstock.storage.sqlite import SQLiteStore
 
 DATASET_PATH = PROJECT_ROOT / "datasets" / "twse_daily.json"
-OPENAPI_PATH = PROJECT_ROOT / "docs" / "openapi.json"
+OPENAPI_PATH = PROJECT_ROOT / "docs" / "rest-api" / "openapi.json"
 
 
 def prepare(dataset_path: Path = DATASET_PATH, db_path: Path | None = None,

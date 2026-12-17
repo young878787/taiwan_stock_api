@@ -3,7 +3,7 @@
 > 狀態：**階段 A/B 已實作**（WP1 資料層基礎、WP2 語意收斂、WP3 歷史宇宙回推模組，2026-09-12，184 測試通過）；階段 C 剩 C2 回補與 C3/C4（WP4/WP5）待做
 > 日期：2026-09-11（§2.4 實測）；實作 2026-09-12
 > 範圍：kstock（資料層）與 qlab（研究層）的職責切分、宇宙語意統一、幸存者偏差處理
-> 關聯：`AGENTS.md`（核心不變量）、`docs/taiwan_stock_api_architecture_summary.md`（總體架構）、`docs/qlab_setup.md`（qlab 環境）
+> 關聯：`AGENTS.md`（核心不變量）、`docs/design/taiwan_stock_api_architecture_summary.md`（總體架構）、`docs/guides/qlab_setup.md`（qlab 環境）
 
 ---
 
@@ -37,10 +37,10 @@ FinMind / TWSE
   │（backfill.py：宇宙檔 = data/universe/top_liquidity_300.txt → 逐檔逐段回填）
   ▼
 data/normalized/daily（實際內容 = 2026-08 快照的 300 檔 × 2021-01-04~2026-08-26）
-  │（qlab/export_h5.py：_load_daily() 不過濾，整庫轉 daily_pv.h5 + 復權因子）
+  │（qlab/dataset/export_h5.py：_load_daily() 不過濾，整庫轉 daily_pv.h5 + 復權因子）
   ▼
 daily_pv.h5（宇宙 = DB 內容 = backfill 清單，沒有獨立定義）
-  │（qlab/factor_backtest.py：--top-symbols 時取 sorted(instruments)[:n]）
+  │（qlab/backtest/loading.py：--top-symbols 時取 sorted(instruments)[:n]）
   ▼
 回測宇宙（代碼序前 N 檔，隱含定義）
 ```
@@ -50,9 +50,9 @@ daily_pv.h5（宇宙 = DB 內容 = backfill 清單，沒有獨立定義）
 | # | 定義 | 位置 | 用途 | 語意層級 |
 |---|---|---|---|---|
 | 1 | `top_liquidity_300.txt`（2026-08 近 5 日平均成交金額前 300） | `kstock/backfill.py:42`（DEFAULT_UNIVERSE） | 決定回填哪些標的 | **採集範圍** |
-| 2 | 同上 CSV，但取前 N 檔、成交金額序 | `qlab/export_h5.py:slice_top_symbols(order="turnover")` | 對照實驗宇宙（**已實測失效、棄用**，見 AGENTS.md tw100 口徑註記） | 研究宇宙 |
-| 3 | 代碼序前 N 檔（`sorted(instruments)[:n]`） | `qlab/factor_backtest.py:_prepare_universe`、`slice_top_symbols(order="code")`、rdagent `--universe tw100` | 管線驗證/正式 tw100 口徑 | 研究宇宙 |
-| 4 | debug 20 檔（symbol 排序前 20） | `qlab/export_h5.py:to_daily_pv(max_symbols=20)` | RD-Agent debug | 研究宇宙 |
+| 2 | 同上 CSV，但取前 N 檔、成交金額序 | `qlab/dataset/export_h5.py:slice_top_symbols(order="turnover")` | 對照實驗宇宙（**已實測失效、棄用**，見 AGENTS.md tw100 口徑註記） | 研究宇宙 |
+| 3 | 代碼序前 N 檔（`sorted(instruments)[:n]`） | `qlab/backtest/loading.py:_prepare_universe`、`slice_top_symbols(order="code")`、rdagent `--universe tw100` | 管線驗證/正式 tw100 口徑 | 研究宇宙 |
+| 4 | debug 20 檔（symbol 排序前 20） | `qlab/dataset/export_h5.py:to_daily_pv(max_symbols=20)` | RD-Agent debug | 研究宇宙 |
 
 ### 2.3 結構性問題
 
@@ -81,7 +81,7 @@ daily_pv.h5（宇宙 = DB 內容 = backfill 清單，沒有獨立定義）
 | FinMind 對下市股仍供歷史價格 | **是**。5346 力晶：2003-08-01~2012-12-10 共 2,238 列、零收盤列 0（品質良好）；1807 凱聚：2005~2006-08 完整 | C2 可行 |
 | FinMind 價格歷史深度 | 台股日K 起點 ≈ **2003-08-01**（1997 起抓回 2003-08） | 2008 起的回測不受影響 |
 | TaiwanStockDividend 覆蓋下市股 | 5346 回 0 事件（無法區分「沒配息」與「不涵蓋」） | 部分驗證，回補時以「無事件 → factor=1.0」防禦即可 |
-| 基準 TAIEX 報酬指數（guest） | `data_id='TAIEX'`（`qlab/benchmark.py:33` 的用法）回 200 OK + 資料 | 基準抓取不受 token 影響 |
+| 基準 TAIEX 報酬指數（guest） | `data_id='TAIEX'`（`qlab/backtest/benchmark.py:33` 的用法）回 200 OK + 資料 | 基準抓取不受 token 影響 |
 | `.env` 的 `FINMIND_TOKEN` | 帶 token 請求回 **403**（token 失效/過期）；無 token 皆 200 | token 需更新；backfill 的限流重試邏輯可沿用 |
 
 **下市清單的替代來源（C1 修訂）**：
@@ -104,7 +104,7 @@ manifest 的 name 欄＝此代碼現對應的公司。
 ### 2.5 偏差影響評估（為什麼對本 repo 的因子特別敏感）
 
 - 引擎本身對「序列中途結束」有防禦（per-symbol 壓縮序列、`universe_size_at_entry`、
-  「因子值缺失（停牌或壞資料）」出場標記，`qlab/factor_backtest.py:235,317,336`），
+  「因子值缺失（停牌或壞資料）」出場標記，`qlab/backtest/ledger.py`），
   **問題不在引擎、在資料**：下市股根本不在 h5 裡，防禦用不上。
 - AGENTS.md 已記錄 `volume_change_5d` 的 edge 綁定傳產/低覆蓋股（turnover 宇宙實驗失效）；
   低流動性傳產股正是 18 年間下市率最高的族群（2008 金融海嘯、2011 歐債、生技泡沫）。
@@ -207,10 +207,10 @@ qlab（研究層）
 | WP | 變更 | 檔案 |
 |---|---|---|
 | WP1（A1+A2） | `write_reference_table` 單檔 upsert、`register_view` 雙版式、`get_instruments` 對應現 5 欄、`kstock.instruments` CLI | `storage/parquet.py`、`storage/duckdb.py`、`adapters/finmind.py`、`instruments.py` |
-| WP2（B1+B2+B3） | 刪除 turnover 宇宙路徑、`UniverseSpec` 單一語意來源、三份報告 params 記錄「宇宙」、`--order` 移除、rdagent 別名語意 | `qlab/export_h5.py`、`qlab/universe.py`（新）、`qlab/factor_backtest.py`、`qlab/__main__.py`、`qlab/rdagent_runner.py` |
+| WP2（B1+B2+B3） | 刪除 turnover 宇宙路徑、`UniverseSpec` 單一語意來源、三份報告 params 記錄「宇宙」、`--order` 移除、rdagent 別名語意 | `qlab/dataset/export_h5.py`、`qlab/universe.py`（新）、`qlab/backtest/`（原 `factor_backtest.py`，2026-12-17 拆分）、`qlab/__main__.py`、`qlab/agent/rdagent_runner.py` |
 | WP3（C1 模組） | MI_INDEX 逐月抽樣（checkpoint/`--resume`/428 退避 60/180/420s、缺月嚴格中止）→ raw 抽樣長表 + 存在區間對照（**下市事件為切割斷點**，防停牌誤判為代碼重用）+ 官方「終止上市」清單合併（Big5/民國年解析、轉板股以活躍清單剔除） | `kstock/universe_history.py` |
 
-新增測試：`tests/test_instruments.py`、`tests/test_qlab_universe.py`、`tests/test_universe_history.py`；全量 194 passed。
+新增測試：`tests/universe/test_instruments.py`、`tests/qlab/test_qlab_universe.py`、`tests/universe/test_universe_history.py`；全量 194 passed。
 **C1 實跑記錄（2026-09-13）**：`data/universe/manifests/`——`tw_seen_raw` 202,557 列（225 個月抽樣）、`tw_seen` 1,223 區間、`delisted_tw` 269 檔（官方 261 + 抽樣補充 8）；TWSE 428 限流以「退避 + `--resume` 續跑」完成（3 輪迭代）。
 **C2 實跑記錄（2026-09-13）**：`backfill --delisted-csv`（WP4 新增模式，以 delist_date 裁切）→ 144/146 補齊、裁切違規 0；daily 擴至 **444 檔 / 1,237,267 列 / 2008-01-02~2026-08-26**；13 檔長期停牌後下市（gap>180 日）已涵蓋；2 檔 FinMind 無資料（1520 復盛、2418 雅新）。
 **C3/C4 實跑記錄（2026-09-13）**：`export-h5` 重跑 → 444 檔 / 1,237,267 列 / 2008-01-02~2026-08-26；復權因子 FinMind 除權息路徑 321/444 標的有事件（注意：每輪 export 燒 444 請求，FinMind 600/h 額度下勿連續重跑；402 需等整小時窗口回滾）；`verify-data` 14 項通過（殘留 51 次/40 檔減資/分割跳動，既有限制）；`qlab backtest --pit-top-n 100`（bottom）跑通：volume_change_5d 淨年化 +6.7%（PIT）vs +8.0%（code_first_n 100 靜態對照）——靜態高估約 1.3pp/年（兩宇宙成分不同，數字供參考非純偏差拆解）。

@@ -22,11 +22,11 @@
 
 | 工作 | 產物 |
 |---|---|
-| 追查來源與技術決策 | `docs/rest_api_assignment.md` |
+| 追查來源與技術決策 | `docs/rest-api/rest_api_assignment.md` |
 | 官方 JSON 正規化 | `src/kstock/adapters/twse.py` 的 `normalize_daily_snapshot()` |
 | SQLite 儲存與匯入 | `src/kstock/storage/sqlite.py`、`src/kstock/pipeline/opendata.py` |
 | HTTP CRUD 與輸入驗證 | `src/kstock/api/app.py`、`src/kstock/api/models.py` |
-| Python Client 與實測 | `src/kstock/api/client.py`、`docs/api_examples.json` |
-| 離線回歸測試 | `tests/test_opendata_api.py` |
+| Python Client 與實測 | `src/kstock/api/client.py`、`docs/rest-api/api_examples.json` |
+| 離線回歸測試 | `tests/api/test_opendata_api.py` |
 
 來源文件與實測結果用於檢查 AI 的產出；不把 AI 推測視為來源事實。實際下載辨識到缺值列，因此保留 `null`，而非虛構價格或成交量。完整測試命令與繳交方式見 README。

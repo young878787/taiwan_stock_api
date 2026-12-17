@@ -69,7 +69,7 @@ def run_demo(client: StockAPIClient) -> list[dict]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="執行台股 API CRUD 實測，結果寫入 docs/api_examples.json")
+    parser = argparse.ArgumentParser(description="執行台股 API CRUD 實測，結果寫入 docs/rest-api/api_examples.json")
     parser.add_argument("--base-url", default="http://127.0.0.1:8000", help="API Server 位置")
     arguments = parser.parse_args()
     with httpx.Client(base_url=arguments.base_url, timeout=10) as session:
@@ -79,7 +79,7 @@ def main() -> None:
             run_demo(client)
             passed = True
         finally:
-            target = PROJECT_ROOT / "docs" / "api_examples.json"
+            target = PROJECT_ROOT / "docs" / "rest-api" / "api_examples.json"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(json.dumps({"passed": passed, "base_url": arguments.base_url,
                                           "examples": client.examples}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

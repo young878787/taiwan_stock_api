@@ -1,6 +1,6 @@
 # 架構
 
-台股量化研究資料管道，套件名 `kstock`，另含 `qlab` 子專案（Qlib + RD-Agent 因子研究）。完整設計見 `docs/taiwan_stock_api_architecture_summary.md`，資料層與研究層分層見 `docs/layering_and_universe_design.md`。
+台股量化研究資料管道，套件名 `kstock`，另含 `qlab` 子專案（Qlib + RD-Agent 因子研究）。完整設計見 `docs/design/taiwan_stock_api_architecture_summary.md`，資料層與研究層分層見 `docs/design/layering_and_universe_design.md`。
 
 ```
 adapters（FinMind／TWSE／yfinance）→ normalizers → models/schema.py

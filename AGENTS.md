@@ -1,7 +1,7 @@
 
 # AGENTS.md
 
-台股量化研究資料管道（套件名 `kstock`）。架構全貌見 `docs/taiwan_stock_api_architecture_summary.md`，API 用法見 `README.md`。
+台股量化研究資料管道（套件名 `kstock`）。架構全貌見 `docs/design/taiwan_stock_api_architecture_summary.md`，API 用法見 `README.md`。
 
 ## 溝通角色（不變量）
 
@@ -13,7 +13,7 @@
 ```bash
 uv sync                                       # 建立 .venv、安裝依賴（含 dev 群組）
 uv run pytest                                       # 全部測試（200 個、數秒、完全離線；數量以 `uv run pytest --collect-only -q | tail -1` 可重現）
-uv run pytest tests/test_adapter_finmind.py   # 單一檔案
+uv run pytest tests/adapters/test_adapter_finmind.py   # 單一檔案
 uv run pytest -k backtest                     # 依名稱挑選
 ```
 
@@ -49,7 +49,7 @@ adapters（FinMind/TWSE/yfinance）→ normalizers → models/schema.py
 
 ## qlab 子專案（Qlib + RD-Agent 因子研究）
 
-安裝與 LLM 設定見 `docs/qlab_setup.md`。管線：kstock daily → `export-h5`（daily_pv.h5，含 `$factor` 復權）→ `rdagent fin_factor`（LLM 演化因子）→ `factor-report`（IC 評估）→ `backtest`（投組回測）。
+安裝與 LLM 設定見 `docs/guides/qlab_setup.md`。管線：kstock daily → `export-h5`（daily_pv.h5，含 `$factor` 復權）→ `rdagent fin_factor`（LLM 演化因子）→ `factor-report`（IC 評估）→ `backtest`（投組回測）。
 
 ```bash
 uv run python -m qlab export-h5                    # 台股日K → daily_pv.h5（debug 20 檔 / 正式版全市場）
@@ -72,7 +72,7 @@ uv run python -m qlab rdatest                      # LLM 結構化輸出實測�
 
 - **策略可否交易，一律以含成本（淨）績效判斷**：台股成本（純現金）= 手續費 0.1425%×2 + 證交稅 0.3%（賣出）= 來回 0.585%，另可計滑價（`--slippage`）；借貸成本（融資/借券資金費）不計。免成本結果（`backtest --gross`）只回答「訊號有沒有 alpha」，不回答「能不能賺」。
 - **報酬一律以復權價計（`$close × $factor`，向後調整、含股息）**（2026-08-31 起）：除息日原始價回落不得視為虧損；交易明細（`--trades`）的成交價為原始價、報酬為復權口徑。殘留減資/分割復權跳動為已知限制。
-- **回測基準定格臺灣大盤**（2026-08-31 起）：backtest / OOS 報告的基準 = **TAIEX 報酬指數（含息）**（FinMind `TaiwanStockTotalReturnIndex`，`qlab/benchmark.py` 自抓並快取 `data/qlab/benchmark_taiex.parquet`），與策略復權含息口徑對齊；離線抓不到才 fallback 宇宙等權。勿拿等權基準當主要對照（2021-2026 等權遠強於加權指數，會低估超額門檻）。
+- **回測基準定格臺灣大盤**（2026-08-31 起）：backtest / OOS 報告的基準 = **TAIEX 報酬指數（含息）**（FinMind `TaiwanStockTotalReturnIndex`，`qlab/backtest/benchmark.py` 自抓並快取 `data/qlab/benchmark_taiex.parquet`），與策略復權含息口徑對齊；離線抓不到才 fallback 宇宙等權。勿拿等權基準當主要對照（2021-2026 等權遠強於加權指數，會低估超額門檻）。
 - **執行時點慣例**：回測隱含「t 日收盤價成交」＝台股盤後定價（13:40–14:00）口徑；執行風險診斷用 `exec-timing`（對照 t+1 開盤/收盤，拆解隔夜段 vs 日內段貢獻）。
 - **IC 顯著 ≠ 可獲利**：短週期反轉的換倉成本侵蝕可達年化 15–28pp（實測 5 日再平衡 88% 換倉把 +19.5% 淨吃成 -7.9%）。降成本的手段：拉長再平衡（預設 20 日）、緩衝帶、降低換倉。
 - 無前視偏差由 `kstock/backtest/engine.py` 保證（t 日收盤訊號、t+1 日生效）；測試有對應驗證（`test_portfolio_backtest_no_lookahead`）。
@@ -81,7 +81,7 @@ uv run python -m qlab rdatest                      # LLM 結構化輸出實測�
 - 因子值與價格壞資料：`$factor` 跳變造成 `inf`（殘留案例多為減資/分割/面額變更）；close=0 為 FinMind 停牌日全零列，**已於 `FinMindAdapter.get_daily_bars` 源頭過濾**（2026-08 清理存量 112 筆），qlab 載入端仍保留非正值→缺價防禦；新增分析記得防禦 `inf`。
 - 目前因子跑在 20 檔 debug 子集 → 回測僅供**管線驗證**；正式結論須以全市場資料（`export-h5` 正式版）重跑因子。
 - **tw100 宇宙口徑 = 代碼前 100 檔**（正式口徑，勿改）。2026-08-31 對照實驗（`export-tw100 --order turnover`，成交金額前 100）：`volume_change_5d` 訊號在流動性前 100 失效（OOS IC -0.0178 t=-2.65 → +0.0002 t=0.03，2022 空年防禦也消失）——量能反轉 edge 綁定傳產/低覆蓋股，故維持代碼序宇宙。**`--order` 參數已移除**（2026-09-12 收斂），宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`（backtest `--top-symbols` = `code_first_n` 別名；rdagent `--universe tw100` 同義）。
-- **回測宇宙 ≠ 採集清單**（2026-09-12 分層收斂）：`data/universe/*.txt|csv` 是採集範圍 manifest（backfill 圈範圍用，如 top_liquidity_300.txt＝2026-08 近 5 日成交金額快照），**不是**回測宇宙；回測宇宙一律由 `UniverseSpec` 定義並記錄在報告 params 的「宇宙」鍵。設計全貌與幸存者偏差處理見 `docs/layering_and_universe_design.md`。
+- **回測宇宙 ≠ 採集清單**（2026-09-12 分層收斂）：`data/universe/*.txt|csv` 是採集範圍 manifest（backfill 圈範圍用，如 top_liquidity_300.txt＝2026-08 近 5 日成交金額快照），**不是**回測宇宙；回測宇宙一律由 `UniverseSpec` 定義並記錄在報告 params 的「宇宙」鍵。設計全貌與幸存者偏差處理見 `docs/design/layering_and_universe_design.md`。
 - **PIT 宇宙（2026-09-13 起）**：`qlab backtest --pit-top-n N`（+`--pit-lookback/--pit-min-listed`）＝逐日以滾動流動性排名判定資格（無前視、下市退場、新上市股滿 min_listed 日入場）；靜態宇宙（`--top-symbols`）保留但報告固定標註倖存者偏差風險。2026-09-13 實測（444 檔、FinMind 除權息復權）：volume_change_5d（bottom，20 日再平衡）PIT 淨年化 +6.7% vs 靜態 +8.0%——**長期回測結論一律以 PIT（或 OOS）為準**，靜態宇宙數字僅供對照。
 - **下市清單/存在區間 manifest**：`data/universe/manifests/`（`kstock.universe_history` 產出）——官方「終止上市」清單（權威 delist_date）+ MI_INDEX 月抽樣存在區間；下市股回補用 `kstock.backfill --delisted-csv <manifest> --start 2008-01-01 --tables daily`（以 delist_date 裁切防代碼重用污染）。
 

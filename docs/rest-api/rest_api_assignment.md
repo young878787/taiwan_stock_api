@@ -86,6 +86,6 @@ PUT 不建立不存在的資料、不更改主鍵；要更改主鍵需建立新�
 
 離線測試檢查來源映射、缺值、無效快照、完整 CRUD、重啟持久化、分頁、邊界驗證、匯入冪等與回滾、Swagger 規格及 Client 失敗後清理。
 
-實際 HTTP 驗證使用 `kstock.api.client`，建立本次專用 `DEMO...` 代碼，讀取、列表、測試 409、更新、確認更新、測試 422、刪除與確認 404，最後保存最新 `docs/api_examples.json`。只清理本次成功建立的示範列。
+實際 HTTP 驗證使用 `kstock.api.client`，建立本次專用 `DEMO...` 代碼，讀取、列表、測試 409、更新、確認更新、測試 422、刪除與確認 404，最後保存最新 `docs/rest-api/api_examples.json`。只清理本次成功建立的示範列。
 
 繳交項目與執行命令見根目錄 README；來源 JSON、OpenAPI 與實測範例皆採固定路徑，SQLite 可由 JSON 重建。

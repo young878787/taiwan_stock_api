@@ -18,13 +18,13 @@ uv run python -m kstock.pipeline.opendata
 uv run uvicorn kstock.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-第二個指令讀取附帶的 `datasets/twse_daily.json`，匯入 `data/kstock.sqlite3` 並產生 `docs/openapi.json`；缺少資料檔時才下載。第三個指令啟動 Server，保持該終端開啟，按 Ctrl+C 可停止。
+第二個指令讀取附帶的 `datasets/twse_daily.json`，匯入 `data/kstock.sqlite3` 並產生 `docs/rest-api/openapi.json`；缺少資料檔時才下載。第三個指令啟動 Server，保持該終端開啟，按 Ctrl+C 可停止。
 
 - Swagger UI：[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)，展開端點後選 **Try it out → Execute**。
 - ReDoc：[http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)。
 - 線上 OpenAPI：[http://127.0.0.1:8000/openapi.json](http://127.0.0.1:8000/openapi.json)。
 
-這些網址在本機 Server 運行時才有效；靜態 API 規格已附在 `docs/openapi.json`。Swagger UI / ReDoc 預設從 CDN 載入前端資源，瀏覽文件介面需要網路；附帶快照的匯入與 pytest 不需要網路。
+這些網址在本機 Server 運行時才有效；靜態 API 規格已附在 `docs/rest-api/openapi.json`。Swagger UI / ReDoc 預設從 CDN 載入前端資源，瀏覽文件介面需要網路；附帶快照的匯入與 pytest 不需要網路。
 
 另開終端執行 Client 與測試：
 
@@ -33,7 +33,7 @@ uv run python -m kstock.api.client
 uv run pytest
 ```
 
-Client 會實際執行列表、新增、讀取、重複新增、更新、驗證錯誤、刪除及確認不存在，保存最新 `docs/api_examples.json`。示範使用本次專用 `DEMO...` 主鍵，最後清理該筆，不改動官方資料。Server 使用不同位置時可指定 `--base-url http://127.0.0.1:8001`。
+Client 會實際執行列表、新增、讀取、重複新增、更新、驗證錯誤、刪除及確認不存在，保存最新 `docs/rest-api/api_examples.json`。示範使用本次專用 `DEMO...` 主鍵，最後清理該筆，不改動官方資料。Server 使用不同位置時可指定 `--base-url http://127.0.0.1:8001`。
 
 ## Open Data 來源與儲存
 
@@ -83,7 +83,7 @@ uv run python -m kstock.pipeline.opendata --download
 
 ### Request / Response 範例
 
-以下新增範例使用教學主鍵；完整真實請求與回應見 [docs/api_examples.json](docs/api_examples.json)。
+以下新增範例使用教學主鍵；完整真實請求與回應見 [docs/rest-api/api_examples.json](docs/rest-api/api_examples.json)。
 
 ```http
 POST /api/v1/daily-bars
@@ -131,11 +131,11 @@ with httpx.Client(base_url="http://127.0.0.1:8000", timeout=10) as session:
 |---|---|
 | Open Data 單一檔案 | `datasets/twse_daily.json` |
 | Python 程式碼 | `src/kstock/`、`pyproject.toml` |
-| API 規格與文件 | `docs/openapi.json`、Server 的 `/docs`、本 README |
-| 實際 API Request / Response | `docs/api_examples.json` |
+| API 規格與文件 | `docs/rest-api/openapi.json`、Server 的 `/docs`、本 README |
+| 實際 API Request / Response | `docs/rest-api/api_examples.json` |
 | Python API Client | `src/kstock/api/client.py` |
 | 環境建置與執行 | 本 README |
-| AI 輔助開發必要檔案 | `docs/ai_development.md`、設計分析與測試 |
+| AI 輔助開發必要檔案 | `docs/rest-api/ai_development.md`、設計分析與測試 |
 | 可重現驗證 | `tests/`，`uv run pytest` |
 
 SQLite 不需隨 GitHub 提交，助教可以用快照重建。`datasets/` 與 `docs/` 不在忽略清單內，提交時須一併包含。不要繳交 `.env`、金鑰或 `.venv`。若使用 Google Drive，保留同樣目錄結構並確認分享權限；目前只在本機整理，尚未上傳或發布。
@@ -144,7 +144,7 @@ SQLite 不需隨 GitHub 提交，助教可以用快照重建。`datasets/` 與 `
 
 ## 原有研究流程
 
-依循 `docs/taiwan_stock_api_architecture_summary.md` 的第一步實作：
+依循 `docs/design/taiwan_stock_api_architecture_summary.md` 的第一步實作：
 
 ```
 FinMind → Adapter → Normalized Schema → Parquet → DuckDB → Backtest
@@ -198,7 +198,7 @@ uv run pytest          # 執行測試（全部離線運行，不需網路/金鑰
 
 ## AI 因子研究（qlab 子專案：Qlib + RD-Agent）
 
-`src/qlab/` 與本套件共用 venv、`.env` 與 `data/`，把 normalized daily 轉成 Qlib bin 格式後進行 AI 因子分析（Alpha158 + LightGBM、RD-Agent 因子自動演化）。安裝、金鑰（支援 **OpenRouter** / DeepSeek / OpenAI）與使用說明見 **`docs/qlab_setup.md`**。
+`src/qlab/` 與本套件共用 venv、`.env` 與 `data/`，把 normalized daily 轉成 Qlib bin 格式後進行 AI 因子分析（Alpha158 + LightGBM、RD-Agent 因子自動演化）。安裝、金鑰（支援 **OpenRouter** / DeepSeek / OpenAI）與使用說明見 **`docs/guides/qlab_setup.md`**。
 
 一般作業不需要 qlab 的 AI 依賴。要執行下列研究功能時，再明確安裝：
 
@@ -218,7 +218,7 @@ uv run python -m qlab rdagent fin_factor --universe tw100   # 演化宇宙=前 1
 uv run python -m qlab rdagent fin_factor --universe tw100 --guidance short
                                                    # 假設性引導：做空導向（高值→未來跌；
                                                    # 禁止 volume_change_5d 反向與既有因子翻版，
-                                                   # 見 qlab/short_factor_proposal.py）
+                                                   # 見 qlab/agent/short_factor_proposal.py）
 uv run python -m qlab factor-report --fwd-days 5   # 因子清單 + 截面 Rank IC → data/qlab/factor_report.md
 uv run python -m qlab backtest --top-symbols 100 --direction short
                                                    # 做空回測（top 訊號、報酬取負、含成本淨值）
@@ -270,7 +270,7 @@ top = select_top_liquid(frames, n=300)               # 依日均成交金額排�
 top.write_csv("data/universe/top_liquidity_300.csv")
 ```
 
-> **宇宙語意分工**（詳見 `docs/layering_and_universe_design.md`）：`data/universe/`
+> **宇宙語意分工**（詳見 `docs/design/layering_and_universe_design.md`）：`data/universe/`
 > 下的清單是**採集範圍 manifest**（決定 backfill 抓哪些代碼，如 top_liquidity_300.txt），
 > 不是回測宇宙；回測宇宙由 `qlab.universe.UniverseSpec` 定義（`code_first_n` 正式口徑），
 > 兩者不得混用。歷史宇宙回推（含下市候選清單）見「歷史宇宙回推」段。
