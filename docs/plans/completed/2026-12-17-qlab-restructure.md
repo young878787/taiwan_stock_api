@@ -1,6 +1,6 @@
 # qlab 結構整理：拆分 factor_backtest、qlab 分子套件、tests 分資料夾
 
-狀態：**進行中（待使用者確認）**。基準 commit `8cfaa35`（main）。使用者尚未拍板的事項見 §1.4。
+狀態：**已結案（2026-12-17）**：三階段全部完成，回測結果與基準逐行相同，決策見 [ADR 0003](../../decisions/0003-qlab-structure.md)。使用者 2026-12-17 確認：要求直接實作本計畫（§1.4 待決項以建議採用）。基準 commit `8cfaa35`（main）。
 
 ## 0. 問題
 
@@ -176,4 +176,25 @@
 
 ## 5. 實作結果
 
-尚未實作。
+2026-12-17，分支 `main`（基準 `8cfaa35`），三個階段各一個 commit（階段 A `07cca86`、階段 B `387c899`、階段 C 為本計畫結案所在的 commit），已實際執行確認：
+
+| 項目 | 結果 |
+|---|---|
+| V1 測試名稱集合 | 階段 A、C 後與基準 244 個完全相同；階段 B、C 後只多 `test_rdagent_env_dotted_paths_importable`（共 245） |
+| V2 檢查會咬人 | 把 `BACKEND` 路徑改錯一個字元 → 新測試 FAIL（`ModuleNotFoundError: qlab.rdagent_instructor`）；還原後 PASS，`git diff` 不含暫時修改 |
+| V3 全套 | `pytest` 245 passed；`ruff` 0；`ast-grep test` 3 passed；`check_file_lines` 0 違規；`check_dir_files` 0 違規；`check_lint_sync` 通過；`ast-grep scan` 維持基準 2 項、未新增 |
+| V4 殘留引用 | `src`、`tests`、`docs`（排除 `docs/reference`）無舊模組路徑 |
+| AST 逐節點比對 | `factor_backtest.py` 36 個頂層節點（32 函式／類別＋4 常數）在 6 個新模組中的 `ast.dump` 與原檔完全相同 |
+| R1～R6 回測比對 | 預設含成本（含 2 份交易明細 CSV）、`--gross`、`--direction short`、`--oos 0.7`、`exec-timing`、`--pit-top-n 20`：階段 B、階段 C 後的報告與搬移前基準逐行相同（忽略「產出時間」行）；基準先以同程式連跑兩次確認可重現 |
+
+實作過程中發現並修正的問題：
+
+- 拆分腳本初版漏掉類別／函式的裝飾器（`PortfolioResult` 的 `@dataclass(frozen=True)`），3 個測試因此失敗。原本的完整性檢查用同一個切片函式，無法發現；改成 AST 逐節點比對後才補上。
+- 計畫書原寫 `test_qlab.py` 有 35 個測試，實際為 34 個。
+- 計畫書預期階段 A 後 `src/qlab/` 仍有 14 個檔，與實際一致；階段 B 後為 6 個。
+
+尚未驗證：
+
+- H2：`uv run python -m qlab rdatest` 需真實金鑰，未執行；RD-Agent 實跑只由新增的字串路徑測試間接覆蓋。
+- 本機資料與工作區因子以外的情境（例如全市場 `factor_source_data_tw`）的回測，未比對。
+- ast-grep 2 項違規（`factor_analysis.py` 寫 `os.environ`、`agent/rdagent_runner.py` 無 timeout）依計畫不在範圍，仍待處理。

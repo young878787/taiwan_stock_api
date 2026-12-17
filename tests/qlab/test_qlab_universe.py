@@ -66,7 +66,7 @@ def test_slice_pit_liquidity_not_implemented():
 
 def test_resolve_universe_spec_compat_alias():
     """CLI --top-symbols（int）→ code_first_n 向後相容別名；顯式 spec 優先。"""
-    from qlab.factor_backtest import _resolve_universe_spec
+    from qlab.backtest.loading import _resolve_universe_spec
     from qlab.universe import UniverseSpec
 
     assert _resolve_universe_spec(100, None) == UniverseSpec.code_first_n(100)

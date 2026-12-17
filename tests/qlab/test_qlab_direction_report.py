@@ -5,7 +5,7 @@ import pandas as pd
 
 
 def test_auto_direction_uses_ic_sign():
-    from qlab.factor_backtest import auto_direction
+    from qlab.backtest.portfolio import auto_direction
 
     idx = pd.date_range("2024-01-01", periods=30, freq="D")
     cols = ["A", "B", "C", "D", "E", "F"]
@@ -28,7 +28,7 @@ def test_rerun_factors_on_data(tmp_path):
     """在指定資料集上重跑 factor.py（RD-Agent 約定：讀 daily_pv.h5、寫 result.h5）。"""
     import textwrap
 
-    from qlab.factor_backtest import rerun_factors_on_data
+    from qlab.backtest.loading import rerun_factors_on_data
 
     idx = pd.date_range("2024-01-01", periods=30, freq="D")
     cols = [f"S{i}" for i in range(5)]
@@ -75,7 +75,7 @@ def test_rerun_factors_on_data(tmp_path):
 
 def test_ic_stability_split_signs():
     """ic_stability：IS/OOS 切分回傳 (IS IC, OOS IC, OOS t)；穩定因子兩段同號。"""
-    from qlab.factor_backtest import ic_stability
+    from qlab.backtest.portfolio import ic_stability
 
     idx = pd.date_range("2024-01-01", periods=60, freq="D")
     cols = ["A", "B", "C", "D", "E", "F"]
@@ -99,7 +99,7 @@ def test_ic_stability_split_signs():
 
 
 def test_resolve_directions_auto_and_fixed():
-    from qlab.factor_backtest import _resolve_directions
+    from qlab.backtest.portfolio import _resolve_directions
 
     idx = pd.date_range("2024-01-01", periods=30, freq="D")
     cols = ["A", "B", "C", "D", "E", "F"]
@@ -117,7 +117,8 @@ def test_resolve_directions_auto_and_fixed():
 
 def test_build_report_robustness_and_interpretation():
     """報告應含免成本對照、OOS IC 欄位、auto 警告與判讀區塊；基準標籤為每日再平衡。"""
-    from qlab.factor_backtest import build_report, evaluate_portfolios
+    from qlab.backtest.report import build_report
+    from qlab.backtest.portfolio import evaluate_portfolios
 
     rng = np.random.default_rng(7)
     idx = pd.date_range("2024-01-01", periods=80, freq="D")

@@ -205,7 +205,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if ns.command == "backtest":
-        from qlab.factor_backtest import run_backtest_report, run_oos_report
+        from qlab.backtest.runners import run_backtest_report, run_oos_report
 
         factor_names = tuple(f.strip() for f in ns.factors.split(",")) if ns.factors else None
         universe_spec = None
@@ -248,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if ns.command == "exec-timing":
-        from qlab.factor_backtest import run_execution_timing_report
+        from qlab.backtest.runners import run_execution_timing_report
 
         factor_names = tuple(f.strip() for f in ns.factors.split(",")) if ns.factors else None
         universe_spec = None

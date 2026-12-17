@@ -20,7 +20,10 @@ adapters（FinMind／TWSE／yfinance）→ normalizers → models/schema.py
 | `src/kstock/features/` | 技術指標 |
 | `src/kstock/backtest/` | 向量化回測引擎（t 日收盤訊號、t+1 日生效） |
 | `src/kstock/pipeline/`、`update.py` | 資料更新管道、增量更新 CLI |
-| `src/qlab/` | 因子研究：export-h5、factor-report、backtest、exec-timing 等；宇宙語意見 `universe.py` |
+| `src/qlab/` | 因子研究根層：`__main__`（CLI）、`config`、`factor_report`（因子清單與截面 IC）、`factor_analysis`（Qlib 原生路徑）、`universe`（`UniverseSpec`，宇宙語意單一來源） |
+| `src/qlab/backtest/` | 因子投組回測。依賴單向：`loading`（資料與宇宙、PIT 資格）、`portfolio`（訊號與投組引擎）→ `ledger`（交易明細）→ `timing`（執行時點）；`report`（報告組裝）→ `portfolio`；`runners`（入口編排）→ 其餘全部；另有 `benchmark`（TAIEX 報酬指數基準） |
+| `src/qlab/agent/` | RD-Agent 整合：`rdagent_runner`（環境組裝與啟動）、`rdagent_instructor`（結構化輸出 backend）、`short_factor_proposal`、`rdatest`。其中 `BACKEND`、`QLIB_FACTOR_HYPOTHESIS_GEN` 以點分字串交給 RD-Agent 動態匯入，搬動模組時須同步（有測試守住） |
+| `src/qlab/dataset/` | 資料集匯出與校驗：`export`（Qlib bin）、`export_h5`（daily_pv.h5）、`data_check` |
 | `data/` | raw／normalized／features，由程式產生，不入版控 |
 
 進行中的計畫見 `docs/plans/active/`。

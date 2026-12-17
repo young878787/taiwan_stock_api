@@ -32,7 +32,7 @@ def test_forward_returns_uses_adjusted_close():
 
 def test_price_wides_adjusted_and_same_mask():
     """復權/原始 wide 需共用同一缺價遮罩，保證明細與引擎壓縮序列一致。"""
-    from qlab.factor_backtest import _price_wides
+    from qlab.backtest.loading import _price_wides
 
     idx = pd.date_range("2024-01-01", periods=3, freq="D")
     pdf = pd.DataFrame(
@@ -55,7 +55,7 @@ def test_price_wides_adjusted_and_same_mask():
 
 def test_open_exec_overrides_flips_and_prices():
     """V1 序列變換：進場訊號日收盤→次日開盤、出場訊號延長一天→當日開盤。"""
-    from qlab.factor_backtest import _open_exec_overrides
+    from qlab.backtest.timing import _open_exec_overrides
 
     idx = pd.date_range("2024-01-01", periods=8, freq="D")
     sig = pd.Series([1.0, 1, 1, 0, 0, 1, 1, 0], index=idx)
@@ -76,7 +76,7 @@ def test_open_exec_overrides_flips_and_prices():
 
 def test_execution_timing_variants_overnight_capture():
     """漲幅全在隔夜段（open=close）時：t 收盤進場吃到跳空，t+1 開盤/收盤都吃不到。"""
-    from qlab.factor_backtest import execution_timing_variants
+    from qlab.backtest.timing import execution_timing_variants
 
     idx = pd.date_range("2024-01-01", periods=8, freq="D")
     close = pd.DataFrame(
@@ -109,7 +109,7 @@ def test_execution_timing_variants_overnight_capture():
     assert v1["淨年化"] == pytest.approx(0.0, abs=1e-9)
 
     # 明細層驗證：進場價與毛報酬
-    from qlab.factor_backtest import build_trade_ledger
+    from qlab.backtest.ledger import build_trade_ledger
 
     led0 = build_trade_ledger(
         factor, close, direction="bottom", top_n=1, rebalance_days=4, commission=0.0, tax=0.0,
@@ -119,7 +119,7 @@ def test_execution_timing_variants_overnight_capture():
     assert a0["entry_price"] == pytest.approx(100.0) and a0["gross_return"] == pytest.approx(0.10)
 
     # V1：以變換後序列建明細（訊號延長一天、進場價=次日開盤）
-    from qlab.factor_backtest import _open_exec_overrides
+    from qlab.backtest.timing import _open_exec_overrides
 
     sig = pd.DataFrame({"A": [1.0, 1, 1, 1, 0, 0, 0, 0], "B": [0.0, 0, 0, 0, 1, 1, 1, 1]}, index=idx)
     sig1 = sig.copy()
@@ -150,7 +150,7 @@ def test_execution_timing_variants_overnight_capture():
 
 
 def test_execution_timing_variants_rejects_short():
-    from qlab.factor_backtest import execution_timing_variants
+    from qlab.backtest.timing import execution_timing_variants
 
     idx = pd.date_range("2024-01-01", periods=6, freq="D")
     close = pd.DataFrame({"A": [100.0] * 6}, index=idx)

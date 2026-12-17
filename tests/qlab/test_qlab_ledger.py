@@ -9,7 +9,7 @@ def test_trade_ledger_round_trip_matches_engine():
     """明細表的進出場時點、價格與淨報酬必須與回測引擎逐槽一致。"""
     from kstock.backtest.engine import run_backtest
 
-    from qlab.factor_backtest import build_trade_ledger
+    from qlab.backtest.ledger import build_trade_ledger
 
     idx = pd.date_range("2024-01-01", periods=6, freq="D")
     close = pd.DataFrame({"A": [100.0, 101, 102, 103, 104, 105], "B": [200.0] * 6}, index=idx)
@@ -53,7 +53,7 @@ def test_trade_ledger_round_trip_matches_engine():
     assert b["net_return"] == pytest.approx(engine_b.equity[-1] - 1.0)
 
     # 筆數與引擎換倉次數對帳：已平倉 ×2 + 持倉中 ×1
-    from qlab.factor_backtest import build_signals, portfolio_daily_returns
+    from qlab.backtest.portfolio import build_signals, portfolio_daily_returns
 
     sig, _ = build_signals(factor, top_n=1, rebalance_days=3, direction="bottom")
     _, total_trades = portfolio_daily_returns(sig, close, top_n=1, fee_rate=fee)
@@ -64,7 +64,7 @@ def test_trade_ledger_round_trip_matches_engine():
 
 def test_trade_ledger_buffer_no_churn():
     """緩衝帶內續抱不應產生交易列（一筆長持有的 open 交易）。"""
-    from qlab.factor_backtest import build_trade_ledger
+    from qlab.backtest.ledger import build_trade_ledger
 
     idx = pd.date_range("2024-01-01", periods=6, freq="D")
     close = pd.DataFrame({"A": [10.0] * 6, "B": [20.0] * 6, "C": [30.0] * 6}, index=idx)
@@ -83,7 +83,7 @@ def test_trade_ledger_buffer_no_churn():
 
 def test_trade_ledger_skips_signal_on_last_row():
     """訊號落在樣本末列時引擎不會建立部位，明細不得出現該筆交易。"""
-    from qlab.factor_backtest import build_trade_ledger
+    from qlab.backtest.ledger import build_trade_ledger
 
     idx = pd.date_range("2024-01-01", periods=4, freq="D")
     close = pd.DataFrame({"A": [10.0] * 4, "B": [20.0] * 4}, index=idx)
@@ -96,7 +96,7 @@ def test_trade_ledger_skips_signal_on_last_row():
 
 def test_trade_ledger_exit_reason_missing_factor():
     """再平衡日因子值缺失（停牌/壞資料）→ 被剔出選股，出場原因需標註。"""
-    from qlab.factor_backtest import build_trade_ledger
+    from qlab.backtest.ledger import build_trade_ledger
 
     idx = pd.date_range("2024-01-01", periods=6, freq="D")
     close = pd.DataFrame({"A": [10.0] * 6, "B": [20.0] * 6}, index=idx)
@@ -110,7 +110,7 @@ def test_trade_ledger_exit_reason_missing_factor():
 
 
 def test_ledger_summary_section_lists_paths(tmp_path):
-    from qlab.factor_backtest import _ledger_summary_section
+    from qlab.backtest.ledger import _ledger_summary_section
 
     df = pd.DataFrame(
         [
@@ -129,7 +129,7 @@ def test_trade_ledger_dividend_credited_in_returns():
     """持有期間除息：成交價為原始價，但毛/淨報酬以復權價計（股息計入）。"""
     from kstock.backtest.engine import run_backtest
 
-    from qlab.factor_backtest import build_trade_ledger
+    from qlab.backtest.ledger import build_trade_ledger
 
     idx = pd.date_range("2024-01-01", periods=6, freq="D")
     # A：第 2 列除息 3 元（原始價 100→97），factor 向後調整前兩列 0.97

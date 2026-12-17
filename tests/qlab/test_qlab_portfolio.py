@@ -12,7 +12,7 @@ def _flat_close(n_days=10, n_sym=4, start=100.0):
 
 
 def test_build_signals_rebalance_and_bottom_picks():
-    from qlab.factor_backtest import build_signals
+    from qlab.backtest.portfolio import build_signals
 
     idx = pd.date_range("2024-01-01", periods=6, freq="D")
     factor = pd.DataFrame(
@@ -34,7 +34,7 @@ def test_build_signals_rebalance_and_bottom_picks():
 
 def test_portfolio_backtest_no_lookahead():
     """改 t 日因子值，投組在 t+1 日（含）之前報酬不得改變（引擎延後一天生效）。"""
-    from qlab.factor_backtest import portfolio_daily_returns
+    from qlab.backtest.portfolio import portfolio_daily_returns
 
     close = _flat_close(n_days=10)
     close["S0"] = 100.0 * (1.10 ** np.arange(10))  # S0 每日 +10%
@@ -57,7 +57,7 @@ def test_portfolio_backtest_no_lookahead():
 
 
 def test_portfolio_backtest_fees_reduce_return():
-    from qlab.factor_backtest import portfolio_daily_returns
+    from qlab.backtest.portfolio import portfolio_daily_returns
 
     close = _flat_close(n_days=12)
     close["S0"] = 100.0 * (1.05 ** np.arange(12))
@@ -72,7 +72,7 @@ def test_portfolio_backtest_fees_reduce_return():
 
 
 def test_evaluate_portfolios_smoke():
-    from qlab.factor_backtest import evaluate_portfolios
+    from qlab.backtest.portfolio import evaluate_portfolios
 
     rng = np.random.default_rng(42)
     idx = pd.date_range("2024-01-01", periods=60, freq="D")
@@ -97,7 +97,7 @@ def test_evaluate_portfolios_smoke():
 
 def test_build_signals_buffer_keeps_holding():
     """緩衝帶：持倉跌出 top_n 但仍在 buffer_n 內 → 續抱；跌出 buffer_n → 換股。"""
-    from qlab.factor_backtest import build_signals
+    from qlab.backtest.portfolio import build_signals
 
     idx = pd.date_range("2024-01-01", periods=4, freq="D")
     # A 最強 → C 最弱（bottom=買最小者 → C 排名 1）
@@ -136,7 +136,7 @@ def test_evaluate_portfolios_short_negates_top():
     S0 每日 -10%（因子最大）、S1 每日 +10% → 做空 S0 應獲利；
     免成本下 short 日報酬必須恰為 top（做多）日報酬的負值。
     """
-    from qlab.factor_backtest import evaluate_portfolios
+    from qlab.backtest.portfolio import evaluate_portfolios
 
     n = 12
     idx = pd.date_range("2024-01-01", periods=n, freq="D")
@@ -163,7 +163,7 @@ def test_evaluate_portfolios_short_negates_top():
 
 def test_build_signals_rejects_short():
     """short 不是 long-only 訊號層的概念：build_signals 應拒絕，由 evaluate_portfolios 處理。"""
-    from qlab.factor_backtest import build_signals
+    from qlab.backtest.portfolio import build_signals
 
     idx = pd.date_range("2024-01-01", periods=4, freq="D")
     factor = pd.DataFrame({"A": [1.0, 1, 1, 1], "B": [0.0, 0, 0, 0]}, index=idx)
