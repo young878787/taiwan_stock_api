@@ -18,7 +18,7 @@
 
 - `src/kstock/update.py`：增量更新 CLI。以各檔「既有最大日期 +1」為起點補到今天，重跑冪等；402 額度耗盡即中止，重跑從斷點續補。
 - `src/kstock/storage/parquet.py`：寫入改為暫存檔 + `os.replace` 原子寫入。
-- `tests/test_update.py`：2 個測試；全部測試 202 個通過。
+- `tests/pipeline/test_update.py`：2 個測試；全部測試 202 個通過。
 - 缺口補齊：背景執行 `uv run python -m kstock.update`（300 檔 × daily/institutional/margin，約 900 請求，預估 1～2 小時）。**結果需另行確認**：重跑 `uv run python -m kstock.update --dry-run` 看各表是否還有待補檔數；失敗項重跑即續補。
 
 ```bash
