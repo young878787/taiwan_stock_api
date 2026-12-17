@@ -40,13 +40,9 @@ python3 scripts/check_file_lines.py && python3 scripts/check_dir_files.py && pyt
 
 ### 導入時基準（2026-12-17）
 
-導入工具箱時既有程式的違規數；新程式不得再增加：
+導入工具箱時既有程式有 ruff 24 項、ast-grep 2 項、行數上限 2 項、檔數上限 2 項違規，**已於 2026-12-17 全部清零**（結構整理見 [計畫書](../plans/completed/2026-12-17-qlab-restructure.md)、[ADR 0003](../decisions/0003-qlab-structure.md)）。新程式不得再增加；例外只能用壓制註解並寫理由：
 
-| 檢查 | 結果 |
-|---|---|
-| ruff | 導入時 24 項，已於 2026-12-17 全部清理，現為 0 |
-| ast-grep scan | 2 項（`src/qlab/factor_analysis.py:35` no-environ-write、`src/qlab/agent/rdagent_runner.py:169` subprocess-needs-timeout） |
-| check_file_lines | `src/qlab/factor_backtest.py`（1574 行）已於 2026-12-17 拆成 `src/qlab/backtest/` 6 個模組、`tests/test_qlab.py` 拆成 `tests/qlab/test_qlab_*.py` 6 檔，不再違規 |
-| check_dir_files | `src/qlab/`、`tests/` 皆已於 2026-12-17 分子資料夾／子套件，不再違規 |
+- `src/qlab/factor_analysis.py` 的 `os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", …)`：MLflow 只從 `os.environ` 讀此旗標、無程式介面可傳（`# ast-grep-ignore: no-environ-write`）。
+- `src/qlab/agent/rdagent_runner.py` 的 `run_rdagent` 提供 `timeout` 參數與 `qlab rdagent --timeout`，**預設不設限**：RD-Agent 演化迴圈常跑數小時，預設中斷會浪費 LLM 費用。要限制時間須明確指定。
 
 CI 只跑 lint，**不跑 pytest**；CI 綠燈不代表測試通過，commit 前仍須在本機跑 L2。

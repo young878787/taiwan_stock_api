@@ -92,3 +92,56 @@ def test_rdagent_env_dotted_paths_importable(monkeypatch, test_settings):
         module_path, _, cls_name = env[key].rpartition(".")
         cls = getattr(importlib.import_module(module_path), cls_name)
         assert isinstance(cls, type), f"{key}={env[key]} 未解析到類別"
+
+
+def _patch_runner(monkeypatch, test_settings, run):
+    """隔離 run_rdagent：不找真的 rdagent、不讀環境、工作區落在 tmp。"""
+    import qlab.agent.rdagent_runner as rr
+
+    monkeypatch.setattr(rr.shutil, "which", lambda _name: "/usr/bin/rdagent")
+    monkeypatch.setattr(rr, "build_rdagent_env", lambda **_kw: {})
+    monkeypatch.setattr(rr, "settings", test_settings)
+    monkeypatch.setattr(rr.subprocess, "run", run)
+    return rr
+
+
+def test_run_rdagent_passes_timeout(monkeypatch, test_settings, tmp_path):
+    """timeout 預設 None（不設限，維持原行為）；指定時原樣傳給 subprocess.run。"""
+    import subprocess
+
+    seen = []
+
+    def fake_run(cmd, **kw):
+        seen.append(kw["timeout"])
+        return subprocess.CompletedProcess(cmd, 0)
+
+    rr = _patch_runner(monkeypatch, test_settings, fake_run)
+    assert rr.run_rdagent(["fin_factor"], cwd=tmp_path) == 0
+    assert rr.run_rdagent(["fin_factor"], cwd=tmp_path, timeout=12.5) == 0
+    assert seen == [None, 12.5]
+
+
+def test_run_rdagent_timeout_raises_clear_error(monkeypatch, test_settings, tmp_path):
+    import subprocess
+
+    import pytest
+
+    def fake_run(cmd, **kw):
+        raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+
+    rr = _patch_runner(monkeypatch, test_settings, fake_run)
+    with pytest.raises(RuntimeError, match="超過 3.0 秒"):
+        rr.run_rdagent(["fin_factor"], cwd=tmp_path, timeout=3.0)
+
+
+def test_cli_rdagent_timeout_option(monkeypatch):
+    """CLI --timeout 轉成 float 傳給 run_rdagent；未指定為 None。"""
+    import qlab.agent.rdagent_runner as rr
+    from qlab.__main__ import main
+
+    calls = []
+    monkeypatch.setattr(rr, "run_rdagent", lambda args, **kw: calls.append((args, kw)) or 0)
+    assert main(["rdagent", "--timeout", "7200", "fin_factor"]) == 0
+    assert main(["rdagent", "fin_factor"]) == 0
+    assert calls[0][0] == ["fin_factor"] and calls[0][1]["timeout"] == 7200.0
+    assert calls[1][1]["timeout"] is None

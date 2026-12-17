@@ -31,7 +31,10 @@ def init_qlib(provider_dir: Path | str | None = None) -> None:
         raise FileNotFoundError(
             f"{uri} 不是有效的 Qlib 資料集，請先執行 `uv run python -m qlab export`。"
         )
-    # 新版 MLflow 預設拒絕 file store backend（qlib workflow 依賴它記錄實驗）
+    # 新版 MLflow 預設拒絕 file store backend（qlib workflow 依賴它記錄實驗）。
+    # 例外理由：MLflow 只從本程序的 os.environ 讀此旗標（mlflow/store/model_registry/file_store.py），
+    # 沒有程式介面可傳；setdefault 不覆蓋使用者已設的值。
+    # ast-grep-ignore: no-environ-write
     os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
     s.experiment_dir.mkdir(parents=True, exist_ok=True)
     qlib.init(

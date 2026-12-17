@@ -97,6 +97,13 @@ def main(argv: list[str] | None = None) -> int:
         choices=["none", "short"],
         help="假設性引導：short=做空導向（高值→未來跌；排除 volume_change_5d 反向與既有因子翻版）",
     )
+    p_rd.add_argument(
+        "--timeout",
+        type=float,
+        default=None,
+        metavar="SEC",
+        help="rdagent 執行秒數上限（預設不設限；演化迴圈常跑數小時，逾時會終止主行程）",
+    )
     p_rd.add_argument("args", nargs="*", help='例如：fin_factor / quant / fin_factor_report')
 
     p_rdtest = sub.add_parser(
@@ -178,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     if ns.command == "rdagent":
         from qlab.agent.rdagent_runner import run_rdagent
 
-        return run_rdagent(ns.args, universe=ns.universe, guidance=ns.guidance)
+        return run_rdagent(ns.args, universe=ns.universe, guidance=ns.guidance, timeout=ns.timeout)
 
     if ns.command == "export-tw100":
         from qlab.dataset.export_h5 import slice_top_symbols

@@ -150,6 +150,7 @@ def run_rdagent(
     check: bool = True,
     universe: str = "full",
     guidance: str = "none",
+    timeout: float | None = None,
 ) -> int:
     """執行 rdagent CLI，串流輸出（互動式應用需在同一終端觀察進度）。
 
@@ -157,20 +158,26 @@ def run_rdagent(
     其中 ``tw100`` 為 :class:`qlab.universe.UniverseSpec` 的
     ``code_first_n(100)`` 別名（與回測 ``--top-symbols 100`` 口徑一致）。
     ``guidance``：none / short（假設性引導，見 qlab.agent.short_factor_proposal）。
+    ``timeout``：秒；``None``（預設）＝不設上限（演化迴圈常跑數小時，預設不中斷以免浪費 LLM 費用）。
+    逾時只會終止 rdagent 主行程，其子行程是否一併結束取決於 rdagent 本身。
     """
     rdagent = shutil.which("rdagent")
     if rdagent is None:
         raise FileNotFoundError(
-            "找不到 rdagent 執行檔；請先 `uv sync`（ai 依賴群組）再試。"
+            "找不到 rdagent 執行檔；請先 `uv sync --group ai`（ai 依賴群組為選配）再試。"
         )
     workdir = cwd or Path(settings.data_dir) / "qlab" / "rdagent_workspace"
     workdir.mkdir(parents=True, exist_ok=True)
-    proc = subprocess.run(
-        [rdagent, *args],
-        env=build_rdagent_env(universe=universe, guidance=guidance),
-        cwd=str(workdir),
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            [rdagent, *args],
+            env=build_rdagent_env(universe=universe, guidance=guidance),
+            cwd=str(workdir),
+            check=False,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"rdagent {' '.join(args)} 執行超過 {timeout} 秒，已終止") from exc
     if check and proc.returncode != 0:
         raise RuntimeError(f"rdagent {' '.join(args)} 結束代碼 {proc.returncode}")
     return proc.returncode
