@@ -37,7 +37,7 @@ def test_returns_per_symbol_restart():
     )
     merged = pl.concat([_frame(), b])
     out = add_returns(merged, n=1)
-    for sym, first, second in (("2330", 101 / 100 - 1, 0), ("0050", 301 / 300 - 1, 0)):
+    for sym, first in (("2330", 101 / 100 - 1), ("0050", 301 / 300 - 1)):
         sub = out.filter(pl.col("symbol") == sym)
         values = sub["return_1d"].to_list()
         assert values[0] is None

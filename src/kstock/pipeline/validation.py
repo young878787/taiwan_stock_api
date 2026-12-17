@@ -43,8 +43,6 @@ def compare_sources(
         report.checked += compared.height
         if compared.height == 0:
             continue
-        a = compared[f"{field_name}_a"].to_list()
-        b = compared[f"{field_name}_b"].to_list()
         for row in compared.iter_rows(named=True):
             av = row[f"{field_name}_a"]
             bv = row[f"{field_name}_b"]

@@ -92,7 +92,6 @@ def _apply_pit_mask(
         lookback_days=spec.lookback_days,
         min_listed_days=spec.min_listed_days,
     )
-    first = next(iter(factor_wides.values()))
     masked: dict[str, pd.DataFrame] = {}
     for name, fw in factor_wides.items():
         m = mask_full.reindex(index=fw.index, columns=fw.columns).fillna(False)
@@ -899,7 +898,7 @@ def _yearly_section(
         "",
         "用途：檢查報酬是否集中在單一年度（暴漲/暴跌年），而非逐年穩定",
         "",
-        f"| 年度 | " + " | ".join(name for name, _ in portfolios) + f" | {bench_name} | 最佳因子超額 |",
+        "| 年度 | " + " | ".join(name for name, _ in portfolios) + f" | {bench_name} | 最佳因子超額 |",
         "|---|" + "---|" * (len(portfolios) + 2),
     ]
     for y in years:
@@ -915,7 +914,7 @@ def _yearly_section(
         "",
         "各年度最大回撤：",
         "",
-        f"| 年度 | " + " | ".join(name for name, _ in portfolios) + f" | {bench_name} |",
+        "| 年度 | " + " | ".join(name for name, _ in portfolios) + f" | {bench_name} |",
         "|---|" + "---|" * (len(portfolios) + 1),
     ]
     for y in years:
@@ -1363,7 +1362,6 @@ def run_oos_report(
             oos_ic[name] = (float(s.mean()), float(s.mean() / (s.std() / np.sqrt(len(s)))))
 
     is_by = {r.factor_name: r for r in is_res}
-    oos_by = {r.factor_name: r for r in oos_res}
     gross_by = {r.factor_name: r for r in gross_res}
 
     lines = [
@@ -1408,7 +1406,7 @@ def run_oos_report(
     )
     lines += [
         "",
-        f"- IS 期間各因子 IC（方向依據）："
+        "- IS 期間各因子 IC（方向依據）："
         + "、".join(f"`{n}`={v:.4f}" for n, v in is_ic.items()),
         "",
         "判讀：OOS 淨年化 > OOS 基準且 OOS IC 同號顯著 → 訊號有樣本外價值；",

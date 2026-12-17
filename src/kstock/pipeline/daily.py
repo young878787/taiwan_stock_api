@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Sequence
 
-import polars as pl
 
 from kstock.adapters.base import DataSourceAdapter
 from kstock.models.schema import validate_columns

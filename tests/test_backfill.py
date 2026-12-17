@@ -6,7 +6,6 @@ import datetime
 from datetime import date
 
 import polars as pl
-import pytest
 
 from conftest import make_daily_bars
 from kstock.adapters.base import DataSourceAdapter
@@ -14,7 +13,6 @@ from kstock.backfill import (
     DEFAULT_START,
     BackfillStats,
     _clean_error,
-    _fetch_with_retry,
     load_delisted_symbols,
     load_universe_symbols,
     run_backfill,
@@ -197,7 +195,7 @@ def test_run_backfill_aborts_on_quota(store: ParquetStore, monkeypatch):
 
     def fake_fetch(adapter, table, symbol, start_date, end_date, **kwargs):
         raise httpx.HTTPStatusError(
-            f"Client error '402' for url 'https://api.finmindtrade.com/api/v4/data?token=SECRET'",
+            "Client error '402' for url 'https://api.finmindtrade.com/api/v4/data?token=SECRET'",
             request=None,  # type: ignore[arg-type]
             response=httpx.Response(402, request=None),
         )

@@ -1,4 +1,3 @@
-import pytest
 
 from kstock.config.settings import PROJECT_ROOT, Settings
 

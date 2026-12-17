@@ -1,6 +1,5 @@
 import numpy as np
 import pandas as pd
-import polars as pl
 import pytest
 
 from qlab.config import QlabSettings, qlab_settings

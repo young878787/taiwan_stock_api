@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import polars as pl
 
@@ -112,7 +111,7 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
     vol_diff = (merged["$volume"] - merged["volume_shares"]).abs()
     vol_ok = int((vol_diff > 0.5).sum())
     _add(
-        f"$volume ≡ parquet volume_shares（股）",
+        "$volume ≡ parquet volume_shares（股）",
         vol_ok == 0,
         f"不一致 {vol_ok} 列（最大差 {vol_diff.max():.4g}）",
     )

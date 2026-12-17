@@ -1,7 +1,6 @@
 from datetime import date
 
 import polars as pl
-import pytest
 
 from kstock.quality.checks import QualityIssue, check_daily_quality, check_institutional, clean_daily
 

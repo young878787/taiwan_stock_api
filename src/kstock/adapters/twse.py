@@ -104,7 +104,7 @@ def _parse_month_rows(rows: list[list], fields: list[str], symbol: str, market: 
     out = []
     for r in rows:
         iso = roc_date_to_iso(r[_d])
-        o, h, l, c = (_to_float(r[i]) if i is not None else None for i in _price)
+        o, h, low, c = (_to_float(r[i]) if i is not None else None for i in _price)
         out.append(
             {
                 "symbol": symbol,
@@ -112,7 +112,7 @@ def _parse_month_rows(rows: list[list], fields: list[str], symbol: str, market: 
                 "date": iso,
                 "open": o,
                 "high": h,
-                "low": l,
+                "low": low,
                 "close": c,
                 "volume_shares": volume_to_shares(_to_float(r[_volume]) if _volume is not None else 0, unit=volume_unit),
                 "turnover_twd": _to_float(r[_turnover]) if _turnover is not None else None,

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from datetime import date
 
-import polars as pl
 
 from kstock.storage.parquet import ParquetStore
 from kstock.update import latest_dates, pending_ranges, run_update

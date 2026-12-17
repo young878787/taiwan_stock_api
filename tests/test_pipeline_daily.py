@@ -29,7 +29,7 @@ class FakeAdapter(DataSourceAdapter):
         return self._bars
 
     def get_instruments(self):
-        return IN
+        return INSTRUMENT_FRAME
 
 
 def test_pipeline_writes_to_parquet_and_duck(store: ParquetStore, duck: DuckStore):

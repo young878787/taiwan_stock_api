@@ -146,11 +146,11 @@ def check_institutional(
     report = QualityReport()
     if primary.is_empty() or secondary.is_empty():
         return report
-    for field in INSTITUTIONAL_NET_FIELDS:
-        if field not in primary.columns or field not in secondary.columns:
+    for net_field in INSTITUTIONAL_NET_FIELDS:
+        if net_field not in primary.columns or net_field not in secondary.columns:
             continue
-        joined = primary.select(["symbol", "date", field]).rename({field: "a"})
-        comp = secondary.select(["symbol", "date", field]).rename({field: "b"})
+        joined = primary.select(["symbol", "date", net_field]).rename({net_field: "a"})
+        comp = secondary.select(["symbol", "date", net_field]).rename({net_field: "b"})
         rows = joined.join(comp, on=["symbol", "date"], how="inner")
         if rows.height == 0:
             continue
@@ -162,7 +162,7 @@ def check_institutional(
             err = abs(a - b)
             if (err / base if base > 0 else err) > tolerance:
                 report.issues.append(
-                    QualityIssue(symbol=r["symbol"], check=f"institutional_{field}_mismatch", date=_as_iso(r["date"]), message=f"{a} != {b}")
+                    QualityIssue(symbol=r["symbol"], check=f"institutional_{net_field}_mismatch", date=_as_iso(r["date"]), message=f"{a} != {b}")
                 )
     return report
 
