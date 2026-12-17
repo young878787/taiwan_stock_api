@@ -1,4 +1,4 @@
-"""qlab.rdagent_instructor 離線測試：instructor MD_JSON 結構化輸出 backend。
+"""qlab.agent.rdagent_instructor 離線測試：instructor MD_JSON 結構化輸出 backend。
 
 全部 mock，不打真實 API。
 """
@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
-import qlab.rdagent_instructor as ri
+import qlab.agent.rdagent_instructor as ri
 from conftest import make_daily_bars
 from kstock.config.settings import Settings
 
@@ -45,7 +45,7 @@ def _stub_instructor(monkeypatch: pytest.MonkeyPatch, captured: list[dict[str, A
 
 
 def test_backend_flags_and_prefix():
-    from qlab.rdagent_instructor import InstructorLiteLLMBackend, _strip_model_prefix
+    from qlab.agent.rdagent_instructor import InstructorLiteLLMBackend, _strip_model_prefix
 
     assert InstructorLiteLLMBackend().supports_response_schema() is False
     # litellm 前綴要拆掉，但 OpenRouter 模型 id 本身的 "/" 不能動
@@ -134,25 +134,25 @@ def test_non_structured_passes_through(monkeypatch):
 
 
 def test_runner_injects_instructor_backend(monkeypatch):
-    from qlab.rdagent_runner import build_rdagent_env
+    from qlab.agent.rdagent_runner import build_rdagent_env
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "or-test")
     monkeypatch.setenv("OPENROUTER_MODEL", "inclusionai/ling-3.0-flash-fin:free")
     monkeypatch.delenv("KSTOCK_RDA_INSTRUCTOR_BACKEND", raising=False)
 
     env = build_rdagent_env(Settings())
-    assert env["BACKEND"] == "qlab.rdagent_instructor.InstructorLiteLLMBackend"
+    assert env["BACKEND"] == "qlab.agent.rdagent_instructor.InstructorLiteLLMBackend"
     assert env["ENABLE_RESPONSE_SCHEMA"] == "false"
 
     # 可用 KSTOCK_RDA_INSTRUCTOR_BACKEND=0 關閉
     monkeypatch.setenv("KSTOCK_RDA_INSTRUCTOR_BACKEND", "0")
     env = build_rdagent_env(Settings())
-    assert env.get("BACKEND") != "qlab.rdagent_instructor.InstructorLiteLLMBackend"
+    assert env.get("BACKEND") != "qlab.agent.rdagent_instructor.InstructorLiteLLMBackend"
 
 
 def test_rdatest_uses_instructor(monkeypatch):
     """rdatest CLI：mock instructor 後應印出驗證通過的 JSON。"""
-    import qlab.rdatest as rt
+    import qlab.agent.rdatest as rt
 
     captured: list[dict[str, Any]] = []
     _stub_instructor(monkeypatch, captured)
@@ -172,7 +172,7 @@ def test_runner_injects_conda_env_when_available(monkeypatch):
     """有家目錄 Miniconda 時應注入 CONDA_DEFAULT_ENV 與 PATH（fin_factor 必要）。"""
     from pathlib import Path
 
-    from qlab.rdagent_runner import build_rdagent_env
+    from qlab.agent.rdagent_runner import build_rdagent_env
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "or-test")
     env = build_rdagent_env(Settings())
@@ -227,7 +227,7 @@ def test_backend_embedding_provider(monkeypatch):
 
 
 def test_runner_injects_embedding_provider(monkeypatch):
-    from qlab.rdagent_runner import build_rdagent_env
+    from qlab.agent.rdagent_runner import build_rdagent_env
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "or-test")
     monkeypatch.delenv("KSTOCK_EMBEDDING_PROVIDER", raising=False)
@@ -272,8 +272,8 @@ def test_export_h5_writes_tw_daily_pv(store, test_settings, monkeypatch, tmp_pat
     """export-h5：台股 parquet → RD-Agent 期待格式 daily_pv.h5。"""
     import pandas as pd
 
-    import qlab.export_h5 as eh
-    from qlab.export_h5 import export_daily_pv
+    import qlab.dataset.export_h5 as eh
+    from qlab.dataset.export_h5 import export_daily_pv
 
     store.write_normalized(
         "daily",
@@ -311,7 +311,7 @@ def test_runner_injects_tw_factor_folder(test_settings, monkeypatch):
     """台股版 daily_pv.h5 存在時才注入 FACTOR_CoSTEER_DATA_FOLDER。"""
     from pathlib import Path
 
-    from qlab.rdagent_runner import build_rdagent_env
+    from qlab.agent.rdagent_runner import build_rdagent_env
 
     _tw = test_settings.data_dir / "qlab" / "factor_source_data_tw"
     _dbg = test_settings.data_dir / "qlab" / "factor_source_data_tw_debug"
@@ -321,7 +321,7 @@ def test_runner_injects_tw_factor_folder(test_settings, monkeypatch):
     (_dbg / "daily_pv.h5").touch()
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "or-test")
-    monkeypatch.setattr("qlab.rdagent_runner.settings", test_settings)
+    monkeypatch.setattr("qlab.agent.rdagent_runner.settings", test_settings)
     env = build_rdagent_env(test_settings)
     assert env["FACTOR_COSTEER_DATA_FOLDER"] == str(_tw)
     # DEBUG 指到執行用副本（<原名>_exec）：RD-Agent 因子碼經 symlink 回寫不再毀源檔
@@ -336,7 +336,7 @@ def test_runner_injects_tw_factor_folder(test_settings, monkeypatch):
 
 
 def test_rdatest_raises_without_key(monkeypatch):
-    import qlab.rdatest as rt
+    import qlab.agent.rdatest as rt
     from types import SimpleNamespace
 
     # 隔離真實 .env：把模組級 settings 換成無金鑰版本

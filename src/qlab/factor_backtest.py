@@ -698,7 +698,7 @@ def _resolve_benchmark(close_wide: pd.DataFrame) -> tuple[pd.Series, str, str]:
     回傳 (日報酬, 完整標籤, 表格欄位短名)。大盤採含息報酬指數（FinMind TRI，
     與策略復權含息口徑對齊）；對齊回測交易日後覆蓋率不足 50% 視為不可用。
     """
-    from qlab.benchmark import load_taiex_daily_returns
+    from qlab.backtest.benchmark import load_taiex_daily_returns
 
     mkt = load_taiex_daily_returns(close_wide.index.min(), close_wide.index.max())
     if mkt is not None:

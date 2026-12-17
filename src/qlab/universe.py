@@ -7,7 +7,7 @@
 - 回測 CLI ``--top-symbols N``（``qlab backtest`` / ``exec-timing``）＝
   CLI int 向後相容別名，解析成 ``UniverseSpec.code_first_n(n)``；
 - RD-Agent ``--universe tw100`` ＝ ``UniverseSpec.code_first_n(100)`` 的別名
-  （與回測口徑一致，見 :mod:`qlab.rdagent_runner`）。
+  （與回測口徑一致，見 :mod:`qlab.agent.rdagent_runner`）。
 
 ``pit_liquidity``（WP5）為逐日 point-in-time 資格矩陣：
 每個再平衡日以「當時」的滾動流動性排名取前 N 檔 + 上市滿 N 日 + 下市自動退場，

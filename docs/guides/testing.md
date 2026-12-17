@@ -45,8 +45,8 @@ python3 scripts/check_file_lines.py && python3 scripts/check_dir_files.py && pyt
 | 檢查 | 結果 |
 |---|---|
 | ruff | 導入時 24 項，已於 2026-12-17 全部清理，現為 0 |
-| ast-grep scan | 2 項（`src/qlab/factor_analysis.py:35` no-environ-write、`src/qlab/rdagent_runner.py:169` subprocess-needs-timeout） |
+| ast-grep scan | 2 項（`src/qlab/factor_analysis.py:35` no-environ-write、`src/qlab/agent/rdagent_runner.py:169` subprocess-needs-timeout） |
 | check_file_lines | `src/qlab/factor_backtest.py` 1574 行（上限 800）；`tests/test_qlab.py` 已於 2026-12-17 拆成 `tests/qlab/test_qlab_*.py` 6 檔，不再違規 |
-| check_dir_files | `src/qlab/` 14 個程式檔（上限 10）；`tests/` 已於 2026-12-17 分資料夾，不再違規 |
+| check_dir_files | `src/qlab/`、`tests/` 皆已於 2026-12-17 分子資料夾／子套件，不再違規 |
 
 CI 只跑 lint，**不跑 pytest**；CI 綠燈不代表測試通過，commit 前仍須在本機跑 L2。

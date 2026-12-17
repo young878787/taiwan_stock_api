@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 
 from qlab.config import QlabSettings, qlab_settings
-from qlab.export import QlibDataExporter
+from qlab.dataset.export import QlibDataExporter
 
 from conftest import make_daily_bars
 from kstock.config.settings import Settings
@@ -34,7 +34,7 @@ def test_openrouter_key_inherits_and_runner_maps(monkeypatch):
     assert s.openrouter_api_key == "or-test"
     assert s.openrouter_base_url == "https://openrouter.ai/api/v1"
 
-    from qlab.rdagent_runner import build_rdagent_env
+    from qlab.agent.rdagent_runner import build_rdagent_env
 
     env = build_rdagent_env(Settings())  # 重新建構以讀取當下 env
     assert env["OPENROUTER_API_KEY"] == "or-test"

@@ -15,7 +15,7 @@ response_format / structured_outputs**（已由 OpenRouter models API 證實）�
 
 載入方式：RD-Agent 的 backend 可插拔（``LLMSettings.backend`` 讀環境變數
 ``BACKEND``），``qlab/rdagent_runner.py`` 已自動注入
-``BACKEND=qlab.rdagent_instructor.InstructorLiteLLMBackend``。
+``BACKEND=qlab.agent.rdagent_instructor.InstructorLiteLLMBackend``。
 
 限制：
 - 只接管 **chat** 結構化輸出；embedding 沿用 LiteLLM（OpenRouter 無 embedding

@@ -79,7 +79,7 @@ def build_rdagent_env(
         # 結構化輸出改走 instructor（MD_JSON：schema 進 prompt + pydantic 驗證失敗帶錯重試），
         # 繞過 OpenRouter 免費模型不支援 response_format 的限制。設 KSTOCK_RDA_INSTRUCTOR_BACKEND=0 可關閉。
         if env.get("KSTOCK_RDA_INSTRUCTOR_BACKEND", "1").lower() not in ("0", "false", "no"):
-            _force_set(env, "BACKEND", "qlab.rdagent_instructor.InstructorLiteLLMBackend")
+            _force_set(env, "BACKEND", "qlab.agent.rdagent_instructor.InstructorLiteLLMBackend")
         # fin_factor 的因子程式碼以 `conda run -n <CONDA_DEFAULT_ENV>` 執行（RD-Agent 0.8.0 必填）。
         # 優先使用 RD-Agent 自動建立的 `rdagent4qlib`（含 pandas/numpy/scipy/tables/qlib 完整堆疊，
         # CondaConf 解析 bin_path 也最可靠）；`rdagent` 僅當它不存在、或使用者明確指定時才用。
@@ -136,7 +136,7 @@ def build_rdagent_env(
     # 假設性引導：RD-Agent 以 QLIB_FACTOR_HYPOTHESIS_GEN 覆寫假設生成類別
     # （FactorBasePropSetting 的 env_prefix=QLIB_FACTOR_）。
     if guidance == "short":
-        _force_set(env, "QLIB_FACTOR_HYPOTHESIS_GEN", "qlab.short_factor_proposal.GuidedShortFactorHypothesisGen")
+        _force_set(env, "QLIB_FACTOR_HYPOTHESIS_GEN", "qlab.agent.short_factor_proposal.GuidedShortFactorHypothesisGen")
     # 讓 RD-Agent 產物集中在 data/qlab 下（不入版控）
     workdir = Path(st.data_dir) / "qlab" / "rdagent_workspace"
     workdir.mkdir(parents=True, exist_ok=True)
@@ -156,7 +156,7 @@ def run_rdagent(
     ``universe``：full / tw100 / debug（因子演化資料宇宙，見 build_rdagent_env）。
     其中 ``tw100`` 為 :class:`qlab.universe.UniverseSpec` 的
     ``code_first_n(100)`` 別名（與回測 ``--top-symbols 100`` 口徑一致）。
-    ``guidance``：none / short（假設性引導，見 qlab.short_factor_proposal）。
+    ``guidance``：none / short（假設性引導，見 qlab.agent.short_factor_proposal）。
     """
     rdagent = shutil.which("rdagent")
     if rdagent is None:

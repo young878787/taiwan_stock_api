@@ -164,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
     ns = parser.parse_args(argv)
 
     if ns.command == "export":
-        from qlab.export import QlibDataExporter
+        from qlab.dataset.export import QlibDataExporter
 
         print(QlibDataExporter().export())
         return 0
@@ -176,19 +176,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if ns.command == "rdagent":
-        from qlab.rdagent_runner import run_rdagent
+        from qlab.agent.rdagent_runner import run_rdagent
 
         return run_rdagent(ns.args, universe=ns.universe, guidance=ns.guidance)
 
     if ns.command == "export-tw100":
-        from qlab.export_h5 import slice_top_symbols
+        from qlab.dataset.export_h5 import slice_top_symbols
 
         rep = slice_top_symbols(n=ns.top, src=Path(ns.src) if ns.src else None)
         print(f"已切出：{rep.path}（{rep.n_rows:,} 列 / {rep.n_symbols} 標的 / {rep.start}~{rep.end}）")
         return 0
 
     if ns.command == "export-h5":
-        from qlab.export_h5 import export_daily_pv
+        from qlab.dataset.export_h5 import export_daily_pv
 
         full, debug = export_daily_pv(
             debug_symbols=ns.debug_symbols, adjust=not ns.no_adjust, adjust_source=ns.adjust_source
@@ -277,13 +277,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if ns.command == "verify-data":
-        from qlab.data_check import verify_daily_pv
+        from qlab.dataset.data_check import verify_daily_pv
 
         print(verify_daily_pv(Path(ns.h5) if ns.h5 else None))
         return 0
 
     if ns.command == "rdatest":
-        from qlab.rdatest import run_structured_test
+        from qlab.agent.rdatest import run_structured_test
 
         print(run_structured_test(model=ns.model, max_retries=ns.retries))
         return 0

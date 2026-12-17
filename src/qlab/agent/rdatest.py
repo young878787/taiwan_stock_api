@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 
 from kstock.config.settings import settings as kstock_settings
 
-from qlab.rdagent_instructor import _strip_model_prefix, structured_chat
+from qlab.agent.rdagent_instructor import _strip_model_prefix, structured_chat
 
 
 class FactorSpec(BaseModel):

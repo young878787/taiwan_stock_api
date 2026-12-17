@@ -13,7 +13,7 @@
 
 注入方式：RD-Agent 支援以環境變數 ``QLIB_FACTOR_HYPOTHESIS_GEN`` 覆寫
 假設生成類別（``rdagent_runner.build_rdagent_env`` 在 ``--guidance short``
-時自動注入 ``qlab.short_factor_proposal.GuidedShortFactorHypothesisGen``）。
+時自動注入 ``qlab.agent.short_factor_proposal.GuidedShortFactorHypothesisGen``）。
 引導本文以英文撰寫（LLM 遵從度），docstring／註解依專案慣例用繁體中文。
 """
 

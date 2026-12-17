@@ -164,7 +164,7 @@ def test_execution_timing_variants_rejects_short():
 
 def test_dividend_factor_column_formula():
     """FinMind 除權息事件 → 向後調整因子：除權息日 adj 應平滑。"""
-    from qlab.export_h5 import _dividend_factor_column
+    from qlab.dataset.export_h5 import _dividend_factor_column
 
     dates = pd.date_range("2024-06-20", periods=10, freq="D")
     # S1：ex-day 2024-06-25 現金股利 2 元，除息前收盤 100 → f = 1 - 2/100 = 0.98
