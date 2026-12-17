@@ -46,7 +46,6 @@ dist/
 *.whl
 *.tar.gz
 uv.lock
-AGENTS.md
 
 # RD-Agent 執行期產物
 log/
@@ -55,8 +54,6 @@ prompt_cache.db
 # 策略資料夾內的可重生因子值（regenerable via qlab backtest）
 strategy/**/*.h5
 
-# 暫存與本機文件產物（docs/ 內已追蹤的 .md 不受影響）
+# 暫存與本機參考資料（docs/ 其餘文件入版控；reference/ 為與本專案無關的外部資料）
 tmp/
-docs/*
-!docs/qlab_setup.md
-!docs/taiwan_stock_api_architecture_summary.md
+docs/reference/

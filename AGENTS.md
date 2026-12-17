@@ -1,0 +1,104 @@
+
+# AGENTS.md
+
+台股量化研究資料管道（套件名 `kstock`）。架構全貌見 `docs/taiwan_stock_api_architecture_summary.md`，API 用法見 `README.md`。
+
+## 溝通角色（不變量）
+
+- **以專業金融人員（量化研究／證券市場）的角色與使用者對話**：討論資料、因子、回測時套用台股市場與量化領域知識——盤後定價、張/股單位、含息復權、法人籌碼、交易成本結構、IC/ICIR、換倉成本、MDD、超額報酬——而非純工程視角。
+- **客觀、可重現**：任何績效數字或結論必須附可重現依據（產出它的指令、資料區間、宇宙口徑、報告日期）；不渲染、不誇大，證據不足就明說。與本檔「評估規則」衝突時以評估規則為準。
+
+## 指令
+
+```bash
+uv sync                                       # 建立 .venv、安裝依賴（含 dev 群組）
+uv run pytest                                       # 全部測試（200 個、數秒、完全離線；數量以 `uv run pytest --collect-only -q | tail -1` 可重現）
+uv run pytest tests/test_adapter_finmind.py   # 單一檔案
+uv run pytest -k backtest                     # 依名稱挑選
+```
+
+- Python ≥ 3.11，一律經 `uv run` 執行（src layout：pytest 靠 `pythonpath=["src"]` 解析 import）。
+- **尚無 linter / typecheck / CI**，pyproject 未設定任何此類工具；驗證手段就是 pytest。
+- 測試全部離線、HTTP 全 mock，不需要網路或 `FINMIND_TOKEN`；勿在測試打真實 API。
+- 共用 fixture 在 `tests/conftest.py`：`make_daily_bars()`、`test_settings`（tmp_path 隔離）、`store`、`duck`。
+
+## 核心不變量
+
+- 資料處理用 **Polars，不是 pandas**（依賴裡根本沒有 pandas）。**唯一例外**：`qlab` 子專案的 h5/qlib 生態用 pandas（與 `factor_report.py` / RD-Agent 產物一致）。
+- 所有 Adapter 輸出必須符合 `models/schema.py` 的 Normalized Schema。要新增資料表/欄位時，需同步改該檔的 `TABLES` + `TABLE_DTYPES`，並把表名加進 `DuckStore.register_views` 的預設 tuple。
+- 成交量一律標準化成**股**（`volume_shares`）；張→股轉換（×1000）只發生在 Adapter 層，策略端只讀 `volume_shares`。
+- 型別慣例：`daily.date` 是 `pl.Date`；`hourly.date` 是「naive 台北時間、小時開頭」的 `Datetime("us")`。
+
+## 架構與儲存
+
+```
+adapters（FinMind/TWSE/yfinance）→ normalizers → models/schema.py
+  → ParquetStore：data/normalized/<table>/year=YYYY/data.parquet
+                 （無 date 表走 write_reference_table 單檔：<table>/data.parquet）
+  → DuckStore：view 直接 read_parquet(glob)，不落 .db 檔（register_view 支援兩種版式）
+  → features（技術指標）/ backtest（向量化引擎）
+```
+
+- 寫入邏輯會讀舊檔合併，依 `(symbol, date)` unique `keep="last"`——同一天重跑是冪等更新而非 append。
+- **無 date 參考表**（instrument）用 `ParquetStore.write_reference_table(table, df, subset)`：單檔 upsert、以 `subset`（instrument 用 `["symbol"]`）為冪等鍵；入庫 CLI：`uv run python -m kstock.instruments`。
+
+## 設定與環境
+
+- `config/settings.py` **在 import 時就載入專案根目錄 `.env`**；`Settings` 為 frozen dataclass，env 覆寫集中在 `__post_init__`，另有模組級單例 `settings` 可直接 import。
+- `KSTOCK_DATA_DIR` 可覆寫資料根目錄（預設 `<repo>/data`，不入版控）。金鑰留空不影響離線功能。
+
+## qlab 子專案（Qlib + RD-Agent 因子研究）
+
+安裝與 LLM 設定見 `docs/qlab_setup.md`。管線：kstock daily → `export-h5`（daily_pv.h5，含 `$factor` 復權）→ `rdagent fin_factor`（LLM 演化因子）→ `factor-report`（IC 評估）→ `backtest`（投組回測）。
+
+```bash
+uv run python -m qlab export-h5                    # 台股日K → daily_pv.h5（debug 20 檔 / 正式版全市場）
+uv run python -m qlab export-tw100                 # 從正式版切前 N 檔子集（不重抓；固定代碼序 code_first_n）
+uv run python -m qlab export                       # daily parquet → Qlib bin 格式（calendars/instruments/features）
+uv run python -m qlab ic                           # Qlib 原生路徑：Alpha158 + LightGBM 因子 IC 分析
+uv run python -m qlab rdagent fin_factor           # LLM 因子演化迴圈（需金鑰；工作區 data/qlab/rdagent_workspace/）
+uv run python -m qlab factor-report --fwd-days 5   # 因子清單 + 截面 Rank IC → data/qlab/factor_report.md
+uv run python -m qlab backtest                     # 因子投組回測 → data/qlab/backtest_report.md
+uv run python -m qlab backtest --trades            # 額外輸出實際進出倉明細 CSV（trades_<因子>.csv）
+uv run python -m qlab exec-timing                  # 執行時點對照（t收盤/t+1開盤/t+1收盤）→ exec_timing_report.md
+uv run python -m qlab backtest --gross             # 免成本對照（僅訊號驗證用）
+uv run python -m qlab verify-data                  # daily_pv.h5 ↔ kstock parquet 一致性驗證（來源/排列/數值）
+uv run python -m qlab rdatest                      # LLM 結構化輸出實測（需真實金鑰）
+```
+
+子命令完整清單以 `uv run python -m qlab --help` 為準（含 `--pit-top-n` 等宇宙/成本/方向參數）。
+
+### 評估規則（不變量）
+
+- **策略可否交易，一律以含成本（淨）績效判斷**：台股成本（純現金）= 手續費 0.1425%×2 + 證交稅 0.3%（賣出）= 來回 0.585%，另可計滑價（`--slippage`）；借貸成本（融資/借券資金費）不計。免成本結果（`backtest --gross`）只回答「訊號有沒有 alpha」，不回答「能不能賺」。
+- **報酬一律以復權價計（`$close × $factor`，向後調整、含股息）**（2026-08-31 起）：除息日原始價回落不得視為虧損；交易明細（`--trades`）的成交價為原始價、報酬為復權口徑。殘留減資/分割復權跳動為已知限制。
+- **回測基準定格臺灣大盤**（2026-08-31 起）：backtest / OOS 報告的基準 = **TAIEX 報酬指數（含息）**（FinMind `TaiwanStockTotalReturnIndex`，`qlab/benchmark.py` 自抓並快取 `data/qlab/benchmark_taiex.parquet`），與策略復權含息口徑對齊；離線抓不到才 fallback 宇宙等權。勿拿等權基準當主要對照（2021-2026 等權遠強於加權指數，會低估超額門檻）。
+- **執行時點慣例**：回測隱含「t 日收盤價成交」＝台股盤後定價（13:40–14:00）口徑；執行風險診斷用 `exec-timing`（對照 t+1 開盤/收盤，拆解隔夜段 vs 日內段貢獻）。
+- **IC 顯著 ≠ 可獲利**：短週期反轉的換倉成本侵蝕可達年化 15–28pp（實測 5 日再平衡 88% 換倉把 +19.5% 淨吃成 -7.9%）。降成本的手段：拉長再平衡（預設 20 日）、緩衝帶、降低換倉。
+- 無前視偏差由 `kstock/backtest/engine.py` 保證（t 日收盤訊號、t+1 日生效）；測試有對應驗證（`test_portfolio_backtest_no_lookahead`）。
+- `--direction auto` 以**全樣本** IC 決定買方方向，是 in-sample 判斷；正式評估須指定 `top`/`bottom` 或用樣本外 IC。
+- LLM 因子的 `result.h5` index 不可信（見過 3 層重複名稱如 `(instrument, datetime, instrument)`）——讀取一律經 `_normalize_factor_frame` 正規化，壞 index 靜默跳過。
+- 因子值與價格壞資料：`$factor` 跳變造成 `inf`（殘留案例多為減資/分割/面額變更）；close=0 為 FinMind 停牌日全零列，**已於 `FinMindAdapter.get_daily_bars` 源頭過濾**（2026-08 清理存量 112 筆），qlab 載入端仍保留非正值→缺價防禦；新增分析記得防禦 `inf`。
+- 目前因子跑在 20 檔 debug 子集 → 回測僅供**管線驗證**；正式結論須以全市場資料（`export-h5` 正式版）重跑因子。
+- **tw100 宇宙口徑 = 代碼前 100 檔**（正式口徑，勿改）。2026-08-31 對照實驗（`export-tw100 --order turnover`，成交金額前 100）：`volume_change_5d` 訊號在流動性前 100 失效（OOS IC -0.0178 t=-2.65 → +0.0002 t=0.03，2022 空年防禦也消失）——量能反轉 edge 綁定傳產/低覆蓋股，故維持代碼序宇宙。**`--order` 參數已移除**（2026-09-12 收斂），宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`（backtest `--top-symbols` = `code_first_n` 別名；rdagent `--universe tw100` 同義）。
+- **回測宇宙 ≠ 採集清單**（2026-09-12 分層收斂）：`data/universe/*.txt|csv` 是採集範圍 manifest（backfill 圈範圍用，如 top_liquidity_300.txt＝2026-08 近 5 日成交金額快照），**不是**回測宇宙；回測宇宙一律由 `UniverseSpec` 定義並記錄在報告 params 的「宇宙」鍵。設計全貌與幸存者偏差處理見 `docs/layering_and_universe_design.md`。
+- **PIT 宇宙（2026-09-13 起）**：`qlab backtest --pit-top-n N`（+`--pit-lookback/--pit-min-listed`）＝逐日以滾動流動性排名判定資格（無前視、下市退場、新上市股滿 min_listed 日入場）；靜態宇宙（`--top-symbols`）保留但報告固定標註倖存者偏差風險。2026-09-13 實測（444 檔、FinMind 除權息復權）：volume_change_5d（bottom，20 日再平衡）PIT 淨年化 +6.7% vs 靜態 +8.0%——**長期回測結論一律以 PIT（或 OOS）為準**，靜態宇宙數字僅供對照。
+- **下市清單/存在區間 manifest**：`data/universe/manifests/`（`kstock.universe_history` 產出）——官方「終止上市」清單（權威 delist_date）+ MI_INDEX 月抽樣存在區間；下市股回補用 `kstock.backfill --delisted-csv <manifest> --start 2008-01-01 --tables daily`（以 delist_date 裁切防代碼重用污染）。
+
+## 已知限制與陷阱
+
+- FinMind 各 dataset 欄位名可能隨官方改版——對不上時先用 `FinMindAdapter.field_names("<dataset>")` 查對照（README 有註明）。**實例（2026-09-11）**：`TaiwanStockInfo` 現僅 5 欄（`industry_category/stock_id/stock_name/type/date`），`delist_date` 已不存在、`date` 是異動快照日非上市日、`type` 新增 `emerging`（→EMG）；下市歷史資訊改由 `kstock.universe_history`（TWSE MI_INDEX 逐月抽樣對照）承擔。
+- **代碼重用**：台股 4 位代碼非永久唯一（實例：2432 倚天資訊 2008 下市後，2023 同代碼由倚天酷碁-創 IPO；2841 台開 2022-08-04 終止上市）——跨時期串接同一 symbol 的資料前，先確認存在區間對照（`universe_history` 產出的 manifest），下市股回補務必以 `(code, name, 存在區間)` 裁切。**注意**：TWSE MI_INDEX 歷史回應的「證券名稱」是今日名稱（2008 年的 2432 也顯示倚天酷碁-創），manifest 的 name 欄＝「此代碼現對應的公司」，歷史名稱需另尋來源。
+- FinMind 台股日K 歷史起點 ≈ **2003-08-01**（1997 起抓回 2003-08）；2008 起的回測不受影響，更早需另尋來源。
+- `TaiwanStockPriceBatch` 已從 FinMind 下架、`TaiwanStockPriceLimit` 需付費等級——歷史一日全市場列舉以 TWSE MI_INDEX 抽樣替代（TPEX 端點未解，見設計文件 §2.4）。
+- **TWSE 有突發式限流（HTTP 428）**：批次請求累積到一定量整批封鎖數分鐘（單發始終正常）；`kstock.universe_history` 內建 60/180/420s 退避 + checkpoint 續跑（`--resume`），下市清單另由官方「終止上市」CSV 端點取得（權威、含先停牌後下市者；Big5/民國年）。
+- **區間切割勿用純 gap 啟發式**：停牌（如 3018 隆銘綠能 2022-11 停牌、2023-07 恢復）造成的 gap 會誤判為代碼重用——`build_seen_intervals(terminated=官方清單)` 以下市事件為唯一斷點（2026-09-13 實測：純 gap 把 14 檔停牌恢復股切成假段）。
+- Yahoo 小時K（`hourly` 表）：成交量不可靠（首根常為 0、加總僅日量 33–86%），且最後一根不含 13:25–13:30 收盤競價 → 不要用於量能策略或精確開收盤分析，這類需求以 daily 層為準。
+- FinMind 興櫃/上櫃時期 `open` 欄位語意異常（非 tick 值、可落於 `[low,high]` 之外，2026-09 全庫掃描約 0.9%、51 檔，多為轉市前時期）→ **勿把 open 當精確成交價**（exec-timing 類分析以 close 為主）；open<=0/缺值已由 adapter 以 close 修補（2026-09-11 存量修復 48 筆）。
+- FinMind 402 = 「too many requests」限流（非真付款錯誤），免費 token 約 600 請求/小時；`kstock.backfill` 已內建指數退避 + 額度耗盡自動中止，重跑即斷點續傳。
+- Shioaji 相關 env（`SHIOAJI_*`）是第二階段保留欄位，目前無實作。
+
+## 慣例
+
+- 文件、docstring、註解皆使用繁體中文，沿襲現有風格。
+- `uv.lock`、`data/`、`*.parquet`、`*.duckdb`、`.env` 皆不入版控（見 `.gitignore`）。
