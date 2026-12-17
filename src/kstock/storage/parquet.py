@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import polars as pl
 
 from kstock.config.settings import Settings, settings
 from kstock.models.schema import TABLE_DTYPES
+
+
+def _atomic_write_parquet(df: pl.DataFrame, target: Path) -> None:
+    """先寫同目錄暫存檔再 os.replace，避免排程中斷/重疊時留下半截 parquet。"""
+    tmp = target.with_name(f"{target.name}.tmp.{os.getpid()}")
+    try:
+        df.write_parquet(tmp, compression="zstd")
+        os.replace(tmp, target)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 class ParquetStore:
@@ -28,7 +39,7 @@ class ParquetStore:
             merged = pl.concat([existing, df])
             if "date" in merged.columns:
                 merged = merged.unique(subset=["symbol", "date"], keep="last")
-        merged.write_parquet(target, compression="zstd")
+        _atomic_write_parquet(merged, target)
         return target
 
     # ---- normalized（標準化後） ----
@@ -48,7 +59,7 @@ class ParquetStore:
             merged = pl.read_parquet(target) if target.exists() else None
             if merged is not None:
                 part = pl.concat([merged, part]).unique(subset=["symbol", "date"], keep="last")
-            part.write_parquet(target, compression="zstd")
+            _atomic_write_parquet(part, target)
 
     def write_reference_table(self, table: str, df: pl.DataFrame, subset: list[str]) -> None:
         """無 date 欄位參考表（如 instrument）的單檔全量 upsert。
@@ -66,7 +77,7 @@ class ParquetStore:
         target.parent.mkdir(parents=True, exist_ok=True)
         merged = pl.concat([pl.read_parquet(target), df]) if target.exists() else df
         merged = merged.unique(subset=subset, keep="last")
-        merged.write_parquet(target, compression="zstd")
+        _atomic_write_parquet(merged, target)
 
     def normalized_files(self, table: str) -> list[Path]:
         # 雙版式：year=* 分割表優先；無 date 參考表退回單檔 <table>/data.parquet
