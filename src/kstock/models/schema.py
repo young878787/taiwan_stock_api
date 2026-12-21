@@ -90,6 +90,47 @@ MARGIN_COLUMNS = [
     "source",
 ]
 
+ADJ_EVENT_COLUMNS = [
+    "symbol",
+    "ex_date",
+    "prev_close",
+    "ref_price",
+    "kind",
+    "source",
+]
+
+CALENDAR_COLUMNS = [
+    "date",
+    "is_trading_day",
+    "market",
+    "note",
+    "source",
+]
+
+INDEX_DAILY_COLUMNS = [
+    "index_id",
+    "date",
+    "close",
+    "source",
+]
+
+# ``adj_event.kind`` 的值域：現金股利／股票股利／現金加股票／減資／分割／其他。
+# storage 不檢查值域，由產生事件的 ingest 保證。
+ADJ_KINDS = ("cash", "stock", "cash_stock", "capital_reduction", "split", "other")
+
+# 正本的 ``kind`` → API 契約 ``symbol_meta.adjust_events[].kind``（兩邊用詞不同，對照只定義在這裡）。
+ADJ_KIND_API = {
+    "cash": "cash_dividend",
+    "stock": "stock_dividend",
+    "cash_stock": "cash_and_stock",
+    "capital_reduction": "capital_reduction",
+    "split": "split",
+    "other": "other",
+}
+
+# ``index_daily.index_id`` 的值域：加權指數、加權報酬指數、櫃買指數、櫃買報酬指數。
+INDEX_IDS = ("TAIEX", "TAIEX_TRI", "TPEX", "TPEX_TRI")
+
 TABLES = {
     "daily": DAILY_BAR_COLUMNS,
     "hourly": HOURLY_BAR_COLUMNS,
@@ -98,7 +139,39 @@ TABLES = {
     "instrument": INSTRUMENT_COLUMNS,
     "institutional": INSTITUTIONAL_COLUMNS,
     "margin": MARGIN_COLUMNS,
+    "adj_event": ADJ_EVENT_COLUMNS,
+    "calendar": CALENDAR_COLUMNS,
+    "index_daily": INDEX_DAILY_COLUMNS,
 }
+
+# 每張入庫表的冪等鍵（也是正本檔內的排序順序）。minute／tick 尚無入庫路徑，不列。
+TABLE_KEYS: dict[str, tuple[str, ...]] = {
+    "daily": ("symbol", "date"),
+    "hourly": ("symbol", "date"),
+    "institutional": ("symbol", "date"),
+    "margin": ("symbol", "date"),
+    "adj_event": ("symbol", "ex_date"),
+    "calendar": ("date", "market"),
+    "index_daily": ("index_id", "date"),
+    "instrument": ("symbol",),
+}
+
+# 年分割與日期過濾用的欄位；instrument 沒有日期，走單檔參考表。
+TABLE_DATE_COLUMN: dict[str, str] = {
+    "daily": "date",
+    "hourly": "date",
+    "institutional": "date",
+    "margin": "date",
+    "adj_event": "ex_date",
+    "calendar": "date",
+    "index_daily": "date",
+}
+
+# 同鍵來源優先序（設計文件 D1）：數字大者勝，同級 last-wins，低級只能補洞。
+# 表中沒有的來源（yfinance、manual、test、空值…）一律為 0，彼此同級。
+SOURCE_PRIORITY: dict[str, int] = {"twse": 3, "tpex": 3, "finmind": 2, "shioaji": 1}
+# 官方來源的變體（例如 ``twse_openapi``）與官方同級。
+OFFICIAL_SOURCE_PREFIXES = ("twse_", "tpex_")
 
 
 def table_columns(table: str) -> list[str]:
@@ -188,6 +261,27 @@ TABLE_DTYPES: dict[str, dict[str, pl.DataType]] = {
         "short_balance": pl.Float64,
         "short_sell": pl.Float64,
         "short_cover": pl.Float64,
+        "source": pl.Utf8,
+    },
+    "adj_event": {
+        "symbol": pl.Utf8,
+        "ex_date": pl.Date,
+        "prev_close": pl.Float64,
+        "ref_price": pl.Float64,
+        "kind": pl.Utf8,  # 值域見 ADJ_KINDS
+        "source": pl.Utf8,
+    },
+    "calendar": {
+        "date": pl.Date,
+        "is_trading_day": pl.Boolean,
+        "market": pl.Utf8,
+        "note": pl.Utf8,
+        "source": pl.Utf8,
+    },
+    "index_daily": {
+        "index_id": pl.Utf8,  # 值域見 INDEX_IDS
+        "date": pl.Date,
+        "close": pl.Float64,
         "source": pl.Utf8,
     },
 }
