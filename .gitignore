@@ -57,3 +57,6 @@ strategy/**/*.h5
 # 暫存與本機參考資料（docs/ 其餘文件入版控；reference/ 為與本專案無關的外部資料）
 tmp/
 docs/reference/
+
+# Claude Code 的 git worktree（各 session 隔離用，執行期產物）
+.claude/worktrees/
