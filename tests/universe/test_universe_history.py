@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from datetime import date, timedelta
 
+import httpx
 import polars as pl
 import pytest
 
@@ -549,3 +550,31 @@ def test_cli_returns_1_when_month_fails(tmp_path, capsys):
     assert rc == 1
     assert "整月抽不到資料" in out.err
     assert not (out_dir / f"tw_seen_{date.today().strftime('%Y%m%d')}.csv").exists()
+
+
+def _run_without_official(tmp_path, extra_args, **kwargs):
+    fetch_day = make_fetch_day({"2024-01-03": [("2330", "台積電"), ("1101", "台泥")]}, [])
+    out_dir = tmp_path / "manifests"
+    rc = main(
+        ["--start", "2024-01-01", "--end", "2024-01-31", "--sleep", "0", "--output", str(out_dir), *extra_args],
+        fetch_day=fetch_day,
+        store=ParquetStore(root=tmp_path / "store"),
+        **kwargs,
+    )
+    stamp = date.today().strftime("%Y%m%d")
+    return rc, out_dir / f"delisted_tw_{stamp}.csv"
+
+
+def test_cli_terminated_fetch_failure_falls_back_to_sampling(tmp_path):
+    # 官方清單抓取失敗（例如 TWSE 限流）時，依警告訊息所述只用 MI_INDEX 抽樣續跑，不得崩潰
+    failing = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(503)), timeout=5)
+    rc, delisted_path = _run_without_official(tmp_path, [], terminated_client=failing)
+    assert rc == 0
+    delisted = pl.read_csv(delisted_path, schema_overrides={"symbol": pl.Utf8})
+    assert set(delisted["source"].to_list()) <= {"mi_index_sampling"}
+
+
+def test_cli_skip_terminated_runs_with_sampling_only(tmp_path):
+    rc, delisted_path = _run_without_official(tmp_path, ["--skip-terminated"])
+    assert rc == 0
+    assert delisted_path.exists()

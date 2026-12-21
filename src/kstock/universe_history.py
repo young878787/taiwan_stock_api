@@ -366,7 +366,7 @@ def fetch_terminated_list(
 
 
 def merge_delisted_sources(
-    official: pl.DataFrame,
+    official: pl.DataFrame | None,
     sampled: pl.DataFrame,
     active_symbols: list[str] | None = None,
 ) -> pl.DataFrame:
@@ -377,7 +377,10 @@ def merge_delisted_sources(
     - MI_INDEX 抽樣候選（source=mi_index_sampling）：作為官方清單的補充
       （官方清單不含下櫃轉興櫃後再終止興櫃等邊角案例）；同樣剔除活躍代碼。
     輸出欄序：symbol, name, delist_date, source；官方清單優先去重。
+    ``official`` 為 None（抓取失敗或 ``--skip-terminated``）時只用抽樣候選。
     """
+    if official is None:
+        official = pl.DataFrame(schema={"symbol": pl.Utf8, "name": pl.Utf8, "delist_date": pl.Date})
     off = official.select(
         pl.col("symbol").cast(pl.Utf8),
         pl.col("name"),
