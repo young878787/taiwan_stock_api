@@ -1,0 +1,96 @@
+/** API 的傳輸層：base URL、Bearer token、條件請求與統一錯誤。 */
+
+export class ApiError extends Error {
+  override readonly name = "ApiError";
+
+  constructor(
+    /** HTTP 狀態碼；0＝連不上（沒有回應）。 */
+    readonly status: number,
+    /** 伺服器的 detail；422 時為陣列。 */
+    readonly detail: string | unknown[],
+    /** 回應的 X-Request-ID，查伺服器日誌用。 */
+    readonly requestId: string | null,
+  ) {
+    super(`API ${status}: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
+  }
+}
+
+export interface HttpOptions {
+  /** 例如 "http://127.0.0.1:8000"；省略＝同源。 */
+  baseUrl?: string;
+  /** 只有對外部署時需要。 */
+  token?: string | (() => string | undefined);
+  fetch?: typeof fetch;
+}
+
+export type Query = Record<string, string | number | boolean | undefined>;
+
+export interface HttpRequest {
+  method?: "GET" | "POST" | "PUT" | "DELETE";
+  query?: Query;
+  body?: unknown;
+  /** 帶 If-None-Match；此時 304 不視為錯誤。 */
+  etag?: string | null;
+  signal?: AbortSignal | undefined;
+}
+
+export type Send = <T>(path: string, request: HttpRequest, read: (response: Response) => Promise<T>) => Promise<T>;
+
+const isAbort = (error: unknown): boolean => error instanceof Error && error.name === "AbortError";
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+async function errorFrom(response: Response): Promise<ApiError> {
+  const text = await response.text().catch(() => "");
+  let detail: string | unknown[] = text || response.statusText;
+  let requestId = response.headers.get("X-Request-ID");
+  try {
+    const body = JSON.parse(text) as { detail?: string | unknown[]; request_id?: string };
+    detail = body.detail ?? detail;
+    requestId ??= body.request_id ?? null;
+  } catch {
+    // 反向代理的錯誤頁不是 JSON：detail 保留原文
+  }
+  return new ApiError(response.status, detail, requestId);
+}
+
+export function createHttp(options: HttpOptions): Send {
+  const base = (options.baseUrl ?? "").replace(/\/+$/, "");
+  // 直接存 fetch 參照再呼叫會在瀏覽器拋 Illegal invocation，故包一層
+  const doFetch: typeof fetch = options.fetch ?? ((input, init) => fetch(input, init));
+
+  return async (path, request, read) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(request.query ?? {})) {
+      if (value !== undefined) query.set(key, String(value));
+    }
+    const url = `${base}${path}${query.size > 0 ? `?${query}` : ""}`;
+
+    const headers = new Headers();
+    const token = typeof options.token === "function" ? options.token() : options.token;
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (request.etag) headers.set("If-None-Match", request.etag);
+    const init: RequestInit = { method: request.method ?? "GET", headers };
+    if (request.body !== undefined) {
+      headers.set("Content-Type", "application/json");
+      init.body = JSON.stringify(request.body);
+    }
+    if (request.signal) init.signal = request.signal;
+
+    let response: Response;
+    try {
+      response = await doFetch(url, init);
+    } catch (error) {
+      if (request.signal?.aborted || isAbort(error)) throw error;
+      throw new ApiError(0, messageOf(error), null);
+    }
+    if (!response.ok && !(response.status === 304 && request.etag)) throw await errorFrom(response);
+    try {
+      return await read(response);
+    } catch (error) {
+      if (request.signal?.aborted || isAbort(error)) throw error;
+      // 本體讀到一半斷線（TypeError）視為連不上；其餘是內容不合法
+      const status = error instanceof TypeError ? 0 : response.status;
+      throw new ApiError(status, messageOf(error), response.headers.get("X-Request-ID"));
+    }
+  };
+}
