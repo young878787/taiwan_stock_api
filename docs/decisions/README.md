@@ -13,6 +13,7 @@ ADR 只記「為什麼」。**現行規則看 `docs/guides/coding-style.md`、`d
 | [0003](0003-qlab-structure.md) | qlab 與 tests 的結構與依賴方向 | 採用 | 結構 | — | `script:scripts/check_file_lines.py`、`script:scripts/check_dir_files.py`、`test:tests/qlab/test_qlab_rdagent_env.py` |
 | [0004](0004-trading-terminal-architecture.md) | 看盤／繪圖／回測 Web 終端目標架構 | 採用 | 架構 | 後果段「禁 print 規則」由 0005 提前落地 | — |
 | [0005](0005-hard-boundaries.md) | 共通硬邊界 | 採用 | 結構 | — | `rule:kstock-no-pandas`、`rule:parquet-write-via-store`、`rule:duckdb-in-memory-only`、`rule:service-no-print`、`rule:service-taipei-clock`、`rule:kstock-no-silent-except`、`rule:logging-setup-only-in-obs`、`rule:kstock-no-qlab-import`、`rule:top-layer-import-direction`、`rule:obs-no-business-import`、`rule:http-via-httpx`、`test:tests/conftest.py`、`test:tests/docs/test_docs_consistency.py` |
+| [0006](0006-cost-by-security-type.md) | 成本依證券類別計、制度參數依生效區間查表 | 採用 | 評估 | 補充 0004 第 7 條 | — |
 
 ## 引用寫法
 

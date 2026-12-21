@@ -47,4 +47,4 @@ python3 scripts/check_file_lines.py && python3 scripts/check_dir_files.py && pyt
 
 專案硬邊界（ast-grep HB-01～HB-11、pytest HB-12／HB-13）的完整清單與範圍見 [hard-boundaries.md](hard-boundaries.md)。
 
-CI 只跑 lint，**不跑 pytest**；CI 綠燈不代表測試通過，commit 前仍須在本機跑 L2。
+CI 只跑 lint，**不跑 pytest**（把 pytest 加進 CI 已列入規劃，使用者 2026-12-21 決定暫不實作，見 [hard-boundaries.md](hard-boundaries.md) 第三節）；CI 綠燈不代表測試通過，commit 前仍須在本機跑 L2。

@@ -234,7 +234,17 @@ adapters / normalizers / models.schema / storage（既有）
 ### D8 回測：模板 StrategySpec（JSON）+ 背景工作
 
 - v1 只開放**模板**（EMA 交叉、MACD、RSI 區間、突破），以 `contracts/strategy_spec.schema.json` 描述；伺服器用 `kstock.indicators` + `kstock/backtest/engine.py` 執行。新增模板 = 加一個 Python 模組 + 註冊，前端表單由 schema 自動產生。
-- 評估規則完全沿用 AGENTS：t 收盤訊號 t+1 生效、來回成本 0.585% + 可選滑價、報酬以復權計、基準 TAIEX 含息報酬指數、**主數字為淨績效**，免成本只作對照。
+- 評估規則完全沿用 AGENTS：t 收盤訊號 t+1 生效、報酬以復權計、基準 TAIEX 含息報酬指數、**主數字為淨績效**，免成本只作對照。
+- **成本依證券類別與期間計**（2026-12-21 使用者確認，[ADR 0006](../decisions/0006-cost-by-security-type.md)）：宇宙含 ETF，不能一律套股票的 0.3% 證交稅。成本表 `contracts/cost_schedule.json` 以「類別 × 生效區間」描述，回測依交易日查表：
+
+  | 類別 | 手續費（買賣各） | 證交稅（賣出） | 備註 |
+  |---|---|---|---|
+  | 股票 | 0.1425% | 0.3% | 來回 0.585%（AGENTS 預設） |
+  | ETF（股票型等） | 0.1425% | 0.1% | 來回 0.385% |
+  | 債券 ETF | 0.1425% | 停徵 | 原定 2026-12-31 屆期；延長至 2036-12-31 的修正案 2026-11-11 立法院財委會初審通過，三讀待確認 → WP-H 開工時查證後寫入成本表 |
+  | 現股當沖 | 0.1425% | 0.15% | 至 2027-12-31；v1 模板為 t+1 生效，不會產生當沖，僅列備查 |
+
+  類別判定依 instrument 表（`type`／代碼規則），判定不出時以股票稅率計（保守）。
 - 結果固定附：`data_version`（資料最後日期 + 正本雜湊）、spec hash、執行指令等效參數 → 可重現（S6）。
 - 已知未建模，結果頁固定標註：漲跌停無法成交、手續費最低 20 元、零股與流動性衝擊。
 - 執行：程序內工作佇列（`ProcessPoolExecutor`，同時 1–2 個），狀態存 `app.sqlite3`；不引入 Celery/Redis。
@@ -426,6 +436,7 @@ offset  型別         內容
 | `contracts/indicators.json` | 指標目錄（D6） |
 | `contracts/fixtures/indicators/` | 黃金樣本（輸入 OHLCV + 各指標預期輸出） |
 | `contracts/strategy_spec.schema.json` | 回測模板參數 Schema（D8） |
+| `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8） |
 | `contracts/drawing.schema.json` | 線條持久化格式（D7），含 `schema_version` |
 | `contracts/openapi.v2.json` | 由程式產生（D9） |
 | `contracts/log_event.schema.json` | 日誌事件欄位與 `error_type` 列舉（D12） |
@@ -502,7 +513,7 @@ offset  型別         內容
 | **WP-A0** 端點探勘 | 實測 TPEx 每日行情、TWT49U、休市日、T86、MI_MARGN、TPEx 法人／融資券的欄位與單位；寫成探勘報告與錄製回應（測試用 fixture） | `docs/design/` 附錄、`tests/fixtures/http/` | — | 每個端點有錄製樣本與欄位對照表；單位（股/張）逐一註明 |
 | **WP-J** 可觀測性基礎 | `kstock.obs`：logging 設定、JSON formatter、分類切檔、contextvars、遮罩、`error_type`、告警送達與去重、燈號判定、`/metrics` 產生器、保留期清理；ast-grep 禁 `print` 規則 | `src/kstock/obs/`、`rules/` | WP0 | 每個分類寫到正確檔；遮罩測試（token 在 URL query 也遮）；告警去重與恢復；故意 `print` 會被 lint 擋 |
 | **WP-A1** 儲存擴充 | `adj_event`、`calendar` 表；`write_normalized` 來源優先序合併 | `models/schema.py`、`storage/` | WP0 | 新測試：FinMind 後寫不得蓋過 TWSE 同鍵；既有 248 測試全綠 |
-| **WP-A2** 每日入庫 | `kstock.ingest`：上市櫃價量、指數、法人、融資券、日曆、閘門、隔離、audit 紀錄；每個工作是可被 daemon 呼叫的純函式入口 | `src/kstock/ingest/` | A0、A1、J | 錄製 fixture 端到端：一日全市場入庫冪等；閘門破壞測試會擋 |
+| **WP-A2** 每日入庫 | `kstock.ingest`：上市櫃價量、指數、法人、融資券、日曆、閘門、隔離、audit 紀錄；每個工作是可被 daemon 呼叫的純函式入口。**代碼篩選須涵蓋 ETF**：現行 `SYMBOL_RE = ^\d{4}$` 會漏掉 5 碼 ETF（`00878`）與帶字母者（`00679B`），新篩選要納入它們並排除 6 碼權證 | `src/kstock/ingest/` | A0、A1、J | 錄製 fixture 端到端：一日全市場入庫冪等；閘門破壞測試會擋 |
 | **WP-A3** 除權息與復權因子 | 事件抓取、因子計算（含減資）、與 qlab `$factor` 對照 | `src/kstock/ingest/corporate.py`、`src/kstock/serving/adjust.py` | A1 | 對照 qlab 現有 `$factor`：差異清單逐筆解釋；指定案例（現金股利、股票股利、減資）正確 |
 | **WP-A4** 全市場回補 | `backfill` 支援整段區間請求、全市場清單（含下市、代碼重用裁切） | `src/kstock/backfill.py` | A1 | dry-run 列出請求數；真實執行後覆蓋率報告（S1） |
 | **WP-B** 服務層 | KBR1 寫入器、tail/hist 切分、meta、symbols、增量重建 | `src/kstock/serving/` | WP0、A1 | 解碼後與 DuckDB 逐列相同；位元組樣本互測；全市場重建時間 |
@@ -599,6 +610,8 @@ flowchart TD
 | R9 | 常駐程序記憶體緩慢增長（Polars／DuckDB 大物件） | 長時間運行後 OOM | 重的工作在子程序跑、跑完即釋放；`MemoryMax` 交給 systemd 設上限，超過就重啟並告警 |
 | R10 | 時區與時鐘 | 排程觸發錯時 | 一律以 `Asia/Taipei` 計算；主機需開 NTP，`maintenance` 檢查時鐘偏移 |
 | R11 | 日誌量（DEBUG 長開） | 磁碟耗盡 | 分類保留期 + gzip + 磁碟燈號；DEBUG 僅分類短期開啟 |
+| R12 | 交易制度變更（2026-12-07 盤中零股 9:00 開盤；2026-08-10 處置股改約每 2 分鐘撮合、處置期 5 日；**2027-07-05 千元以上股票升降單位 5 元 → 1 元**、盤中零股撮合 5 秒 → 1 秒） | 升降單位、成交可行性相關邏輯若寫死會在生效日後出錯 | 升降單位、漲跌幅、處置規則一律做成「生效區間」表；KBR1 以「分」存價不受影響（最小跳動仍 ≥ 0.01 元）。制度時間軸維護在 skill `tw-market-quant` |
+| R13 | 稅制期限（當沖減半至 2027-12-31；債券 ETF 停徵延長案待三讀） | 成本模型過期 | `cost_schedule.json` 帶生效區間；每年底由 `weekly_refresh` 提醒查證 |
 
 ---
 

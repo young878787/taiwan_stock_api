@@ -58,3 +58,4 @@ uv run pytest                                               # 含 HB-12 禁連�
 | 前端：資料只經 `web/src/data` 取得、型別嚴格、無 `console.log` | WP-F1 提案前端 lint（ESLint／tsc） |
 | 回測主數字為含成本淨績效、基準 TAIEX 含息報酬指數 | AGENTS 評估規則；WP-H 驗收測試 |
 | commit 不署名 Claude／Anthropic 為共同作者 | 使用者全域規則 |
+| HB-12／HB-13（pytest）在 CI 執行 | **規劃中、暫不實作**（使用者 2026-12-21 決定）；目前 CI 只跑 lint，pytest 在本機 commit 前必跑 |

@@ -1,6 +1,6 @@
 # 0004 看盤／繪圖／回測 Web 終端的目標架構
 
-- 狀態：採用（後果段「新增 ast-grep 規則（禁止 print）由 WP-J 實作」已由 [0005](0005-hard-boundaries.md) 提前落地）
+- 狀態：採用（後果段「新增 ast-grep 規則（禁止 print）由 WP-J 實作」已由 [0005](0005-hard-boundaries.md) 提前落地；第 7 條的成本口徑由 [0006](0006-cost-by-security-type.md) 補充為依證券類別計）
 - 日期：2026-12-21
 - 來源：[設計文件](../design/trading_terminal_architecture.md)；使用者 2026-12-21 的決定（§13 全部採建議值，另追加常駐採集服務與日誌除錯架構）
 

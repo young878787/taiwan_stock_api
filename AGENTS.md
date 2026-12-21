@@ -12,7 +12,7 @@
 
 ```bash
 uv sync                                       # 建立 .venv、安裝依賴（含 dev 群組）
-uv run pytest                                       # 全部測試（200 個、數秒、完全離線；數量以 `uv run pytest --collect-only -q | tail -1` 可重現）
+uv run pytest                                       # 全部測試（數秒、完全離線；數量以 `uv run pytest --collect-only -q | tail -1` 可重現）
 uv run pytest tests/adapters/test_adapter_finmind.py   # 單一檔案
 uv run pytest -k backtest                     # 依名稱挑選
 ```
@@ -74,10 +74,10 @@ uv run python -m qlab rdatest                      # LLM 結構化輸出實測�
 
 ### 評估規則（不變量）
 
-- **策略可否交易，一律以含成本（淨）績效判斷**：台股成本（純現金）= 手續費 0.1425%×2 + 證交稅 0.3%（賣出）= 來回 0.585%，另可計滑價（`--slippage`）；借貸成本（融資/借券資金費）不計。免成本結果（`backtest --gross`）只回答「訊號有沒有 alpha」，不回答「能不能賺」。
+- **策略可否交易，一律以含成本（淨）績效判斷**：台股成本（純現金）= 手續費 0.1425%×2 + 證交稅 0.3%（賣出）= 來回 0.585%，另可計滑價（`--slippage`）；**ETF 證交稅為 0.1%**（債券 ETF 停徵、現股當沖 0.15%，皆有法定期限），宇宙含 ETF 時須依證券類別計稅（見 skill `tw-market-quant`）；借貸成本（融資/借券資金費）不計。免成本結果（`backtest --gross`）只回答「訊號有沒有 alpha」，不回答「能不能賺」。
 - **報酬一律以復權價計（`$close × $factor`，向後調整、含股息）**（2026-08-31 起）：除息日原始價回落不得視為虧損；交易明細（`--trades`）的成交價為原始價、報酬為復權口徑。殘留減資/分割復權跳動為已知限制。
 - **回測基準定格臺灣大盤**（2026-08-31 起）：backtest / OOS 報告的基準 = **TAIEX 報酬指數（含息）**（FinMind `TaiwanStockTotalReturnIndex`，`qlab/backtest/benchmark.py` 自抓並快取 `data/qlab/benchmark_taiex.parquet`），與策略復權含息口徑對齊；離線抓不到才 fallback 宇宙等權。勿拿等權基準當主要對照（2021-2026 等權遠強於加權指數，會低估超額門檻）。
-- **執行時點慣例**：回測隱含「t 日收盤價成交」＝台股盤後定價（13:40–14:00）口徑；執行風險診斷用 `exec-timing`（對照 t+1 開盤/收盤，拆解隔夜段 vs 日內段貢獻）。
+- **執行時點慣例**：回測隱含「t 日收盤價成交」＝台股盤後定價口徑（14:00–14:30 委託、14:30 以當日收盤價一次撮合；13:40–14:30 是盤後零股，勿混淆）；執行風險診斷用 `exec-timing`（對照 t+1 開盤/收盤，拆解隔夜段 vs 日內段貢獻）。
 - **IC 顯著 ≠ 可獲利**：短週期反轉的換倉成本侵蝕可達年化 15–28pp（實測 5 日再平衡 88% 換倉把 +19.5% 淨吃成 -7.9%）。降成本的手段：拉長再平衡（預設 20 日）、緩衝帶、降低換倉。
 - 無前視偏差由 `kstock/backtest/engine.py` 保證（t 日收盤訊號、t+1 日生效）；測試有對應驗證（`test_portfolio_backtest_no_lookahead`）。
 - `--direction auto` 以**全樣本** IC 決定買方方向，是 in-sample 判斷；正式評估須指定 `top`/`bottom` 或用樣本外 IC。
