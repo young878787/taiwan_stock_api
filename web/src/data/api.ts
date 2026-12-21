@@ -1,0 +1,135 @@
+/** API v2 型別化用戶端（設計文件 §6.1 全部端點）。 */
+import { createHttp, type HttpOptions, type Query } from "./http";
+import type {
+  BarsResponse,
+  ChipsResponse,
+  IndicatorCatalog,
+  IndicatorComputeRequest,
+  IndicatorComputeResponse,
+  JobState,
+  SymbolListResponse,
+  SymbolMeta,
+} from "./types/market";
+import type { BacktestJob, ResearchReportsResponse, StrategiesResponse, StrategySpec } from "./types/research";
+import type { AlertsResponse, JobRunsResponse, LogsResponse, SystemStatus } from "./types/system";
+import type { DrawingSet, Layout, Watchlist } from "./types/user";
+
+/** 條件請求的結果：304 → notModified。 */
+export type Revalidated<T> = { notModified: true } | { notModified: false; data: T; etag: string | null };
+
+export interface BarsQuery extends Query {
+  start?: string;
+  end?: string;
+  adjust?: "none" | "forward";
+}
+
+export interface DateRange extends Query {
+  start?: string;
+  end?: string;
+}
+
+/** GET /api/v2/research/reports/{name}；contracts/ 尚無 Schema，依 research_reports.schema.json 的說明。 */
+export interface ResearchReport {
+  name: string;
+  markdown: string;
+  trades: string[];
+}
+
+export interface JobsQuery extends Query {
+  since?: string;
+  state?: JobState;
+  job?: string;
+}
+
+export interface LogsQuery extends Query {
+  run_id?: string;
+  category?: LogsResponse["events"][number]["category"];
+  level?: LogsResponse["events"][number]["level"];
+  since?: string;
+  limit?: number;
+}
+
+const CHUNK_URL = /^\/serve\/bars\/daily\/[0-9A-Z]+\.(tail|hist)\.[0-9a-f]{8,64}\.kbr$/;
+
+export function createApiClient(options: HttpOptions = {}) {
+  const send = createHttp(options);
+  const id = encodeURIComponent;
+  const json = <T>(response: Response) => response.json() as Promise<T>;
+  const binary = (response: Response) => response.arrayBuffer();
+  const nothing = async () => {};
+
+  const get = <T>(path: string, query?: Query, signal?: AbortSignal) => send(path, { ...(query && { query }), signal }, json<T>);
+  const remove = (path: string, signal?: AbortSignal) => send(path, { method: "DELETE", signal }, nothing);
+  const put = (path: string, body: unknown, signal?: AbortSignal) => send(path, { method: "PUT", body, signal }, nothing);
+  const post = <T>(path: string, body: unknown, signal?: AbortSignal) => send(path, { method: "POST", body, signal }, json<T>);
+  const revalidate = <T>(path: string, etag?: string | null, signal?: AbortSignal) =>
+    send(path, { etag: etag ?? null, signal }, async (response): Promise<Revalidated<T>> => {
+      if (response.status === 304) return { notModified: true };
+      return { notModified: false, data: await json<T>(response), etag: response.headers.get("ETag") };
+    });
+
+  const barsPath = (symbol: string) => `/api/v2/bars/${id(symbol)}`;
+  const barsQuery = ({ start, end, adjust }: BarsQuery, format: "json" | "kbr"): Query => ({
+    interval: "1d",
+    start,
+    end,
+    adjust,
+    format,
+  });
+  const WATCHLISTS = "/api/v2/user/watchlists";
+  const LAYOUTS = "/api/v2/user/layouts";
+  const drawingsPath = (symbol: string) => `/api/v2/user/drawings/${id(symbol)}`;
+
+  return {
+    getSymbols: ({ etag, signal }: { etag?: string | null; signal?: AbortSignal } = {}) =>
+      revalidate<SymbolListResponse>("/api/v2/symbols", etag, signal),
+    getSymbolMeta: (symbol: string, { etag, signal }: { etag?: string | null; signal?: AbortSignal } = {}) =>
+      revalidate<SymbolMeta>(`/api/v2/symbols/${id(symbol)}/meta`, etag, signal),
+    /** meta.chunks[].url 指向的 KBR1 靜態分塊。 */
+    getChunk: async (url: string, signal?: AbortSignal): Promise<ArrayBuffer> => {
+      if (!CHUNK_URL.test(url)) throw new Error(`不是合法的分塊 URL：${url}`);
+      return send(url, { signal }, binary);
+    },
+    getBars: (symbol: string, query: BarsQuery = {}, signal?: AbortSignal) =>
+      get<BarsResponse>(barsPath(symbol), barsQuery(query, "json"), signal),
+    getBarsKbr: (symbol: string, query: BarsQuery = {}, signal?: AbortSignal) =>
+      send(barsPath(symbol), { query: barsQuery(query, "kbr"), signal }, binary),
+    getChips: <K extends ChipsResponse["kind"]>(symbol: string, kind: K, range: DateRange = {}, signal?: AbortSignal) =>
+      get<Extract<ChipsResponse, { kind: K }>>(`/api/v2/chips/${id(symbol)}`, { kind, ...range }, signal),
+
+    getIndicatorCatalog: (signal?: AbortSignal) => get<IndicatorCatalog>("/api/v2/indicators", undefined, signal),
+    computeIndicators: (request: IndicatorComputeRequest, signal?: AbortSignal) =>
+      post<IndicatorComputeResponse>("/api/v2/indicators/compute", request, signal),
+
+    getStrategies: (signal?: AbortSignal) => get<StrategiesResponse>("/api/v2/strategies", undefined, signal),
+    submitBacktest: (spec: StrategySpec, signal?: AbortSignal) => post<BacktestJob>("/api/v2/backtests", spec, signal),
+    getBacktest: (jobId: string, signal?: AbortSignal) => get<BacktestJob>(`/api/v2/backtests/${id(jobId)}`, undefined, signal),
+    listResearchReports: (signal?: AbortSignal) => get<ResearchReportsResponse>("/api/v2/research/reports", undefined, signal),
+    getResearchReport: (name: string, signal?: AbortSignal) =>
+      get<ResearchReport>(`/api/v2/research/reports/${id(name)}`, undefined, signal),
+
+    // 清單回應的形狀契約未定義，比照其他清單端點採 {watchlists: [...]}／{layouts: [...]}
+    listWatchlists: async (signal?: AbortSignal) =>
+      (await get<{ watchlists: Watchlist[] }>(WATCHLISTS, undefined, signal)).watchlists,
+    getWatchlist: (watchlistId: string, signal?: AbortSignal) =>
+      get<Watchlist>(`${WATCHLISTS}/${id(watchlistId)}`, undefined, signal),
+    putWatchlist: (watchlist: Watchlist, signal?: AbortSignal) => put(`${WATCHLISTS}/${id(watchlist.id)}`, watchlist, signal),
+    deleteWatchlist: (watchlistId: string, signal?: AbortSignal) => remove(`${WATCHLISTS}/${id(watchlistId)}`, signal),
+    listLayouts: async (signal?: AbortSignal) => (await get<{ layouts: Layout[] }>(LAYOUTS, undefined, signal)).layouts,
+    getLayout: (layoutId: string, signal?: AbortSignal) => get<Layout>(`${LAYOUTS}/${id(layoutId)}`, undefined, signal),
+    putLayout: (layout: Layout, signal?: AbortSignal) => put(`${LAYOUTS}/${id(layout.id)}`, layout, signal),
+    deleteLayout: (layoutId: string, signal?: AbortSignal) => remove(`${LAYOUTS}/${id(layoutId)}`, signal),
+    getDrawings: (symbol: string, signal?: AbortSignal) => get<DrawingSet>(drawingsPath(symbol), undefined, signal),
+    putDrawings: (drawings: DrawingSet, signal?: AbortSignal) => put(drawingsPath(drawings.symbol), drawings, signal),
+    deleteDrawings: (symbol: string, signal?: AbortSignal) => remove(drawingsPath(symbol), signal),
+
+    getSystemStatus: (signal?: AbortSignal) => get<SystemStatus>("/api/v2/system/status", undefined, signal),
+    getSystemJobs: (query: JobsQuery = {}, signal?: AbortSignal) => get<JobRunsResponse>("/api/v2/system/jobs", query, signal),
+    getSystemAlerts: (query: { open?: boolean } = {}, signal?: AbortSignal) =>
+      get<AlertsResponse>("/api/v2/system/alerts", query, signal),
+    getSystemLogs: (query: LogsQuery = {}, signal?: AbortSignal) => get<LogsResponse>("/api/v2/system/logs", query, signal),
+    getMetrics: (signal?: AbortSignal) => send("/metrics", { signal }, (response) => response.text()),
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

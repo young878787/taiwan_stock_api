@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import { createApiClient } from "../../../src/data/api";
+import { ApiError } from "../../../src/data/http";
+import { contractJson } from "./fixtures";
+import type { StrategySpec } from "../../../src/data/types/research";
+import type { DrawingSet, Layout, Watchlist } from "../../../src/data/types/user";
+
+interface Call {
+  url: string;
+  method: string;
+  headers: Headers;
+  body: unknown;
+}
+
+function stub(respond: (call: Call) => Response = () => Response.json({})) {
+  const calls: Call[] = [];
+  const fetchStub = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const call = {
+      url: String(input),
+      method: init?.method ?? "GET",
+      headers: new Headers(init?.headers),
+      body: init?.body ? (JSON.parse(String(init.body)) as unknown) : undefined,
+    };
+    calls.push(call);
+    return respond(call);
+  };
+  return { calls, fetch: fetchStub as typeof fetch };
+}
+
+const watchlist = contractJson<Watchlist>("examples/api/watchlist/valid_core.json");
+const layout = contractJson<Layout>("examples/api/layout/valid_default.json");
+const drawings = contractJson<DrawingSet>("examples/drawing/valid_mixed_tools.json");
+const spec = contractJson<StrategySpec>("examples/strategy_spec/valid_ema_cross_minimal.json");
+
+describe("API client 端點（§6.1）", () => {
+  it("每個端點的方法、路徑與查詢字串", async () => {
+    const { calls, fetch } = stub((call) => (call.url.endsWith("/metrics") ? new Response("m 1\n") : Response.json({})));
+    const api = createApiClient({ fetch });
+
+    await api.getSymbols();
+    await api.getSymbolMeta("2330");
+    await api.getChunk("/serve/bars/daily/2330.tail.9c1e5a7b.kbr");
+    await api.getBars("2330", { start: "2026-01-01", end: "2026-12-18", adjust: "forward" });
+    await api.getBarsKbr("2330");
+    await api.getChips("2330", "margin", { start: "2026-01-01" });
+    await api.getIndicatorCatalog();
+    await api.computeIndicators({ symbol: "2330", indicators: [{ id: "sma", params: { n: 5 } }] });
+    await api.getStrategies();
+    await api.submitBacktest(spec);
+    await api.getBacktest("7e1d2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b");
+    await api.listResearchReports();
+    await api.getResearchReport("backtest_report.md");
+    await api.listWatchlists();
+    await api.getWatchlist(watchlist.id);
+    await api.putWatchlist(watchlist);
+    await api.deleteWatchlist(watchlist.id);
+    await api.listLayouts();
+    await api.getLayout(layout.id);
+    await api.putLayout(layout);
+    await api.deleteLayout(layout.id);
+    await api.getDrawings("2330");
+    await api.putDrawings(drawings);
+    await api.deleteDrawings("2330");
+    await api.getSystemStatus();
+    await api.getSystemJobs({ since: "2026-12-01", state: "failed", job: "prices" });
+    await api.getSystemAlerts({ open: true });
+    await api.getSystemLogs({ run_id: "abc", category: "ingest", level: "ERROR", since: "2026-12-21T00:00:00+08:00", limit: 50 });
+    expect(await api.getMetrics()).toBe("m 1\n");
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "GET /api/v2/symbols",
+      "GET /api/v2/symbols/2330/meta",
+      "GET /serve/bars/daily/2330.tail.9c1e5a7b.kbr",
+      "GET /api/v2/bars/2330?interval=1d&start=2026-01-01&end=2026-12-18&adjust=forward&format=json",
+      "GET /api/v2/bars/2330?interval=1d&format=kbr",
+      "GET /api/v2/chips/2330?kind=margin&start=2026-01-01",
+      "GET /api/v2/indicators",
+      "POST /api/v2/indicators/compute",
+      "GET /api/v2/strategies",
+      "POST /api/v2/backtests",
+      "GET /api/v2/backtests/7e1d2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b",
+      "GET /api/v2/research/reports",
+      "GET /api/v2/research/reports/backtest_report.md",
+      "GET /api/v2/user/watchlists",
+      `GET /api/v2/user/watchlists/${watchlist.id}`,
+      `PUT /api/v2/user/watchlists/${watchlist.id}`,
+      `DELETE /api/v2/user/watchlists/${watchlist.id}`,
+      "GET /api/v2/user/layouts",
+      `GET /api/v2/user/layouts/${layout.id}`,
+      `PUT /api/v2/user/layouts/${layout.id}`,
+      `DELETE /api/v2/user/layouts/${layout.id}`,
+      "GET /api/v2/user/drawings/2330",
+      `PUT /api/v2/user/drawings/${drawings.symbol}`,
+      "DELETE /api/v2/user/drawings/2330",
+      "GET /api/v2/system/status",
+      "GET /api/v2/system/jobs?since=2026-12-01&state=failed&job=prices",
+      "GET /api/v2/system/alerts?open=true",
+      "GET /api/v2/system/logs?run_id=abc&category=ingest&level=ERROR&since=2026-12-21T00%3A00%3A00%2B08%3A00&limit=50",
+      "GET /metrics",
+    ]);
+    expect(calls[15]?.body).toEqual(watchlist);
+    expect(calls[15]?.headers.get("content-type")).toBe("application/json");
+  });
+
+  it("baseUrl 可注入（尾端斜線不重複），路徑參數會編碼", async () => {
+    const { calls, fetch } = stub();
+    const api = createApiClient({ baseUrl: "http://127.0.0.1:8000/", fetch });
+    await api.getResearchReport("a/b?c");
+    expect(calls[0]?.url).toBe("http://127.0.0.1:8000/api/v2/research/reports/a%2Fb%3Fc");
+  });
+
+  it("有 token 才送 Authorization；token 可為函式", async () => {
+    const { calls, fetch } = stub();
+    await createApiClient({ fetch }).getSystemStatus();
+    await createApiClient({ fetch, token: () => "t-1" }).getSystemStatus();
+    expect(calls.map((c) => c.headers.get("authorization"))).toEqual([null, "Bearer t-1"]);
+  });
+
+  it("分塊 URL 只接受 /serve/ 下的合法檔名（避免帶 token 打到別處）", async () => {
+    const { calls, fetch } = stub();
+    const api = createApiClient({ fetch, token: "t" });
+    for (const url of ["https://example.com/x.kbr", "/serve/../api/v2/x", "//example.com/serve/bars/daily/2330.tail.9c1e5a7b.kbr"]) {
+      await expect(api.getChunk(url)).rejects.toThrow(/分塊/);
+    }
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("條件請求", () => {
+  it("帶 If-None-Match；304 回 notModified，200 回資料與 ETag", async () => {
+    const { calls, fetch } = stub((call) =>
+      call.headers.get("if-none-match") === '"v1"'
+        ? new Response(null, { status: 304 })
+        : Response.json({ symbol: "2330" }, { headers: { ETag: '"v1"' } }),
+    );
+    const api = createApiClient({ fetch });
+    expect(await api.getSymbolMeta("2330")).toEqual({ notModified: false, data: { symbol: "2330" }, etag: '"v1"' });
+    expect(await api.getSymbolMeta("2330", { etag: '"v1"' })).toEqual({ notModified: true });
+    expect(calls[1]?.headers.get("if-none-match")).toBe('"v1"');
+  });
+});
+
+describe("錯誤統一為 ApiError", () => {
+  const failing = async (respond: () => Response) => {
+    const api = createApiClient({ fetch: stub(respond).fetch });
+    return api.getSystemStatus().then(
+      () => Promise.reject(new Error("應該失敗")),
+      (error: unknown) => error as ApiError,
+    );
+  };
+
+  it("讀 detail 與 X-Request-ID", async () => {
+    const error = await failing(() => Response.json({ detail: "找不到" }, { status: 404, headers: { "X-Request-ID": "req-9" } }));
+    expect(error).toBeInstanceOf(ApiError);
+    expect({ status: error.status, detail: error.detail, requestId: error.requestId }).toEqual({
+      status: 404,
+      detail: "找不到",
+      requestId: "req-9",
+    });
+  });
+
+  it("422 的 detail 陣列原樣保留；沒有標頭時取 body.request_id", async () => {
+    const detail = [{ loc: ["body", "params"], msg: "fast < slow" }];
+    const error = await failing(() => Response.json({ detail, request_id: "req-b" }, { status: 422 }));
+    expect([error.detail, error.requestId]).toEqual([detail, "req-b"]);
+  });
+
+  it("非 JSON 的錯誤頁（反向代理 502）也能轉成 ApiError", async () => {
+    const error = await failing(() => new Response("<html>bad gateway</html>", { status: 502 }));
+    expect([error.status, error.detail, error.requestId]).toEqual([502, "<html>bad gateway</html>", null]);
+  });
+
+  it("200 但不是 JSON", async () => {
+    const error = await failing(() => new Response("<html>"));
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.status).toBe(200);
+  });
+
+  it("連不上時 status 0", async () => {
+    const error = await failing(() => {
+      throw new TypeError("fetch failed");
+    });
+    expect([error.status, error.detail]).toEqual([0, "fetch failed"]);
+  });
+
+  it("取消不包成 ApiError", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const api = createApiClient({
+      fetch: (async (_input, init) => {
+        init?.signal?.throwIfAborted();
+        return Response.json({});
+      }) as typeof fetch,
+    });
+    await expect(api.getSystemStatus(controller.signal)).rejects.toHaveProperty("name", "AbortError");
+  });
+});
