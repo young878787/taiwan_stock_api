@@ -60,3 +60,8 @@ docs/reference/
 
 # Claude Code 的 git worktree（各 session 隔離用，執行期產物）
 .claude/worktrees/
+
+# 前端（web/）依賴與測試產物
+node_modules/
+playwright-report/
+test-results/
