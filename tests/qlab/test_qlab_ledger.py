@@ -31,14 +31,14 @@ def test_trade_ledger_round_trip_matches_engine():
 
     # 淨報酬與引擎逐槽權益一致（進場日 1+r−fee、出場日 1−fee）
     fee = 0.001425 + 0.003 / 2
-    engine_a = run_backtest([1, 1, 1, 0, 0, 0], [100.0, 101, 102, 103, 104, 105], fee_rate=fee)
+    engine_a = run_backtest([1, 1, 1, 0, 0, 0], [100.0, 101, 102, 103, 104, 105], fee_rate=fee, tax_rate=0.0)
     assert a["net_return"] == pytest.approx(engine_a.equity[4] - 1.0)
     # 滑價計入單邊費率（與引擎 fee+slippage 一致）
     led_slip = build_trade_ledger(
         factor, close, direction="bottom", top_n=1, rebalance_days=3, slippage_rate=0.001
     )
     engine_slip = run_backtest(
-        [1, 1, 1, 0, 0, 0], [100.0, 101, 102, 103, 104, 105], fee_rate=fee, slippage_rate=0.001
+        [1, 1, 1, 0, 0, 0], [100.0, 101, 102, 103, 104, 105], fee_rate=fee, slippage_rate=0.001, tax_rate=0.0
     )
     assert led_slip[led_slip["symbol"] == "A"].iloc[0]["net_return"] == pytest.approx(
         engine_slip.equity[4] - 1.0
@@ -49,7 +49,7 @@ def test_trade_ledger_round_trip_matches_engine():
     assert pd.isna(b["exit_date"])
     assert b["entry_date"] == idx[3] and b["entry_price"] == pytest.approx(200.0)
     assert b["holding_days"] == 2
-    engine_b = run_backtest([0, 0, 0, 1, 1, 1], [200.0] * 6, fee_rate=fee)
+    engine_b = run_backtest([0, 0, 0, 1, 1, 1], [200.0] * 6, fee_rate=fee, tax_rate=0.0)
     assert b["net_return"] == pytest.approx(engine_b.equity[-1] - 1.0)
 
     # 筆數與引擎換倉次數對帳：已平倉 ×2 + 持倉中 ×1
@@ -151,5 +151,5 @@ def test_trade_ledger_dividend_credited_in_returns():
 
     # 淨報酬與引擎（以復權價回測）逐槽一致
     fee = 0.001425 + 0.003 / 2
-    engine_a = run_backtest([1, 1, 1, 0, 0, 0], [97.0, 97, 97, 98, 99, 100], fee_rate=fee)
+    engine_a = run_backtest([1, 1, 1, 0, 0, 0], [97.0, 97, 97, 98, 99, 100], fee_rate=fee, tax_rate=0.0)
     assert a["net_return"] == pytest.approx(engine_a.equity[4] - 1.0)

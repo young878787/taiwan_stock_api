@@ -195,6 +195,7 @@ def portfolio_daily_returns(
             close_s.tolist(),
             fee_rate=fee_rate,
             slippage_rate=slippage_rate,
+            tax_rate=0.0,  # qlab 口徑：證交稅已攤半併入 fee_rate（commission + tax/2），引擎不再另扣
         )
         rets.loc[close_s.index, sym] = np.asarray(res.daily_returns, dtype=float)
         total_trades += res.trade_count

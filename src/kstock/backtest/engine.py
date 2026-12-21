@@ -1,6 +1,8 @@
 """向量化回測引擎（第一版：單標的，做多/空手/放空）。
 
 避免前視偏差：t 日收盤後產生的訊號，最早 t+1 日才開始持倉。
+成本（AGENTS 評估規則）：手續費買賣各收、證交稅只在賣出（部位減少，含放空賣出）時收；
+預設為台股股票純現金口徑，來回約 0.585%。ETF 等其他類別由呼叫端依成本表傳入 tax_rate（ADR 0006）。
 """
 
 from __future__ import annotations
@@ -46,6 +48,7 @@ def run_backtest(
     fee_rate: float = 0.001425,
     slippage_rate: float = 0.0,
     freq: int = TRADING_DAYS,
+    tax_rate: float = 0.003,
 ) -> BacktestResult:
     """訊號向量化回測。
 
@@ -55,6 +58,7 @@ def run_backtest(
         fee_rate: 單邊手續費率（台股預設 0.1425%）。
         slippage_rate: 單邊滑價比例（於換倉日按換手量扣除，持有期間不計）。
         freq: 年化交易日數（預設 252）。
+        tax_rate: 賣出證交稅率（股票 0.3%、ETF 0.1%；依部位減少量計收）。
     """
     if not close:
         raise ValueError("close 不可以為空")
@@ -73,8 +77,9 @@ def run_backtest(
             continue
         raw_return = prices[i] / prices[i - 1] - 1.0
         turnover = abs(positions[i] - positions[i - 1])
-        # 成本只在換倉日按換手量扣除：fee 與滑價皆為單邊費率，來回 = 2×(fee+slippage)
-        strat[i] = positions[i] * raw_return - turnover * (fee_rate + slippage_rate)
+        sold = max(0, positions[i - 1] - positions[i])  # 部位減少＝賣出（平多或放空）
+        # 成本只在換倉日扣除：fee 與滑價按換手量（單邊費率），證交稅只按賣出量
+        strat[i] = positions[i] * raw_return - turnover * (fee_rate + slippage_rate) - sold * tax_rate
 
     equity: list[float] = [1.0]
     for r in strat[1:]:
@@ -84,9 +89,11 @@ def run_backtest(
     total_return = equity[-1] - 1.0 if n > 1 else 0.0
     annual_return = (1.0 + total_return) ** (freq / n) - 1.0 if n > 2 else 0.0
 
+    # 波動度與 Sharpe 用全部交易日（第 0 日無報酬除外）；只取非零日會排除持有不動與空手日而高估
+    daily = strat[1:]
+    vol = _std(daily) * math.sqrt(freq)
+    sharpe = (_mean(daily) / _std(daily) * math.sqrt(freq)) if _std(daily) > 0 else 0.0
     active = [r for r in strat if r != 0.0]
-    vol = _std(active) * math.sqrt(freq)
-    sharpe = (_mean(active) / _std(active) * math.sqrt(freq)) if _std(active) > 0 else 0.0
 
     peak = 1.0
     max_drawdown = 0.0
