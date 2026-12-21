@@ -110,23 +110,16 @@ CALENDAR_COLUMNS = [
 INDEX_DAILY_COLUMNS = [
     "index_id",
     "date",
+    "open",
+    "high",
+    "low",
     "close",
     "source",
 ]
 
-# ``adj_event.kind`` 的值域：現金股利／股票股利／現金加股票／減資／分割／其他。
-# storage 不檢查值域，由產生事件的 ingest 保證。
-ADJ_KINDS = ("cash", "stock", "cash_stock", "capital_reduction", "split", "other")
-
-# 正本的 ``kind`` → API 契約 ``symbol_meta.adjust_events[].kind``（兩邊用詞不同，對照只定義在這裡）。
-ADJ_KIND_API = {
-    "cash": "cash_dividend",
-    "stock": "stock_dividend",
-    "cash_stock": "cash_and_stock",
-    "capital_reduction": "capital_reduction",
-    "split": "split",
-    "other": "other",
-}
+# ``adj_event.kind`` 的值域：現金股利／股票股利／現金加股票／減資／分割或面額變更／其他。
+# 用詞同契約 ``contracts/api/symbol_meta.schema.json``；storage 不檢查值域，由產生事件的 ingest 保證。
+ADJ_KINDS = ("cash_dividend", "stock_dividend", "cash_and_stock", "capital_reduction", "split", "other")
 
 # ``index_daily.index_id`` 的值域：加權指數、加權報酬指數、櫃買指數、櫃買報酬指數。
 INDEX_IDS = ("TAIEX", "TAIEX_TRI", "TPEX", "TPEX_TRI")
@@ -281,6 +274,10 @@ TABLE_DTYPES: dict[str, dict[str, pl.DataType]] = {
     "index_daily": {
         "index_id": pl.Utf8,  # 值域見 INDEX_IDS
         "date": pl.Date,
+        # 報酬指數官方只公布收盤值，開高低為 null
+        "open": pl.Float64,
+        "high": pl.Float64,
+        "low": pl.Float64,
         "close": pl.Float64,
         "source": pl.Utf8,
     },

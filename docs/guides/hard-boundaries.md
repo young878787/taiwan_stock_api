@@ -36,6 +36,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 | HB-13 | 文件一致性：ADR 索引與檔案相符、引用的規則／測試／腳本存在、相對連結有效、`contracts/` 的 JSON 可解析 | `docs`、根層 md、`contracts` | `test:tests/docs/test_docs_consistency.py` |
 | HB-14 | 正式程式不得 import `contracts/tools` 的參考實作（黃金樣本的裁判必須獨立） | `src` | `rule:contract-tools-not-imported` |
 | HB-15 | 契約完整性：Schema 合法（Draft 2020-12）、`valid_*`／`invalid_*` 範例對錯分明、樣本可由腳本逐位元組重產、設計文件 §6.3 與契約檔一致、回測引擎預設成本＝成本表股票類別 | `contracts`、設計文件 §6 | `test:tests/contracts/` |
+| HB-16 | 同鍵來源優先序 `twse = tpex > finmind > shioaji > 其他`：低優先序只能補洞，不得覆寫 | `src/kstock/storage` | `test:tests/storage/test_storage_priority.py` |
 
 ## 二、工具箱通用硬邊界（同步檔，勿直接改）
 
@@ -54,7 +55,6 @@ uv run pytest                                               # 含 HB-12 禁連�
 | 邊界 | 預定落地 |
 |---|---|
 | 成交量一律為股，張→股只在 Adapter 層 | 現有 normalizer 測試；新 adapter 需附單位測試（WP-A0 錄製樣本） |
-| 同鍵來源優先序 `twse = tpex > finmind > shioaji` | WP-A1 測試 |
 | 契約改動須附兩端實作的測試（檔案登錄與樣本一致性已由 HB-15 機器化） | 各 WP 驗收；前端由 WP-F1 起 |
 | 多 agent 檔案所有權（設計文件 §10.2「擁有路徑」） | PR 審查 |
 | 前端：資料只經 `web/src/data` 取得、型別嚴格、無 `console.log` | WP-F1 提案前端 lint（ESLint／tsc） |

@@ -43,7 +43,7 @@ adapters（FinMind/TWSE/yfinance）→ normalizers → models/schema.py
   → features（技術指標）/ backtest（向量化引擎）
 ```
 
-- 寫入邏輯會讀舊檔合併，依 `(symbol, date)` unique `keep="last"`——同一天重跑是冪等更新而非 append。
+- 寫入邏輯會讀舊檔合併，鍵見 `models/schema.py` 的 `TABLE_KEYS`（多為 `(symbol, date)`）；同鍵依來源優先序 `twse = tpex > finmind > shioaji > 其他`，同級才 last-wins，低級只能補洞。同一天重跑是冪等更新而非 append，內容沒變不重寫檔案；`write_normalized` 回傳 `WriteStats`（新增／更新／被擋列數與前後雜湊）供 audit。
 - **無 date 參考表**（instrument）用 `ParquetStore.write_reference_table(table, df, subset)`：單檔 upsert、以 `subset`（instrument 用 `["symbol"]`）為冪等鍵；入庫 CLI：`uv run python -m kstock.instruments`。
 
 ## 設定與環境

@@ -19,7 +19,7 @@ CONTRACTS = Path(__file__).resolve().parents[2] / "contracts" / "api"
 
 def _adj(ex_date: dt.date, source: str = "twse", ref: float = 99.5) -> pl.DataFrame:
     return pl.DataFrame(
-        {"symbol": ["2330"], "ex_date": [ex_date], "prev_close": [102.5], "ref_price": [ref], "kind": ["cash"], "source": [source]},
+        {"symbol": ["2330"], "ex_date": [ex_date], "prev_close": [102.5], "ref_price": [ref], "kind": ["cash_dividend"], "source": [source]},
         schema=s.TABLE_DTYPES["adj_event"],
     )
 
@@ -33,7 +33,7 @@ def _calendar(day: dt.date, market: str = "TSE", trading: bool = True) -> pl.Dat
 
 def _index(day: dt.date, index_id: str = "TAIEX") -> pl.DataFrame:
     return pl.DataFrame(
-        {"index_id": [index_id], "date": [day], "close": [23000.0], "source": ["twse"]},
+        {"index_id": [index_id], "date": [day], "open": [22900.0], "high": [23050.0], "low": [22880.0], "close": [23000.0], "source": ["twse"]},
         schema=s.TABLE_DTYPES["index_daily"],
     )
 
@@ -41,7 +41,7 @@ def _index(day: dt.date, index_id: str = "TAIEX") -> pl.DataFrame:
 def test_table_definitions():
     assert s.TABLES["adj_event"] == ["symbol", "ex_date", "prev_close", "ref_price", "kind", "source"]
     assert s.TABLES["calendar"] == ["date", "is_trading_day", "market", "note", "source"]
-    assert s.TABLES["index_daily"] == ["index_id", "date", "close", "source"]
+    assert s.TABLES["index_daily"] == ["index_id", "date", "open", "high", "low", "close", "source"]
     for table, columns in s.TABLES.items():
         assert list(s.TABLE_DTYPES[table]) == columns
 
@@ -61,12 +61,10 @@ def test_keys_and_date_columns():
 
 
 def test_value_domains():
-    assert s.ADJ_KINDS == ("cash", "stock", "cash_stock", "capital_reduction", "split", "other")
     assert s.INDEX_IDS == ("TAIEX", "TAIEX_TRI", "TPEX", "TPEX_TRI")
     meta = json.loads((CONTRACTS / "symbol_meta.schema.json").read_text(encoding="utf-8"))
     contract_kinds = meta["properties"]["adjust_events"]["items"]["properties"]["kind"]["enum"]
-    assert list(s.ADJ_KIND_API) == list(s.ADJ_KINDS)
-    assert list(s.ADJ_KIND_API.values()) == contract_kinds
+    assert list(s.ADJ_KINDS) == contract_kinds
 
 
 @pytest.mark.parametrize(
