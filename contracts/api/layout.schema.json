@@ -27,9 +27,7 @@
       "minLength": 1,
       "maxLength": 50
     },
-    "interval": {
-      "const": "1d"
-    },
+    "interval": {"enum": ["1d", "1w", "1mo"], "description": "日／週／月；週月由前端依 fixtures/resample 的規則重採樣"},
     "adjust": {
       "enum": [
         "none",

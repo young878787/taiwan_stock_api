@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/watchlist_list.schema.json",
+  "title": "GET /api/v2/user/watchlists",
+  "description": "清單回應；依 updated_at 新到舊。沒有資料時為空陣列。",
+  "type": "object",
+  "required": [
+    "watchlists"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "watchlists": {
+      "type": "array",
+      "items": {
+        "$ref": "watchlist.schema.json"
+      }
+    }
+  }
+}

@@ -19,7 +19,7 @@ htmlcov/
 *.pytest_cache/
 
 # 資料與產物
-data/
+/data/
 *.parquet
 *.db
 *.duckdb

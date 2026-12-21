@@ -10,9 +10,9 @@ import type {
   SymbolListResponse,
   SymbolMeta,
 } from "./types/market";
-import type { BacktestJob, ResearchReportsResponse, StrategiesResponse, StrategySpec } from "./types/research";
+import type { BacktestJob, ResearchReport, ResearchReportsResponse, StrategiesResponse, StrategySpec } from "./types/research";
 import type { AlertsResponse, JobRunsResponse, LogsResponse, SystemStatus } from "./types/system";
-import type { DrawingSet, Layout, Watchlist } from "./types/user";
+import type { DrawingSet, Layout, LayoutListResponse, Watchlist, WatchlistListResponse } from "./types/user";
 
 /** 條件請求的結果：304 → notModified。 */
 export type Revalidated<T> = { notModified: true } | { notModified: false; data: T; etag: string | null };
@@ -26,13 +26,6 @@ export interface BarsQuery extends Query {
 export interface DateRange extends Query {
   start?: string;
   end?: string;
-}
-
-/** GET /api/v2/research/reports/{name}；contracts/ 尚無 Schema，依 research_reports.schema.json 的說明。 */
-export interface ResearchReport {
-  name: string;
-  markdown: string;
-  trades: string[];
 }
 
 export interface JobsQuery extends Query {
@@ -107,15 +100,16 @@ export function createApiClient(options: HttpOptions = {}) {
     listResearchReports: (signal?: AbortSignal) => get<ResearchReportsResponse>("/api/v2/research/reports", undefined, signal),
     getResearchReport: (name: string, signal?: AbortSignal) =>
       get<ResearchReport>(`/api/v2/research/reports/${id(name)}`, undefined, signal),
+    getResearchTradesCsv: (name: string, file: string, signal?: AbortSignal) =>
+      send(`/api/v2/research/reports/${id(name)}/trades/${id(file)}`, { signal }, (response) => response.text()),
 
-    // 清單回應的形狀契約未定義，比照其他清單端點採 {watchlists: [...]}／{layouts: [...]}
     listWatchlists: async (signal?: AbortSignal) =>
-      (await get<{ watchlists: Watchlist[] }>(WATCHLISTS, undefined, signal)).watchlists,
+      (await get<WatchlistListResponse>(WATCHLISTS, undefined, signal)).watchlists,
     getWatchlist: (watchlistId: string, signal?: AbortSignal) =>
       get<Watchlist>(`${WATCHLISTS}/${id(watchlistId)}`, undefined, signal),
     putWatchlist: (watchlist: Watchlist, signal?: AbortSignal) => put(`${WATCHLISTS}/${id(watchlist.id)}`, watchlist, signal),
     deleteWatchlist: (watchlistId: string, signal?: AbortSignal) => remove(`${WATCHLISTS}/${id(watchlistId)}`, signal),
-    listLayouts: async (signal?: AbortSignal) => (await get<{ layouts: Layout[] }>(LAYOUTS, undefined, signal)).layouts,
+    listLayouts: async (signal?: AbortSignal) => (await get<LayoutListResponse>(LAYOUTS, undefined, signal)).layouts,
     getLayout: (layoutId: string, signal?: AbortSignal) => get<Layout>(`${LAYOUTS}/${id(layoutId)}`, undefined, signal),
     putLayout: (layout: Layout, signal?: AbortSignal) => put(`${LAYOUTS}/${id(layout.id)}`, layout, signal),
     deleteLayout: (layoutId: string, signal?: AbortSignal) => remove(`${LAYOUTS}/${id(layoutId)}`, signal),

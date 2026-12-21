@@ -306,8 +306,17 @@ export interface BacktestResult {
   limitations: string[];
 }
 /**
+ * GET /api/v2/research/reports/{name}
+ * 單篇 qlab 報告：Markdown 原文與交易明細 CSV 檔名清單；CSV 內容由 GET /api/v2/research/reports/{name}/trades/{file} 以 text/csv 取得。
+ */
+export interface ResearchReport {
+  name: string;
+  markdown: string;
+  trades: string[];
+}
+/**
  * GET /api/v2/research/reports
- * qlab 報告清單（v1 唯讀檢視）；單篇 GET /{name} 回 {name, markdown, trades}，trades 為該報告的交易明細 CSV 檔名清單。
+ * qlab 報告清單（v1 唯讀檢視）；單篇見 research_report.schema.json；trades 為該報告的交易明細 CSV 檔名清單。
  */
 export interface ResearchReportsResponse {
   reports: {

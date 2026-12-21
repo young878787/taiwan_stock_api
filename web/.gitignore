@@ -1,3 +1,0 @@
-# 根目錄 .gitignore 的 data/（行情資料）會連同名的原始碼資料夾一起忽略，這裡加回來
-!src/data/
-!tests/unit/data/

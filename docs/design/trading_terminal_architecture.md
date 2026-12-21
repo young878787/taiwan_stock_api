@@ -411,7 +411,7 @@ uv run python -m kstock.ops alerts --open
 
 | Method | Path | 用途 | 快取 |
 |---|---|---|---|
-| GET | `/api/v2/symbols` | 全部標的清單（代碼、名稱、市場、類別、產業、上下市日），雜湊版本 | 內容雜湊 + immutable |
+| GET | `/api/v2/symbols` | 全部標的清單（代碼、名稱、市場、類別、產業、上下市日） | ETag（固定 URL，前端無從預知雜湊） |
 | GET | `/api/v2/symbols/{symbol}/meta` | 分塊 URL、復權因子、最後資料日、最後一根成交量是否為暫值（`provisional_volume_date`） | ETag |
 | GET | `/serve/bars/daily/{symbol}.{tail\|hist}.{hash}.kbr` | KBR1 分塊（靜態檔） | immutable |
 | GET | `/api/v2/bars/{symbol}?interval=1d&start&end&adjust=none\|forward&format=json\|kbr` | 任意區間查詢（第三方、除錯） | ETag |
@@ -421,15 +421,17 @@ uv run python -m kstock.ops alerts --open
 | GET | `/api/v2/strategies` | 可用模板與 JSON Schema | ETag |
 | POST | `/api/v2/backtests` | 送出回測 → `202 {job_id}` | — |
 | GET | `/api/v2/backtests/{job_id}` | 狀態與結果（指標、淨值序列、交易明細） | — |
-| GET | `/api/v2/research/reports` 、`/{name}` | qlab 報告與交易明細檢視 | ETag |
+| GET | `/api/v2/research/reports` 、`/{name}`、`/{name}/trades/{file}` | qlab 報告清單、單篇、交易明細 CSV（`text/csv`） | ETag |
 | GET/PUT/DELETE | `/api/v2/user/watchlists[/{id}]` | 自選股 | — |
 | GET/PUT/DELETE | `/api/v2/user/layouts[/{id}]` | 版面（指標組合與參數、週期、復權模式） | — |
-| GET/PUT/DELETE | `/api/v2/user/drawings/{symbol}` | 線條（D7 座標） | — |
+| GET/PUT/DELETE | `/api/v2/user/drawings/{symbol}` | 線條（D7 座標）；沒有資料時 GET 回 200 與空 `items` | — |
 | GET | `/api/v2/system/status` | 燈號、各表最後日期、心跳、資料版本（D11） | no-store |
 | GET | `/api/v2/system/jobs?since&state&job` | 工作執行紀錄 | no-store |
 | GET | `/api/v2/system/alerts?open=true` | 告警 | no-store |
 | GET | `/api/v2/system/logs?run_id&category&level&since&limit` | 日誌查詢（系統頁點 `run_id` 用；只對內網） | no-store |
 | GET | `/metrics` | Prometheus 文字格式指標 | no-store |
+
+使用者資料端點：`PUT` 回 200 與存檔後的本體、`DELETE` 回 204、單筆不存在回 404；清單回應為 `{"watchlists": [...]}`、`{"layouts": [...]}`。
 
 錯誤格式沿用 v1 的 `{"detail": ...}`；日期一律 ISO `YYYY-MM-DD`；量一律**股**，前端顯示時才換算張。
 

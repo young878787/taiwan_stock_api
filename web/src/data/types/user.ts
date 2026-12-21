@@ -81,7 +81,10 @@ export interface Layout {
   schema_version: 1;
   id: string;
   name: string;
-  interval: "1d";
+  /**
+   * 日／週／月；週月由前端依 fixtures/resample 的規則重採樣
+   */
+  interval: "1d" | "1w" | "1mo";
   adjust: "none" | "forward";
   /**
    * @maxItems 20
@@ -99,6 +102,13 @@ export interface Layout {
   updated_at: string;
 }
 /**
+ * GET /api/v2/user/layouts
+ * 清單回應；依 updated_at 新到舊。沒有資料時為空陣列。
+ */
+export interface LayoutListResponse {
+  layouts: Layout[];
+}
+/**
  * /api/v2/user/watchlists[/{id}]
  * 自選股；PUT 本體與 GET 單筆相同。
  */
@@ -110,4 +120,11 @@ export interface Watchlist {
    */
   symbols: StockSymbol[];
   updated_at: string;
+}
+/**
+ * GET /api/v2/user/watchlists
+ * 清單回應；依 updated_at 新到舊。沒有資料時為空陣列。
+ */
+export interface WatchlistListResponse {
+  watchlists: Watchlist[];
 }

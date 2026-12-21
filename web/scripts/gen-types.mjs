@@ -20,9 +20,9 @@ const OUT_DIR = join(WEB, "src", "data", "types");
 const GROUPS = {
   market: ["api/common", "api/bars_json", "api/chips_json", "api/error", "api/symbol_list", "api/symbol_meta",
     "api/indicator_compute_request", "api/indicator_compute_response", "indicators"],
-  user: ["api/layout", "api/watchlist", "drawing"],
+  user: ["api/layout", "api/layout_list", "api/watchlist", "api/watchlist_list", "drawing"],
   system: ["api/alerts", "api/job_runs", "api/logs", "api/system_status", "log_event"],
-  research: ["api/backtest_job", "api/backtest_result", "api/strategies", "api/research_reports", "strategy_spec"],
+  research: ["api/backtest_job", "api/backtest_result", "api/strategies", "api/research_reports", "api/research_report", "strategy_spec"],
 };
 
 /** 預設型別名＝檔名轉 PascalCase；這裡只列例外。 */
@@ -32,10 +32,13 @@ const ROOT_NAMES = {
   "api/chips_json": "ChipsResponse",
   "api/error": "ErrorBody",
   "api/job_runs": "JobRunsResponse",
+  "api/layout_list": "LayoutListResponse",
   "api/logs": "LogsResponse",
+  "api/research_report": "ResearchReport",
   "api/research_reports": "ResearchReportsResponse",
   "api/strategies": "StrategiesResponse",
   "api/symbol_list": "SymbolListResponse",
+  "api/watchlist_list": "WatchlistListResponse",
   drawing: "DrawingSet",
   indicators: "IndicatorCatalog",
 };

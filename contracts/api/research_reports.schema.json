@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kstock.local/contracts/api/research_reports.schema.json",
   "title": "GET /api/v2/research/reports",
-  "description": "qlab 報告清單（v1 唯讀檢視）；單篇 GET /{name} 回 {name, markdown, trades}，trades 為該報告的交易明細 CSV 檔名清單。",
+  "description": "qlab 報告清單（v1 唯讀檢視）；單篇見 research_report.schema.json；trades 為該報告的交易明細 CSV 檔名清單。",
   "type": "object",
   "required": [
     "reports"
