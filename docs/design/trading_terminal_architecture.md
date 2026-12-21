@@ -334,6 +334,8 @@ adapters / normalizers / models.schema / storage（既有）
 | `quality_mismatch > 0`、`disk_free_gb < 10`、同一工作 1 h 內被限流 ≥ 3 次 | 🟡 |
 | `disk_free_gb < 2` | 🔴 |
 
+燈號補充定義（2026-12-22，WP-J）：lag 的基準是「今天以前最近的交易日，今天是交易日就含今天」；交易日未到截止前容許落後 1 日，其餘（含休市日）落後即紅；整點算已到截止；表沒有資料或從未收到心跳也判紅。
+
 **對外介面**：`/api/v2/system/status`（總覽與燈號）、`/api/v2/system/jobs`、`/api/v2/system/alerts`、`/metrics`（Prometheus 文字格式，手寫、不加依賴；接 Grafana 不在 v1 範圍）。
 
 **告警送達**：

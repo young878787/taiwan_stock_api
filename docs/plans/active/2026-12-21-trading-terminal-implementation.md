@@ -44,7 +44,7 @@ M3（WP-I Shioaji）與 M4 不在本計畫內（見 §1.4）。
 - 每個工作包一個分支 `wp/<id>-<slug>`，在獨立 worktree 開發（`.claude/worktrees/` 已加入 gitignore）。主控 session 負責整合、跑全套驗證、寫回本檔的「實作結果」。
 - 合併順序：同一波內，先合併「被依賴的」（例如第 1 波先合 A1、J，再合 C／E／F 系列）。每次合併後在 main 跑一次全套（§3.1 V-ALL）。
 - 共用檔的所有權依設計文件 §10.1 第 2 條，這裡補兩處設計文件沒說清楚的切分：
-  - `data/run/ops.sqlite3`：WP-J 擁有 `alert` 表的 DDL 與存取（`kstock.obs.alerts`，只用標準庫 sqlite3，符合 HB-10）；WP-K 擁有 `job_run` 表與其餘維運狀態。兩張表各自有 `schema_version`，以 `user_version` 區分遷移。
+  - `data/run/ops.sqlite3`：WP-J 擁有 `alert` 表的 DDL 與存取（`kstock.obs.alerts`，只用標準庫 sqlite3，符合 HB-10）；WP-K 擁有 `job_run` 表與其餘維運狀態。版本記在 `schema_version(component, version)` 表，各自遷移（2026-12-22 修正：單一 `user_version` 無法表達兩個元件）。
   - `rules/`：WP-J 擁有。其他工作包需要新規則時在自己的分支提出，由主控在整合時合併，並同步 `hard-boundaries.md`。
 - `AGENTS.md`、`ARCHITECTURE.md`、`README.md`、設計文件：只由主控在閘門時同步，工作包分支不改。
 

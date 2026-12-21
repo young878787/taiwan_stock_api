@@ -69,7 +69,7 @@ class BacktestRun:
 
 
 def default_db_path() -> Path:
-    return settings.data_dir / "app.sqlite3"
+    return settings.app_db_path
 
 
 def open_user_state(path: Path | None = None) -> UserStateStore:

@@ -21,8 +21,8 @@ _COMPARISON = {ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, a
 
 
 def catalog(contracts_dir: Path | None = None) -> dict:
-    """回傳指標目錄全文（每次都是新物件）；預設讀 `<專案根>/contracts`。"""
-    directory = settings.project_root / "contracts" if contracts_dir is None else Path(contracts_dir)
+    """回傳指標目錄全文（每次都是新物件）；預設讀 `settings.contracts_dir`。"""
+    directory = settings.contracts_dir if contracts_dir is None else Path(contracts_dir)
     return json.loads((directory / "indicators.json").read_text(encoding="utf-8"))
 
 
