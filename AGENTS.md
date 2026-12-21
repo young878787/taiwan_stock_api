@@ -22,6 +22,10 @@ uv run pytest -k backtest                     # 依名稱挑選
 - 測試全部離線、HTTP 全 mock，不需要網路或 `FINMIND_TOKEN`；勿在測試打真實 API。
 - 共用 fixture 在 `tests/conftest.py`：`make_daily_bars()`、`test_settings`（tmp_path 隔離）、`store`、`duck`。
 
+## 專案 skills
+
+`.claude/skills/`（`.agents/skills/` 以相對連結共用）：`twse-api`（證交所／櫃買端點）、`kstock-project`（本 repo 工作流程、WP、硬邊界、文件同步）、`tw-market-quant`（台股制度與量化慣例）。內容與本檔衝突時以本檔為準。
+
 ## 核心不變量
 
 - 資料處理用 **Polars，不是 pandas**（依賴裡根本沒有 pandas）。**唯一例外**：`qlab` 子專案的 h5/qlib 生態用 pandas（與 `factor_report.py` / RD-Agent 產物一致）。
