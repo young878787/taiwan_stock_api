@@ -25,6 +25,7 @@ ai = [
     "rdagent>=0.8.0",
 ]
 dev = [
+  "jsonschema>=4.20.0",  # contracts/ 的 JSON Schema（Draft 2020-12）驗證，僅測試用
   "pytest>=8.0.0",
 ]
 

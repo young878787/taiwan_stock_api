@@ -26,7 +26,7 @@ src/kstock/serving  indicators  backtest  userstate  ingest
 src/kstock/adapters  normalizers  models  storage  config
 src/kstock/obs                         ← 跨層：只依賴標準庫與 kstock.config（HB-10）
 src/qlab                               ← 研究層：可依賴 kstock；kstock 不得 import qlab（HB-08）
-contracts/                             ← 跨語言契約（WP0 建立）
+contracts/                             ← 跨語言契約（WP0 已建立；索引見 contracts/README.md）
 ```
 
 - 服務層 = `daemon`、`ingest`、`serving`、`server`、`obs`、`indicators`、`userstate`：禁 `print`、取時間須帶台北時區、日誌經 `kstock.obs`。
@@ -54,14 +54,14 @@ contracts/                             ← 跨語言契約（WP0 建立）
 4. 在 `contracts/jobs.json` 登錄觸發時間、重試、截止與連鎖。
 
 ### 新增指標
-1. 先在 `contracts/indicators.json` 加定義（參數、輸出、暖機根數、公式）。
-2. 產生黃金樣本（含跳空、停牌、除息日）。
+1. 先在 `contracts/indicators.json` 加定義（參數、輸出、暖機根數運算式、公式），並在 `contracts/tools/indicators_ref.py` 加參考實作（標準庫、照定義直譯）。
+2. `uv run python contracts/tools/gen_fixtures.py` 重產黃金樣本，樣本 diff 與定義同一個 commit；正式實作不得 import 參考實作（HB-14）。
 3. 後端 `kstock.indicators` 與前端 `web/src/indicators` 各自實作，都要通過黃金樣本（≤ 1e-9）。
 4. **不要改**既有的 `features/technical.py`，因為 qlab 依賴它的行為。
 
 ### 新增 API 路由
 1. 路由放 `src/kstock/server/routers/`，只呼叫下層模組的公開函式。
-2. 重新產生 `contracts/openapi.v2.json` 並提交；前端型別由它產生。
+2. 回應先有 `contracts/api/` 的 Schema（含 `valid_*`／`invalid_*` 範例），路由測試以它驗證回應；再重新產生 `contracts/openapi.v2.json` 並提交，前端型別由它產生。
 3. 以 FastAPI `TestClient` 測試，不起真實 server。
 
 ## 5. 驗證（commit 前全部要綠）

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/watchlist.schema.json",
+  "title": "/api/v2/user/watchlists[/{id}]",
+  "description": "自選股；PUT 本體與 GET 單筆相同。",
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "symbols",
+    "updated_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "symbols": {
+      "type": "array",
+      "maxItems": 500,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/symbol"
+      }
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

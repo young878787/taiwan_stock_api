@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/indicator_compute_request.schema.json",
+  "title": "POST /api/v2/indicators/compute（請求）",
+  "description": "id 與 params 依 contracts/indicators.json；未給的參數用目錄預設值，超出 min/max 回 422。",
+  "type": "object",
+  "required": [
+    "symbol",
+    "indicators"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "symbol": {
+      "$ref": "common.schema.json#/$defs/symbol"
+    },
+    "start": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "end": {
+      "$ref": "common.schema.json#/$defs/date"
+    },
+    "adjust": {
+      "enum": [
+        "none",
+        "forward"
+      ],
+      "default": "none"
+    },
+    "indicators": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "params"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "params": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

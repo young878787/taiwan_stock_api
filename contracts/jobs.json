@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "timezone": "Asia/Taipei",
+  "defaults": {"timeout_min": 15},
+  "notes": [
+    "D10 工作表的機器可讀版：kstock.daemon 依此註冊排程，狀態頁與 kstock.obs.health 依 freshness 判燈號。",
+    "calendar=trading_day：休市日記 skipped_holiday；every_day：每天都跑。",
+    "deadline 過後仍未成功 → failed 並告警；上游尚未公告（交易日但回應為空）在截止前不告警。",
+    "時間皆為台北時間 HH:MM；跨日截止不存在（所有截止與觸發同日）。"
+  ],
+  "jobs": [
+    {
+      "name": "prices",
+      "description": "上市櫃價量、指數",
+      "trigger": {"type": "daily", "at": "14:30", "calendar": "trading_day"},
+      "retry": {"interval_min": 10},
+      "deadline": {"at": "16:00"},
+      "on_success": ["serving_rebuild"],
+      "freshness": [{"table": "daily", "red_after": "16:00"}]
+    },
+    {
+      "name": "institutional",
+      "description": "三大法人買賣超",
+      "trigger": {"type": "daily", "at": "16:30", "calendar": "trading_day"},
+      "retry": {"interval_min": 15},
+      "deadline": {"at": "19:00"},
+      "on_success": [],
+      "freshness": [{"table": "institutional", "red_after": "19:00"}]
+    },
+    {
+      "name": "margin",
+      "description": "融資融券",
+      "trigger": {"type": "daily", "at": "21:30", "calendar": "trading_day"},
+      "retry": {"interval_min": 15},
+      "deadline": {"at": "23:30"},
+      "on_success": [],
+      "freshness": [{"table": "margin", "red_after": "23:30"}]
+    },
+    {
+      "name": "corporate",
+      "description": "除權息、減資事件；有新事件時重建復權因子",
+      "trigger": {"type": "daily", "at": "21:45", "calendar": "trading_day"},
+      "retry": {"interval_min": 30},
+      "deadline": {"at": "23:45"},
+      "on_success": [],
+      "freshness": []
+    },
+    {
+      "name": "serving_rebuild",
+      "description": "重建服務層分塊與 meta（D4）",
+      "trigger": {"type": "chained", "after": ["prices"]},
+      "retry": {"max_attempts": 1},
+      "deadline": {"after_trigger_min": 30},
+      "on_success": [],
+      "freshness": []
+    },
+    {
+      "name": "cross_check",
+      "description": "官方來源 vs FinMind 跨來源校驗（前一交易日）",
+      "trigger": {"type": "next_trading_day", "at": "08:00"},
+      "retry": {"interval_min": 30},
+      "deadline": {"at": "12:00"},
+      "on_success": [],
+      "freshness": []
+    },
+    {
+      "name": "weekly_refresh",
+      "description": "instrument、下市清單、覆蓋率；每年 12 月另提醒查證成本表期限（R13）",
+      "trigger": {"type": "weekly", "weekday": "sunday", "at": "10:00"},
+      "retry": {"interval_min": 60},
+      "deadline": {"at": "18:00"},
+      "on_success": [],
+      "freshness": []
+    },
+    {
+      "name": "maintenance",
+      "description": "日誌壓縮與保留期、磁碟檢查",
+      "trigger": {"type": "daily", "at": "03:00", "calendar": "every_day"},
+      "retry": {"max_attempts": 1},
+      "deadline": {"at": "04:00"},
+      "on_success": [],
+      "freshness": []
+    }
+  ]
+}

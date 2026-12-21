@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "symbol": "2330",
+  "interval": "1d",
+  "items": [
+    {
+      "id": "6f1c2b9e-1d2a-4c55-9a51-0b2f8d3e7a10",
+      "tool": "trend_line",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        }
+      ],
+      "created_mode": "raw",
+      "created_at": "2026-12-20T21:05:00+08:00"
+    }
+  ]
+}

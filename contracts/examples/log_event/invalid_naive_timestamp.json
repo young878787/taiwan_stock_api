@@ -1,0 +1,8 @@
+{
+  "ts": "2026-12-18T14:31:02",
+  "level": "INFO",
+  "category": "ingest",
+  "logger": "kstock.ingest.twse",
+  "event": "fetch_done",
+  "msg": "ok"
+}

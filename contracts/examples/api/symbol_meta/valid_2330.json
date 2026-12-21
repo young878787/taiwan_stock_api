@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "symbol": "2330",
+  "name": "台積電",
+  "market": "TSE",
+  "category": "stock",
+  "industry": "半導體業",
+  "list_date": "1994-09-05",
+  "delist_date": null,
+  "tick_rule": "stock",
+  "last_date": "2026-12-18",
+  "data_version": "2026-12-18+3f2a9c1d",
+  "chunks": [
+    {
+      "part": "tail",
+      "url": "/serve/bars/daily/2330.tail.9c1e5a7b.kbr",
+      "rows": 482,
+      "first_date": "2025-01-02",
+      "last_date": "2026-12-18",
+      "sha256": "9c1e5a7b00000000000000000000000000000000000000000000000000000000",
+      "bytes": 23152
+    },
+    {
+      "part": "hist",
+      "url": "/serve/bars/daily/2330.hist.4d2f8e01.kbr",
+      "rows": 4180,
+      "first_date": "2008-01-02",
+      "last_date": "2024-12-31",
+      "sha256": "4d2f8e0111111111111111111111111111111111111111111111111111111111",
+      "bytes": 200656
+    }
+  ],
+  "adjust_events": [
+    {
+      "ex_date": "2026-12-17",
+      "prev_close": 1080.0,
+      "ref_price": 1074.0,
+      "kind": "cash_dividend"
+    }
+  ]
+}

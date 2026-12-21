@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/logs.schema.json",
+  "title": "GET /api/v2/system/logs",
+  "description": "日誌查詢結果；每筆符合 contracts/log_event.schema.json。",
+  "type": "object",
+  "required": [
+    "events",
+    "truncated"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "https://kstock.local/contracts/log_event.schema.json"
+      }
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "超過 limit 被截斷"
+    }
+  }
+}

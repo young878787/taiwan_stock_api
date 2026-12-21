@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/system_status.schema.json",
+  "title": "GET /api/v2/system/status",
+  "description": "燈號總覽（D11）；判定規則唯一來源為 kstock.obs.health，freshness 截止時間讀 contracts/jobs.json。",
+  "type": "object",
+  "required": [
+    "generated_at",
+    "overall",
+    "heartbeat_age_s",
+    "data_version",
+    "tables",
+    "jobs",
+    "reasons",
+    "disk_free_gb",
+    "open_alerts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "generated_at": {
+      "$ref": "common.schema.json#/$defs/datetime_tpe"
+    },
+    "overall": {
+      "$ref": "common.schema.json#/$defs/light"
+    },
+    "heartbeat_age_s": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "data_version": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/data_version"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tables": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "table",
+          "last_date",
+          "lag_trading_days",
+          "light"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "last_date": {
+            "$ref": "common.schema.json#/$defs/nullable_date"
+          },
+          "lag_trading_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "light": {
+            "$ref": "common.schema.json#/$defs/light"
+          }
+        }
+      }
+    },
+    "jobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "job",
+          "last_state",
+          "last_run_id",
+          "last_success_at",
+          "last_failure_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "type": "string"
+          },
+          "last_state": {
+            "anyOf": [
+              {
+                "$ref": "common.schema.json#/$defs/job_state"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_run_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_success_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "last_failure_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule",
+          "light",
+          "detail"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "light": {
+            "enum": [
+              "yellow",
+              "red"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "disk_free_gb": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "open_alerts": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

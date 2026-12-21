@@ -1,0 +1,13 @@
+{
+  "reports": [
+    {
+      "name": "backtest_report.md",
+      "title": "fin_factor 台股投組回測報告",
+      "kind": "backtest_report",
+      "updated_at": "2026-12-21T20:24:59+08:00",
+      "trades": [
+        "trades_volume_change_5d.csv"
+      ]
+    }
+  ]
+}

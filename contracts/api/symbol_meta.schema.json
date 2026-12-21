@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/symbol_meta.schema.json",
+  "title": "GET /api/v2/symbols/{symbol}/meta",
+  "description": "分塊位置、復權事件與基本資料（ETag）。前端：meta → tail（先畫）→ hist（背景補）。復權事件定義見 contracts/tools/adjust_ref.py；分塊只放原始價。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "symbol",
+    "name",
+    "market",
+    "category",
+    "tick_rule",
+    "last_date",
+    "data_version",
+    "chunks",
+    "adjust_events"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "symbol": {
+      "$ref": "common.schema.json#/$defs/symbol"
+    },
+    "name": {
+      "type": "string"
+    },
+    "market": {
+      "$ref": "common.schema.json#/$defs/market"
+    },
+    "category": {
+      "$ref": "common.schema.json#/$defs/category"
+    },
+    "industry": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "list_date": {
+      "$ref": "common.schema.json#/$defs/nullable_date"
+    },
+    "delist_date": {
+      "$ref": "common.schema.json#/$defs/nullable_date"
+    },
+    "tick_rule": {
+      "enum": [
+        "stock",
+        "etf"
+      ],
+      "description": "升降單位表：股票六級制、ETF／ETN／受益證券二級制（tw-market-quant）"
+    },
+    "last_date": {
+      "$ref": "common.schema.json#/$defs/nullable_date"
+    },
+    "data_version": {
+      "$ref": "common.schema.json#/$defs/data_version"
+    },
+    "chunks": {
+      "type": "array",
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "required": [
+          "part",
+          "url",
+          "rows",
+          "first_date",
+          "last_date",
+          "sha256",
+          "bytes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "part": {
+            "enum": [
+              "tail",
+              "hist"
+            ],
+            "description": "tail＝去年 1/1 至今（每日重建）；hist＝更早全部"
+          },
+          "url": {
+            "type": "string",
+            "pattern": "^/serve/bars/daily/[0-9A-Z]+\\.(tail|hist)\\.[0-9a-f]{8,64}\\.kbr$"
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "first_date": {
+            "$ref": "common.schema.json#/$defs/nullable_date"
+          },
+          "last_date": {
+            "$ref": "common.schema.json#/$defs/nullable_date"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 16
+          }
+        }
+      }
+    },
+    "adjust_events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "ex_date",
+          "prev_close",
+          "ref_price",
+          "kind"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "ex_date": {
+            "$ref": "common.schema.json#/$defs/date"
+          },
+          "prev_close": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "ref_price": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "kind": {
+            "enum": [
+              "cash_dividend",
+              "stock_dividend",
+              "cash_and_stock",
+              "capital_reduction",
+              "split",
+              "other"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

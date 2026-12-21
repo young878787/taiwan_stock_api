@@ -1,6 +1,6 @@
 # 共通硬邊界
 
-現行規則以此為準；理由見 [ADR 0005](../decisions/0005-hard-boundaries.md)，架構背景見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。
+現行規則以此為準；理由見 [ADR 0005](../decisions/0005-hard-boundaries.md)（HB-14／HB-15 見 [ADR 0007](../decisions/0007-wp0-contracts.md)），架構背景見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。
 
 **硬邊界**＝違反時會被機器擋下來的規則。所有人與所有 agent（含多 agent 平行實作）共用同一套，commit 前必須全綠：
 
@@ -34,6 +34,8 @@ uv run pytest                                               # 含 HB-12 禁連�
 | HB-11 | HTTP 一律用 httpx，不得用 requests／urllib.request／urllib3／aiohttp | `src` | `rule:http-via-httpx` |
 | HB-12 | 測試不得連網：連往非本機位址或解析外部網域即失敗 | `tests` | `test:tests/conftest.py` |
 | HB-13 | 文件一致性：ADR 索引與檔案相符、引用的規則／測試／腳本存在、相對連結有效、`contracts/` 的 JSON 可解析 | `docs`、根層 md、`contracts` | `test:tests/docs/test_docs_consistency.py` |
+| HB-14 | 正式程式不得 import `contracts/tools` 的參考實作（黃金樣本的裁判必須獨立） | `src` | `rule:contract-tools-not-imported` |
+| HB-15 | 契約完整性：Schema 合法（Draft 2020-12）、`valid_*`／`invalid_*` 範例對錯分明、樣本可由腳本逐位元組重產、設計文件 §6.3 與契約檔一致、回測引擎預設成本＝成本表股票類別 | `contracts`、設計文件 §6 | `test:tests/contracts/` |
 
 ## 二、工具箱通用硬邊界（同步檔，勿直接改）
 
@@ -53,7 +55,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 |---|---|
 | 成交量一律為股，張→股只在 Adapter 層 | 現有 normalizer 測試；新 adapter 需附單位測試（WP-A0 錄製樣本） |
 | 同鍵來源優先序 `twse = tpex > finmind > shioaji` | WP-A1 測試 |
-| 契約（`contracts/`）改動須同步設計文件 §6 與兩端測試 | WP0 補契約版本測試 |
+| 契約改動須附兩端實作的測試（檔案登錄與樣本一致性已由 HB-15 機器化） | 各 WP 驗收；前端由 WP-F1 起 |
 | 多 agent 檔案所有權（設計文件 §10.2「擁有路徑」） | PR 審查 |
 | 前端：資料只經 `web/src/data` 取得、型別嚴格、無 `console.log` | WP-F1 提案前端 lint（ESLint／tsc） |
 | 回測主數字為含成本淨績效、基準 TAIEX 含息報酬指數 | AGENTS 評估規則；WP-H 驗收測試 |

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/research_reports.schema.json",
+  "title": "GET /api/v2/research/reports",
+  "description": "qlab 報告清單（v1 唯讀檢視）；單篇 GET /{name} 回 {name, markdown, trades}，trades 為該報告的交易明細 CSV 檔名清單。",
+  "type": "object",
+  "required": [
+    "reports"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "reports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "kind",
+          "updated_at"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_.-]+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "factor_report",
+              "backtest_report",
+              "exec_timing_report",
+              "oos_report",
+              "other"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "trades": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

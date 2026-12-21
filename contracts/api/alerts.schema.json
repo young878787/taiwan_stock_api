@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/alerts.schema.json",
+  "title": "GET /api/v2/system/alerts",
+  "description": "告警（ops.sqlite3.alert），以 (rule, key) 去重。",
+  "type": "object",
+  "required": [
+    "alerts"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "alerts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "rule",
+          "key",
+          "light",
+          "state",
+          "first_at",
+          "last_at",
+          "resolved_at",
+          "message"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "rule": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "key": {
+            "type": "string",
+            "description": "去重鍵，與 rule 組成唯一"
+          },
+          "light": {
+            "enum": [
+              "yellow",
+              "red"
+            ]
+          },
+          "state": {
+            "enum": [
+              "open",
+              "resolved"
+            ]
+          },
+          "first_at": {
+            "$ref": "common.schema.json#/$defs/datetime_tpe"
+          },
+          "last_at": {
+            "$ref": "common.schema.json#/$defs/datetime_tpe"
+          },
+          "resolved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "message": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+id: contract-tools-not-imported
+valid:
+  - |
+    import json
+    from pathlib import Path
+    catalog = json.loads(Path("contracts/indicators.json").read_text())
+  - |
+    from kstock.indicators.ema import ema
+invalid:
+  - |
+    import kbr1
+  - |
+    from indicators_ref import ema
+  - |
+    from contracts.tools.adjust_ref import forward_factor
+  - |
+    import contracts.tools.gen_fixtures

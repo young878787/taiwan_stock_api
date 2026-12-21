@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/bars_json.schema.json",
+  "title": "GET /api/v2/bars/{symbol}?format=json",
+  "description": "任意區間日K（欄式）。價格缺值為 null；量為股、金額為元。adjust=forward 時價格已乘前復權因子（不再是 0.01 整數倍）。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "symbol",
+    "interval",
+    "adjust",
+    "data_version",
+    "columns"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "symbol": {
+      "$ref": "common.schema.json#/$defs/symbol"
+    },
+    "interval": {
+      "const": "1d"
+    },
+    "adjust": {
+      "enum": [
+        "none",
+        "forward"
+      ]
+    },
+    "data_version": {
+      "$ref": "common.schema.json#/$defs/data_version"
+    },
+    "columns": {
+      "type": "object",
+      "required": [
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume_shares",
+        "turnover_twd"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/date"
+          }
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "high": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "low": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "close": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "volume_shares": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "turnover_twd": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

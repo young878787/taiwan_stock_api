@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/jobs.schema.json",
+  "title": "collector 工作表（D10）",
+  "description": "名稱唯一、on_success／chained.after 指向存在的工作、無循環，由 tests/contracts 另行檢查。",
+  "type": "object",
+  "required": ["schema_version", "timezone", "defaults", "jobs"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": 1},
+    "timezone": {"const": "Asia/Taipei"},
+    "defaults": {
+      "type": "object",
+      "required": ["timeout_min"],
+      "additionalProperties": false,
+      "properties": {"timeout_min": {"type": "integer", "minimum": 1}}
+    },
+    "notes": {"type": "array", "items": {"type": "string"}},
+    "jobs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/job"}}
+  },
+  "$defs": {
+    "hhmm": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
+    "job_name": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+    "job": {
+      "type": "object",
+      "required": ["name", "description", "trigger", "retry", "deadline", "on_success", "freshness"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/job_name"},
+        "description": {"type": "string"},
+        "timeout_min": {"type": "integer", "minimum": 1},
+        "trigger": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["type", "at", "calendar"],
+              "additionalProperties": false,
+              "properties": {
+                "type": {"const": "daily"},
+                "at": {"$ref": "#/$defs/hhmm"},
+                "calendar": {"enum": ["trading_day", "every_day"]}
+              }
+            },
+            {
+              "type": "object",
+              "required": ["type", "after"],
+              "additionalProperties": false,
+              "properties": {
+                "type": {"const": "chained"},
+                "after": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/job_name"}}
+              }
+            },
+            {
+              "type": "object",
+              "required": ["type", "at"],
+              "additionalProperties": false,
+              "properties": {"type": {"const": "next_trading_day"}, "at": {"$ref": "#/$defs/hhmm"}}
+            },
+            {
+              "type": "object",
+              "required": ["type", "weekday", "at"],
+              "additionalProperties": false,
+              "properties": {
+                "type": {"const": "weekly"},
+                "weekday": {"enum": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]},
+                "at": {"$ref": "#/$defs/hhmm"}
+              }
+            }
+          ]
+        },
+        "retry": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["interval_min"],
+              "additionalProperties": false,
+              "properties": {"interval_min": {"type": "integer", "minimum": 1}}
+            },
+            {
+              "type": "object",
+              "required": ["max_attempts"],
+              "additionalProperties": false,
+              "properties": {"max_attempts": {"type": "integer", "minimum": 1}}
+            }
+          ]
+        },
+        "deadline": {
+          "oneOf": [
+            {"type": "object", "required": ["at"], "additionalProperties": false, "properties": {"at": {"$ref": "#/$defs/hhmm"}}},
+            {
+              "type": "object",
+              "required": ["after_trigger_min"],
+              "additionalProperties": false,
+              "properties": {"after_trigger_min": {"type": "integer", "minimum": 1}}
+            }
+          ]
+        },
+        "on_success": {"type": "array", "items": {"$ref": "#/$defs/job_name"}, "uniqueItems": true},
+        "freshness": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["table", "red_after"],
+            "additionalProperties": false,
+            "properties": {"table": {"type": "string"}, "red_after": {"$ref": "#/$defs/hhmm"}}
+          }
+        }
+      }
+    }
+  }
+}

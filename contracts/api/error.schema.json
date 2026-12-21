@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/error.schema.json",
+  "title": "錯誤回應",
+  "description": "沿用 v1 的 {detail}；422 驗證錯誤時 detail 可為陣列（FastAPI 預設格式）。",
+  "type": "object",
+  "required": [
+    "detail"
+  ],
+  "properties": {
+    "detail": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array"
+        }
+      ]
+    },
+    "request_id": {
+      "type": "string"
+    }
+  }
+}

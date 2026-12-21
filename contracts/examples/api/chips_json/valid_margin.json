@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "symbol": "2330",
+  "kind": "margin",
+  "data_version": "2026-12-18+3f2a9c1d",
+  "columns": {
+    "date": [
+      "2026-12-17",
+      "2026-12-18"
+    ],
+    "margin_balance": [
+      25012000,
+      25110000
+    ],
+    "margin_buy": [
+      812000,
+      640000
+    ],
+    "margin_sell": [
+      530000,
+      542000
+    ],
+    "short_balance": [
+      301000,
+      298000
+    ],
+    "short_sell": [
+      12000,
+      9000
+    ],
+    "short_cover": [
+      15000,
+      12000
+    ]
+  }
+}

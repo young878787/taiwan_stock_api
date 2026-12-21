@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/layout.schema.json",
+  "title": "/api/v2/user/layouts[/{id}]",
+  "description": "版面：週期、復權模式與指標組合；indicators[].id 必須存在於 contracts/indicators.json（伺服器 422）。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "interval",
+    "adjust",
+    "indicators",
+    "updated_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50
+    },
+    "interval": {
+      "const": "1d"
+    },
+    "adjust": {
+      "enum": [
+        "none",
+        "forward"
+      ]
+    },
+    "indicators": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "params"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "params": {
+            "type": "object"
+          },
+          "visible": {
+            "type": "boolean",
+            "default": true
+          },
+          "style": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+            }
+          }
+        }
+      }
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

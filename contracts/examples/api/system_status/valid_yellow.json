@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-12-21T09:15:00+08:00",
+  "overall": "yellow",
+  "heartbeat_age_s": 12.4,
+  "data_version": "2026-12-18+3f2a9c1d",
+  "tables": [
+    {
+      "table": "daily",
+      "last_date": "2026-12-18",
+      "lag_trading_days": 0,
+      "light": "green"
+    },
+    {
+      "table": "margin",
+      "last_date": "2026-12-18",
+      "lag_trading_days": 0,
+      "light": "green"
+    }
+  ],
+  "jobs": [
+    {
+      "job": "prices",
+      "last_state": "success",
+      "last_run_id": "r-20261218-prices-02",
+      "last_success_at": "2026-12-18T14:52:11+08:00",
+      "last_failure_at": null
+    }
+  ],
+  "reasons": [
+    {
+      "rule": "quality_mismatch",
+      "light": "yellow",
+      "detail": "cross_check 2026-12-18：3 檔收盤價官方與 FinMind 不一致"
+    }
+  ],
+  "disk_free_gb": 182.5,
+  "open_alerts": 1
+}

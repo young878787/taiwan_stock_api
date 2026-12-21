@@ -1,0 +1,139 @@
+{
+  "case": "short_5",
+  "description": "5 根千元價：長度不足時整段 null",
+  "catalog_schema_version": 1,
+  "bars": {
+    "date": ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"],
+    "open": [1080.0, 1085.0, 1075.0, 1090.0, 1100.0],
+    "high": [1090.0, 1095.0, 1085.0, 1105.0, 1110.0],
+    "low": [1075.0, 1070.0, 1065.0, 1085.0, 1095.0],
+    "close": [1085.0, 1075.0, 1080.0, 1100.0, 1105.0],
+    "volume_shares": [25000000.0, 31000500.0, 18000000.0, 40000250.0, 22000000.0]
+  },
+  "results": [
+    {
+      "indicator": "sma",
+      "params": {"n": 20, "source": "close"},
+      "outputs": {
+        "value": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "sma",
+      "params": {"n": 5, "source": "close"},
+      "outputs": {
+        "value": [null, null, null, null, 1089.0]
+      }
+    },
+    {
+      "indicator": "ema",
+      "params": {"n": 20, "source": "close"},
+      "outputs": {
+        "value": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "ema",
+      "params": {"n": 5, "source": "close"},
+      "outputs": {
+        "value": [null, null, null, null, 1089.0]
+      }
+    },
+    {
+      "indicator": "ema",
+      "params": {"n": 3, "source": "high"},
+      "outputs": {
+        "value": [null, null, 1090.0, 1097.5, 1103.75]
+      }
+    },
+    {
+      "indicator": "boll",
+      "params": {"n": 20, "k": 2.0, "source": "close"},
+      "outputs": {
+        "mid": [null, null, null, null, null],
+        "upper": [null, null, null, null, null],
+        "lower": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "boll",
+      "params": {"n": 5, "k": 1.5, "source": "close"},
+      "outputs": {
+        "mid": [null, null, null, null, 1089.0],
+        "upper": [null, null, null, null, 1106.3637553541853],
+        "lower": [null, null, null, null, 1071.6362446458147]
+      }
+    },
+    {
+      "indicator": "macd",
+      "params": {"fast": 12, "slow": 26, "signal": 9, "source": "close"},
+      "outputs": {
+        "dif": [null, null, null, null, null],
+        "signal": [null, null, null, null, null],
+        "hist": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "macd",
+      "params": {"fast": 3, "slow": 6, "signal": 2, "source": "close"},
+      "outputs": {
+        "dif": [null, null, null, null, null],
+        "signal": [null, null, null, null, null],
+        "hist": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "rsi",
+      "params": {"n": 14, "source": "close"},
+      "outputs": {
+        "value": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "rsi",
+      "params": {"n": 2, "source": "close"},
+      "outputs": {
+        "value": [null, null, 33.33333333333333, 81.81818181818181, 86.66666666666667]
+      }
+    },
+    {
+      "indicator": "rsi",
+      "params": {"n": 6, "source": "close"},
+      "outputs": {
+        "value": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "kd",
+      "params": {"n": 9, "k_smooth": 3, "d_smooth": 3},
+      "outputs": {
+        "k": [null, null, null, null, null],
+        "d": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "kd",
+      "params": {"n": 3, "k_smooth": 3, "d_smooth": 3},
+      "outputs": {
+        "k": [null, null, 50.0, 62.5, 71.29629629629629],
+        "d": [null, null, 50.0, 54.16666666666667, 59.876543209876544]
+      }
+    },
+    {
+      "indicator": "vol_ma",
+      "params": {"short": 5, "long": 20},
+      "outputs": {
+        "ma_short": [null, null, null, null, 27200150.0],
+        "ma_long": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "vol_ma",
+      "params": {"short": 2, "long": 3},
+      "outputs": {
+        "ma_short": [null, 28000250.0, 24500250.0, 29000125.0, 31000125.0],
+        "ma_long": [null, null, 24666833.333333332, 29666916.666666668, 26666750.0]
+      }
+    }
+  ]
+}

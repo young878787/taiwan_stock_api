@@ -1,0 +1,16 @@
+{
+  "alerts": [
+    {
+      "id": 17,
+      "rule": "job_failed",
+      "key": "margin:2026-12-17",
+      "light": "red",
+      "state": "open",
+      "first_at": "2026-12-17T23:30:00+08:00",
+      "last_at": "2026-12-17T23:30:00+08:00",
+      "resolved_at": null,
+      "message": "margin 2026-12-17 超過截止 23:30 仍未成功",
+      "run_id": "r-20261217-margin-08"
+    }
+  ]
+}

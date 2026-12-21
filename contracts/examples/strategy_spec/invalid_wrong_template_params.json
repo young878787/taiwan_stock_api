@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "template": "ema_cross",
+  "params": {
+    "n": 14,
+    "buy_below": 30,
+    "sell_above": 70
+  },
+  "symbol": "2330",
+  "start": "2016-01-04",
+  "end": "2026-12-18"
+}

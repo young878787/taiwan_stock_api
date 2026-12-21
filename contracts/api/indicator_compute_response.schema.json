@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/indicator_compute_response.schema.json",
+  "title": "POST /api/v2/indicators/compute（回應）",
+  "description": "outputs 各陣列與 date 等長；暖機期為 null。計算以全部歷史進行後再裁切到 start..end（裁切不影響暖機）。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "symbol",
+    "adjust",
+    "data_version",
+    "date",
+    "results"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "symbol": {
+      "$ref": "common.schema.json#/$defs/symbol"
+    },
+    "adjust": {
+      "enum": [
+        "none",
+        "forward"
+      ]
+    },
+    "data_version": {
+      "$ref": "common.schema.json#/$defs/data_version"
+    },
+    "date": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/date"
+      }
+    },
+    "results": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "params",
+          "outputs"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object"
+          },
+          "outputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

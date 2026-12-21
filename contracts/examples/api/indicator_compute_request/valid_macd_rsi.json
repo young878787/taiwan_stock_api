@@ -1,0 +1,21 @@
+{
+  "symbol": "2330",
+  "start": "2026-01-02",
+  "end": "2026-12-18",
+  "adjust": "forward",
+  "indicators": [
+    {
+      "id": "macd",
+      "params": {
+        "fast": 12,
+        "slow": 26,
+        "signal": 9,
+        "source": "close"
+      }
+    },
+    {
+      "id": "rsi",
+      "params": {}
+    }
+  ]
+}

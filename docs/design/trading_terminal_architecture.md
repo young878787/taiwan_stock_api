@@ -1,6 +1,6 @@
 # 設計文件：台股看盤／繪圖／回測 Web 終端——目標架構定案
 
-- 狀態：**定案（2026-12-21）**：使用者 2026-12-21 確認 §13 全部採建議值，並追加「常駐採集服務＋監控」與「日誌分類保存的除錯架構」（D10–D12）；決策理由見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。下一步：WP0 契約。
+- 狀態：**定案（2026-12-21）**：使用者 2026-12-21 確認 §13 全部採建議值，並追加「常駐採集服務＋監控」與「日誌分類保存的除錯架構」（D10–D12）；決策理由見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。**WP0 契約已實作（2026-12-21）**：`contracts/`、`tests/contracts/`；待使用者確認後其他 WP 開工（§10.1 第 1 條）。
 - 建立日期：2026-12-21
 - 定位：鎖定**目標、邊界、契約、交付物、工作分解**。實作細節由各 WP 的 agent 依本檔契約自行決定；契約（§6）改動須回到本檔並經使用者同意。
 - 相關：[總體架構](taiwan_stock_api_architecture_summary.md)、[分層與宇宙治理](layering_and_universe_design.md)、[盤中資料計畫](../plans/active/2026-12-17-realtime-update-plan.md)
@@ -241,10 +241,12 @@ adapters / normalizers / models.schema / storage（既有）
   |---|---|---|---|
   | 股票 | 0.1425% | 0.3% | 來回 0.585%（AGENTS 預設） |
   | ETF（股票型等） | 0.1425% | 0.1% | 來回 0.385% |
-  | 債券 ETF | 0.1425% | 停徵 | 原定 2026-12-31 屆期；延長至 2036-12-31 的修正案 2026-11-11 立法院財委會初審通過，三讀待確認 → WP-H 開工時查證後寫入成本表 |
+  | 債券 ETF | 0.1425% | 停徵 | 原定 2026-12-31 屆期；延長至 2036-12-31 的修正案 2026-11-11 立法院財委會初審通過，三讀待確認 → 成本表 2027 起暫以 0.1% 保守計（見下），WP-H 開工時再查證 |
+  | ETN | 0.1425% | 0.1% | 同 ETF（櫃買中心 ETN 說明） |
   | 現股當沖 | 0.1425% | 0.15% | 至 2027-12-31；v1 模板為 t+1 生效，不會產生當沖，僅列備查 |
 
-  類別判定依 instrument 表（`type`／代碼規則），判定不出時以股票稅率計（保守）。
+  類別判定依 instrument 表 `industry`（`ETF`／`上櫃ETF`／`上櫃指數股票型基金(ETF)` → ETF，其中代碼尾碼 `B` → 債券 ETF；`ETN`／`指數投資證券(ETN)` → ETN），判定不出時以股票稅率計（保守）。只看尾碼會誤判：特別股 `2882B` 國泰金乙特也以 B 結尾；槓桿／反向債券 ETF 尾碼為 L／R，不適用停徵。受益證券（REITs）稅率待查證，暫以股票計。
+  債券 ETF 2027-01-01 起在成本表暫以恢復課徵 0.1% 計（`status: pending_legislation`，2026-12-21 WP0 定案）；延長案完成三讀後改為停徵並標 `enacted`。
 - 結果固定附：`data_version`（資料最後日期 + 正本雜湊）、spec hash、執行指令等效參數 → 可重現（S6）。
 - 已知未建模，結果頁固定標註：漲跌停無法成交、手續費最低 20 元、零股與流動性衝擊。
 - 執行：程序內工作佇列（`ProcessPoolExecutor`，同時 1–2 個），狀態存 `app.sqlite3`；不引入 Celery/Redis。
@@ -413,6 +415,8 @@ uv run python -m kstock.ops alerts --open
 
 錯誤格式沿用 v1 的 `{"detail": ...}`；日期一律 ISO `YYYY-MM-DD`；量一律**股**，前端顯示時才換算張。
 
+**回應格式**（WP0 定案）：每個端點的請求／回應本體以手寫 JSON Schema 鎖定在 `contracts/api/`（共用定義在 `common.schema.json`），並附合規／違規範例（`contracts/examples/`）。`openapi.v2.json` 仍由 WP-D 從程式產生；WP-D 的 pydantic 模型須以測試證明其輸出符合 `contracts/api/` 的 Schema——Schema 是規格，OpenAPI 是實作的產物。
+
 ### 6.2 KBR1 二進位格式（日K v1）
 
 ```
@@ -427,20 +431,30 @@ offset  型別         內容
         float64[n]×2 volume_shares, turnover_twd；缺值 = NaN
 ```
 
-全部 little-endian、依日期升冪、同一檔內日期唯一。Python 端寫入器與 TS 端解碼器各自有單元測試，並共用 `contracts/fixtures/kbr/` 的位元組樣本互測。
+全部 little-endian、依日期升冪、同一檔內日期唯一。Python 端寫入器與 TS 端解碼器各自有單元測試，並共用 `contracts/fixtures/kbr/` 的位元組樣本互測（`manifest.json` 列出期望解碼值、長度、sha256）。
+
+錯誤代碼（兩端一致，樣本含違規檔）：解碼 `magic`（非 KBR1）、`unsupported`（price_scale／flags 不支援）、`length`（長度與 n 不符）；編碼 `not_cent`（價格非 0.01 元整數倍）、`range`（超出 int32；INT32_MIN 保留給缺值）、`order`（日期非嚴格遞增）、`shape`（欄長不一）。
 
 ### 6.3 其餘契約檔
 
+全部檔案與用法見 [`contracts/README.md`](../../contracts/README.md)。
+
 | 檔案 | 內容 |
 |---|---|
-| `contracts/indicators.json` | 指標目錄（D6） |
-| `contracts/fixtures/indicators/` | 黃金樣本（輸入 OHLCV + 各指標預期輸出） |
-| `contracts/strategy_spec.schema.json` | 回測模板參數 Schema（D8） |
-| `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8） |
+| `contracts/README.md` | 契約索引、版本、變更流程、重產樣本指令 |
+| `contracts/indicators.json` | 指標目錄（D6）；Schema：`contracts/indicators.schema.json` |
+| `contracts/fixtures/indicators/` | 黃金樣本（輸入 OHLCV + 各指標預期輸出；含漲停跳空、停牌缺口、平盤、長度不足） |
+| `contracts/fixtures/kbr/` | KBR1 位元組樣本與 `manifest.json`（含違規檔與錯誤代碼） |
+| `contracts/fixtures/adjust/` | 復權樣本（前／向後復權因子、線條錨點換算，D3／D7） |
+| `contracts/tools/` | 參考實作（標準庫）與樣本產生腳本 `gen_fixtures.py`；正式程式不得 import（HB-14） |
+| `contracts/strategy_spec.schema.json` | 回測模板參數 Schema（D8；v1 只做多） |
+| `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |
 | `contracts/drawing.schema.json` | 線條持久化格式（D7），含 `schema_version` |
-| `contracts/openapi.v2.json` | 由程式產生（D9） |
+| `contracts/api/` | API v2 請求／回應 Schema（§6.1）與共用定義 |
+| `contracts/examples/` | 每個 Schema 的 `valid_*`／`invalid_*` 範例 |
+| `contracts/openapi.v2.json` | 由程式產生（D9，WP-D）；須與 `contracts/api/` 一致 |
 | `contracts/log_event.schema.json` | 日誌事件欄位與 `error_type` 列舉（D12） |
-| `contracts/jobs.json` | 工作表：名稱、觸發時間、重試、截止、連鎖（D10），daemon 與狀態頁共用 |
+| `contracts/jobs.json` | 工作表：名稱、觸發時間、重試、截止、連鎖、燈號截止（D10／D11），daemon 與狀態頁共用；Schema：`contracts/jobs.schema.json` |
 
 **契約變更規則**：改契約 = 改本檔 §6 + 對應契約檔 + 兩端測試，同一個 commit；破壞性變更升版（`KBR2`、`schema_version+1`），舊版保留一個里程碑。
 
@@ -519,14 +533,14 @@ offset  型別         內容
 | **WP-B** 服務層 | KBR1 寫入器、tail/hist 切分、meta、symbols、增量重建 | `src/kstock/serving/` | WP0、A1 | 解碼後與 DuckDB 逐列相同；位元組樣本互測；全市場重建時間 |
 | **WP-C** 指標（後端） | `kstock.indicators`，目錄內全部指標 | `src/kstock/indicators/` | WP0 | 黃金樣本全數通過（≤1e-9） |
 | **WP-K** 常駐採集服務 | `kstock.daemon`：排程器、工作註冊（讀 `contracts/jobs.json`）、狀態機、啟動補跑、flock、sd_notify、優雅停機、`ops.sqlite3`；`kstock.ops` CLI | `src/kstock/daemon/`、`src/kstock/ops/` | WP0、J（先用假工作開發，A2 完成後接上） | 假時鐘測試：補跑、重試窗、截止判 failed、休市略過、SIGTERM 停機；鎖競爭時手動 rerun 會排隊 |
-| **WP-D** API v2 | `kstock.server` app factory、各路由（含 system／metrics／logs）、request_id middleware、OpenAPI 產生、token 認證 | `src/kstock/server/` | B、C、E、J | TestClient 覆蓋所有端點；`openapi.v2.json` 與產生結果一致 |
+| **WP-D** API v2 | `kstock.server` app factory、各路由（含 system／metrics／logs）、request_id middleware、OpenAPI 產生、token 認證 | `src/kstock/server/` | B、C、E、J | TestClient 覆蓋所有端點；每個回應以 `contracts/api/` 的 Schema 驗證；`openapi.v2.json` 與產生結果一致 |
 | **WP-E** 使用者狀態 | `app.sqlite3` schema 與存取層 | `src/kstock/userstate/` | WP0 | CRUD 與 schema_version 遷移測試 |
 | **WP-F1** 前端骨架 | Vite/Preact 專案、資料層（KBR1 解碼、IndexedDB、meta 流程）、型別產生 | `web/src/data/`、`web/` 設定 | WP0 | 解碼器通過位元組樣本；首屏預算 |
 | **WP-F2** 圖表與繪圖 | `ChartPort` 包裝 KLineChart、週月重採樣、復權切換、繪圖工具、部位規劃工具、線條存取 | `web/src/chart/` | F1 | Playwright：畫線→重整→線條還原；復權切換線條不漂移（D7） |
 | **WP-F3** 前端指標 | TS 指標實作、參數面板 | `web/src/indicators/` | WP0 | 黃金樣本全數通過；5,000 根 ≤16 ms |
 | **WP-F4** 殼層 UI | 搜尋、自選、版面、狀態列燈號、系統頁（工作／告警／日誌） | `web/src/ui/` | F1、D | Playwright 情境 §2.1 第 1、2、6 項；模擬紅燈時狀態列與系統頁正確顯示 |
 | **WP-G** 部署與演練 | collector／api 兩個 systemd service（Restart、Watchdog）、Caddyfile、`operations.md`（含除錯 SOP） | `deploy/`、`docs/guides/operations.md` | K、A2、D | 演練：`kill -9` collector ≤ 30 s 恢復（S7）；停機跨 2 個交易日後重啟自動補齊；注入格式變更依 SOP 追到 payload（S8） |
-| **WP-H** 回測（M2） | 模板註冊、工作佇列、結果模型、前端回測頁、K 線進出場標記、qlab 結果檢視 | `src/kstock/backtest/templates/`、`src/kstock/server/routers/backtest.py`、`web/src/backtest/` | C、D | 同 spec 兩次結果逐位相同；淨績效為主數字；與 `engine.py` 直接呼叫結果一致 |
+| **WP-H** 回測（M2） | 模板註冊、工作佇列、結果模型、前端回測頁、K 線進出場標記、qlab 結果檢視 | `src/kstock/backtest/templates/`、`src/kstock/server/routers/backtest.py`、`web/src/backtest/` | C、D | 同 spec 兩次結果逐位相同；淨績效為主數字；與 `engine.py` 直接呼叫結果一致；成本依 `cost_schedule.json` 按類別與成交日查表（`pending_legislation` 區段列入 limitations） |
 | **WP-I** Shioaji（M3） | adapter、自選清單分K、跨來源校驗、新聞面板 | `src/kstock/adapters/shioaji.py`、`src/kstock/validation/` | 使用者憑證與依賴同意 | mock 測試；真實環境盤中實測紀錄 |
 
 ### 10.3 依賴與並行

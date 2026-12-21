@@ -1,0 +1,30 @@
+{
+  "runs": [
+    {
+      "run_id": "r-20261218-prices-02",
+      "job": "prices",
+      "trade_date": "2026-12-18",
+      "state": "success",
+      "attempt": 2,
+      "started_at": "2026-12-18T14:40:00+08:00",
+      "finished_at": "2026-12-18T14:52:11+08:00",
+      "error_type": null,
+      "rows": 2231,
+      "message": null,
+      "trigger": "schedule"
+    },
+    {
+      "run_id": "r-20261218-prices-01",
+      "job": "prices",
+      "trade_date": "2026-12-18",
+      "state": "retry_wait",
+      "attempt": 1,
+      "started_at": "2026-12-18T14:30:00+08:00",
+      "finished_at": "2026-12-18T14:30:04+08:00",
+      "error_type": "upstream_not_ready",
+      "rows": 0,
+      "message": "MI_INDEX 尚未公告",
+      "trigger": "schedule"
+    }
+  ]
+}

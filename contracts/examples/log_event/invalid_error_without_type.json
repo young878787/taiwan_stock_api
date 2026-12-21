@@ -1,0 +1,8 @@
+{
+  "ts": "2026-12-18T14:41:10.002+08:00",
+  "level": "ERROR",
+  "category": "ingest",
+  "logger": "kstock.ingest.twse",
+  "event": "fetch_failed",
+  "msg": "timeout"
+}

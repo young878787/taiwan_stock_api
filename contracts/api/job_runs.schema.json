@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/job_runs.schema.json",
+  "title": "GET /api/v2/system/jobs",
+  "description": "工作執行紀錄（ops.sqlite3.job_run），新到舊。",
+  "type": "object",
+  "required": [
+    "runs"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "run_id",
+          "job",
+          "trade_date",
+          "state",
+          "attempt",
+          "started_at",
+          "finished_at",
+          "error_type"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "minLength": 8
+          },
+          "job": {
+            "type": "string"
+          },
+          "trade_date": {
+            "$ref": "common.schema.json#/$defs/nullable_date"
+          },
+          "state": {
+            "$ref": "common.schema.json#/$defs/job_state"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "$ref": "common.schema.json#/$defs/error_type"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rows": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trigger": {
+            "enum": [
+              "schedule",
+              "catch_up",
+              "chained",
+              "manual"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+id: contract-tools-not-imported
+language: python
+severity: error
+message: 正式程式不得 import contracts/tools 的參考實作（硬邊界 HB-14）
+note: |
+  為什麼：contracts/tools（kbr1、indicators_ref、adjust_ref、gen_fixtures）是產生黃金樣本的獨立參考實作；
+  正式實作若直接 import 它，「正式實作 vs 黃金樣本」的互測就變成自己比自己，失去鎖定前後端一致的作用。
+  正確做法：正式實作（kstock.serving、kstock.indicators 等）自己寫，測試讀 contracts/fixtures/ 比對；
+  需要契約資料（jobs.json、indicators.json、cost_schedule.json）時以檔案讀取，不 import 模組。
+files:
+  - "src/**/*.py"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        regex: ^(contracts(\.|$)|kbr1$|indicators_ref$|adjust_ref$|gen_fixtures$)
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: ^(contracts(\.|$)|kbr1$|indicators_ref$|adjust_ref$|gen_fixtures$)

@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "symbol": "2330",
+  "interval": "1d",
+  "updated_at": "2026-12-20T21:10:00+08:00",
+  "items": [
+    {
+      "id": "6f1c2b9e-1d2a-4c55-9a51-0b2f8d3e7a10",
+      "tool": "trend_line",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        }
+      ],
+      "style": {
+        "color": "#2962ff",
+        "width": 1.5,
+        "dash": "solid"
+      },
+      "created_mode": "raw",
+      "created_at": "2026-12-20T21:05:00+08:00"
+    },
+    {
+      "id": "0b8e4f3a-77c1-4d2e-8f0a-5c6d7e8f9a01",
+      "tool": "horizontal_line",
+      "points": [
+        {
+          "time": "2026-10-01",
+          "price_raw": 1000.0
+        }
+      ],
+      "locked": true,
+      "created_mode": "raw",
+      "created_at": "2026-12-20T21:05:00+08:00"
+    },
+    {
+      "id": "a3d2c1b0-9e8f-4a7b-b6c5-d4e3f2a1b0c9",
+      "tool": "fib_retracement",
+      "points": [
+        {
+          "time": "2026-04-07",
+          "price_raw": 780.0
+        },
+        {
+          "time": "2026-11-25",
+          "price_raw": 1105.0
+        }
+      ],
+      "params": {
+        "levels": [
+          0,
+          0.236,
+          0.382,
+          0.5,
+          0.618,
+          1
+        ]
+      },
+      "created_mode": "forward",
+      "created_at": "2026-12-20T21:06:00+08:00"
+    },
+    {
+      "id": "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b",
+      "tool": "long_position",
+      "points": [
+        {
+          "time": "2026-12-18",
+          "price_raw": 1105.0
+        },
+        {
+          "time": "2027-01-29",
+          "price_raw": 1200.0
+        },
+        {
+          "time": "2027-01-29",
+          "price_raw": 1060.0
+        }
+      ],
+      "params": {
+        "qty_lots": 2
+      },
+      "created_mode": "raw",
+      "created_at": "2026-12-20T21:05:00+08:00"
+    },
+    {
+      "id": "1a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c8d",
+      "tool": "text",
+      "points": [
+        {
+          "time": "2026-12-04",
+          "price_raw": 1080.0
+        }
+      ],
+      "text": "除息前高點",
+      "visible": false,
+      "created_mode": "raw",
+      "created_at": "2026-12-20T21:05:00+08:00"
+    }
+  ]
+}

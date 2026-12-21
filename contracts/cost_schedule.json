@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "verified_on": "2026-12-21",
+  "currency": "TWD",
+  "notes": [
+    "回測依「成交日」查表：同一類別取 effective_from ≤ 日期 ≤ effective_to（effective_to 為 null 表示目前有效）。",
+    "手續費為法定上限 0.1425%（買賣各收），未計券商折讓；每筆最低 min_fee_twd 元在 v1 向量化引擎未建模，結果頁固定標註。",
+    "證交稅只在賣出時收；status=pending_legislation 的區段是保守假設（稅制延長案尚未完成立法），完成立法後改為 enacted 並修正稅率。",
+    "類別判定見 classification；判定不出的一律以 stock 計（高估成本、保守）。"
+  ],
+  "classification": {
+    "source_table": "instrument",
+    "rules": [
+      {"category": "bond_etf", "when": "industry ∈ etf_industries 且 symbol 以 B 結尾", "note": "槓桿／反向債券 ETF 尾碼為 L／R，不適用停徵，歸 etf；特別股（如 2882B）industry 非 ETF，不會誤判"},
+      {"category": "etf", "when": "industry ∈ etf_industries"},
+      {"category": "etn", "when": "industry ∈ etn_industries"},
+      {"category": "stock", "when": "其餘（含普通股、特別股、TDR；受益證券稅率待查證，暫以 stock 保守計）"}
+    ],
+    "etf_industries": ["ETF", "上櫃ETF", "上櫃指數股票型基金(ETF)"],
+    "etn_industries": ["ETN", "指數投資證券(ETN)"]
+  },
+  "entries": [
+    {"category": "stock", "effective_from": "2008-01-01", "effective_to": null, "commission_rate": 0.001425, "min_fee_twd": 20, "sell_tax_rate": 0.003, "status": "enacted", "basis": "證券交易稅條例第 2 條第 1 款（股票及表明股票權利之證書）"},
+    {"category": "etf", "effective_from": "2008-01-01", "effective_to": null, "commission_rate": 0.001425, "min_fee_twd": 20, "sell_tax_rate": 0.001, "status": "enacted", "basis": "證券交易稅條例第 2 條第 2 款（受益憑證）"},
+    {"category": "etn", "effective_from": "2008-01-01", "effective_to": null, "commission_rate": 0.001425, "min_fee_twd": 20, "sell_tax_rate": 0.001, "status": "enacted", "basis": "櫃買中心 ETN 商品說明：證交稅同 ETF 千分之一"},
+    {"category": "bond_etf", "effective_from": "2008-01-01", "effective_to": "2016-12-31", "commission_rate": 0.001425, "min_fee_twd": 20, "sell_tax_rate": 0.001, "status": "enacted", "basis": "停徵前按受益憑證稅率"},
+    {"category": "bond_etf", "effective_from": "2017-01-01", "effective_to": "2026-12-31", "commission_rate": 0.001425, "min_fee_twd": 20, "sell_tax_rate": 0.0, "status": "enacted", "basis": "證券交易稅條例第 2 條之 1 停徵（2017-01-01 起 10 年）"},
+    {"category": "bond_etf", "effective_from": "2027-01-01", "effective_to": null, "commission_rate": 0.001425, "min_fee_twd": 20, "sell_tax_rate": 0.001, "status": "pending_legislation", "basis": "延長停徵至 2036-12-31 修正案：行政院通過、立法院財委會初審通過，三讀未確認（2026-12-21）；暫以恢復課徵 0.1% 保守計"},
+    {"category": "day_trade_stock", "effective_from": "2008-01-01", "effective_to": "2017-04-27", "commission_rate": 0.001425, "min_fee_twd": 20, "sell_tax_rate": 0.003, "status": "enacted", "basis": "當沖減半前"},
+    {"category": "day_trade_stock", "effective_from": "2017-04-28", "effective_to": "2027-12-31", "commission_rate": 0.001425, "min_fee_twd": 20, "sell_tax_rate": 0.0015, "status": "enacted", "basis": "證券交易稅條例第 2 條之 2 現股當沖減半（延長至 2027-12-31）；v1 模板 t+1 生效不會產生當沖，僅備查"},
+    {"category": "day_trade_stock", "effective_from": "2028-01-01", "effective_to": null, "commission_rate": 0.001425, "min_fee_twd": 20, "sell_tax_rate": 0.003, "status": "pending_legislation", "basis": "減半期滿後恢復 0.3%（除非再延長）"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "events": [
+    {
+      "ts": "2026-12-18T14:31:02.418+08:00",
+      "level": "INFO",
+      "category": "ingest",
+      "logger": "kstock.ingest.twse",
+      "event": "fetch_done",
+      "msg": "ok",
+      "run_id": "r-20261218-prices-01"
+    }
+  ],
+  "truncated": false
+}

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/drawing.schema.json",
+  "title": "單一標的的線條集合（D7）",
+  "description": "PUT/GET /api/v2/user/drawings/{symbol} 的本體。錨點一律存原始價（price_raw）＋交易日：前復權顯示時依錨點日期的因子換算，除息後舊線條不漂移。",
+  "type": "object",
+  "required": ["schema_version", "symbol", "interval", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": 1},
+    "symbol": {"type": "string", "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$"},
+    "interval": {"const": "1d", "description": "v1 只有日K；分K（M3）時間格式另行升版"},
+    "updated_at": {"type": "string", "format": "date-time"},
+    "items": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/item"}}
+  },
+  "$defs": {
+    "point": {
+      "type": "object",
+      "required": ["time", "price_raw"],
+      "additionalProperties": false,
+      "properties": {
+        "time": {"type": "string", "format": "date", "description": "交易日 YYYY-MM-DD；可為最後資料日之後的日期（延伸到未來的線）"},
+        "price_raw": {"type": "number", "exclusiveMinimum": 0, "description": "原始價（元，未復權）"}
+      }
+    },
+    "style": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+        "width": {"type": "number", "minimum": 0.5, "maximum": 10},
+        "dash": {"enum": ["solid", "dashed", "dotted"]},
+        "fill": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}
+      }
+    },
+    "item": {
+      "type": "object",
+      "required": ["id", "tool", "points", "created_mode", "created_at"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {"type": "string", "format": "uuid"},
+        "tool": {"enum": ["trend_line", "horizontal_line", "ray", "parallel_channel", "fib_retracement", "rectangle", "text", "long_position", "short_position"]},
+        "points": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"$ref": "#/$defs/point"}},
+        "created_mode": {"enum": ["raw", "forward"], "description": "建立時的顯示模式（僅供稽核；錨點永遠是原始價）"},
+        "style": {"$ref": "#/$defs/style"},
+        "text": {"type": "string", "maxLength": 500},
+        "locked": {"type": "boolean", "default": false},
+        "visible": {"type": "boolean", "default": true},
+        "params": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "工具專屬參數：fib_retracement 的 levels；long/short_position 的 qty_lots（張，1 張 = 1000 股）",
+          "properties": {
+            "levels": {"type": "array", "items": {"type": "number"}, "minItems": 1, "maxItems": 20},
+            "qty_lots": {"type": "number", "exclusiveMinimum": 0}
+          }
+        },
+        "created_at": {"type": "string", "format": "date-time"},
+        "updated_at": {"type": "string", "format": "date-time"}
+      },
+      "allOf": [
+        {"if": {"properties": {"tool": {"enum": ["horizontal_line", "text"]}}}, "then": {"properties": {"points": {"maxItems": 1}}}},
+        {"if": {"properties": {"tool": {"enum": ["trend_line", "ray", "fib_retracement", "rectangle"]}}}, "then": {"properties": {"points": {"minItems": 2, "maxItems": 2}}}},
+        {"if": {"properties": {"tool": {"const": "parallel_channel"}}}, "then": {"properties": {"points": {"minItems": 3, "maxItems": 3}}}},
+        {"if": {"properties": {"tool": {"enum": ["long_position", "short_position"]}}}, "then": {"properties": {"points": {"minItems": 3, "maxItems": 3}}, "$comment": "points 依序為進場、停利、停損"}},
+        {"if": {"properties": {"tool": {"const": "text"}}}, "then": {"required": ["text"]}}
+      ]
+    }
+  }
+}

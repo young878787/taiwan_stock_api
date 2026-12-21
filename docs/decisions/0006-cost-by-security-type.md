@@ -1,6 +1,6 @@
 # 0006 成本依證券類別計、制度參數依生效區間查表
 
-- 狀態：採用（補充 [0004](0004-trading-terminal-architecture.md) 第 7 條的成本口徑）
+- 狀態：採用（補充 [0004](0004-trading-terminal-architecture.md) 第 7 條的成本口徑）；成本類別與債券 ETF 2027 假設由 [0007](0007-wp0-contracts.md) 第 5、6 條補充
 - 日期：2026-12-21
 - 來源：使用者 2026-12-21「按照建議更新、對齊現實資料」；查證來源見 `.claude/skills/tw-market-quant/SKILL.md` 第 9 節
 

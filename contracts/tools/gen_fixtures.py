@@ -1,0 +1,320 @@
+"""產生 contracts/fixtures/ 的黃金樣本（KBR1 位元組、指標、復權）。只用標準庫，輸出逐位元組可重現。
+
+    uv run python contracts/tools/gen_fixtures.py           # 重產並寫入
+    uv run python contracts/tools/gen_fixtures.py --check   # 只比對，不一致則列出並以 1 結束
+
+樣本是契約的一部分：改這支腳本或參考實作而使樣本改變，屬於契約變更（設計文件 §6 變更規則）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from datetime import date, timedelta
+from pathlib import Path
+
+import adjust_ref
+import indicators_ref
+import kbr1
+
+CONTRACTS = Path(__file__).resolve().parent.parent
+FIXTURES = CONTRACTS / "fixtures"
+
+# 各案例除預設參數外，另驗的參數組（短週期，讓短序列也有非 null 輸出）
+EXTRA_PARAMS: dict[str, list[dict]] = {
+    "sma": [{"n": 5, "source": "close"}],
+    "ema": [{"n": 5, "source": "close"}, {"n": 3, "source": "high"}],
+    "boll": [{"n": 5, "k": 1.5, "source": "close"}],
+    "macd": [{"fast": 3, "slow": 6, "signal": 2, "source": "close"}],
+    "rsi": [{"n": 2, "source": "close"}, {"n": 6, "source": "close"}],
+    "kd": [{"n": 3, "k_smooth": 3, "d_smooth": 3}],
+    "vol_ma": [{"short": 2, "long": 3}],
+}
+
+
+# ---------------------------------------------------------------- JSON 輸出
+
+
+def _dumps(obj, indent: int = 0) -> str:
+    """純量陣列與小物件放同一行，其餘縮排兩格；輸出固定（不依賴 dict 以外的順序）。"""
+    pad, inner = "  " * indent, "  " * (indent + 1)
+    if isinstance(obj, dict):
+        if not obj:
+            return "{}"
+        if all(not isinstance(v, dict | list) for v in obj.values()) and len(obj) <= 6:
+            return json.dumps(obj, ensure_ascii=False, allow_nan=False)
+        items = [f"{inner}{json.dumps(k, ensure_ascii=False)}: {_dumps(v, indent + 1)}" for k, v in obj.items()]
+        return "{\n" + ",\n".join(items) + "\n" + pad + "}"
+    if isinstance(obj, list):
+        if all(not isinstance(v, dict | list) for v in obj):
+            return json.dumps(obj, ensure_ascii=False, allow_nan=False)
+        return "[\n" + ",\n".join(f"{inner}{_dumps(v, indent + 1)}" for v in obj) + "\n" + pad + "]"
+    return json.dumps(obj, ensure_ascii=False, allow_nan=False)
+
+
+def _json_bytes(obj) -> bytes:
+    return (_dumps(obj) + "\n").encode("utf-8")
+
+
+# ---------------------------------------------------------------- 合成資料
+
+
+class _LCG:
+    """明確定義的線性同餘產生器（Numerical Recipes 參數），任何語言都能重現。"""
+
+    def __init__(self, seed: int) -> None:
+        self.state = seed % 2**32
+
+    def uniform(self) -> float:
+        self.state = (1664525 * self.state + 1013904223) % 2**32
+        return self.state / 2**32
+
+
+def _trading_dates(start: str, count: int, halt_after: int | None = None, halt_days: int = 0) -> list[str]:
+    """週一至週五的連續日期；halt_after 根之後跳過 halt_days 個平日（模擬停牌，沒有 K 棒）。"""
+    out, d, skipped = [], date.fromisoformat(start), 0
+    while len(out) < count:
+        if d.weekday() < 5:
+            if halt_after is not None and len(out) == halt_after and skipped < halt_days:
+                skipped += 1
+            else:
+                out.append(d.isoformat())
+        d += timedelta(days=1)
+    return out
+
+
+def _cents(x: float) -> float:
+    return round(x * 100) / 100
+
+
+def synthetic_bars() -> dict[str, list]:
+    """120 根：隨機漫步＋第 40 根漲停跳空＋第 61 根停牌 5 日後跳空下跌＋第 80–94 根一字平盤。"""
+    rng = _LCG(20261221)
+    n = 120
+    dates = _trading_dates("2024-01-02", n, halt_after=61, halt_days=5)
+    cols: dict[str, list] = {k: [] for k in ("date", "open", "high", "low", "close", "volume_shares")}
+    prev = 100.0
+    for i in range(n):
+        u = [rng.uniform() for _ in range(6)]
+        if 80 <= i <= 94:
+            o = h = lo = c = prev
+        else:
+            if i == 40:
+                c = _cents(prev * 1.10)
+            elif i == 61:
+                c = _cents(prev * 0.92)
+            else:
+                c = _cents(prev * (1 + (u[0] - 0.5) * 0.06))
+            o = _cents(prev * (1 + (u[1] - 0.5) * 0.02)) if i else c
+            h = _cents(max(o, c) + u[2] * 1.5)
+            lo = _cents(min(o, c) - u[3] * 1.5)
+        vol = 1000 * int(500 + u[4] * 5000) + int(u[5] * 999)
+        for k, v in zip(cols, (dates[i], o, h, lo, c, float(vol))):
+            cols[k].append(v)
+        prev = c
+    return cols
+
+
+def flat_then_rise_bars() -> dict[str, list]:
+    """30 根：前 12 根一字平盤（RSI=50、RSV=50、布林寬度 0），之後每根 +0.5 嚴格上漲（RSI=100）。"""
+    dates = _trading_dates("2025-03-03", 30)
+    cols: dict[str, list] = {k: [] for k in ("date", "open", "high", "low", "close", "volume_shares")}
+    prev = 50.0
+    for i, d in enumerate(dates):
+        if i < 12:
+            o = h = lo = c = 50.0
+        else:
+            o, c = prev, _cents(prev + 0.5)
+            h, lo = c, o
+        for k, v in zip(cols, (d, o, h, lo, c, 1_000_000.0)):
+            cols[k].append(v)
+        prev = c
+    return cols
+
+
+def short_bars() -> dict[str, list]:
+    """5 根：預設參數下幾乎全為 null（驗證長度不足時的暖機處理）。"""
+    return {
+        "date": ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"],
+        "open": [1080.0, 1085.0, 1075.0, 1090.0, 1100.0],
+        "high": [1090.0, 1095.0, 1085.0, 1105.0, 1110.0],
+        "low": [1075.0, 1070.0, 1065.0, 1085.0, 1095.0],
+        "close": [1085.0, 1075.0, 1080.0, 1100.0, 1105.0],
+        "volume_shares": [25_000_000.0, 31_000_500.0, 18_000_000.0, 40_000_250.0, 22_000_000.0],
+    }
+
+
+# ---------------------------------------------------------------- 樣本建構
+
+
+def _default_params(spec: dict) -> dict:
+    return {p["name"]: p["default"] for p in spec["params"]}
+
+
+def indicator_case(name: str, description: str, bars: dict[str, list], catalog: dict) -> dict:
+    results = []
+    for spec in catalog["indicators"]:
+        for params in [_default_params(spec), *EXTRA_PARAMS.get(spec["id"], [])]:
+            outputs = indicators_ref.compute(spec["id"], params, bars)
+            results.append({"indicator": spec["id"], "params": params, "outputs": outputs})
+    return {
+        "case": name,
+        "description": description,
+        "catalog_schema_version": catalog["schema_version"],
+        "bars": bars,
+        "results": results,
+    }
+
+
+def kbr_cases() -> tuple[dict[str, bytes], dict]:
+    """KBR1 位元組樣本與 manifest（期望解碼值、長度、雜湊、錯誤代碼）。"""
+    basic = {
+        "date": ["2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"],
+        "open": [1085.0, 1075.0, 1090.0, 0.01],
+        "high": [1095.0, 1085.0, 1105.0, 99999.95],
+        "low": [1070.0, 1065.0, 1085.0, 0.01],
+        "close": [1075.0, 1080.0, 1100.0, 21474836.47],
+        "volume_shares": [31000500.0, 18000000.0, 40000250.0, 0.0],
+        "turnover_twd": [33356037500.0, 19440000000.0, 44000275000.0, 1.5],
+    }
+    nulls = {
+        "date": ["2008-01-02", "2008-01-03", "2016-02-29"],
+        "open": [None, 10.05, 12.3],
+        "high": [10.2, 10.1, 12.35],
+        "low": [9.9, None, 12.0],
+        "close": [10.0, 10.05, 12.15],
+        "volume_shares": [None, 123456.0, 1000.0],
+        "turnover_twd": [None, None, 12150.0],
+    }
+    empty = {k: [] for k in basic}
+    files: dict[str, bytes] = {}
+    cases = []
+    for fname, cols, note in (
+        ("basic_4.kbr", basic, "n=4：padding 0；含千元價、最小價 0.01、int32 上限價 21474836.47"),
+        ("nulls_3.kbr", nulls, "n=3：padding 4；價格缺值 INT32_MIN、量額缺值 NaN；含 2008 起點與閏日"),
+        ("empty_0.kbr", empty, "n=0：只有 16 bytes 標頭"),
+    ):
+        data = kbr1.encode(cols)
+        files[fname] = data
+        n = len(cols["date"])
+        cases.append({
+            "file": fname,
+            "valid": True,
+            "note": note,
+            "n": n,
+            "padding": kbr1.padding_size(n),
+            "byte_length": len(data),
+            "sha256": hashlib.sha256(data).hexdigest(),
+            "columns": cols,
+        })
+    bad = {
+        "bad_magic.kbr": (b"KBR2" + files["basic_4.kbr"][4:], "magic", "標頭 magic 不是 KBR1"),
+        "bad_scale.kbr": (files["basic_4.kbr"][:8] + (1000).to_bytes(4, "little") + files["basic_4.kbr"][12:],
+                          "unsupported", "price_scale=1000"),
+        "truncated.kbr": (files["basic_4.kbr"][:-8], "length", "少了最後 8 bytes"),
+        "short_header.kbr": (b"KBR1\x00\x00", "length", "不足 16 bytes 標頭"),
+    }
+    for fname, (data, code, note) in bad.items():
+        files[fname] = data
+        cases.append({"file": fname, "valid": False, "note": note, "error": code})
+    manifest = {
+        "format": "KBR1",
+        "spec": "contracts/README.md#kbr1、設計文件 §6.2",
+        "missing": {"price": "INT32_MIN（-2147483648）→ null", "float": "NaN → null"},
+        "cases": cases,
+    }
+    return files, manifest
+
+
+def adjust_case() -> dict:
+    """含現金股利與配股（參考價非整數比）兩個事件、事件之間一根停牌缺口的 10 根 K 棒。"""
+    bars = {
+        "date": ["2026-06-01", "2026-06-02", "2026-06-03", "2026-06-04", "2026-06-05",
+                 "2026-06-08", "2026-06-10", "2026-06-11", "2026-06-12", "2026-06-15"],
+        "open": [100.0, 101.0, 102.0, 99.0, 98.5, 99.0, 100.5, 90.0, 91.0, 92.0],
+        "high": [101.5, 102.5, 103.0, 100.0, 99.5, 100.5, 101.0, 91.5, 92.5, 93.0],
+        "low": [99.5, 100.5, 101.0, 98.0, 97.5, 98.5, 99.5, 89.0, 90.0, 91.0],
+        "close": [101.0, 102.0, 102.5, 99.5, 99.0, 100.0, 100.0, 91.0, 92.0, 92.5],
+    }
+    events = [
+        {"ex_date": "2026-06-04", "prev_close": 102.5, "ref_price": 99.5, "kind": "cash_dividend",
+         "note": "現金股利 3 元：參考價 = 102.5 − 3"},
+        {"ex_date": "2026-06-11", "prev_close": 100.0, "ref_price": 90.91, "kind": "stock_dividend",
+         "note": "配股 1 元（每股配 0.1 股）：參考價 = 100 / 1.1 = 90.909… 依升降單位取 90.91"},
+    ]
+    anchors = [
+        {"time": "2026-06-01", "price_raw": 101.0},
+        {"time": "2026-06-09", "price_raw": 100.0},
+        {"time": "2026-06-15", "price_raw": 92.5},
+        {"time": "2026-07-01", "price_raw": 95.0},
+    ]
+    return {
+        "case": "dividend_and_stock_dividend",
+        "description": "前復權：最新價不變、歷史乘 Π r_e（ex_date > t）；向後復權：最早價不變、乘 Π 1/r_e（ex_date ≤ t）。"
+                       "2026-06-09 為停牌日（無 K 棒），錨點仍可落在該日。",
+        "bars": bars,
+        "events": events,
+        "expected": {
+            "forward": adjust_ref.adjust_bars(bars, events, "forward"),
+            "backward": adjust_ref.adjust_bars(bars, events, "backward"),
+            "anchors_forward": [
+                {**a, "display_price": adjust_ref.anchor_to_forward(a, events)} for a in anchors
+            ],
+        },
+    }
+
+
+def build_all() -> dict[str, bytes]:
+    """全部樣本：{相對 contracts/fixtures 的路徑: 內容}。"""
+    catalog = json.loads((CONTRACTS / "indicators.json").read_text(encoding="utf-8"))
+    out: dict[str, bytes] = {}
+    for name, desc, bars in (
+        ("synthetic_120", "LCG 合成 120 根：漲停跳空、停牌缺口、跳空下跌、一字平盤", synthetic_bars()),
+        ("flat_then_rise_30", "前 12 根平盤、之後嚴格上漲：RSI 50→100、RSV=50、布林寬度 0", flat_then_rise_bars()),
+        ("short_5", "5 根千元價：長度不足時整段 null", short_bars()),
+    ):
+        out[f"indicators/{name}.json"] = _json_bytes(indicator_case(name, desc, bars, catalog))
+    kbr_files, manifest = kbr_cases()
+    for fname, data in kbr_files.items():
+        out[f"kbr/{fname}"] = data
+    out["kbr/manifest.json"] = _json_bytes(manifest)
+    out["adjust/dividend_and_stock_dividend.json"] = _json_bytes(adjust_case())
+    return out  # NaN 由 json.dumps(allow_nan=False) 擋下
+
+
+def check(expected: dict[str, bytes]) -> list[str]:
+    """與磁碟比對；回傳不一致清單（缺檔、內容不同、多出的檔）。"""
+    problems = []
+    for rel, data in expected.items():
+        path = FIXTURES / rel
+        if not path.exists():
+            problems.append(f"缺少 {rel}")
+        elif path.read_bytes() != data:
+            problems.append(f"內容不同 {rel}")
+    on_disk = {p.relative_to(FIXTURES).as_posix() for p in FIXTURES.rglob("*") if p.is_file()}
+    problems += [f"多出 {rel}（不由腳本產生）" for rel in sorted(on_disk - set(expected))]
+    return problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true", help="只比對，不寫入")
+    args = parser.parse_args(argv)
+    expected = build_all()
+    if args.check:
+        problems = check(expected)
+        for p in problems:
+            sys.stderr.write(p + "\n")
+        return 1 if problems else 0
+    for rel, data in expected.items():
+        path = FIXTURES / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    sys.stdout.write(f"已寫入 {len(expected)} 個樣本到 {FIXTURES}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

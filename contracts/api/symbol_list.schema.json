@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/symbol_list.schema.json",
+  "title": "GET /api/v2/symbols",
+  "description": "全部標的清單（含已下市，供搜尋與回測宇宙）。URL 帶內容雜湊、immutable 快取。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "data_version",
+    "symbols"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "data_version": {
+      "$ref": "common.schema.json#/$defs/data_version"
+    },
+    "symbols": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "market",
+          "category",
+          "industry",
+          "list_date",
+          "delist_date",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "symbol": {
+            "$ref": "common.schema.json#/$defs/symbol"
+          },
+          "name": {
+            "type": "string"
+          },
+          "market": {
+            "$ref": "common.schema.json#/$defs/market"
+          },
+          "category": {
+            "$ref": "common.schema.json#/$defs/category"
+          },
+          "industry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "list_date": {
+            "$ref": "common.schema.json#/$defs/nullable_date"
+          },
+          "delist_date": {
+            "$ref": "common.schema.json#/$defs/nullable_date"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "delisted",
+              "suspended"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

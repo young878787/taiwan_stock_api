@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/log_event.schema.json",
+  "title": "JSONL 日誌事件（D12）",
+  "description": "data/logs/<category>/<category>-YYYY-MM-DD.jsonl 的一行。金鑰（FinMind token、Shioaji key/secret、webhook、Authorization）須已在 formatter 層遮罩。",
+  "type": "object",
+  "required": ["ts", "level", "category", "logger", "event", "msg"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {"const": 1, "description": "省略視同 1"},
+    "ts": {
+      "type": "string",
+      "description": "ISO 8601、台北時區、毫秒，例 2026-12-21T14:30:05.123+08:00",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?\\+08:00$"
+    },
+    "level": {"enum": ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]},
+    "category": {"enum": ["scheduler", "ingest", "quality", "serving", "api", "backtest", "shioaji", "audit", "alert"]},
+    "logger": {"type": "string", "pattern": "^kstock\\.(scheduler|ingest|quality|serving|api|backtest|shioaji|audit|alert)(\\.[a-z0-9_]+)*$"},
+    "event": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$", "description": "固定的 snake_case 事件名，如 fetch_done、gate_failed"},
+    "msg": {"type": "string"},
+    "run_id": {"type": ["string", "null"]},
+    "job": {"type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]*$"},
+    "request_id": {"type": ["string", "null"]},
+    "symbol": {"type": ["string", "null"]},
+    "trade_date": {"type": ["string", "null"], "format": "date"},
+    "source": {"type": ["string", "null"], "enum": ["twse", "tpex", "finmind", "shioaji", "yfinance", "internal", null]},
+    "rows": {"type": ["integer", "null"], "minimum": 0},
+    "duration_ms": {"type": ["number", "null"], "minimum": 0},
+    "error_type": {
+      "enum": ["network", "rate_limited", "upstream_not_ready", "holiday", "upstream_schema_changed", "quality_gate", "data_conflict", "bug", null],
+      "description": "ERROR 以上必填；未歸類的例外一律為 bug"
+    },
+    "exc": {"type": ["string", "null"], "description": "traceback 全文"},
+    "payload_path": {"type": ["string", "null"], "description": "現場保存的原始回應路徑（data/logs/payloads/<run_id>/...）"},
+    "extra": {"type": "object"}
+  },
+  "allOf": [
+    {"description": "logger 第二段必須等於 category", "$comment": "由 tests/contracts 檢查（JSON Schema 無法比對兩欄）"},
+    {
+      "if": {"properties": {"level": {"enum": ["ERROR", "CRITICAL"]}}, "required": ["level"]},
+      "then": {"required": ["error_type"], "properties": {"error_type": {"type": "string"}}}
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+id: contract-tools-not-imported
+snapshots:
+  "from contracts.tools.adjust_ref import forward_factor\n":
+    labels:
+    - source: from contracts.tools.adjust_ref import forward_factor
+      style: primary
+      start: 0
+      end: 53
+    - source: contracts.tools.adjust_ref
+      style: secondary
+      start: 5
+      end: 31
+  "from indicators_ref import ema\n":
+    labels:
+    - source: from indicators_ref import ema
+      style: primary
+      start: 0
+      end: 30
+    - source: indicators_ref
+      style: secondary
+      start: 5
+      end: 19
+  "import contracts.tools.gen_fixtures\n":
+    labels:
+    - source: import contracts.tools.gen_fixtures
+      style: primary
+      start: 0
+      end: 35
+    - source: contracts.tools.gen_fixtures
+      style: secondary
+      start: 7
+      end: 35
+  "import kbr1\n":
+    labels:
+    - source: import kbr1
+      style: primary
+      start: 0
+      end: 11
+    - source: kbr1
+      style: secondary
+      start: 7
+      end: 11

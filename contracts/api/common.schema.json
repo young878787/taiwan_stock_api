@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/common.schema.json",
+  "title": "共用定義",
+  "description": "其他 API schema 以 $ref 引用；本身不驗證任何回應。",
+  "$defs": {
+    "symbol": {
+      "type": "string",
+      "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "nullable_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "datetime_tpe": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "\\+08:00$"
+    },
+    "data_version": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}\\+[0-9a-f]{8}$",
+      "description": "資料版本＝正本最後資料日 + 正本雜湊前 8 碼，例 2026-12-18+3f2a9c1d"
+    },
+    "category": {
+      "enum": [
+        "stock",
+        "etf",
+        "etn",
+        "bond_etf"
+      ],
+      "description": "成本類別（contracts/cost_schedule.json classification）"
+    },
+    "light": {
+      "enum": [
+        "green",
+        "yellow",
+        "red"
+      ]
+    },
+    "market": {
+      "enum": [
+        "TSE",
+        "OTC",
+        "EMG"
+      ],
+      "description": "上市／上櫃／興櫃"
+    },
+    "error_type": {
+      "enum": [
+        "network",
+        "rate_limited",
+        "upstream_not_ready",
+        "holiday",
+        "upstream_schema_changed",
+        "quality_gate",
+        "data_conflict",
+        "bug"
+      ]
+    },
+    "job_state": {
+      "enum": [
+        "scheduled",
+        "running",
+        "success",
+        "skipped_holiday",
+        "retry_wait",
+        "failed",
+        "quarantined"
+      ]
+    }
+  }
+}

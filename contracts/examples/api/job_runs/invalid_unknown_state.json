@@ -1,0 +1,14 @@
+{
+  "runs": [
+    {
+      "run_id": "r-20261218-prices-01",
+      "job": "prices",
+      "trade_date": "2026-12-18",
+      "state": "done",
+      "attempt": 1,
+      "started_at": null,
+      "finished_at": null,
+      "error_type": null
+    }
+  ]
+}
