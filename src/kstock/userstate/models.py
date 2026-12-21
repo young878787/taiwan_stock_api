@@ -54,7 +54,7 @@ class Layout(ContractModel):
     schema_version: SchemaVersion
     id: UuidStr
     name: Name
-    interval: Literal["1d"]
+    interval: Literal["1d", "1w", "1mo"]
     adjust: Literal["none", "forward"]
     indicators: Annotated[list[LayoutIndicator], Field(max_length=20)]
     updated_at: DateTimeStr

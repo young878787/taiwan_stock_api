@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kstock.local/contracts/api/layout_list.schema.json",
   "title": "GET /api/v2/user/layouts",
-  "description": "清單回應；依 updated_at 新到舊。沒有資料時為空陣列。",
+  "description": "清單回應；依建立先後。沒有資料時為空陣列。",
   "type": "object",
   "required": [
     "layouts"
