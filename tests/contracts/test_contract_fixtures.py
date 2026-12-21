@@ -12,6 +12,7 @@ import adjust_ref  # noqa: E402  （以下為 contracts/tools 的參考實作）
 import gen_fixtures  # noqa: E402
 import indicators_ref  # noqa: E402
 import kbr1  # noqa: E402
+import resample_ref  # noqa: E402
 
 FIXTURES = CONTRACTS / "fixtures"
 
@@ -208,3 +209,49 @@ def test_anchor_on_halt_day_and_future_converts():
     assert by_time["2026-07-01"]["display_price"] == 95.0  # 所有事件之後 → 因子 1
     halt = by_time["2026-06-09"]  # 停牌日（無 K 棒），只受 2026-06-11 事件影響
     assert halt["display_price"] == pytest.approx(100.0 * 90.91 / 100.0)
+
+
+# ---------------------------------------------------------------- 週／月重採樣
+
+
+def _resample_fixture() -> dict:
+    return load_json(FIXTURES / "resample" / "weekly_monthly.json")
+
+
+def test_resample_weekly_hand_computed():
+    """手算：跨年同一 ISO 週（12-29、12-31、01-02）、整週無成交、未走完的當週。"""
+    w = _resample_fixture()["expected"]["none"]["1w"]
+    i = w["first_date"].index("2025-12-29")
+    assert (w["date"][i], w["open"][i], w["high"][i], w["low"][i], w["close"][i]) == ("2026-01-02", 51.0, 54.0, 50.6, 52.4)
+    assert w["volume_shares"][i] == 950000 + 1100000 + 700123
+    j = w["date"].index("2026-01-20")
+    assert [w[c][j] for c in ("open", "high", "low", "close")] == [None] * 4
+    assert w["volume_shares"][j] == 0.0 and w["turnover_twd"][j] is None
+    assert w["date"][w["first_date"].index("2026-01-26")] == "2026-01-30"  # 無成交日仍決定桶尾日期
+    assert w["close"][w["first_date"].index("2026-01-26")] == 47.3
+    assert w["provisional"] == [False] * (len(w["date"]) - 1) + [True]
+
+
+def test_resample_monthly_splits_week_at_month_boundary():
+    m = _resample_fixture()["expected"]["none"]["1mo"]
+    assert m["date"] == ["2025-12-31", "2026-01-30", "2026-02-03"]
+    assert (m["open"][0], m["close"][0], m["open"][1], m["close"][1]) == (50.0, 53.0, 53.0, 47.3)
+
+
+def test_resample_must_adjust_before_bucketing():
+    """除息落在週中：先復權再重採樣，與「先重採樣再乘桶尾因子」的高點不同。"""
+    fx = _resample_fixture()
+    fwd, raw = fx["expected"]["forward"]["1w"], fx["expected"]["none"]["1w"]
+    k = raw["first_date"].index("2026-01-05")
+    assert raw["high"][k] == 53.0
+    assert fwd["high"][k] == pytest.approx(50.8)  # 53.0 × 49.9/52.4 = 50.47 < 除息後高點 50.8
+    assert fwd["volume_shares"] == raw["volume_shares"]
+
+
+def test_resample_conserves_volume_and_rejects_unsorted():
+    fx = _resample_fixture()
+    for interval in ("1w", "1mo"):
+        assert sum(fx["expected"]["none"][interval]["volume_shares"]) == sum(fx["bars"]["volume_shares"])
+    bad = {k: v[::-1] for k, v in fx["bars"].items()}
+    with pytest.raises(ValueError):
+        resample_ref.resample(bad, "1w")

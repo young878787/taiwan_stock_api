@@ -1,4 +1,4 @@
-"""產生 contracts/fixtures/ 的黃金樣本（KBR1 位元組、指標、復權）。只用標準庫，輸出逐位元組可重現。
+"""產生 contracts/fixtures/ 的黃金樣本（KBR1 位元組、指標、復權、週月重採樣）。只用標準庫，輸出逐位元組可重現。
 
     uv run python contracts/tools/gen_fixtures.py           # 重產並寫入
     uv run python contracts/tools/gen_fixtures.py --check   # 只比對，不一致則列出並以 1 結束
@@ -18,6 +18,7 @@ from pathlib import Path
 import adjust_ref
 import indicators_ref
 import kbr1
+import resample_ref
 
 CONTRACTS = Path(__file__).resolve().parent.parent
 FIXTURES = CONTRACTS / "fixtures"
@@ -266,6 +267,41 @@ def adjust_case() -> dict:
     }
 
 
+def resample_case() -> dict:
+    """跨 ISO 年週、月界落在週中、停牌整週、無成交列、週中除息、未走完的當週（量為暫值）。"""
+    bars = {
+        "date": ["2025-12-24", "2025-12-26", "2025-12-29", "2025-12-31", "2026-01-02", "2026-01-05",
+                 "2026-01-07", "2026-01-09", "2026-01-19", "2026-01-20", "2026-01-26", "2026-01-30",
+                 "2026-02-02", "2026-02-03"],
+        "open": [50.0, 50.5, 51.0, 52.0, 53.0, 52.5, 50.0, 49.5, None, None, 48.0, None, 47.0, 47.5],
+        "high": [51.0, 51.5, 52.5, 53.5, 54.0, 53.0, 50.8, 50.0, None, None, 48.8, None, 47.9, 48.2],
+        "low": [49.5, 50.0, 50.6, 51.5, 52.2, 52.0, 49.2, 48.9, None, None, 47.1, None, 46.5, 47.0],
+        "close": [50.5, 51.0, 52.0, 53.0, 52.4, 52.4, 49.4, 49.0, None, None, 47.3, None, 47.6, 48.0],
+        "volume_shares": [1200000.0, 800500.0, 950000.0, 1100000.0, 700123.0, 650000.0, 2100000.0, 900000.0,
+                          0.0, 0.0, 500000.0, 0.0, 400000.0, 350000.0],
+        "turnover_twd": [60480000.0, 40745450.0, 48925000.0, 57750000.0, 37106519.0, 34125000.0, 105000000.0,
+                         44550000.0, None, None, 23950000.0, 0.0, 18960000.0, 16730000.0],
+    }
+    events = [{"ex_date": "2026-01-07", "prev_close": 52.4, "ref_price": 49.9, "kind": "cash_dividend",
+               "note": "現金股利 2.5 元，除息日在週中"}]
+    provisional = "2026-02-03"
+    adjusted = adjust_ref.adjust_bars(bars, events, "forward")
+    forward = {**bars, **{c: adjusted[c] for c in resample_ref.PRICE}}
+    return {
+        "case": "weekly_monthly",
+        "description": "週＝ISO 週、月＝曆月；date 為桶內最後交易日。2025-12-29～2026-01-02 跨年同週；"
+                       "2026-01-19、20 整週無成交（價格 null）；2026-01-30 無成交但計入週界；"
+                       "2026-01-07 除息在週中，前復權須先復權再重採樣；2026-02-03 的量為暫值。",
+        "bars": bars,
+        "events": events,
+        "provisional_volume_date": provisional,
+        "expected": {
+            adjust: {interval: resample_ref.resample(src, interval, provisional) for interval in ("1w", "1mo")}
+            for adjust, src in (("none", bars), ("forward", forward))
+        },
+    }
+
+
 def build_all() -> dict[str, bytes]:
     """全部樣本：{相對 contracts/fixtures 的路徑: 內容}。"""
     catalog = json.loads((CONTRACTS / "indicators.json").read_text(encoding="utf-8"))
@@ -281,6 +317,7 @@ def build_all() -> dict[str, bytes]:
         out[f"kbr/{fname}"] = data
     out["kbr/manifest.json"] = _json_bytes(manifest)
     out["adjust/dividend_and_stock_dividend.json"] = _json_bytes(adjust_case())
+    out["resample/weekly_monthly.json"] = _json_bytes(resample_case())
     return out  # NaN 由 json.dumps(allow_nan=False) 擋下
 
 

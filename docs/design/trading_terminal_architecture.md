@@ -193,9 +193,9 @@ adapters / normalizers / models.schema / storage（既有）
 
 ### D2 儲存：Parquet 正本 + 衍生服務層 + SQLite 使用者狀態
 
-- **Parquet 仍是唯一正本**（qlab、回測、因子研究都讀它）；新增表：`adj_event`（除權息事件）、`calendar`（交易日）。依 AGENTS 規則同步 `TABLES`、`TABLE_DTYPES`、`DuckStore.register_views`。
+- **Parquet 仍是唯一正本**（qlab、回測、因子研究都讀它）；新增表：`adj_event`（除權息事件，鍵 `(symbol, ex_date)`，`kind` 值域同 `symbol_meta.schema.json`）、`calendar`（交易日，鍵 `(date, market)`）、`index_daily`（指數收盤，鍵 `(index_id, date)`；ADR 0008 第 6 條的報酬指數存這裡）。依 AGENTS 規則同步 `TABLES`、`TABLE_DTYPES`、`DuckStore.register_views`。
 - **服務層** `data/serve/` 是可隨時刪掉重建的衍生物（D4）。
-- **使用者狀態**（自選、版面、線條、回測紀錄）放 `data/app.sqlite3`（API 寫）；**維運狀態**（工作執行紀錄 `job_run`、告警 `alert`）放 `data/run/ops.sqlite3`（collector 寫、API 只讀）。兩者與作業用 `kstock.sqlite3` 分開，各自單一寫入者。
+- **使用者狀態**（自選、版面、線條、回測紀錄）放 `data/app.sqlite3`（API 寫）；**維運狀態**（工作執行紀錄 `job_run`、告警 `alert`）放 `data/run/ops.sqlite3`（collector 寫、API 只讀）。`alert` 表由 WP-J（`kstock.obs.alerts`）擁有、`job_run` 由 WP-K 擁有；兩個元件各自遷移，版本記在 `schema_version(component, version)` 表（單一 `user_version` 無法表達兩個元件）。兩者與作業用 `kstock.sqlite3` 分開，各自單一寫入者。
 - 放棄：PostgreSQL/TimescaleDB。理由：單機單人、日K 全市場約 600 萬列（約 150 MB Parquet），DuckDB 掃描綽綽有餘；多一套 DB 只增加維運面。
 
 ### D3 復權：正本只存原始價，因子分開提供
@@ -464,6 +464,7 @@ offset  型別         內容
 | `contracts/fixtures/indicators/` | 黃金樣本（輸入 OHLCV + 各指標預期輸出；含漲停跳空、停牌缺口、平盤、長度不足） |
 | `contracts/fixtures/kbr/` | KBR1 位元組樣本與 `manifest.json`（含違規檔與錯誤代碼） |
 | `contracts/fixtures/adjust/` | 復權樣本（前／向後復權因子、線條錨點換算，D3／D7） |
+| `contracts/fixtures/resample/` | 週／月 K 重採樣樣本（2026-12-22 新增，計畫 P5）：週＝ISO 週、月＝曆月，桶日期＝桶內最後交易日，無成交列不參與價格，先復權再重採樣，暫值量加總並標示 |
 | `contracts/tools/` | 參考實作（標準庫）與樣本產生腳本 `gen_fixtures.py`；正式程式不得 import（HB-14） |
 | `contracts/strategy_spec.schema.json` | 回測模板參數 Schema（D8；v1 只做多） |
 | `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |

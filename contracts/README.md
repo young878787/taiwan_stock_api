@@ -17,21 +17,23 @@
 | `fixtures/kbr/` | KBR1 位元組樣本＋`manifest.json`（期望解碼值、長度、sha256、錯誤代碼） | WP-B、WP-F1 |
 | `fixtures/indicators/` | 指標黃金樣本：輸入 OHLCV＋每組參數的期望輸出 | WP-C、WP-F2 |
 | `fixtures/adjust/` | 復權樣本：前／向後復權因子、線條錨點換算 | WP-B、WP-F1、WP-F3 |
-| `tools/` | 參考實作（`kbr1.py`、`indicators_ref.py`、`adjust_ref.py`）與樣本產生腳本 `gen_fixtures.py` | 只給樣本產生與 `tests/contracts/` 使用 |
+| `fixtures/resample/` | 週／月重採樣樣本：分桶、無成交、先復權再重採樣、暫值標示 | WP-F2、WP-D |
+| `tools/` | 參考實作（`kbr1.py`、`indicators_ref.py`、`adjust_ref.py`、`resample_ref.py`）與樣本產生腳本 `gen_fixtures.py` | 只給樣本產生與 `tests/contracts/` 使用 |
 | `openapi.v2.json` | 由 WP-D 從程式產生（尚未產生） | 前端型別產生 |
 
 ## 使用規則
 
 - **正式實作不得 import `tools/`**（HB-14，`rule:contract-tools-not-imported`）：參考實作是裁判，正式實作自己寫，再拿 `fixtures/` 比對。需要契約資料時以檔案讀取。
-- **指標比對**：`|actual − expected| ≤ 1e-9 × max(1, |expected|)`，null 必須對 null。輸入含缺值時要報錯，不得靜默處理。
+- **指標比對**：`|actual − expected| ≤ 1e-9 × max(1, |expected|)`，null 必須對 null。輸入含缺值時要報錯，不得靜默處理。日K 的無成交列（價格 null）由呼叫端在計算前剔除，畫面或回應對應列填 null。
 - **KBR1**：格式見設計文件 §6.2。解碼器遇到違規樣本，要回報與 `manifest.json` 相同的錯誤代碼（`magic`／`unsupported`／`length`）。
 - **成本**：依「成交日」查 `cost_schedule.json`；`status: pending_legislation` 是保守假設，結果要列入 limitations。目前的假設是債券 ETF 2027-01-01 起按 0.1% 計（延長停徵案三讀未確認）、受益證券按股票稅率計（稅率待查證）。
+- **週／月重採樣**：週＝ISO 週、月＝曆月；桶的日期＝桶內最後交易日；無成交列（價格 null）不參與價格；**先復權再重採樣**。完整規則見 `tools/resample_ref.py` 開頭，結果須與 `fixtures/resample/` 一致（價格 ≤ 1e-9，量額相等）。
 - **API 回應**：WP-D 的路由測試以 `api/` 的 Schema 驗證回應；Schema 是規格，`openapi.v2.json` 是實作的產物。
 
 ## 變更流程
 
 1. 改契約時，同一個 commit 要改：設計文件 §6、契約檔、範例、兩端測試；破壞性變更要升版（`KBR2`、`schema_version + 1`），舊版保留一個里程碑。
-2. 改指標定義、KBR1 或復權規則：先改 `tools/` 的參考實作，再重產樣本：
+2. 改指標定義、KBR1、復權或重採樣規則：先改 `tools/` 的參考實作，再重產樣本：
 
    ```bash
    uv run python contracts/tools/gen_fixtures.py           # 重產並寫入 fixtures/
