@@ -12,6 +12,7 @@
     "category",
     "tick_rule",
     "last_date",
+    "provisional_volume_date",
     "data_version",
     "chunks",
     "adjust_events"
@@ -54,6 +55,10 @@
     },
     "last_date": {
       "$ref": "common.schema.json#/$defs/nullable_date"
+    },
+    "provisional_volume_date": {
+      "$ref": "common.schema.json#/$defs/nullable_date",
+      "description": "最後一根的成交量、金額、筆數仍是暫值（14:30 首次公告時只含整股一般交易）時為該交易日，必等於 last_date；18:00 最終量入庫後為 null（ADR 0008 第 3 條，由 tests/contracts 檢查）"
     },
     "data_version": {
       "$ref": "common.schema.json#/$defs/data_version"

@@ -6,17 +6,28 @@
     "D10 工作表的機器可讀版：kstock.daemon 依此註冊排程，狀態頁與 kstock.obs.health 依 freshness 判燈號。",
     "calendar=trading_day：休市日記 skipped_holiday；every_day：每天都跑。",
     "deadline 過後仍未成功 → failed 並告警；上游尚未公告（交易日但回應為空）在截止前不告警。",
-    "時間皆為台北時間 HH:MM；跨日截止不存在（所有截止與觸發同日）。"
+    "時間皆為台北時間 HH:MM；跨日截止不存在（所有截止與觸發同日）。",
+    "chained.after 列多個上游時，任一上游成功即觸發一次（serving_rebuild 在 prices 與 prices_final 後各跑一次）。",
+    "啟動補跑過去的交易日時，prices 直接取最終值，prices_final 記 success 不重抓（ADR 0008 第 3 條）。"
   ],
   "jobs": [
     {
       "name": "prices",
-      "description": "上市櫃價量、指數",
+      "description": "上市櫃開高低收（首次公告即最終值）、指數；成交量先寫當下暫值，meta 標 provisional_volume_date（ADR 0008 第 3 條）",
       "trigger": {"type": "daily", "at": "14:30", "calendar": "trading_day"},
       "retry": {"interval_min": 10},
       "deadline": {"at": "16:00"},
       "on_success": ["serving_rebuild"],
       "freshness": [{"table": "daily", "red_after": "16:00"}]
+    },
+    {
+      "name": "prices_final",
+      "description": "最終成交量、金額、筆數（含零股、盤後定價、鉅額）覆寫暫值；TWSE 相隔 ≥1 分鐘兩次抓取一致且 BFIAUU 已公布才採用（ADR 0008 第 3 條）",
+      "trigger": {"type": "daily", "at": "18:00", "calendar": "trading_day"},
+      "retry": {"interval_min": 10},
+      "deadline": {"at": "19:30"},
+      "on_success": ["serving_rebuild"],
+      "freshness": []
     },
     {
       "name": "institutional",
@@ -48,7 +59,7 @@
     {
       "name": "serving_rebuild",
       "description": "重建服務層分塊與 meta（D4）",
-      "trigger": {"type": "chained", "after": ["prices"]},
+      "trigger": {"type": "chained", "after": ["prices", "prices_final"]},
       "retry": {"max_attempts": 1},
       "deadline": {"after_trigger_min": 30},
       "on_success": [],
@@ -56,7 +67,7 @@
     },
     {
       "name": "cross_check",
-      "description": "官方來源 vs FinMind 跨來源校驗（前一交易日）",
+      "description": "先重抓前一交易日官方價量與法人表，與正本不同時以官方新值覆寫（記 audit、data_conflict），再與 FinMind 校驗（ADR 0008 第 5 條）",
       "trigger": {"type": "next_trading_day", "at": "08:00"},
       "retry": {"interval_min": 30},
       "deadline": {"at": "12:00"},

@@ -94,7 +94,7 @@ uv run python -m qlab rdatest                      # LLM 結構化輸出實測�
 - FinMind 各 dataset 欄位名可能隨官方改版——對不上時先用 `FinMindAdapter.field_names("<dataset>")` 查對照（README 有註明）。**實例（2026-09-11）**：`TaiwanStockInfo` 現僅 5 欄（`industry_category/stock_id/stock_name/type/date`），`delist_date` 已不存在、`date` 是異動快照日非上市日、`type` 新增 `emerging`（→EMG）；下市歷史資訊改由 `kstock.universe_history`（TWSE MI_INDEX 逐月抽樣對照）承擔。
 - **代碼重用**：台股 4 位代碼非永久唯一（實例：2432 倚天資訊 2008 下市後，2023 同代碼由倚天酷碁-創 IPO；2841 台開 2022-08-04 終止上市）——跨時期串接同一 symbol 的資料前，先確認存在區間對照（`universe_history` 產出的 manifest），下市股回補務必以 `(code, name, 存在區間)` 裁切。**注意**：TWSE MI_INDEX 歷史回應的「證券名稱」是今日名稱（2008 年的 2432 也顯示倚天酷碁-創），manifest 的 name 欄＝「此代碼現對應的公司」，歷史名稱需另尋來源。
 - FinMind 台股日K 歷史起點 ≈ **2003-08-01**（1997 起抓回 2003-08）；2008 起的回測不受影響，更早需另尋來源。
-- `TaiwanStockPriceBatch` 已從 FinMind 下架、`TaiwanStockPriceLimit` 需付費等級——歷史一日全市場列舉以 TWSE MI_INDEX 抽樣替代（TPEX 端點未解，見設計文件 §2.4）。
+- `TaiwanStockPriceBatch` 已從 FinMind 下架、`TaiwanStockPriceLimit` 需付費等級——歷史一日全市場列舉改用官方逐日表：上市 TWSE MI_INDEX（2004-02-11 起）、上櫃 TPEx 新版網站 `afterTrading/dailyQuotes`（2007-04-23 起，免金鑰；2026-12-21 實測）。歷史回補以官方為主、FinMind 校驗與補洞（ADR 0008；端點清單見 skill `twse-api`）。
 - **TWSE 有突發式限流（HTTP 428）**：批次請求累積到一定量整批封鎖數分鐘（單發始終正常）；`kstock.universe_history` 內建 60/180/420s 退避 + checkpoint 續跑（`--resume`），下市清單另由官方「終止上市」CSV 端點取得（權威、含先停牌後下市者；Big5/民國年）。
 - **區間切割勿用純 gap 啟發式**：停牌（如 3018 隆銘綠能 2022-11 停牌、2023-07 恢復）造成的 gap 會誤判為代碼重用——`build_seen_intervals(terminated=官方清單)` 以下市事件為唯一斷點（2026-09-13 實測：純 gap 把 14 檔停牌恢復股切成假段）。
 - Yahoo 小時K（`hourly` 表）：成交量不可靠（首根常為 0、加總僅日量 33–86%），且最後一根不含 13:25–13:30 收盤競價 → 不要用於量能策略或精確開收盤分析，這類需求以 daily 層為準。

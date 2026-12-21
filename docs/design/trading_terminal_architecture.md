@@ -1,6 +1,6 @@
 # 設計文件：台股看盤／繪圖／回測 Web 終端——目標架構定案
 
-- 狀態：**定案（2026-12-21）**：使用者 2026-12-21 確認 §13 全部採建議值，並追加「常駐採集服務＋監控」與「日誌分類保存的除錯架構」（D10–D12）；決策理由見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。**WP0 契約已實作（2026-12-21）**：`contracts/`、`tests/contracts/`；待使用者確認後其他 WP 開工（§10.1 第 1 條）。
+- 狀態：**定案（2026-12-21）**：使用者 2026-12-21 確認 §13 全部採建議值，並追加「常駐採集服務＋監控」與「日誌分類保存的除錯架構」（D10–D12）；決策理由見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。**WP0 契約已實作（2026-12-21）**：`contracts/`、`tests/contracts/`；待使用者確認後其他 WP 開工（§10.1 第 1 條）。**歷史回補改以官方全市場表為主（2026-12-21，[ADR 0008](../decisions/0008-official-history-sources.md)）**：D1、D10（價量拆兩段）、WP-A0／A4、§12 已同步。
 - 建立日期：2026-12-21
 - 定位：鎖定**目標、邊界、契約、交付物、工作分解**。實作細節由各 WP 的 agent 依本檔契約自行決定；契約（§6）改動須回到本檔並經使用者同意。
 - 相關：[總體架構](taiwan_stock_api_architecture_summary.md)、[分層與宇宙治理](layering_and_universe_design.md)、[盤中資料計畫](../plans/active/2026-12-17-realtime-update-plan.md)
@@ -26,14 +26,14 @@ uv run pytest --collect-only -q | tail -1
 
 | 項目 | 現況 | 對本專案的意義 |
 |---|---|---|
-| daily | 1,260,047 列、444 檔、2008-01-02 ~ 2026-12-17，**100% 來源 FinMind**、原始價未復權 | 可直接當歷史底稿；但只涵蓋「流動性前 300 + 下市回補」，**非全市場** |
+| daily | 1,260,047 列、444 檔、2008-01-02 ~ 2026-12-17，**100% 來源 FinMind**、原始價未復權；**444 檔全為上市（`market='TSE'`），無上櫃** | 與官方抽樣 0 差異（ADR 0008），可直接當底稿；但只涵蓋「流動性前 300 + 下市回補」，**非全市場**，上櫃需從零回補 |
 | institutional / margin | 300 檔、2021 起 | 籌碼副圖可用，歷史不足 10 年 |
 | instrument | 3,148 檔（TSE 1,624／OTC 1,137／EMG 387） | 搜尋清單的來源 |
 | hourly | Yahoo、20 檔、量能不可靠 | **不用於終端**（AGENTS 已註明） |
 | 儲存 | Parquet（年分區、原子寫入、`(symbol,date)` 冪等）+ DuckDB view | 保留為正本；缺「服務層」（給前端的快取格式） |
 | 增量更新 | `kstock.update`（FinMind 逐檔）；無排程、無交易日曆 | 每日主路徑要改成官方全市場一次抓 |
 | TWSE | `TWSEAdapter`（逐檔逐月）、`WholeMarketQuotes`（MI_INDEX 一日全市場）、`STOCK_DAY_ALL` | MI_INDEX 可直接升格為每日主路徑 |
-| TPEx | **端點未解**（設計文件 §2.4） | 全市場的最大缺口 |
+| TPEx | **已解（2026-12-21 實測）**：新版網站 `www/zh-tw/afterTrading/dailyQuotes` 等免金鑰端點，行情 2007-04-23 起（[ADR 0008](../decisions/0008-official-history-sources.md)） | 尚無 adapter；WP-A0 錄製樣本 |
 | 指標 | `features/technical.py`（SMA、RSI 以 ewm 近似且補 50、量比） | **定義與看盤慣例不同**，不能直接拿來對齊前端（見 D6） |
 | 回測 | `kstock/backtest/engine.py`（向量化、t 收盤訊號 t+1 生效）、`qlab/backtest/`（因子投組、淨績效、TAIEX TRI 基準、PIT） | 回測核心已具備，缺「參數化入口 + 結果 API」 |
 | FastAPI | `kstock.api.app`：SQLite 日K CRUD（作業支線，v1） | **不擴充**，新服務另起 v2（見 D9） |
@@ -61,7 +61,7 @@ uv run pytest --collect-only -q | tail -1
 | # | 標準 | 量測方式（WP 驗收時實測，不是承諾值） |
 |---|---|---|
 | S1 | 全市場上市櫃普通股 + ETF + 大盤指數，2008-01-02 起日K，含已下市股 | DuckDB 計數對照 instrument 與下市 manifest；覆蓋率報告 |
-| S2 | 交易日 T 的資料於 T 日 15:00 前入庫並可在前端看到（價量）；法人 T 日 17:00、融資券 T 日 22:00 | 排程 log 時間戳 |
+| S2 | 交易日 T 的開高低收於 T 日 15:00 前入庫並可在前端看到；最終成交量（含零股、盤後定價、鉅額）T 日 18:30（之前顯示暫值並標示，ADR 0008）；法人 T 日 17:00、融資券 T 日 22:00 | 排程 log 時間戳 |
 | S3 | 與官方逐筆一致：收盤價誤差 0、成交股數誤差 0 | 每日交叉校驗報告（§8） |
 | S4 | 效能預算全部達標 | §7 量測腳本 |
 | S5 | 前端指標與後端 Polars 指標數值一致（相對誤差 ≤ 1e-9） | 黃金樣本對照測試（D6） |
@@ -108,7 +108,7 @@ uv run pytest --collect-only -q | tail -1
 flowchart TD
     Twse[["TWSE 官方端點"]]
     Tpex[["TPEx 官方端點"]]
-    Finmind[["FinMind（歷史回補）"]]
+    Finmind[["FinMind（校驗、補洞）"]]
     Shioaji[["Shioaji（輔助）"]]
     Ingest["kstock.daemon 常駐採集<br/>排程 → kstock.ingest"]
     Logs[("data/logs<br/>分類 JSONL 日誌")]
@@ -165,20 +165,31 @@ adapters / normalizers / models.schema / storage（既有）
 
 ### D1 資料來源分工與優先序
 
+官方端點的路徑、參數、欄位、單位與歷史深度見 skill `twse-api` 的 [端點清單](../../.claude/skills/twse-api/references/endpoints.md)（2026-12-21 實測）；歷史回補改走官方的理由見 [ADR 0008](../decisions/0008-official-history-sources.md)。
+
 | 用途 | 主 | 輔 | 說明 |
 |---|---|---|---|
-| 每日上市價量 | TWSE MI_INDEX（一日全市場 1 次請求） | `STOCK_DAY_ALL` | 已有 `WholeMarketQuotes` |
-| 每日上櫃價量 | TPEx 每日收盤行情（OpenAPI） | FinMind | **端點需 WP-A0 實測確認** |
-| 歷史回補（2008 起） | FinMind（逐檔**整段區間一次請求**） | TWSE 月抽樣對照 | 現行 `backfill` 逐年請求，全市場約 4 萬請求≈70 小時；改整段約 2,300 請求≈4 小時 |
-| 除權息 | TWSE TWT49U／TPEx 對應表 | FinMind 股利表 | 用於復權因子（D3） |
-| 三大法人／融資券 | TWSE T86、MI_MARGN；TPEx 對應 | FinMind | |
+| 每日上市價量 | TWSE `MI_INDEX`（一日全市場 1 次請求） | — | 已有 `WholeMarketQuotes`；成交量分段補齊，見 D10 `prices`／`prices_final` |
+| 每日上櫃價量 | TPEx `afterTrading/dailyQuotes`（一日全市場 1 次請求，約 2 MB，含權證） | TPEx OpenAPI `tpex_mainboard_daily_close_quotes`（只有最新一天） | 2026-12-21 實測免金鑰可用 |
+| 歷史回補 | **官方逐日全市場表**：上市 2004-02-11 起、上櫃 2007-04-23 起；v1 目標仍為 2008 起（Q4） | FinMind（校驗、補洞） | 每交易日每表 1 次請求；上市每分鐘 ≤10 次，2008 起 4 張表約 31 小時，checkpoint 續跑 |
+| 除權息 | TWSE `TWT49U`、TPEx `bulletin/exDailyQ`（皆可一次查一年） | FinMind 股利表 | 用於復權因子（D3）；TWT49U 股利資料 2003-05-05 起 |
+| 三大法人 | TWSE `T86`（2012-05-02 起；更早用 `TWT38U`／`TWT44U`／`TWT43U` 三表合併）、TPEx `insti/dailyTrade`（2014-12-01 起） | FinMind | **上櫃 2008-01～2014-11 官方查不到**，由 FinMind 補（`source='finmind'`），覆蓋率報告標註 |
+| 融資融券 | TWSE `MI_MARGN`、TPEx `margin/balance`（單位皆為張，adapter ×1000） | FinMind | 2008-01-02 可查 |
+| 指數 | TWSE `MI_INDEX` 的價格與報酬指數表（每日）、`TAIEX/MFI94U` 報酬指數（按月，2003-01-02 起）、`TAIEX/MI_5MINS_HIST`；TPEx `indexInfo/inx` | FinMind | qlab 基準改官方來源屬另案（ADR 0008 第 6 條） |
 | 交易日曆 | TWSE 休市日公告 | 實際有無成交 | 區分「休市」與「抓取失敗」 |
+| 上市名單（逐日） | 回補時各日全市場表上的代號 | `universe_history` 月抽樣 | 下市日以官方「終止上市」清單為準；代碼重用依存在區間裁切 |
 | 分K／盤中／交叉驗證 | Shioaji | — | M3；需憑證 |
-| 新聞／重大訊息 | 公開資訊觀測站重大訊息、FinMind 新聞資料集 | — | **Shioaji 據目前了解不提供新聞 API**，需 WP-F0 依官方文件確認；若確認無，新聞不走 Shioaji |
+| 重大訊息 | 公開資訊觀測站 `ajax_t51sb10`（全市場依日期，上市 `KIND=L`／上櫃 `KIND=O`，2001 年起可查）；當日另有證交所 OpenAPI `opendata/t187ap04_L` | — | 官方；查詢結果分頁，取法由 WP-A0 確認 |
+| 媒體新聞 | 無官方來源 | FinMind 新聞資料集（選配） | 只存標題、時間、來源、連結（著作權）；Shioaji 據目前了解不提供新聞 API，需 WP-I 依官方文件確認 |
 
-**同鍵優先序**：`twse = tpex > finmind > shioaji`。現行 `ParquetStore.write_normalized` 是 `keep="last"`，事後的 FinMind 回補會蓋掉官方值 → WP-A1 改成依 `source` 優先序合併（同優先序才 last-wins）。
+**同鍵優先序**：`twse = tpex > finmind > shioaji`。現行 `ParquetStore.write_normalized` 是 `keep="last"`，事後的 FinMind 回補會蓋掉官方值 → WP-A1 改成依 `source` 優先序合併（同優先序才 last-wins）。官方回補會依此蓋過既有 FinMind 列（抽樣 0 差異，價格不跳動），被蓋過的列數記 `audit`。
 
-放棄：以 FinMind 為每日主路徑（600 請求/小時的免費額度撐不起全市場 × 3 表）。
+**官方值會在發布後修正**：成交量會分段補齊（D10）；三大法人疑似也會更正（2026-12-17 抽樣 299 檔有 24 檔與庫內 FinMind 不同，2026-08-26 抽樣 300 檔則 0 差異）。最終值以次一交易日重抓為準（`cross_check`）。
+
+放棄：
+- 以 FinMind 為每日主路徑：600 請求/小時的免費額度撐不起全市場 × 3 表。
+- 以 FinMind 為歷史主回補：官方逐日表已涵蓋 2008 起，請求數少兩個數量級；FinMind 只剩 2008～2014-11 上櫃法人這個洞要補。
+- 逐檔端點 `STOCK_DAY`：只到 2010-01-04，請求數又是逐日表的數十倍。
 
 ### D2 儲存：Parquet 正本 + 衍生服務層 + SQLite 使用者狀態
 
@@ -277,16 +288,23 @@ adapters / normalizers / models.schema / storage（既有）
 
 | 工作 | 首次觸發 | 重試 | 截止 | 成功後連鎖 |
 |---|---|---|---|---|
-| `prices`（上市櫃價量、指數） | 14:30 | 每 10 min | 16:00 | `serving_rebuild` |
+| `prices`（上市櫃開高低收、指數；成交量先寫暫值） | 14:30 | 每 10 min | 16:00 | `serving_rebuild` |
+| `prices_final`（最終成交量、金額、筆數覆寫暫值） | 18:00 | 每 10 min | 19:30 | `serving_rebuild` |
 | `institutional`（三大法人） | 16:30 | 每 15 min | 19:00 | — |
 | `margin`（融資融券） | 21:30 | 每 15 min | 23:30 | — |
 | `corporate`（除權息、減資） | 21:45 | 每 30 min | 23:45 | 有新事件 → 重建因子 |
-| `serving_rebuild` | 連鎖觸發 | 1 次 | 觸發後 30 min | — |
-| `cross_check`（官方 vs FinMind） | 次一交易日 08:00 | 每 30 min | 12:00 | — |
+| `serving_rebuild` | 連鎖觸發（`prices`、`prices_final` 成功後各一次） | 1 次 | 觸發後 30 min | — |
+| `cross_check`（重抓前一交易日官方表覆寫更正，再與 FinMind 校驗） | 次一交易日 08:00 | 每 30 min | 12:00 | — |
 | `weekly_refresh`（instrument、下市清單、覆蓋率） | 週日 10:00 | 每 1 h | 週日 18:00 | — |
 | `maintenance`（日誌壓縮與保留、磁碟檢查） | 每日 03:00 | 1 次 | 04:00 | — |
 
 「上游尚未公告」（交易日但回應為空）屬正常，重試窗內不告警；截止時仍空才算失敗。
+
+**價量兩段**（ADR 0008 第 3 條）：官方的開高低收在首次公告時就是最終值，成交量則分段補齊。2026-12-02～04 第三方監測：上市約 14:00 首次出現，只含整股一般交易；14:45 前後加入零股與盤後定價；17:30 前後加入鉅額交易。上櫃 14:52 出現，已含零股與盤後定價；17:46 加入鉅額交易。
+
+- `prices` 寫入開高低收與當下的成交量，meta 以 `provisional_volume_date` 標示暫值。不寫空值，因為指標輸入不得含缺值（ADR 0007）。
+- `prices_final` 覆寫最終值。證交所在補量期間，不同快取會交替回傳新舊版本，所以要相隔 ≥1 分鐘抓兩次、內容相同，且鉅額交易明細 `block/BFIAUU` 已公布，才採用。
+- 啟動補跑過去的交易日時，直接取最終值。
 
 **放棄**：各工作用 systemd timer 觸發（每次冷啟動，難統一管理補跑與狀態）；Airflow／Prefect／Celery（單機用太重）。
 
@@ -355,7 +373,7 @@ adapters / normalizers / models.schema / storage（既有）
 | `error_type` | 例 | 處置 |
 |---|---|---|
 | `network` | 連線逾時、5xx | 重試窗內重試 |
-| `rate_limited` | TWSE 428、FinMind 402 | 退避 60／180／420 s |
+| `rate_limited` | TWSE 428、**TWSE HTTP 200 但回 HTML 封鎖頁**（不是 JSON）、FinMind 402 | 退避 60／180／420 s |
 | `upstream_not_ready` | 交易日但尚未公告 | 重試，截止前不告警 |
 | `holiday` | 交易日曆顯示休市 | `skipped_holiday` |
 | `upstream_schema_changed` | 欄位名稱或數量變了 | **立即告警**、保存原始回應、不重試 |
@@ -394,7 +412,7 @@ uv run python -m kstock.ops alerts --open
 | Method | Path | 用途 | 快取 |
 |---|---|---|---|
 | GET | `/api/v2/symbols` | 全部標的清單（代碼、名稱、市場、類別、產業、上下市日），雜湊版本 | 內容雜湊 + immutable |
-| GET | `/api/v2/symbols/{symbol}/meta` | 分塊 URL、復權因子、最後資料日 | ETag |
+| GET | `/api/v2/symbols/{symbol}/meta` | 分塊 URL、復權因子、最後資料日、最後一根成交量是否為暫值（`provisional_volume_date`） | ETag |
 | GET | `/serve/bars/daily/{symbol}.{tail\|hist}.{hash}.kbr` | KBR1 分塊（靜態檔） | immutable |
 | GET | `/api/v2/bars/{symbol}?interval=1d&start&end&adjust=none\|forward&format=json\|kbr` | 任意區間查詢（第三方、除錯） | ETag |
 | GET | `/api/v2/chips/{symbol}?kind=institutional\|margin&start&end` | 籌碼副圖 | ETag |
@@ -480,7 +498,7 @@ offset  型別         內容
 ## 8. 資料品質與驗證
 
 - **入庫閘門**（每日、阻擋式）：當日筆數 ≥ 前一交易日 × 0.95；`close > 0`；`low ≤ min(open, close) ≤ max(open, close) ≤ high`（open 依 AGENTS 已知異常允許例外清單）；量 ≥ 0；同鍵唯一。不通過 → 寫入 `data/quarantine/`、告警、正本不動。
-- **跨來源校驗**（每日、非阻擋）：TWSE/TPEx vs FinMind（T+1 回補後）vs Shioaji（M3）；收盤價與成交股數須**完全相同**，差異寫入 `data_quality` 報告並在 `/system/status` 顯示件數。
+- **跨來源校驗**（每日、非阻擋）：先重抓前一交易日官方表，官方更正以新值覆寫並記 `audit`（D1）；再比 TWSE/TPEx vs FinMind vs Shioaji（M3）；收盤價與成交股數須**完全相同**，差異寫入 `data_quality` 報告並在 `/system/status` 顯示件數。
 - **覆蓋率報告**（每週）：各市場 × 各年 應有／實有檔數，對照 instrument 與下市 manifest（含代碼重用的存在區間切割，沿用 `universe_history`）。
 - **服務層一致性**：KBR1 分塊解碼後與 DuckDB 查詢逐列相同（WP-B 的驗收測試）。
 - 以上每一項的結果都寫入 `quality` 分類日誌與 `ops.sqlite3`，並套用 D11 的燈號規則。
@@ -496,7 +514,7 @@ offset  型別         內容
 | T3 | 每日入庫管線（TWSE/TPEx/除權息/日曆/法人/融資券）+ 品質閘門 | `src/kstock/ingest/` | M1 |
 | T3a | 可觀測性基礎：日誌、執行脈絡、遮罩、告警、燈號判定、指標 | `src/kstock/obs/` | M1 |
 | T3b | 常駐採集服務 + `kstock.ops` 除錯 CLI | `src/kstock/daemon/`、`src/kstock/ops/` | M1 |
-| T4 | 全市場 2008 起歷史回補（整段請求）+ 覆蓋率報告 | `kstock.backfill` 擴充 | M1 |
+| T4 | 全市場 2008 起歷史回補（官方逐日全市場表，FinMind 補洞）+ 覆蓋率報告 | `kstock.backfill` 擴充 | M1 |
 | T5 | 服務層建置器（KBR1、meta、symbols） | `src/kstock/serving/` | M1 |
 | T6 | 指標模組（Polars，對齊黃金樣本） | `src/kstock/indicators/` | M1 |
 | T7 | FastAPI v2（market、indicators、user、system） | `src/kstock/server/` | M1 |
@@ -524,12 +542,12 @@ offset  型別         內容
 | WP | 內容 | 擁有路徑 | 依賴 | 驗收（摘要） |
 |---|---|---|---|---|
 | **WP0** 契約 | §6 所有契約檔、黃金樣本產生腳本、KBR1 位元組樣本；ADR 0004 | `contracts/`、`docs/decisions/0004-*` | — | 契約檔通過 JSON Schema 驗證；樣本可由腳本重產且逐位元組相同 |
-| **WP-A0** 端點探勘 | 實測 TPEx 每日行情、TWT49U、休市日、T86、MI_MARGN、TPEx 法人／融資券的欄位與單位；寫成探勘報告與錄製回應（測試用 fixture） | `docs/design/` 附錄、`tests/fixtures/http/` | — | 每個端點有錄製樣本與欄位對照表；單位（股/張）逐一註明 |
+| **WP-A0** 端點探勘 | 以 skill `twse-api` 端點清單（2026-12-21 已實測歷史深度與欄位）為起點，錄製每日與**歷史版式**樣本：上櫃行情 17／19 欄兩版、早期 `0.00` 無成交列、T86 與 `TWT38U`／`TWT44U`／`TWT43U`、休市日；監測法人表發布與更正時間；確認公開資訊觀測站 `ajax_t51sb10` 分頁取法 | `docs/design/` 附錄、`tests/fixtures/http/` | — | 每個端點有錄製樣本與欄位對照表；單位（股/張）逐一註明；欄位對應以庫內既有 FinMind 列比對 0 差異 |
 | **WP-J** 可觀測性基礎 | `kstock.obs`：logging 設定、JSON formatter、分類切檔、contextvars、遮罩、`error_type`、告警送達與去重、燈號判定、`/metrics` 產生器、保留期清理；ast-grep 禁 `print` 規則 | `src/kstock/obs/`、`rules/` | WP0 | 每個分類寫到正確檔；遮罩測試（token 在 URL query 也遮）；告警去重與恢復；故意 `print` 會被 lint 擋 |
 | **WP-A1** 儲存擴充 | `adj_event`、`calendar` 表；`write_normalized` 來源優先序合併 | `models/schema.py`、`storage/` | WP0 | 新測試：FinMind 後寫不得蓋過 TWSE 同鍵；既有 248 測試全綠 |
 | **WP-A2** 每日入庫 | `kstock.ingest`：上市櫃價量、指數、法人、融資券、日曆、閘門、隔離、audit 紀錄；每個工作是可被 daemon 呼叫的純函式入口。**代碼篩選須涵蓋 ETF**：現行 `SYMBOL_RE = ^\d{4}$` 會漏掉 5 碼 ETF（`00878`）與帶字母者（`00679B`），新篩選要納入它們並排除 6 碼權證 | `src/kstock/ingest/` | A0、A1、J | 錄製 fixture 端到端：一日全市場入庫冪等；閘門破壞測試會擋 |
 | **WP-A3** 除權息與復權因子 | 事件抓取、因子計算（含減資）、與 qlab `$factor` 對照 | `src/kstock/ingest/corporate.py`、`src/kstock/serving/adjust.py` | A1 | 對照 qlab 現有 `$factor`：差異清單逐筆解釋；指定案例（現金股利、股票股利、減資）正確 |
-| **WP-A4** 全市場回補 | `backfill` 支援整段區間請求、全市場清單（含下市、代碼重用裁切） | `src/kstock/backfill.py` | A1 | dry-run 列出請求數；真實執行後覆蓋率報告（S1） |
+| **WP-A4** 全市場回補 | `backfill` 改為官方逐日全市場回補（價量、法人、融資券、除權息；上市 ≤10 次/分、checkpoint 續跑、拿 collector 鎖）；逐日名單即成員（含下市、代碼重用裁切）；FinMind 只補 2008～2014-11 上櫃法人 | `src/kstock/backfill.py` | A1、A2（共用 adapter） | dry-run 列出請求數；真實執行後覆蓋率報告（S1） |
 | **WP-B** 服務層 | KBR1 寫入器、tail/hist 切分、meta、symbols、增量重建 | `src/kstock/serving/` | WP0、A1 | 解碼後與 DuckDB 逐列相同；位元組樣本互測；全市場重建時間 |
 | **WP-C** 指標（後端） | `kstock.indicators`，目錄內全部指標 | `src/kstock/indicators/` | WP0 | 黃金樣本全數通過（≤1e-9） |
 | **WP-K** 常駐採集服務 | `kstock.daemon`：排程器、工作註冊（讀 `contracts/jobs.json`）、狀態機、啟動補跑、flock、sd_notify、優雅停機、`ops.sqlite3`；`kstock.ops` CLI | `src/kstock/daemon/`、`src/kstock/ops/` | WP0、J（先用假工作開發，A2 完成後接上） | 假時鐘測試：補跑、重試窗、截止判 failed、休市略過、SIGTERM 停機；鎖競爭時手動 rerun 會排隊 |
@@ -576,6 +594,7 @@ flowchart TD
     A1 --> A2
     A1 --> A3
     A1 --> A4
+    A2 --> A4
     A1 --> B
     Wp0 --> C
     Wp0 --> E
@@ -593,7 +612,7 @@ flowchart TD
     D --> H
 ```
 
-第一波可同時開工（WP0 完成後）：A0（可與 WP0 並行）、**J**、A1、C、E、F1、F3；第二波：A2、A3、A4、B、F2、**K**（先接假工作）；第三波：D、F4、G（含 S7／S8 演練）；M2：H。
+第一波可同時開工（WP0 完成後）：A0（可與 WP0 並行）、**J**、A1、C、E、F1、F3；第二波：A2、A3、B、F2、**K**（先接假工作），A4 在 A2 的 adapter 可用後接著開工（與每日入庫共用官方 adapter，ADR 0008）；第三波：D、F4、G（含 S7／S8 演練）；M2：H。
 
 ---
 
@@ -613,19 +632,20 @@ flowchart TD
 
 | # | 假設／風險 | 影響 | 驗證或對策 |
 |---|---|---|---|
-| R1 | TPEx 每日行情 OpenAPI 可穩定取得全上櫃 OHLCV、單位為股 | 上櫃無法每日入庫 | WP-A0 實測；不行則上櫃每日暫走 FinMind |
-| R2 | TWSE 突發限流（HTTP 428） | 每日排程延遲 | 每日只需少量請求；沿用 60/180/420 s 退避 |
-| R3 | FinMind 整段區間單次請求的回應上限 | 回補請求數估算失準 | WP-A4 先抽 10 檔實測 |
+| R1 | ~~TPEx 每日行情可穩定取得~~ **已解（2026-12-21）**：`dailyQuotes` 免金鑰、成交股數為股；殘餘風險是約 2 MB 回應偶爾讀到一半斷線 | 上櫃當日延遲 | 重試；連續失敗由 OpenAPI 最新一天備援 |
+| R2 | TWSE 突發限流（HTTP 428，或 HTTP 200 加 HTML 封鎖頁） | 每日排程延遲；回補中斷 | 每日只需少量請求；回補 ≤10 次/分；沿用 60/180/420 s 退避；非 JSON 回應歸 `rate_limited` |
+| R3 | 官方歷史表版式差異（上櫃 17／19 欄、早期 `0.00` 無成交、T86 2012-05 前分三表） | 回補解析錯誤或寫入假價 | WP-A0 錄製各時期樣本；以成交股數 0 判無成交；欄名對不上即 `upstream_schema_changed`（原「FinMind 整段請求上限」因 ADR 0008 不再是關鍵路徑） |
 | R4 | 除權息參考價與減資事件的官方來源完整度 | 復權跳動 | WP-A3 以 qlab `$factor` 對照，差異逐筆列出 |
 | R5 | KLineChart 繪圖工具涵蓋度（部位規劃工具大概需自訂 overlay） | F2 工期 | WP-F2 第一步先做 spike，不足處以自訂 overlay 補 |
 | R6 | Shioaji 歷史分K起點（印象為 2020 年 3 月）與新聞能力 | M3 範圍 | WP-I 開工前依官方文件確認 |
-| R7 | 2008 年前資料（FinMind 起點約 2003-08） | 「越多越好」的上限 | v1 定 2008 起；更早為選配回補，不影響架構 |
+| R7 | 2008 年前資料（官方上市 2004-02-11、上櫃 2007-04-23 起；FinMind 約 2003-08） | 「越多越好」的上限 | v1 定 2008 起；2004-02-11～2007 上市可由官方選配回補，不影響架構 |
 | R8 | 全市場擴大後 qlab 既有報告的宇宙口徑 | 研究結論混淆 | 回測宇宙仍由 `UniverseSpec` 定義（AGENTS 規則），採集範圍擴大不改既有口徑 |
 | R9 | 常駐程序記憶體緩慢增長（Polars／DuckDB 大物件） | 長時間運行後 OOM | 重的工作在子程序跑、跑完即釋放；`MemoryMax` 交給 systemd 設上限，超過就重啟並告警 |
 | R10 | 時區與時鐘 | 排程觸發錯時 | 一律以 `Asia/Taipei` 計算；主機需開 NTP，`maintenance` 檢查時鐘偏移 |
 | R11 | 日誌量（DEBUG 長開） | 磁碟耗盡 | 分類保留期 + gzip + 磁碟燈號；DEBUG 僅分類短期開啟 |
 | R12 | 交易制度變更（2026-12-07 盤中零股 9:00 開盤；2026-08-10 處置股改約每 2 分鐘撮合、處置期 5 日；**2027-07-05 千元以上股票升降單位 5 元 → 1 元**、盤中零股撮合 5 秒 → 1 秒） | 升降單位、成交可行性相關邏輯若寫死會在生效日後出錯 | 升降單位、漲跌幅、處置規則一律做成「生效區間」表；KBR1 以「分」存價不受影響（最小跳動仍 ≥ 0.01 元）。制度時間軸維護在 skill `tw-market-quant` |
 | R13 | 稅制期限（當沖減半至 2027-12-31；債券 ETF 停徵延長案待三讀） | 成本模型過期 | `cost_schedule.json` 帶生效區間；每年底由 `weekly_refresh` 提醒查證 |
+| R14 | 官方值發布後更正（成交量已證實分段補齊；三大法人疑似更正，2026-12-17 抽樣 24／299 檔與 FinMind 不同） | 正本留下早期版本 | `prices_final` 與 `cross_check` 次日重抓覆寫並記 `audit`；WP-A0 監測法人表更正時點 |
 
 ---
 
@@ -636,11 +656,11 @@ flowchart TD
 | Q1 | 圖表函式庫 | KLineChart（內建繪圖）；`ChartPort` 保留替換空間 |
 | Q2 | 前端框架 | Preact + Signals + Vite + TS |
 | Q3 | 宇宙範圍 | 上市 + 上櫃普通股 + ETF + 兩大指數（含已下市）；不含權證、興櫃 |
-| Q4 | 歷史起點 | 2008-01-01（≥ 18 年，滿足 10 年基準）；2003-08～2007 選配 |
+| Q4 | 歷史起點 | 2008-01-01（≥ 18 年，滿足 10 年基準）；2004-02-11～2007 上市選配（官方，ADR 0008） |
 | Q5 | 圖表預設價格 | 原始價，可切前復權；回測固定復權 |
 | Q6 | 部署 | 單機自架，Caddy + uvicorn + systemd，預設只對內網 |
 | Q7 | Shioaji | M3 才接；需你自行填 `.env` 憑證並同意加入 `shioaji` 依賴 |
-| Q8 | 新聞來源 | 公開資訊觀測站重大訊息 + FinMind 新聞資料集；Shioaji 經確認有新聞 API 再併入 |
+| Q8 | 新聞來源 | 公開資訊觀測站重大訊息（官方，`ajax_t51sb10`／OpenAPI `t187ap04_L`）；媒體新聞無官方來源，FinMind 新聞資料集選配、只存標題與連結；Shioaji 經確認有新聞 API 再併入 |
 | Q9 | 回測 v1 範圍 | 單標的模板回測 + qlab 結果檢視；投組參數化延至 M4 |
 | Q10 | 採集服務形態（使用者追加） | 常駐 daemon + 內建排程 + 啟動補跑 + systemd 看門狗（D10）；監控燈號與告警（D11） |
 | Q11 | 日誌（使用者追加） | 分類 JSONL、依日切檔與保留期、`run_id` 串連、錯誤分類、現場保存、`kstock.ops` 除錯 CLI（D12） |

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "symbol": "6488",
+  "name": "環球晶",
+  "market": "OTC",
+  "category": "stock",
+  "industry": "半導體業",
+  "list_date": "2015-09-25",
+  "delist_date": null,
+  "tick_rule": "stock",
+  "last_date": "2026-12-21",
+  "provisional_volume_date": "2026-12-21",
+  "data_version": "2026-12-21+a17c03e9",
+  "chunks": [
+    {
+      "part": "tail",
+      "url": "/serve/bars/daily/6488.tail.a17c03e9.kbr",
+      "rows": 485,
+      "first_date": "2025-01-02",
+      "last_date": "2026-12-21",
+      "sha256": "a17c03e922222222222222222222222222222222222222222222222222222222",
+      "bytes": 23296
+    },
+    {
+      "part": "hist",
+      "url": "/serve/bars/daily/6488.hist.5b90d2c4.kbr",
+      "rows": 2275,
+      "first_date": "2015-09-25",
+      "last_date": "2024-12-31",
+      "sha256": "5b90d2c433333333333333333333333333333333333333333333333333333333",
+      "bytes": 109216
+    }
+  ],
+  "adjust_events": []
+}

@@ -93,6 +93,7 @@ daily_pv.h5（宇宙 = DB 內容 = backfill 清單，沒有獨立定義）
   同時建立 `(code, name, 存在區間)` 對照。
 - TPEX（上櫃）歷史列舉端點未解（web 舊端點 404/302；OpenAPI 需申請 apikey）→ **開放項目**，
   v1 可先只涵蓋 TSE 下市、OTC 以報告標註，或申請 TPEx OpenAPI apikey 後補。
+  **更新（2026-12-21）**：已解——TPEx 新版網站 `https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=YYYY/MM/DD&response=json` 免金鑰，2007-04-23 起逐日全市場（含當時掛牌、之後下市者），見 [ADR 0008](../decisions/0008-official-history-sources.md)。
 
 **新發現的陷阱——代碼重用（影響 C2）**：FinMind 的 stock_id 不是永久唯一的。
 實例：**2432** 曾是倚天資訊（2008 下市），2023 同代碼由倚天酷碁-創 IPO；

@@ -188,6 +188,15 @@ def test_jobs_deadline_after_trigger_and_freshness_tables_exist():
             assert f["table"] in TABLES, f"{j['name']} freshness 表 {f['table']} 不在 Normalized Schema"
 
 
+def test_jobs_prices_two_phase_per_adr_0008():
+    """ADR 0008 第 3 條：開高低收 14:30 首次公告即入庫；最終成交量 18:00 另一工作覆寫，兩者成功都重建服務層。"""
+    jobs = {j["name"]: j for j in load_json(CONTRACTS / "jobs.json")["jobs"]}
+    prices, final = jobs["prices"], jobs["prices_final"]
+    assert prices["trigger"]["at"] < "15:00", "S2：價格須在 15:00 前可見"
+    assert final["trigger"]["at"] >= "18:00", "TWSE 鉅額交易約 17:36 才併入成交量（ADR 0008 背景）"
+    assert set(jobs["serving_rebuild"]["trigger"]["after"]) == {"prices", "prices_final"}
+
+
 # ---------------------------------------------------------------- 指標目錄
 
 
@@ -237,6 +246,13 @@ def test_log_examples_logger_matches_category():
     for ex in (EXAMPLES / "log_event").glob("valid_*.json"):
         doc = load_json(ex)
         assert doc["logger"].split(".")[1] == doc["category"], ex.name
+
+
+def test_symbol_meta_provisional_volume_date_is_null_or_last_date():
+    """暫值只可能出現在最後一根（ADR 0008 第 3 條）；JSON Schema 無法比對兩欄。"""
+    for ex in (EXAMPLES / "api" / "symbol_meta").glob("valid_*.json"):
+        doc = load_json(ex)
+        assert doc["provisional_volume_date"] in (None, doc["last_date"]), ex.name
 
 
 # ---------------------------------------------------------------- 契約 ↔ 設計文件 §6
