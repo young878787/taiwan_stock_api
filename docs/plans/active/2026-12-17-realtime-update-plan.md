@@ -38,10 +38,12 @@ uv run python -m kstock.update             # 補到今天（可重複執行）
 實作計畫：
 1. 新增 `ShioajiAdapter`（tick、1 分 K），輸出符合 `models/schema.py` 的 `tick`、`minute`。
 2. 盤中收集器常駐訂閱關注清單，先寫 `raw/shioaji/`，收盤後轉 `normalized/minute`、`normalized/tick`。
-3. systemd timer：08:50 啟動、13:35 收尾。
+3. ~~systemd timer：08:50 啟動、13:35 收尾。~~ 改為 collector daemon 管理的子程序（ADR 0004 第 9 條、設計文件 D10「隔離」列），盤中時段由排程器啟停。
 4. 先用模擬模式與 mock 測試，再於下個交易日盤中實測（盤後無法驗證即時訂閱）。
 
 ### B. 盤後自動化（不需憑證，可先做）
+
+> 2026-12-21：本節的「systemd timer＋flock」做法已由 [ADR 0004](../../decisions/0004-trading-terminal-architecture.md) 第 9 條（常駐 collector daemon）取代，實作依 `docs/design/trading_terminal_architecture.md` D10–D12 與 WP-A2／J／K／G；以下條列僅保留為需求來源。
 
 1. 以 TWSE MI_INDEX 全市場單日行情（`WholeMarketQuotes.fetch_day`）當每日增量主路徑，一次請求取全市場；上櫃（TPEX）端點尚未解。
 2. systemd timer 於盤後約 14:30 後執行 `kstock.update`；寫入狀態與品質報告到 log。

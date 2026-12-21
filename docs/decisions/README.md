@@ -11,6 +11,7 @@ ADR 只記「為什麼」。**現行規則看 `docs/guides/coding-style.md`、`d
 | [0001](0001-docs-structure.md) | 文件結構 | 採用 | 文件 | 後果段被 0002 修改 | — |
 | [0002](0002-docs-reorganize.md) | docs 根層文件歸類 | 採用 | 文件 | 修改 0001 後果段 | — |
 | [0003](0003-qlab-structure.md) | qlab 與 tests 的結構與依賴方向 | 採用 | 結構 | — | `script:scripts/check_file_lines.py`、`script:scripts/check_dir_files.py`、`test:tests/qlab/test_qlab_rdagent_env.py` |
+| [0004](0004-trading-terminal-architecture.md) | 看盤／繪圖／回測 Web 終端目標架構 | 採用 | 架構 | — | — |
 
 ## 引用寫法
 

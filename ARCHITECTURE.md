@@ -26,4 +26,6 @@ adapters（FinMind／TWSE／yfinance）→ normalizers → models/schema.py
 | `src/qlab/dataset/` | 資料集匯出與校驗：`export`（Qlib bin）、`export_h5`（daily_pv.h5）、`data_check` |
 | `data/` | raw／normalized／features，由程式產生，不入版控 |
 
+Web 終端（看盤／繪圖／回測）、常駐採集服務、監控與日誌的**目標架構**已定案，見 `docs/design/trading_terminal_architecture.md`（[ADR 0004](docs/decisions/0004-trading-terminal-architecture.md)）；上表為現況，尚未實作的模組（`ingest`、`serving`、`indicators`、`server`、`daemon`、`obs`、`ops`、`web/`）以該文件為準。
+
 進行中的計畫見 `docs/plans/active/`。
