@@ -1,0 +1,32 @@
+id: kstock-no-qlab-import
+snapshots:
+  "from qlab import config\n":
+    labels:
+    - source: from qlab import config
+      style: primary
+      start: 0
+      end: 23
+    - source: qlab
+      style: secondary
+      start: 5
+      end: 9
+  "from qlab.backtest.benchmark import load_benchmark\n":
+    labels:
+    - source: from qlab.backtest.benchmark import load_benchmark
+      style: primary
+      start: 0
+      end: 50
+    - source: qlab.backtest.benchmark
+      style: secondary
+      start: 5
+      end: 28
+  "import qlab.universe\n":
+    labels:
+    - source: import qlab.universe
+      style: primary
+      start: 0
+      end: 20
+    - source: qlab.universe
+      style: secondary
+      start: 7
+      end: 20

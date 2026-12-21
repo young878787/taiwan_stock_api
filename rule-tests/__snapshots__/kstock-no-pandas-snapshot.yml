@@ -1,0 +1,32 @@
+id: kstock-no-pandas
+snapshots:
+  "from pandas import DataFrame\n":
+    labels:
+    - source: from pandas import DataFrame
+      style: primary
+      start: 0
+      end: 28
+    - source: pandas
+      style: secondary
+      start: 5
+      end: 11
+  "import pandas\n":
+    labels:
+    - source: import pandas
+      style: primary
+      start: 0
+      end: 13
+    - source: pandas
+      style: secondary
+      start: 7
+      end: 13
+  "import pandas as pd\n":
+    labels:
+    - source: import pandas as pd
+      style: primary
+      start: 0
+      end: 19
+    - source: pandas
+      style: secondary
+      start: 7
+      end: 13

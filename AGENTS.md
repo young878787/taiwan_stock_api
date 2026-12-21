@@ -18,7 +18,7 @@ uv run pytest -k backtest                     # 依名稱挑選
 ```
 
 - Python ≥ 3.11，一律經 `uv run` 執行（src layout：pytest 靠 `pythonpath=["src"]` 解析 import）。
-- **尚無 linter / typecheck / CI**，pyproject 未設定任何此類工具；驗證手段就是 pytest。
+- Lint：ruff + ast-grep + 行數／檔數上限（CI 只跑 lint）；**共通硬邊界**（Polars-only、Parquet 只經 storage 寫、DuckDB 不落檔、服務層禁 print／須台北時區、分層依賴、測試禁連網、文件一致性）清單見 `docs/guides/hard-boundaries.md`，commit 前該檔列出的 lint 全套與 `uv run pytest` 皆須全綠；不得為過關放寬規則。
 - 測試全部離線、HTTP 全 mock，不需要網路或 `FINMIND_TOKEN`；勿在測試打真實 API。
 - 共用 fixture 在 `tests/conftest.py`：`make_daily_bars()`、`test_settings`（tmp_path 隔離）、`store`、`duck`。
 

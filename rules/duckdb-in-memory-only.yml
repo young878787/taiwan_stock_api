@@ -1,0 +1,26 @@
+id: duckdb-in-memory-only
+language: python
+severity: error
+message: DuckDB 只開記憶體連線，不得落 .db/.duckdb 檔（硬邊界 HB-03）
+note: |
+  為什麼：Parquet 是唯一正本，DuckDB 只是 read_parquet 的 view 層；落檔會產生第二份會過期的資料。
+  正確做法：duckdb.connect() 或 duckdb.connect(":memory:")，再以 DuckStore.register_views 掛 view。
+files:
+  - "src/**/*.py"
+rule:
+  pattern: duckdb.connect($$$ARGS)
+  has:
+    stopBy: end
+    kind: argument_list
+    has:
+      any:
+        - kind: string
+          not:
+            regex: ^["']:memory:["']$
+        - kind: keyword_argument
+          has:
+            field: name
+            regex: ^database$
+        - kind: identifier
+        - kind: attribute
+        - kind: call

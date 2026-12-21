@@ -471,6 +471,7 @@ def test_cli_checkpoint_on_failure_then_resume_completes(tmp_path, monkeypatch):
         ],
         fetch_day=fetch2,
         store=store,
+        terminated_csv=SAMPLE_TERMINATED_CSV,  # 離線樣本；未注入時會真的連 TWSE（HB-12 攔下）
     )
     assert rc2 == 0
     assert not any(c.startswith("2024-01") for c in calls)  # 續跑不重抓 1 月

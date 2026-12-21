@@ -1,0 +1,14 @@
+id: service-no-print
+snapshots:
+  "print(\"done\", n)\n":
+    labels:
+    - source: print("done", n)
+      style: primary
+      start: 0
+      end: 16
+  "print()\n":
+    labels:
+    - source: print()
+      style: primary
+      start: 0
+      end: 7

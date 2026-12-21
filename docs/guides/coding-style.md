@@ -4,6 +4,8 @@
 
 專案不變量（Polars 而非 pandas、Normalized Schema、成交量一律為股、型別慣例、儲存版式、qlab 評估規則）的完整條文在根目錄 `AGENTS.md`，本檔不重複，避免兩處分歧。
 
+機器強制的規則（lint、ast-grep、禁連網、文件一致性）見 [hard-boundaries.md](hard-boundaries.md)；新增服務層模組時記得同步規則的 `files` 範圍（ADR 0005 後果段）。
+
 ## 常見修改
 
 - **新增資料表／欄位**：同步改 `src/kstock/models/schema.py` 的 `TABLES` 與 `TABLE_DTYPES`，並把表名加進 `DuckStore.register_views` 的預設 tuple。

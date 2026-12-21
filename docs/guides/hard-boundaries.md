@@ -1,0 +1,60 @@
+# 共通硬邊界
+
+現行規則以此為準；理由見 [ADR 0005](../decisions/0005-hard-boundaries.md)，架構背景見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。
+
+**硬邊界**＝違反時會被機器擋下來的規則。所有人與所有 agent（含多 agent 平行實作）共用同一套，commit 前必須全綠：
+
+```bash
+uvx ruff@0.17.5 check .                                     # 以下 lint 與 CI 相同
+uvx --from ast-grep-cli@0.51.2 ast-grep test && uvx --from ast-grep-cli@0.51.2 ast-grep scan
+python3 scripts/check_file_lines.py && python3 scripts/check_dir_files.py && python3 scripts/check_lint_sync.py
+uv run pytest                                               # 含 HB-12 禁連網、HB-13 文件一致性（CI 不跑，本機必跑）
+```
+
+- **不得為了過關放寬**規則、`files`／`ignores` 範圍或上限；要改等同改決策，依 [ADR 規則](../decisions/README.md) 第 3、4 條（先問使用者、新 ADR、同一 commit 改本表）。
+- 單點例外只能用壓制註解並**寫明理由**（`# ast-grep-ignore: <rule-id>  # 理由…`），並登錄到 [testing.md](testing.md) 的例外清單。
+- 本表新增或移除規則時，`tests/docs/test_docs_consistency.py` 會檢查「每條專案規則都在本表登錄、本表引用的東西都存在」。
+
+## 一、專案硬邊界
+
+「服務層」＝ `src/kstock/{daemon,ingest,serving,server,obs,indicators,userstate}`（ADR 0004 的新模組；目前尚未建立，規則先生效）。
+
+| 編號 | 邊界 | 範圍 | 強制方式 |
+|---|---|---|---|
+| HB-01 | kstock 只用 Polars，不得 import pandas（qlab 例外） | `src/kstock` | `rule:kstock-no-pandas` |
+| HB-02 | Parquet 只能經 `kstock.storage` 寫入（原子寫入、冪等、來源優先序、單一寫入者） | `src/kstock`（`storage/` 除外） | `rule:parquet-write-via-store` |
+| HB-03 | DuckDB 只開記憶體連線，不落檔 | `src` | `rule:duckdb-in-memory-only` |
+| HB-04 | 服務層不得 `print`，一律走 `kstock.obs` logger | 服務層 | `rule:service-no-print` |
+| HB-05 | 服務層取現在／今天必須帶 Asia/Taipei 時區 | 服務層 + `ops` | `rule:service-taipei-clock` |
+| HB-06 | 不得 `except …: pass` 靜默吞例外 | `src/kstock` | `rule:kstock-no-silent-except` |
+| HB-07 | 日誌 handler／formatter 只在 `kstock.obs` 設定 | `src/kstock`（`obs/` 除外） | `rule:logging-setup-only-in-obs` |
+| HB-08 | 依賴方向 qlab → kstock，kstock 不得 import qlab | `src/kstock` | `rule:kstock-no-qlab-import` |
+| HB-09 | 只有 `server`／`daemon`／`ops`（組裝層）能 import 組裝層 | `src` | `rule:top-layer-import-direction` |
+| HB-10 | `kstock.obs` 只依賴標準庫與 `kstock.config` | `src/kstock/obs` | `rule:obs-no-business-import` |
+| HB-11 | HTTP 一律用 httpx，不得用 requests／urllib.request／urllib3／aiohttp | `src` | `rule:http-via-httpx` |
+| HB-12 | 測試不得連網：連往非本機位址或解析外部網域即失敗 | `tests` | `test:tests/conftest.py` |
+| HB-13 | 文件一致性：ADR 索引與檔案相符、引用的規則／測試／腳本存在、相對連結有效、`contracts/` 的 JSON 可解析 | `docs`、根層 md、`contracts` | `test:tests/docs/test_docs_consistency.py` |
+
+## 二、工具箱通用硬邊界（同步檔，勿直接改）
+
+| 邊界 | 強制方式 |
+|---|---|
+| Ruff：只開抓 bug 的規則（F、E4、E7、E9、B） | `ruff.base.toml` |
+| `subprocess` 必須帶 timeout | `rule:subprocess-needs-timeout` |
+| 不得寫入環境變數 | `rule:no-environ-write` |
+| `httpx.Client` 必須帶 timeout | `rule:httpx-client-needs-timeout` |
+| 程式檔 ≤ 800 行（含測試） | `script:scripts/check_file_lines.py` |
+| 單一資料夾直接底下 ≤ 10 個程式檔 | `script:scripts/check_dir_files.py` |
+| 同步檔未被改動 | `script:scripts/check_lint_sync.py` |
+
+## 三、尚未機器化的邊界（靠審查；落地時移到第一節）
+
+| 邊界 | 預定落地 |
+|---|---|
+| 成交量一律為股，張→股只在 Adapter 層 | 現有 normalizer 測試；新 adapter 需附單位測試（WP-A0 錄製樣本） |
+| 同鍵來源優先序 `twse = tpex > finmind > shioaji` | WP-A1 測試 |
+| 契約（`contracts/`）改動須同步設計文件 §6 與兩端測試 | WP0 補契約版本測試 |
+| 多 agent 檔案所有權（設計文件 §10.2「擁有路徑」） | PR 審查 |
+| 前端：資料只經 `web/src/data` 取得、型別嚴格、無 `console.log` | WP-F1 提案前端 lint（ESLint／tsc） |
+| 回測主數字為含成本淨績效、基準 TAIEX 含息報酬指數 | AGENTS 評估規則；WP-H 驗收測試 |
+| commit 不署名 Claude／Anthropic 為共同作者 | 使用者全域規則 |

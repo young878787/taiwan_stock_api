@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import socket
 from datetime import date
 from pathlib import Path
 from typing import Iterable
@@ -57,3 +58,45 @@ def duck(store: ParquetStore) -> Iterable[DuckStore]:
     d = DuckStore(settings_=Settings(data_dir=store.root))
     yield d
     d.close()
+
+# ── HB-12：測試不得連網（docs/guides/hard-boundaries.md）──────────────────────
+# 連往非本機位址、或解析非本機網域，一律 RuntimeError；Unix socket 與本機回環不受限。
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0", "testserver"}
+_real_connect = socket.socket.connect
+_real_connect_ex = socket.socket.connect_ex
+_real_getaddrinfo = socket.getaddrinfo
+
+
+def _is_local(host) -> bool:
+    if isinstance(host, bytes):
+        host = host.decode()
+    return host is None or str(host) in _LOCAL_HOSTS or str(host).startswith("127.")
+
+
+def _deny(target) -> RuntimeError:
+    return RuntimeError(f"HB-12：測試不得連網（目標 {target!r}）；請用 httpx.MockTransport 或錄製的 fixture")
+
+
+def _guarded_connect(self, address, *args, **kwargs):
+    if self.family != socket.AF_UNIX and not _is_local(address[0]):
+        raise _deny(address)
+    return _real_connect(self, address, *args, **kwargs)
+
+
+def _guarded_connect_ex(self, address, *args, **kwargs):
+    if self.family != socket.AF_UNIX and not _is_local(address[0]):
+        raise _deny(address)
+    return _real_connect_ex(self, address, *args, **kwargs)
+
+
+def _guarded_getaddrinfo(host, *args, **kwargs):
+    if not _is_local(host):
+        raise _deny(host)
+    return _real_getaddrinfo(host, *args, **kwargs)
+
+
+@pytest.fixture(autouse=True)
+def _block_network(monkeypatch):
+    monkeypatch.setattr(socket.socket, "connect", _guarded_connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", _guarded_connect_ex)
+    monkeypatch.setattr(socket, "getaddrinfo", _guarded_getaddrinfo)

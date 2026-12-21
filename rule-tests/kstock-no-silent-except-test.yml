@@ -1,0 +1,25 @@
+id: kstock-no-silent-except
+valid:
+  - |
+    try:
+        fetch()
+    except httpx.HTTPError as error:
+        logger.warning("fetch_failed", extra={"error_type": "network"})
+        raise
+  - |
+    try:
+        fetch()
+    except ValueError:
+        logger.debug("skip_unparsable")
+        pass
+invalid:
+  - |
+    try:
+        fetch()
+    except Exception:
+        pass
+  - |
+    try:
+        fetch()
+    except:
+        pass

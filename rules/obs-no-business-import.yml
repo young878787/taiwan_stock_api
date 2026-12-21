@@ -1,0 +1,21 @@
+id: obs-no-business-import
+language: python
+severity: error
+message: kstock.obs 只能依賴標準庫與 kstock.config，不得 import 業務模組（硬邊界 HB-10）
+note: |
+  為什麼：obs（日誌、執行脈絡、告警、燈號）被所有層依賴；它若反向 import 業務模組，任何一層都會形成環，
+  且日誌系統的故障會牽連資料管道。
+  正確做法：需要業務資料（例如各表最新日期）時，由呼叫端算好傳入 obs 的函式。
+files:
+  - "src/kstock/obs/**/*.py"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        regex: ^(qlab|kstock\.(adapters|normalizers|models|storage|pipeline|features|backtest|quality|universe|api|ingest|serving|indicators|userstate|server|daemon|ops|backfill|update|instruments|universe_history))(\.|$)
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: ^(qlab|kstock\.(adapters|normalizers|models|storage|pipeline|features|backtest|quality|universe|api|ingest|serving|indicators|userstate|server|daemon|ops|backfill|update|instruments|universe_history))(\.|$)

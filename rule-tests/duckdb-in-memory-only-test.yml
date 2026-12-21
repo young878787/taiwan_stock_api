@@ -1,0 +1,15 @@
+id: duckdb-in-memory-only
+valid:
+  - |
+    con = duckdb.connect()
+  - |
+    con = duckdb.connect(":memory:")
+invalid:
+  - |
+    con = duckdb.connect("data/kstock.duckdb")
+  - |
+    con = duckdb.connect(db_path)
+  - |
+    con = duckdb.connect(database="x.db")
+  - |
+    con = duckdb.connect(str(path))

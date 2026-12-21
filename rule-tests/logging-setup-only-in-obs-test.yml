@@ -1,0 +1,11 @@
+id: logging-setup-only-in-obs
+valid:
+  - |
+    logger = logging.getLogger("kstock.ingest.twse")
+invalid:
+  - |
+    logging.basicConfig(level=logging.INFO)
+  - |
+    logging.config.dictConfig(config)
+  - |
+    logger.addHandler(handler)

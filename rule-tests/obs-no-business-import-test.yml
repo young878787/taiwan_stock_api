@@ -1,0 +1,15 @@
+id: obs-no-business-import
+valid:
+  - |
+    from kstock.config.settings import settings
+  - |
+    from kstock.obs.context import current_run_id
+  - |
+    import logging
+invalid:
+  - |
+    from kstock.storage.parquet import ParquetStore
+  - |
+    import kstock.ingest.twse
+  - |
+    from kstock.daemon import jobs

@@ -1,0 +1,29 @@
+id: http-via-httpx
+language: python
+severity: error
+message: HTTP 一律用 httpx（必帶 timeout），不得用 requests／urllib.request／urllib3（硬邊界 HB-11）
+note: |
+  為什麼：測試以 httpx MockTransport 全面離線；改用其他 HTTP 函式庫會繞過 mock、讓測試真的連網，
+  也會繞過既有 httpx-client-needs-timeout 規則。
+  正確做法：httpx.Client(timeout=...)，並讓 adapter 接受注入的 session 以便測試。
+files:
+  - "src/**/*.py"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        regex: ^(requests|urllib3|urllib\.request|aiohttp)(\.|$)
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: ^(requests|urllib3|urllib\.request|aiohttp)(\.|$)
+    - kind: import_from_statement
+      all:
+        - has:
+            field: module_name
+            regex: ^urllib$
+        - has:
+            field: name
+            regex: ^request$

@@ -1,0 +1,13 @@
+id: kstock-no-pandas
+valid:
+  - |
+    import polars as pl
+  - |
+    from polars import col
+invalid:
+  - |
+    import pandas as pd
+  - |
+    import pandas
+  - |
+    from pandas import DataFrame

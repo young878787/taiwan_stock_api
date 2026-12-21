@@ -1,0 +1,32 @@
+id: top-layer-import-direction
+snapshots:
+  "from kstock.ops import cli\n":
+    labels:
+    - source: from kstock.ops import cli
+      style: primary
+      start: 0
+      end: 26
+    - source: kstock.ops
+      style: secondary
+      start: 5
+      end: 15
+  "from kstock.server.app import create_app\n":
+    labels:
+    - source: from kstock.server.app import create_app
+      style: primary
+      start: 0
+      end: 40
+    - source: kstock.server.app
+      style: secondary
+      start: 5
+      end: 22
+  "import kstock.daemon.scheduler\n":
+    labels:
+    - source: import kstock.daemon.scheduler
+      style: primary
+      start: 0
+      end: 30
+    - source: kstock.daemon.scheduler
+      style: secondary
+      start: 7
+      end: 30

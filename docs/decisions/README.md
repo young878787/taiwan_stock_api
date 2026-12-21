@@ -4,14 +4,15 @@ ADR 只記「為什麼」。**現行規則看 `docs/guides/coding-style.md`、`d
 
 - **被修改／取代**：後來修改或取代這份部分內容的 ADR。
 - **強制方式**：違反時會擋下來的檢查（寫法見下）；`—` 表示只靠文字或人工。
-- 新增 ADR、改狀態行時同步這張表；目前尚無文件一致性測試（範本 §7），一致性靠人工檢查。
+- 新增 ADR、改狀態行時同步這張表；索引與檔案相符、強制方式引用的東西存在，由 `tests/docs/test_docs_consistency.py` 檢查（[ADR 0005](0005-hard-boundaries.md)）。
 
 | 編號 | 標題 | 狀態 | 領域 | 被修改／取代 | 強制方式 |
 |---|---|---|---|---|---|
 | [0001](0001-docs-structure.md) | 文件結構 | 採用 | 文件 | 後果段被 0002 修改 | — |
 | [0002](0002-docs-reorganize.md) | docs 根層文件歸類 | 採用 | 文件 | 修改 0001 後果段 | — |
 | [0003](0003-qlab-structure.md) | qlab 與 tests 的結構與依賴方向 | 採用 | 結構 | — | `script:scripts/check_file_lines.py`、`script:scripts/check_dir_files.py`、`test:tests/qlab/test_qlab_rdagent_env.py` |
-| [0004](0004-trading-terminal-architecture.md) | 看盤／繪圖／回測 Web 終端目標架構 | 採用 | 架構 | — | — |
+| [0004](0004-trading-terminal-architecture.md) | 看盤／繪圖／回測 Web 終端目標架構 | 採用 | 架構 | 後果段「禁 print 規則」由 0005 提前落地 | — |
+| [0005](0005-hard-boundaries.md) | 共通硬邊界 | 採用 | 結構 | — | `rule:kstock-no-pandas`、`rule:parquet-write-via-store`、`rule:duckdb-in-memory-only`、`rule:service-no-print`、`rule:service-taipei-clock`、`rule:kstock-no-silent-except`、`rule:logging-setup-only-in-obs`、`rule:kstock-no-qlab-import`、`rule:top-layer-import-direction`、`rule:obs-no-business-import`、`rule:http-via-httpx`、`test:tests/conftest.py`、`test:tests/docs/test_docs_consistency.py` |
 
 ## 引用寫法
 

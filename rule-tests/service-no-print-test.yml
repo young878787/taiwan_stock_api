@@ -1,0 +1,9 @@
+id: service-no-print
+valid:
+  - |
+    logger.info("fetch_done", extra={"rows": n})
+invalid:
+  - |
+    print("done", n)
+  - |
+    print()

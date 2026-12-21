@@ -1,0 +1,62 @@
+id: duckdb-in-memory-only
+snapshots:
+  "con = duckdb.connect(\"data/kstock.duckdb\")\n":
+    labels:
+    - source: duckdb.connect("data/kstock.duckdb")
+      style: primary
+      start: 6
+      end: 42
+    - source: "\"data/kstock.duckdb\""
+      style: secondary
+      start: 21
+      end: 41
+    - source: ("data/kstock.duckdb")
+      style: secondary
+      start: 20
+      end: 42
+  "con = duckdb.connect(database=\"x.db\")\n":
+    labels:
+    - source: duckdb.connect(database="x.db")
+      style: primary
+      start: 6
+      end: 37
+    - source: database
+      style: secondary
+      start: 21
+      end: 29
+    - source: database="x.db"
+      style: secondary
+      start: 21
+      end: 36
+    - source: (database="x.db")
+      style: secondary
+      start: 20
+      end: 37
+  "con = duckdb.connect(db_path)\n":
+    labels:
+    - source: duckdb.connect(db_path)
+      style: primary
+      start: 6
+      end: 29
+    - source: db_path
+      style: secondary
+      start: 21
+      end: 28
+    - source: (db_path)
+      style: secondary
+      start: 20
+      end: 29
+  "con = duckdb.connect(str(path))\n":
+    labels:
+    - source: duckdb.connect(str(path))
+      style: primary
+      start: 6
+      end: 31
+    - source: str(path)
+      style: secondary
+      start: 21
+      end: 30
+    - source: (str(path))
+      style: secondary
+      start: 20
+      end: 31

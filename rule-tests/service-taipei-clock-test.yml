@@ -1,0 +1,15 @@
+id: service-taipei-clock
+valid:
+  - |
+    now = datetime.now(TAIPEI)
+  - |
+    now = datetime.now(tz=ZoneInfo("Asia/Taipei"))
+invalid:
+  - |
+    now = datetime.now()
+  - |
+    now = datetime.utcnow()
+  - |
+    today = date.today()
+  - |
+    today = datetime.date.today()

@@ -1,0 +1,13 @@
+id: top-layer-import-direction
+valid:
+  - |
+    from kstock.serving.kbr import write_kbr
+  - |
+    import kstock.indicators
+invalid:
+  - |
+    from kstock.server.app import create_app
+  - |
+    import kstock.daemon.scheduler
+  - |
+    from kstock.ops import cli

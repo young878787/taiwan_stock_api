@@ -1,0 +1,46 @@
+id: http-via-httpx
+snapshots:
+  "from urllib import request\n":
+    labels:
+    - source: from urllib import request
+      style: primary
+      start: 0
+      end: 26
+    - source: urllib
+      style: secondary
+      start: 5
+      end: 11
+    - source: request
+      style: secondary
+      start: 19
+      end: 26
+  "from urllib.request import urlopen\n":
+    labels:
+    - source: from urllib.request import urlopen
+      style: primary
+      start: 0
+      end: 34
+    - source: urllib.request
+      style: secondary
+      start: 5
+      end: 19
+  "import requests\n":
+    labels:
+    - source: import requests
+      style: primary
+      start: 0
+      end: 15
+    - source: requests
+      style: secondary
+      start: 7
+      end: 15
+  "import urllib3\n":
+    labels:
+    - source: import urllib3
+      style: primary
+      start: 0
+      end: 14
+    - source: urllib3
+      style: secondary
+      start: 7
+      end: 14

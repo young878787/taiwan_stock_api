@@ -1,0 +1,32 @@
+id: obs-no-business-import
+snapshots:
+  "from kstock.daemon import jobs\n":
+    labels:
+    - source: from kstock.daemon import jobs
+      style: primary
+      start: 0
+      end: 30
+    - source: kstock.daemon
+      style: secondary
+      start: 5
+      end: 18
+  "from kstock.storage.parquet import ParquetStore\n":
+    labels:
+    - source: from kstock.storage.parquet import ParquetStore
+      style: primary
+      start: 0
+      end: 47
+    - source: kstock.storage.parquet
+      style: secondary
+      start: 5
+      end: 27
+  "import kstock.ingest.twse\n":
+    labels:
+    - source: import kstock.ingest.twse
+      style: primary
+      start: 0
+      end: 25
+    - source: kstock.ingest.twse
+      style: secondary
+      start: 7
+      end: 25

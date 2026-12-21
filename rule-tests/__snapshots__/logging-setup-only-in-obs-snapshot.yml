@@ -1,0 +1,20 @@
+id: logging-setup-only-in-obs
+snapshots:
+  "logger.addHandler(handler)\n":
+    labels:
+    - source: logger.addHandler(handler)
+      style: primary
+      start: 0
+      end: 26
+  "logging.basicConfig(level=logging.INFO)\n":
+    labels:
+    - source: logging.basicConfig(level=logging.INFO)
+      style: primary
+      start: 0
+      end: 39
+  "logging.config.dictConfig(config)\n":
+    labels:
+    - source: logging.config.dictConfig(config)
+      style: primary
+      start: 0
+      end: 33

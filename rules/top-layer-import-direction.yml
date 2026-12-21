@@ -1,0 +1,25 @@
+id: top-layer-import-direction
+language: python
+severity: error
+message: 只有 server／daemon／ops 之間可互相 import；下層模組不得依賴它們（硬邊界 HB-09；ADR 0004 分層）
+note: |
+  為什麼：server（API）、daemon（常駐排程）、ops（維運 CLI）是組裝層，只能往下呼叫 ingest／serving／indicators／
+  backtest／userstate／obs／storage。下層反向 import 會造成環狀依賴，並讓單元測試被迫啟動整個服務。
+  正確做法：把共用邏輯放到下層模組，由組裝層呼叫；需要回呼時以參數注入函式。
+files:
+  - "src/**/*.py"
+ignores:
+  - "src/kstock/server/**"
+  - "src/kstock/daemon/**"
+  - "src/kstock/ops/**"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        regex: ^kstock\.(server|daemon|ops)(\.|$)
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: ^kstock\.(server|daemon|ops)(\.|$)

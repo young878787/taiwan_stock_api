@@ -1,0 +1,21 @@
+id: kstock-no-pandas
+language: python
+severity: error
+message: kstock 資料處理一律用 Polars，不得 import pandas（AGENTS 核心不變量；硬邊界 HB-01）
+note: |
+  為什麼：kstock 依賴裡沒有 pandas，混用會讓型別慣例（pl.Date、naive 台北時間）與冪等合併語意分歧。
+  唯一例外是 src/qlab（h5/qlib 生態），因此本規則只掃 src/kstock。
+  正確做法：改用 polars；需要與 qlab 交換資料時在 qlab 端轉換。
+files:
+  - "src/kstock/**/*.py"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        regex: ^pandas(\.|$)
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: ^pandas(\.|$)

@@ -1,0 +1,21 @@
+id: kstock-no-qlab-import
+language: python
+severity: error
+message: kstock 不得 import qlab；依賴方向是 qlab → kstock（硬邊界 HB-08）
+note: |
+  為什麼：qlab 是研究層、依賴 pandas/qlib 等重套件（ai 群組）；kstock 反向依賴會讓資料管道與服務被迫安裝研究依賴，
+  也會形成環狀依賴。
+  正確做法：共用的邏輯下沉到 kstock，再由 qlab 呼叫；服務要讀 qlab 產物時讀檔案（報告、CSV），不 import 模組。
+files:
+  - "src/kstock/**/*.py"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        regex: ^qlab(\.|$)
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: ^qlab(\.|$)

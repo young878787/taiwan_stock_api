@@ -1,0 +1,25 @@
+id: service-taipei-clock
+language: python
+severity: error
+message: 服務層取「現在／今天」必須帶 Asia/Taipei 時區（硬邊界 HB-05；設計文件 R10）
+note: |
+  為什麼：排程、交易日判定、截止時間都以台北時間計；主機時區或 UTC 一錯，14:30 的工作就會錯天觸發。
+  正確做法：datetime.now(ZoneInfo("Asia/Taipei"))（kstock.obs 提供共用時鐘後改用該函式，測試可注入假時鐘）。
+files:
+  - "src/kstock/daemon/**/*.py"
+  - "src/kstock/ingest/**/*.py"
+  - "src/kstock/serving/**/*.py"
+  - "src/kstock/server/**/*.py"
+  - "src/kstock/obs/**/*.py"
+  - "src/kstock/indicators/**/*.py"
+  - "src/kstock/userstate/**/*.py"
+  - "src/kstock/ops/**/*.py"
+rule:
+  any:
+    - pattern: datetime.now()
+    - pattern: datetime.datetime.now()
+    - pattern: datetime.utcnow()
+    - pattern: datetime.datetime.utcnow()
+    - pattern: datetime.today()
+    - pattern: date.today()
+    - pattern: datetime.date.today()

@@ -490,7 +490,7 @@ offset  型別         內容
 
 1. **契約先行**：WP0 完成並經使用者確認前，其他 WP 不開工。
 2. **檔案所有權**：每個 WP 只改自己「擁有」欄的路徑；需要動別人的路徑 → 在自己 PR 描述提出，由該 WP 或主控整合。共用檔（`models/schema.py`、`storage/parquet.py`、`AGENTS.md`、`ARCHITECTURE.md`）只由指定 WP 修改。
-3. 每個 WP 一個分支／worktree，驗收指令全綠才合併；遵守 800 行／10 檔上限、ruff、ast-grep。
+3. 每個 WP 一個分支／worktree，驗收指令全綠才合併；遵守 [共通硬邊界](../guides/hard-boundaries.md)（ruff、ast-grep HB-01～11、800 行／10 檔上限、測試禁連網、文件一致性）。
 4. 測試全部離線（HTTP mock、黃金樣本），不打真實 API；真實環境驗收另列並附基準。
 5. 規則衝突時以 `AGENTS.md` 的評估規則為準。
 

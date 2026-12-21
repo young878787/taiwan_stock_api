@@ -1,0 +1,18 @@
+id: logging-setup-only-in-obs
+language: python
+severity: error
+message: 日誌的 handler／formatter 設定只能在 kstock.obs（硬邊界 HB-07；ADR 0004 第 11 條）
+note: |
+  為什麼：分類切檔、JSON 格式、金鑰遮罩、contextvars 注入都在 kstock.obs 一處設定；
+  其他模組自行 basicConfig 或加 handler 會產生重複輸出、漏遮罩的日誌。
+  正確做法：業務模組只 logging.getLogger("kstock.<category>.<module>")；入口程式呼叫 kstock.obs 的設定函式。
+files:
+  - "src/kstock/**/*.py"
+ignores:
+  - "src/kstock/obs/**"
+rule:
+  any:
+    - pattern: logging.basicConfig($$$)
+    - pattern: logging.config.dictConfig($$$)
+    - pattern: logging.config.fileConfig($$$)
+    - pattern: $LOGGER.addHandler($$$)

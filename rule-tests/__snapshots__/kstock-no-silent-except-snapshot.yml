@@ -1,0 +1,34 @@
+id: kstock-no-silent-except
+snapshots:
+  "try:\n    fetch()\nexcept Exception:\n    pass\n":
+    labels:
+    - source: |-
+        except Exception:
+            pass
+      style: primary
+      start: 17
+      end: 43
+    - source: pass
+      style: secondary
+      start: 39
+      end: 43
+    - source: pass
+      style: secondary
+      start: 39
+      end: 43
+  "try:\n    fetch()\nexcept:\n    pass\n":
+    labels:
+    - source: |-
+        except:
+            pass
+      style: primary
+      start: 17
+      end: 33
+    - source: pass
+      style: secondary
+      start: 29
+      end: 33
+    - source: pass
+      style: secondary
+      start: 29
+      end: 33

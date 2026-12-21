@@ -1,0 +1,18 @@
+id: service-no-print
+language: python
+severity: error
+message: 服務層模組不得用 print，改用 kstock.obs 的 logger（硬邊界 HB-04；ADR 0004 第 11 條）
+note: |
+  為什麼：常駐服務的輸出要進分類 JSONL 日誌並帶 run_id／request_id；print 只會進 journald、無法依 run_id 追查。
+  正確做法：logger = logging.getLogger("kstock.<category>.<module>")，事件名用固定 snake_case（event=...）。
+  CLI 給人看的輸出放 kstock.ops 或既有 CLI 模組，不在本規則範圍。
+files:
+  - "src/kstock/daemon/**/*.py"
+  - "src/kstock/ingest/**/*.py"
+  - "src/kstock/serving/**/*.py"
+  - "src/kstock/server/**/*.py"
+  - "src/kstock/obs/**/*.py"
+  - "src/kstock/indicators/**/*.py"
+  - "src/kstock/userstate/**/*.py"
+rule:
+  pattern: print($$$)

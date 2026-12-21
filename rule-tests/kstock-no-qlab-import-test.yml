@@ -1,0 +1,11 @@
+id: kstock-no-qlab-import
+valid:
+  - |
+    from kstock.storage.parquet import ParquetStore
+invalid:
+  - |
+    import qlab.universe
+  - |
+    from qlab.backtest.benchmark import load_benchmark
+  - |
+    from qlab import config

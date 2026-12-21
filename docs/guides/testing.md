@@ -22,8 +22,8 @@ uv run pytest --collect-only -q | tail -1     # 測試數量（以此為準，�
 
 ## 規則
 
-- 測試全部離線，不需網路或 `FINMIND_TOKEN`；勿在測試打真實 API。
-- 測試依領域分資料夾（資料夾直接底下的程式檔上限 10）：`adapters/`、`api/`、`features/`、`pipeline/`、`qlab/`、`storage/`、`universe/`；根層只放 `conftest.py` 與 `test_settings.py`。不加 `__init__.py`，因此**不同資料夾不得有同名測試檔**。
+- 測試全部離線，不需網路或 `FINMIND_TOKEN`；勿在測試打真實 API。**由 `tests/conftest.py` 的 autouse fixture 強制**（HB-12）：連往非本機位址或解析外部網域即 `RuntimeError`，請改用 `httpx.MockTransport` 或錄製的 fixture。
+- 測試依領域分資料夾（資料夾直接底下的程式檔上限 10）：`adapters/`、`api/`、`docs/`（文件一致性，HB-13）、`features/`、`pipeline/`、`qlab/`、`storage/`、`universe/`；根層只放 `conftest.py` 與 `test_settings.py`。不加 `__init__.py`，因此**不同資料夾不得有同名測試檔**。
 - 共用 fixture 在 `tests/conftest.py`：`make_daily_bars()`、`test_settings`（tmp_path 隔離）、`store`、`duck`。
 - 修 bug 先寫能重現的測試；不得為了過關弱化或跳過有效測試。
 - 無前視偏差由 `test_portfolio_backtest_no_lookahead` 驗證。
@@ -44,5 +44,7 @@ python3 scripts/check_file_lines.py && python3 scripts/check_dir_files.py && pyt
 
 - `src/qlab/factor_analysis.py` 的 `os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", …)`：MLflow 只從 `os.environ` 讀此旗標、無程式介面可傳（`# ast-grep-ignore: no-environ-write`）。
 - `src/qlab/agent/rdagent_runner.py` 的 `run_rdagent` 提供 `timeout` 參數與 `qlab rdagent --timeout`，**預設不設限**：RD-Agent 演化迴圈常跑數小時，預設中斷會浪費 LLM 費用。要限制時間須明確指定。
+
+專案硬邊界（ast-grep HB-01～HB-11、pytest HB-12／HB-13）的完整清單與範圍見 [hard-boundaries.md](hard-boundaries.md)。
 
 CI 只跑 lint，**不跑 pytest**；CI 綠燈不代表測試通過，commit 前仍須在本機跑 L2。

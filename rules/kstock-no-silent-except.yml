@@ -1,0 +1,19 @@
+id: kstock-no-silent-except
+language: python
+severity: error
+message: "不得以 except ...: pass 靜默吞掉例外（硬邊界 HB-06；ADR 0004 第 11 條錯誤分類）"
+note: |
+  為什麼：每個例外都必須歸入 error_type 並有處置；靜默吞掉會讓失敗不進日誌、不觸發告警，事後無從追查。
+  正確做法：記錄日誌（含 error_type）後再決定重試、略過或往上拋；確定可忽略的情況寫明理由並記 debug 日誌。
+files:
+  - "src/kstock/**/*.py"
+rule:
+  kind: except_clause
+  has:
+    kind: block
+    all:
+      - has:
+          kind: pass_statement
+      - not:
+          has:
+            nthChild: 2

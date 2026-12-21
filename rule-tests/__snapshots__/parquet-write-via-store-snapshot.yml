@@ -1,0 +1,26 @@
+id: parquet-write-via-store
+snapshots:
+  "df.write_parquet(path)\n":
+    labels:
+    - source: df.write_parquet(path)
+      style: primary
+      start: 0
+      end: 22
+  "frame.to_parquet(path)\n":
+    labels:
+    - source: frame.to_parquet(path)
+      style: primary
+      start: 0
+      end: 22
+  "lazy.sink_parquet(path)\n":
+    labels:
+    - source: lazy.sink_parquet(path)
+      style: primary
+      start: 0
+      end: 23
+  "pq.write_table(table, path)\n":
+    labels:
+    - source: pq.write_table(table, path)
+      style: primary
+      start: 0
+      end: 27

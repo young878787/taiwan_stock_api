@@ -1,0 +1,15 @@
+id: parquet-write-via-store
+valid:
+  - |
+    store.write_normalized("daily", df)
+  - |
+    df = pl.read_parquet(path)
+invalid:
+  - |
+    df.write_parquet(path)
+  - |
+    lazy.sink_parquet(path)
+  - |
+    frame.to_parquet(path)
+  - |
+    pq.write_table(table, path)
