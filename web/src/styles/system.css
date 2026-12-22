@@ -58,6 +58,14 @@
   gap: 8px;
   padding: 2px 0;
 }
+/* 窄螢幕的原因說明會折到下一行，用分隔線區分各項。 */
+@media (max-width: 760px) {
+  .reasons li {
+    row-gap: 0;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
 .state.failed,
 .state.quarantined {
   color: var(--danger);
