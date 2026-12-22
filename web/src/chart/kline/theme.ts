@@ -1,7 +1,6 @@
 /** 深／淺色主題。台股慣例：漲紅跌綠；底色、字色、漲跌、主色同 styles/tokens.css（單元測試比對）。 */
-import type { DeepPartial, OverlayStyle, Styles } from "klinecharts";
+import type { DeepPartial, Styles } from "klinecharts";
 
-import type { DrawingStyle } from "../../data";
 import type { ChartType, ThemeName } from "../port";
 
 export interface Palette {
@@ -99,36 +98,3 @@ export function chartStyles(theme: ThemeName, type: ChartType): DeepPartial<Styl
 
 /** #rrggbb(aa) 加上透明度（原本帶 alpha 的顏色維持原樣）。 */
 export const withAlpha = (color: string, alpha: string): string => (color.length === 7 ? `${color}${alpha}` : color);
-
-const DASH: Record<NonNullable<DrawingStyle["dash"]>, { style: "solid" | "dashed"; dashedValue: number[] }> = {
-  solid: { style: "solid", dashedValue: [4, 4] },
-  dashed: { style: "dashed", dashedValue: [6, 4] },
-  dotted: { style: "dashed", dashedValue: [2, 3] },
-};
-
-/** 契約的線條樣式 → overlay 樣式；selected 時線加粗。 */
-export function overlayStyles(style: DrawingStyle | undefined, theme: ThemeName, selected: boolean): DeepPartial<OverlayStyle> {
-  const color = style?.color ?? PALETTES[theme].drawing;
-  const size = (style?.width ?? 1) + (selected ? 1 : 0);
-  const { style: kind, dashedValue } = DASH[style?.dash ?? "solid"];
-  const fill = style?.fill ?? withAlpha(color, "26");
-  return {
-    line: { color, size, style: kind, dashedValue },
-    rect: { style: "stroke_fill", color: fill, borderColor: color, borderSize: size, borderStyle: kind, borderDashedValue: dashedValue },
-    polygon: { style: "stroke_fill", color: fill, borderColor: color, borderSize: size },
-    text: {
-      color,
-      size: 12,
-      family: FONT_FAMILY,
-      style: "fill",
-      backgroundColor: "transparent",
-      borderColor: "transparent",
-      borderSize: 0,
-      paddingLeft: 2,
-      paddingRight: 2,
-      paddingTop: 1,
-      paddingBottom: 1,
-    },
-    point: { color, activeColor: color, borderColor: withAlpha(color, "59"), activeBorderColor: withAlpha(color, "59") },
-  };
-}

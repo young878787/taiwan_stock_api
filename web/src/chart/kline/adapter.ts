@@ -16,9 +16,11 @@ import type {
   ChartPort,
   ChartPortOptions,
   ChartType,
+  ContextTarget,
   CrosshairInfo,
   DrawingTool,
   DrawingView,
+  MagnetMode,
   PriceScale,
   SeriesMeta,
   ThemeName,
@@ -110,6 +112,8 @@ interface Listeners {
   tool: Set<(tool: DrawingTool | null) => void>;
   crosshair: Set<(info: CrosshairInfo | null) => void>;
   layout: Set<() => void>;
+  activate: Set<(id: string) => void>;
+  menu: Set<(target: ContextTarget) => void>;
   error: Set<(error: ChartError) => void>;
 }
 
@@ -133,6 +137,13 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
   /** 尚未掛載時先收著的線條。 */
   let parked: DrawingSet["items"] = [];
   let markers: readonly ChartMarker[] = [];
+  /** 日 K 原始價（部位走勢、漲跌停價、手繪位置用）；用到才算。 */
+  let daily: { bars: ChartBar[]; timeline: Timeline } | null = null;
+  /** 繪圖的共通開關：重新掛載後照舊。 */
+  let magnet: MagnetMode = "off";
+  let continuous = false;
+  let drawingsLocked = false;
+  let drawingsHidden = false;
 
   let view: {
     chart: Chart;
@@ -151,6 +162,8 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     tool: new Set(),
     crosshair: new Set(),
     layout: new Set(),
+    activate: new Set(),
+    menu: new Set(),
     error: new Set(),
   };
   const emitLayout = () => listeners.layout.forEach((l) => l());
@@ -161,6 +174,19 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     meta && bars.length > 0
       ? { timeline, interval, adjust, events: meta.adjust_events, tickRule: meta.tick_rule }
       : null;
+  const dailySeries = () => {
+    if (!daily) {
+      const days = columns && meta ? buildBars(columns, meta, "none", "1d") : [];
+      daily = { bars: days, timeline: createTimeline(days.map((b) => b.date), "1d") };
+    }
+    return daily;
+  };
+  const drawingData = () => {
+    const anchor = anchorContext();
+    if (!anchor) return null;
+    const { bars: days, timeline: dailyTimeline } = dailySeries();
+    return { anchor: { ...anchor, daily: dailyTimeline }, bars, days, daily: dailyTimeline, palette: PALETTES[theme] };
+  };
 
   const getDrawings = (): DrawingSet | null =>
     meta && {
@@ -178,6 +204,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
   };
 
   const rebuild = () => {
+    daily = null;
     try {
       bars = columns && meta ? buildBars(columns, meta, adjust, interval) : [];
     } catch (error) {
@@ -274,18 +301,23 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       }
       chart.setStyles(options.builtinLegend === false ? noLegend : builtinLegend);
 
-      const drawings = createDrawingLayer(chart, {
-        context: anchorContext,
-        theme: () => theme,
+      const drawings = createDrawingLayer(chart, container, {
+        data: drawingData,
+        scale: () => priceScale,
         onChange: emitChange,
         onSelect: (id) => listeners.select.forEach((l) => l(id)),
         onTool: (tool) => listeners.tool.forEach((l) => l(tool)),
+        onActivate: (id) => listeners.activate.forEach((l) => l(id)),
+        onContextMenu: (target) => listeners.menu.forEach((l) => l(target)),
         onError,
       });
       const onLeave = () => listeners.crosshair.forEach((l) => l(null));
       const { background } = container.style;
       // 字型是用到才下載：載入前畫的文字用的是備用字型，到齊後重畫
-      const onFonts = () => applyStyles();
+      const onFonts = () => {
+        applyStyles();
+        drawings.sync();
+      };
       document.fonts.addEventListener("loadingdone", onFonts);
       view = {
         chart,
@@ -294,6 +326,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
         indicators: createIndicatorLayer(chart, () => theme, onError, emitLayout),
         markers: createMarkerLayer(chart, { context: anchorContext, bars: () => bars, theme: () => theme }),
         dispose: () => {
+          drawings.dispose();
           container.removeEventListener("mouseleave", onLeave);
           document.fonts.removeEventListener("loadingdone", onFonts);
         },
@@ -315,6 +348,10 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
         getBars: ({ type, callback }) => callback(type === "init" ? bars.map(toData) : [], false),
       });
       view.indicators.set(indicators);
+      drawings.setMagnet(magnet);
+      drawings.setContinuous(continuous);
+      drawings.setLocked(drawingsLocked);
+      drawings.setHidden(drawingsHidden);
       drawings.setItems(parked);
       view.markers.set(markers);
     },
@@ -468,15 +505,26 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       });
     },
 
-    // 以下由繪圖工作包（A1）實作
-    setMagnet: () => {},
-    setContinuousDrawing: () => {},
-    setDrawingsLocked: () => {},
-    setDrawingsHidden: () => {},
-    insertCopy: () => null,
-    reorderDrawing: () => {},
-    onDrawingActivate: () => () => {},
-    onContextMenu: () => () => {},
+    setMagnet(mode) {
+      magnet = mode;
+      view?.drawings.setMagnet(mode);
+    },
+    setContinuousDrawing(on) {
+      continuous = on;
+      view?.drawings.setContinuous(on);
+    },
+    setDrawingsLocked(on) {
+      drawingsLocked = on;
+      view?.drawings.setLocked(on);
+    },
+    setDrawingsHidden(on) {
+      drawingsHidden = on;
+      view?.drawings.setHidden(on);
+    },
+    insertCopy: (item) => view?.drawings.insertCopy(item) ?? null,
+    reorderDrawing: (id, move) => view?.drawings.reorder(id, move),
+    onDrawingActivate: (listener) => subscribe(listeners.activate, listener),
+    onContextMenu: (listener) => subscribe(listeners.menu, listener),
     // 以下由重播工作包（C）實作
     setReplay: () => {},
     getReplay: () => null,

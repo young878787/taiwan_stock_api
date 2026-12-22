@@ -2,16 +2,57 @@
  * 進出場標記 ↔ overlay。與線條分屬不同的 overlay 群組，各自整批重畫、互不清除；
  * 標記唯讀（鎖定、不接收事件），不進線條存檔。
  */
-import type { Chart, OverlayCreate } from "klinecharts";
+import { registerOverlay, type Chart, type OverlayCreate, type OverlayTemplate } from "klinecharts";
 
 import type { AnchorContext } from "../model/drawing/drawings";
 import { placeMarkers, type PlacedMarker } from "../model/markers";
 import type { ChartBar, ChartMarker, MarkerView, ThemeName } from "../port";
-import { MARKER_OVERLAY, registerOverlays, type MarkerData } from "./overlays";
 import { PALETTES } from "./theme";
 
 const GROUP = "ks_markers";
 const CANDLE = "candle_pane";
+const MARKER_OVERLAY = "ks_marker";
+
+interface MarkerData {
+  kind: "entry" | "exit";
+  text: string;
+  color: string;
+}
+
+/** 買點標在錨點下方、賣點標在上方（實心底色標籤）；不接收事件，才不會擋住繪圖。 */
+const marker: OverlayTemplate<MarkerData> = {
+  name: MARKER_OVERLAY,
+  totalStep: 2,
+  needDefaultPointFigure: false,
+  createPointFigures: ({ overlay, coordinates }) => {
+    const at = coordinates[0];
+    if (!at) return [];
+    const { kind, text, color } = overlay.extendData;
+    const side = kind === "entry" ? 1 : -1;
+    const tip = { x: at.x, y: at.y + 4 * side };
+    return [
+      {
+        type: "polygon",
+        attrs: { coordinates: [tip, { x: at.x - 5, y: at.y + 13 * side }, { x: at.x + 5, y: at.y + 13 * side }] },
+        styles: { style: "fill", color },
+        ignoreEvent: true,
+      },
+      {
+        type: "text",
+        attrs: { x: at.x, y: at.y + 15 * side, text, align: "center", baseline: kind === "entry" ? "top" : "bottom" },
+        styles: { color: "#ffffff", backgroundColor: color, borderSize: 0, paddingLeft: 3, paddingRight: 3, paddingTop: 2 },
+        ignoreEvent: true,
+      },
+    ];
+  },
+};
+
+let registered = false;
+function registerMarker(): void {
+  if (registered) return;
+  registered = true;
+  registerOverlay(marker);
+}
 
 export interface MarkerLayerHooks {
   /** 沒有 K 棒時為 null。 */
@@ -21,7 +62,7 @@ export interface MarkerLayerHooks {
 }
 
 export function createMarkerLayer(chart: Chart, hooks: MarkerLayerHooks) {
-  registerOverlays();
+  registerMarker();
   let markers: readonly ChartMarker[] = [];
   let placed: PlacedMarker[] = [];
 

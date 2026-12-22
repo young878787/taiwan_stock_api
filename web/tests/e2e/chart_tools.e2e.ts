@@ -32,8 +32,8 @@ const TOOLS: { label: string; tool: string; points: [number, number][] }[] = [
   { label: "費波那契", tool: "fib_retracement", points: [[500, 80], [600, 260]] },
   { label: "矩形", tool: "rectangle", points: [[640, 100], [720, 170]] },
   { label: "文字", tool: "text", points: [[760, 90]] },
-  { label: "多單規劃", tool: "long_position", points: [[780, 220], [880, 150], [880, 270]] },
-  { label: "空單規劃", tool: "short_position", points: [[940, 180], [1040, 260], [1040, 130]] },
+  { label: "多單規劃", tool: "long_position", points: [[780, 220]] },
+  { label: "空單規劃", tool: "short_position", points: [[1040, 180]] },
 ];
 
 test("9 種工具都能建立，存檔符合 drawing.schema.json", async ({ page }) => {
@@ -41,7 +41,7 @@ test("9 種工具都能建立，存檔符合 drawing.schema.json", async ({ page
   await openChart(page, "2330");
 
   for (const { label, tool, points } of TOOLS) {
-    await page.getByRole("button", { name: label }).click();
+    await page.getByRole("button", { name: label, exact: true }).click();
     expect(await page.evaluate(() => window.__demo.port.activeTool())).toBe(tool);
     for (const [x, y] of points) await clickChart(page, x, y);
     expect(await page.evaluate(() => window.__demo.port.activeTool()), `${label} 應已完成`).toBeNull();
@@ -49,7 +49,8 @@ test("9 種工具都能建立，存檔符合 drawing.schema.json", async ({ page
 
   const saved = await waitForSave(mock, (s) => s.items.length === TOOLS.length);
   expect(saved.items.map((i) => i.tool)).toEqual(TOOLS.map((t) => t.tool));
-  expect(saved.items.map((i) => i.points.length)).toEqual(TOOLS.map((t) => t.points.length));
+  // 部位點一下就成立，停利、停損的錨點由程式補上
+  expect(saved.items.map((i) => i.points.length)).toEqual(TOOLS.map((t) => (t.tool.endsWith("position") ? 3 : t.points.length)));
   expect(schemaErrors(saved)).toBe("");
   await page.screenshot({ path: "test-results/chart-tools.png" });
   expect(saved.items.find((i) => i.tool === "text")?.text).toBe("備註");
@@ -62,7 +63,8 @@ test("9 種工具都能建立，存檔符合 drawing.schema.json", async ({ page
     expect(item.params).toEqual({ qty_lots: 1 });
     expect(item.points[1]?.time).toBe(item.points[2]?.time);
     for (const point of item.points) {
-      expect(dates.has(point.time)).toBe(true);
+      // 右緣可以落在最後一根之後
+      expect(dates.has(point.time) || point.time > (series.at(-1)?.date as string)).toBe(true);
       const tick = point.price_raw >= 100 ? 0.5 : point.price_raw >= 50 ? 0.1 : 0.05;
       expect(Math.abs(point.price_raw / tick - Math.round(point.price_raw / tick))).toBeLessThan(1e-6);
     }

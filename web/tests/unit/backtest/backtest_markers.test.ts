@@ -12,7 +12,9 @@ import { rawToForward } from "../../../src/data/adjust";
 import { adjustSample, columnsOf } from "../chart/chart_support";
 
 // 函式庫匯入時就讀 window；圖層只用到 registerOverlay
-vi.mock("klinecharts", () => ({ registerOverlay: () => {} }));
+vi.mock("klinecharts", () => ({ registerOverlay: () => {}, registerFigure: () => {} }));
+// 圖層只在 window 上聽鍵盤
+vi.stubGlobal("window", new EventTarget());
 
 const sample = adjustSample();
 const meta = { adjust_events: sample.events, provisional_volume_date: null };
@@ -98,12 +100,14 @@ describe("標記圖層", () => {
   it("線條整批重畫不清掉標記；標記重畫也不清掉線條", () => {
     const chart = fakeChart();
     const { bars, ctx } = context("none");
-    const drawings = createDrawingLayer(chart as unknown as Chart, {
-      context: () => ctx,
-      theme: () => "light",
+    const drawings = createDrawingLayer(chart as unknown as Chart, new EventTarget() as HTMLElement, {
+      data: () => null,
+      scale: () => "linear",
       onChange: () => {},
       onSelect: () => {},
       onTool: () => {},
+      onActivate: () => {},
+      onContextMenu: () => {},
       onError: () => {},
     });
     const layer = createMarkerLayer(chart as unknown as Chart, { context: () => ctx, bars: () => bars, theme: () => "light" });
@@ -114,7 +118,8 @@ describe("標記圖層", () => {
     layer.sync();
     expect(chart.all()).toHaveLength(3);
     layer.set([]);
-    expect(chart.all().map((o) => o.id)).toEqual([item.id]);
+    // 整組線條共用一個 overlay
+    expect(chart.all().map((o) => o.id)).toEqual(["ks_drawings"]);
     expect(drawings.items()).toEqual([item]);
   });
 
