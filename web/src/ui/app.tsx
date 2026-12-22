@@ -1,6 +1,7 @@
-/** 版面骨架與全域快捷鍵。系統頁蓋在圖表上方，圖表不卸載。 */
+/** 版面骨架與全域快捷鍵。回測頁與系統頁蓋在圖表上方，圖表不卸載。 */
 import { useEffect, useState } from "preact/hooks";
 
+import { BacktestPane } from "./backtest_pane";
 import type { Services } from "./services";
 import { isTyping, keyAction } from "./state/keyboard";
 import { StatusBar } from "./system/status_bar";
@@ -26,7 +27,8 @@ export function App({ services }: { services: Services }) {
   /** 窄螢幕的側欄抽屜；寬螢幕一直顯示。 */
   const [drawer, setDrawer] = useState(false);
   const { chart, route } = services;
-  const system = route.value.page === "system";
+  const page = route.value.page;
+  const covered = page !== "chart";
 
   useEffect(() => services.start(), [services]);
 
@@ -53,16 +55,16 @@ export function App({ services }: { services: Services }) {
       }
       if (action === "search") {
         event.preventDefault();
-        if (system) location.hash = "#/";
+        if (covered) location.hash = "#/";
         requestAnimationFrame(() => document.getElementById(SEARCH_ID)?.focus());
       } else if (action === "escape") {
-        if (system) location.hash = "#/";
+        if (covered) location.hash = "#/";
         else if (!chart.escape()) setDrawer(false);
-      } else if (!system) chart.removeSelected();
+      } else if (!covered) chart.removeSelected();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [chart, system]);
+  }, [chart, covered]);
 
   const openTab = (next: Tab) => {
     setDrawer(!(drawer && tab === next));
@@ -78,10 +80,13 @@ export function App({ services }: { services: Services }) {
         <SearchBox services={services} />
         <QuoteHeader services={services} />
         <nav aria-label="頁面">
-          <a href="#/" aria-current={system ? undefined : "page"}>
+          <a href="#/" aria-current={covered ? undefined : "page"}>
             看盤
           </a>
-          <a href="#/system" aria-current={system ? "page" : undefined}>
+          <a href="#/backtest" aria-current={page === "backtest" ? "page" : undefined}>
+            回測
+          </a>
+          <a href="#/system" aria-current={page === "system" ? "page" : undefined}>
             系統
           </a>
           <button type="button" aria-label="切換深淺色主題" onClick={() => services.toggleTheme()}>
@@ -90,7 +95,7 @@ export function App({ services }: { services: Services }) {
         </nav>
       </header>
       <main>
-        <div class="workspace" hidden={system}>
+        <div class="workspace" hidden={covered}>
           <div class="chart-bar">
             <ChartBar services={services} />
             <div class="drawer-buttons">
@@ -118,7 +123,8 @@ export function App({ services }: { services: Services }) {
             </div>
           </aside>
         </div>
-        {system && <SystemPage services={services} />}
+        <BacktestPane services={services} active={page === "backtest"} />
+        {page === "system" && <SystemPage services={services} />}
       </main>
       <StatusBar services={services} />
     </div>

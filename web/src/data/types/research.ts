@@ -152,7 +152,7 @@ export interface BacktestJob {
   result?: BacktestResult | null;
 }
 /**
- * EMA(fast) > EMA(slow) 時持有，否則空手；暖機期（任一為 null）空手。fast < slow 由伺服器檢查（422）。
+ * EMA(fast) > EMA(slow) 時持有，否則空手；暖機期（任一為 null）空手。fast 必須小於 slow。
  */
 export interface EmaCrossParams {
   fast: Period;

@@ -11,14 +11,15 @@ import type { SymbolItem } from "./state/symbol_search";
 import { createChartController } from "./workspace/controller";
 
 export interface Route {
-  page: "chart" | "system";
+  page: "chart" | "backtest" | "system";
   /** 系統頁要看的執行紀錄。 */
   runId: string;
 }
 
 export function parseRoute(hash: string): Route {
   const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
-  return { page: path === "/system" ? "system" : "chart", runId: new URLSearchParams(query).get("run") ?? "" };
+  const page = path === "/system" ? "system" : path === "/backtest" ? "backtest" : "chart";
+  return { page, runId: new URLSearchParams(query).get("run") ?? "" };
 }
 
 const NOTICE_MS = 8000;
@@ -164,6 +165,8 @@ export function createServices() {
     layoutReady,
     watchlists,
     chart,
+    /** 回測頁專用：載入器只保留最後一次載入，和主圖共用會互相取消。 */
+    backtestLoader: createBarsLoader({ api, cache }),
     openSymbol,
     symbols,
     symbolsFailed,

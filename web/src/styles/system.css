@@ -103,3 +103,13 @@
   padding: 6px;
   background: var(--panel);
 }
+
+/* 回測頁：自己的捲動區；內容樣式在 backtest.css。 */
+.backtest {
+  height: 100%;
+  overflow: auto;
+  --bt-bg: var(--bg);
+  --bt-text: var(--text);
+  --bt-muted: var(--muted);
+  --bt-border: var(--border);
+}

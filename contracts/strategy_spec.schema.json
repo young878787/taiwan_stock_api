@@ -49,7 +49,7 @@
     "period": {"type": "integer", "minimum": 1, "maximum": 500},
     "ema_cross": {
       "title": "EMA 交叉",
-      "description": "EMA(fast) > EMA(slow) 時持有，否則空手；暖機期（任一為 null）空手。fast < slow 由伺服器檢查（422）。",
+      "description": "EMA(fast) > EMA(slow) 時持有，否則空手；暖機期（任一為 null）空手。fast 必須小於 slow。",
       "type": "object",
       "required": ["fast", "slow"],
       "additionalProperties": false,

@@ -2,7 +2,7 @@
  * 九種繪圖工具 → overlay。趨勢線、水平線、射線、平行通道用函式庫內建；
  * 費波那契（內建比例寫死）、矩形、文字（內建註記不能選取拖動）、多空部位自訂。
  */
-import { registerOverlay, type OverlayFigure, type OverlayTemplate } from "klinecharts";
+import { registerOverlay, utils, type OverlayFigure, type OverlayTemplate } from "klinecharts";
 
 import type { DrawingTool } from "../port";
 import type { DisplayPoint } from "../model/drawings";
@@ -124,7 +124,7 @@ const position: OverlayTemplate<PositionData> = {
   name: "ks_position",
   totalStep: 4,
   needDefaultPointFigure: true,
-  createPointFigures: ({ overlay, coordinates }) => {
+  createPointFigures: ({ overlay, coordinates, bounding }) => {
     const [entry, target, stop] = coordinates;
     if (!entry) return [];
     const data = overlay.extendData;
@@ -136,9 +136,15 @@ const position: OverlayTemplate<PositionData> = {
       attrs: { x: left, y: Math.min(entry.y, to), width, height: Math.abs(to - entry.y) },
       styles: { style: "fill", color: withAlpha(color, "2e"), borderSize: 0 },
     });
+    // 靠近右緣時往左移，免得文字被價格軸裁掉；整個部位都在畫面外就不移
+    const labelX = (content: string): number => {
+      const start = left + 4;
+      if (left >= bounding.width) return start;
+      return Math.max(4, Math.min(start, bounding.width - utils.calcTextWidth(content) - 8));
+    };
     const label = (y: number, content: string, above: boolean): OverlayFigure => ({
       type: "text",
-      attrs: { x: left + 4, y, text: content, align: "left", baseline: above ? "bottom" : "top" },
+      attrs: { x: labelX(content), y, text: content, align: "left", baseline: above ? "bottom" : "top" },
     });
     const figures: OverlayFigure[] = [
       { type: "line", attrs: { coordinates: [{ x: left, y: entry.y }, { x: left + width, y: entry.y }] } },

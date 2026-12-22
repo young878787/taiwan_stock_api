@@ -50,7 +50,13 @@ export function TradeChart({ result, loader, createChart, theme }: TradeChartPro
   useEffect(() => {
     const chart = createChart({ theme });
     port.current = chart;
-    chart.mount(container.current as HTMLDivElement);
+    const element = container.current as HTMLDivElement;
+    chart.mount(element);
+    // 切到別頁時本頁只是隱藏（寬度 0），回來才重排；結果也可能在隱藏時才完成
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry && entry.contentRect.width > 0) chart.resize();
+    });
+    observer.observe(element);
     setError("");
     setAdjust("none");
     void loader
@@ -61,6 +67,7 @@ export function TradeChart({ result, loader, createChart, theme }: TradeChartPro
       })
       .catch((reason: unknown) => setError(`K 線載入失敗：${reason instanceof Error ? reason.message : String(reason)}`));
     return () => {
+      observer.disconnect();
       loader.cancel();
       chart.unmount();
       port.current = null;
