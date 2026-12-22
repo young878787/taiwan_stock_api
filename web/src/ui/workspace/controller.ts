@@ -31,7 +31,11 @@ export interface Shown {
   offline: boolean;
 }
 
-export type LoadState = { kind: "loading" } | { kind: "ready" } | { kind: "error"; message: string };
+export type LoadState =
+  | { kind: "loading" }
+  | { kind: "ready" }
+  /** missing＝沒有這個標的；其餘可以重試。 */
+  | { kind: "error"; message: string; reason?: "missing" };
 
 /** 版面讀得太慢時不讓圖表一直等。 */
 const LAYOUT_WAIT_MS = 1500;
@@ -44,7 +48,7 @@ export interface ControllerDeps {
   loader: BarsLoader;
   layout: () => Layout | null;
   theme: () => ThemeName;
-  notify: (message: string) => void;
+  notify: (message: string, alert?: boolean) => void;
 }
 
 /** 首屏不含圖表：這裡一被建立就開始下載，和資料同時進行。 */
@@ -169,16 +173,12 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
       });
     } catch (error) {
       if (requested.value !== symbol) return;
-      if (refresh) return notify(`${symbol} 更新失敗，顯示的是先前的資料`);
+      if (refresh) return notify(`${symbol} 更新失敗，顯示的是先前的資料`, true);
       const status = error instanceof ApiError ? error.status : null;
       load.value = {
         kind: "error",
-        message:
-          status === 404
-            ? `查無 ${symbol} 的資料`
-            : status === 0
-              ? `無法載入 ${symbol}：無法連線到伺服器`
-              : `無法載入 ${symbol}`,
+        message: status === 404 ? `沒有 ${symbol} 的資料` : status === 0 ? "連不上伺服器" : `無法載入 ${symbol}`,
+        ...(status === 404 && { reason: "missing" as const }),
       };
     }
   };
@@ -219,7 +219,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
             chart.onToolChange((next) => (tool.value = next)),
             chart.onSelectionChange((next) => (selected.value = next)),
             chart.onDrawingsChange(refreshDrawings),
-            chart.onError((error) => notify(error.message)),
+            chart.onError((error) => notify(error.message, true)),
             chart.onLayout(() => (legend.value = { info: chart.getLatest(), panes: chart.getPanes() })),
             chart.onCrosshair((info) => (legend.value = { ...legend.value, info: info ?? chart.getLatest() })),
             // 排在 binding 之後訂閱：新內容已套到圖上
@@ -231,8 +231,8 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
               else if (event.type === "conflict") {
                 const others = conflicts.value.filter((c) => c.id !== event.conflict.id);
                 conflicts.value = [...others, event.conflict];
-              } else if (event.op === "load") notify(`${event.symbol} 的線條讀取失敗，會自動重試`);
-              else if (event.op === "save") notify(`${event.symbol} 有一條線伺服器不接受，沒有存檔`);
+              } else if (event.op === "load") notify(`${event.symbol} 的線條讀取失敗，會自動重試`, true);
+              else if (event.op === "save") notify(`${event.symbol} 有一條線伺服器不接受，沒有存檔`, true);
               else notify("這條線已在別處改過，無法復原這一步");
             }),
             effect(() => applyLayout(layout())),

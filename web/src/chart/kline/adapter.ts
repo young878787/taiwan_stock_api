@@ -406,6 +406,10 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
         onError,
       });
       const onLeave = () => listeners.crosshair.forEach((l) => l(null));
+      // 觸控收起十字線時函式庫不發事件：整個觸控過程十字線都沒動過，就是收起了
+      let touched = false;
+      const onTouchStart = () => (touched = false);
+      const onTouchEnd = () => !touched && onLeave();
       const { background } = container.style;
       // 字型是用到才下載：載入前畫的文字用的是備用字型，到齊後重畫
       const onFonts = () => {
@@ -422,6 +426,8 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
         dispose: () => {
           drawings.dispose();
           container.removeEventListener("mouseleave", onLeave);
+          container.removeEventListener("touchstart", onTouchStart, true);
+          container.removeEventListener("touchend", onTouchEnd);
           document.fonts.removeEventListener("loadingdone", onFonts);
         },
         background,
@@ -429,7 +435,10 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       applyStyles();
       if (priceScale !== "linear") this.setPriceScale(priceScale);
       container.addEventListener("mouseleave", onLeave);
+      container.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+      container.addEventListener("touchend", onTouchEnd);
       chart.subscribeAction("onCrosshairChange", (data) => {
+        touched = true;
         if (listeners.crosshair.size === 0) return;
         const info = crosshairAt(chart, (data as Crosshair | undefined)?.x);
         listeners.crosshair.forEach((l) => l(info));

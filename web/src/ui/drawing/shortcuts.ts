@@ -21,6 +21,32 @@ export function toolKey(tool: DrawingTool): string | undefined {
 }
 
 export const SHORTCUTS: readonly { name: string; keys: readonly (readonly [string, string])[] }[] = [
+  {
+    name: "標的與指令",
+    keys: [
+      ["0～9、A～Z", "直接打字換標的"],
+      [keyText("Ctrl+K"), "指令面板"],
+      [",", "切換週期"],
+      ["/", "新增指標"],
+      ["↑、↓", "清單的上一檔、下一檔"],
+      ["空白鍵", "清單的下一檔；重播中為播放、暫停"],
+    ],
+  },
+  {
+    name: "圖表",
+    keys: [
+      ["←、→", "移動一根；重播中為後退、前進"],
+      [keyText("Ctrl+←、→"), "移動半個畫面"],
+      [keyText("Ctrl+↑、↓"), "放大、縮小"],
+      ["Home、End", "最早、最新一根"],
+      [keyText("Alt+G"), "跳到日期"],
+      [keyText("Alt+R"), "重設圖表"],
+      [keyText("Alt+I"), "反轉座標"],
+      [keyText("Alt+L"), "對數座標"],
+      [keyText("Alt+P"), "百分比座標"],
+      [keyText("Alt+S"), "下載圖片"],
+    ],
+  },
   { name: "繪圖工具", keys: TOOL_KEYS.map(({ tool }) => [toolKey(tool) ?? "", toolName(tool)] as const) },
   {
     name: "線條",
@@ -36,7 +62,6 @@ export const SHORTCUTS: readonly { name: string; keys: readonly (readonly [strin
   {
     name: "一般",
     keys: [
-      ["/", "搜尋標的"],
       ["Esc", "取消繪圖、取消選取、關閉浮層"],
       ["?", "快捷鍵說明"],
     ],

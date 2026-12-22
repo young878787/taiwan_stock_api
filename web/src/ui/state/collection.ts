@@ -25,7 +25,7 @@ export interface CollectionOptions<T> {
   /** 顯示在通知裡的名稱。 */
   label: string;
   api: CollectionApi<T>;
-  notify: (message: string) => void;
+  notify: (message: string, alert?: boolean) => void;
   /** 上次選的 id。 */
   initialId: () => string | undefined;
   onSelect: (id: string) => void;
@@ -67,7 +67,7 @@ export function createCollection<T extends Named>(options: CollectionOptions<T>)
 
   store.subscribe((event) => {
     if (event.type === "error") {
-      if (!failed) notify(`${label}儲存失敗，改動保留在本頁，稍後重試`);
+      if (!failed) notify(`${label}儲存失敗，改動保留在本頁，稍後重試`, true);
       failed = true;
     } else if (event.type === "saved") {
       failed = false;
@@ -76,7 +76,7 @@ export function createCollection<T extends Named>(options: CollectionOptions<T>)
       replace(event.doc);
       notify(`${label}「${event.doc.name}」在其他分頁改過，已併入`);
     } else {
-      notify(`${label}已在其他分頁刪除，本頁的改動未儲存`);
+      notify(`${label}已在其他分頁刪除，本頁的改動未儲存`, true);
       drop(event.id);
     }
   });
@@ -142,7 +142,7 @@ export function createCollection<T extends Named>(options: CollectionOptions<T>)
         await api.delete(id);
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) return;
-        notify(`${label}「${doc.name}」刪除失敗`);
+        notify(`${label}「${doc.name}」刪除失敗`, true);
         store.adopt(doc);
         items.value = [...items.value, doc];
       }

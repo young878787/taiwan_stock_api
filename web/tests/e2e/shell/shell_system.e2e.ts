@@ -57,7 +57,7 @@ test("API 斷線：顯示無法連線、不沿用綠燈；恢復後自動補讀"
   await expect(page.getByRole("contentinfo")).not.toContainText("資料至");
   // 快取過的標的仍看得到，標明離線
   await switchTo(page, "2317", "2317").catch(() => {});
-  await expect(page.getByRole("alert")).toContainText("無法連線到伺服器");
+  await expect(page.getByRole("alert")).toContainText("連不上伺服器");
   await switchTo(page, "2330", "2330");
   await expect(page.getByLabel("最新行情")).toContainText("離線快取");
 
@@ -99,7 +99,7 @@ test.describe("手機 390×844", () => {
 
     await page.getByRole("tab", { name: "自選" }).click();
     await page.getByRole("button", { name: "加入標的" }).click();
-    await expect(page.getByRole("button", { name: "加入 2330" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "可加入的標的" }).getByRole("button", { name: "加入 2330" })).toBeVisible();
     await page.keyboard.press("Escape");
     await page.getByRole("tab", { name: "指標" }).click();
     await expect(page.getByRole("combobox", { name: "新增指標" })).toBeVisible();

@@ -8,7 +8,9 @@ import { ICON, IconButton } from "../common/icon_button";
 import { toolName } from "../format/labels";
 import { ToolIcon } from "../rail/tool_icons";
 import type { Services } from "../services";
+import { EmptyState } from "../shell/empty";
 import { byLayer } from "./layers";
+import { toolKey } from "./shortcuts";
 import { describe } from "./tools";
 
 const SMALL = { ...ICON, size: 15 } as const;
@@ -133,11 +135,9 @@ export function DrawingPanel({ services }: { services: Services }) {
         ))}
       </ul>
       {ready && items.length === 0 && (
-        <div class="empty">
-          <ToolIcon tool="trend_line" size={28} />
-          <p>這檔還沒有線條</p>
-          <p class="muted desktop">選左側工具後，在圖上點出位置。畫好會自動儲存，其他裝置也看得到。</p>
-        </div>
+        <EmptyState icon={<ToolIcon tool="trend_line" size={28} />} title="還沒有線條">
+          <p class="muted desktop">按 {toolKey("trend_line")} 畫趨勢線，或選左側工具。畫好會自動儲存，其他裝置也看得到。</p>
+        </EmptyState>
       )}
     </div>
   );

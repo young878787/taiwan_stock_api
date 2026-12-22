@@ -252,7 +252,7 @@ test.describe("操作", () => {
     await page.getByLabel("重播日期").fill(data.tail[140]?.date as string);
     await page.getByRole("button", { name: "跳到", exact: true }).click();
     await expect(badge(page)).toHaveText(`重播中 ${data.tail[140]?.date}`);
-    for (const tab of ["自選", "指標", "物件"] as const) {
+    for (const tab of ["自選", "指標", "物件", "資料"] as const) {
       await openTab(page, tab);
       await text();
     }
@@ -326,7 +326,8 @@ test.describe("操作", () => {
     await expect(badge(page)).toHaveText(`重播中 ${friday}`); // 先走完這一週
 
     const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "截圖" }).click();
+    await page.getByRole("button", { name: "匯出" }).click();
+    await page.getByRole("menuitem", { name: "下載圖片" }).click();
     expect((await download).suggestedFilename()).toBe(`2330_1w_replay_${friday}.png`);
 
     await switchTo(page, "2317", "2317");

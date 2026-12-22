@@ -150,7 +150,7 @@ describe("線條操作", () => {
     const { ui } = setup();
     expect(ui.key("copy")).toBe(false);
     expect(ui.key("paste")).toBe(false);
-    expect(ui.key("search")).toBe(false);
+    expect(ui.key("escape")).toBe(false);
   });
 
   it("貼不上時說明原因", () => {

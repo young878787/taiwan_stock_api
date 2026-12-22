@@ -4,7 +4,7 @@ import type { SymbolListResponse } from "../../data";
 export type SymbolItem = SymbolListResponse["symbols"][number];
 
 /** 全形轉半形、忽略大小寫、臺＝台。 */
-const normalize = (text: string): string => text.normalize("NFKC").trim().toUpperCase().replaceAll("臺", "台");
+export const normalize = (text: string): string => text.normalize("NFKC").trim().toUpperCase().replaceAll("臺", "台");
 
 function rank(item: SymbolItem, query: string): number | null {
   const name = normalize(item.name);

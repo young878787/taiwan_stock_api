@@ -109,13 +109,15 @@ interface MenuItemProps {
   onSelect: () => void;
   icon?: ComponentChildren;
   hint?: string;
+  /** 滑鼠提示，例如停用的原因。 */
+  title?: string | undefined;
   children: ComponentChildren;
 }
 
-export function MenuItem({ checked, disabled, danger, onSelect, icon, hint, children }: MenuItemProps) {
+export function MenuItem({ checked, disabled, danger, onSelect, icon, hint, title, children }: MenuItemProps) {
   const role = checked === undefined ? { role: "menuitem" as const } : { role: "menuitemradio" as const, "aria-checked": checked };
   return (
-    <button type="button" {...role} class={danger ? "menu-item danger" : "menu-item"} disabled={disabled} onClick={onSelect}>
+    <button type="button" {...role} class={danger ? "menu-item danger" : "menu-item"} disabled={disabled} title={title} onClick={onSelect}>
       {icon}
       <span>{children}</span>
       {hint && <kbd aria-hidden="true">{hint}</kbd>}

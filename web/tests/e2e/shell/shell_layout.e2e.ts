@@ -60,7 +60,8 @@ test("截圖：下載 PNG，檔名帶代碼、週期與資料日期", async ({ p
   await mockShell(page);
   await openShell(page);
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "截圖" }).click();
+  await page.getByRole("button", { name: "匯出" }).click();
+  await page.getByRole("menuitem", { name: "下載圖片" }).click();
   expect((await download).suggestedFilename()).toBe("2330_1d_2008-04-18.png");
 });
 

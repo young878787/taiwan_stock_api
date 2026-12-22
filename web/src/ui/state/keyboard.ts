@@ -14,7 +14,6 @@ export interface KeyInput {
 }
 
 export type KeyAction =
-  | "search"
   | "escape"
   | "delete"
   | "undo"
@@ -25,7 +24,7 @@ export type KeyAction =
   | "help"
   | `tool:${DrawingTool}`;
 
-const ACTIONS: Record<string, KeyAction> = { "/": "search", Escape: "escape", Delete: "delete", Backspace: "delete", "?": "help" };
+const ACTIONS: Record<string, KeyAction> = { Escape: "escape", Delete: "delete", Backspace: "delete", "?": "help" };
 
 /** 繪圖工具的快捷鍵（都帶 Alt）。 */
 export const TOOL_KEYS: readonly { tool: DrawingTool; code: string; shift?: boolean }[] = [

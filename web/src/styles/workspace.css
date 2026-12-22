@@ -1,4 +1,7 @@
 /* 看盤畫面：頂欄；左繪圖工具、中圖表、右側欄與直軌；下緣狀態列。寬度以 1920、1280、390 為準。 */
+html {
+  overscroll-behavior: none;
+}
 .app {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
@@ -418,6 +421,10 @@ main {
   margin-left: auto;
   color: var(--warn);
 }
+/* 朗讀區平常是空的，但不能用 display: none，否則內容出現時不會念 */
+.status-bar .notice:empty {
+  position: absolute;
+}
 
 /* 中等寬度：側欄收窄 */
 @media (max-width: 1400px) {
@@ -500,7 +507,74 @@ main {
   .legend {
     max-width: calc(100% - 70px);
   }
+  /* 手指點不準小圖示：隱藏、設定、移除改在「指標」分頁 */
+  .legend-actions {
+    display: none;
+  }
+  /* 長按看數值：圖例固定成頂端一行 */
+  .chart-area[data-inspecting] .legend:has(.legend-main) {
+    z-index: 7;
+    inset: 0 0 auto;
+    max-width: none;
+    padding: 6px 8px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .chart-area[data-inspecting] .legend-main {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0 4px;
+    font-size: 11px;
+  }
+  .chart-area[data-inspecting] .legend-main ~ *,
+  .chart-area[data-inspecting] .legend-main > :is(h1, .badge, .replay-badge, h1 + .muted) {
+    display: none;
+  }
+  .chart-area[data-inspecting] .legend :is(dl, dd) {
+    gap: 2px;
+    margin-right: 0;
+  }
+
+  /* 點擊區至少 40×40 */
+  .app :is(.icon-button, .text-button, .segmented > *, .ranges button, .menu-item, .row-remove, .section-toggle, .watch-columns button),
+  .app :is(.side, .overlay, .shell-tips, .popover-content, .replay-bar, .status-bar, .dialog, .backtest, .system) button,
+  .app :is(.side, .popover-content, .dialog, .backtest, .system) :is(input:not([type="checkbox"], [type="radio"]), select) {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .topbar .search input {
+    height: 40px;
+  }
+  .segmented > * {
+    justify-content: center;
+  }
+  .range-bar {
+    height: 44px;
+  }
+
+  /* 通知在狀態列裡放不下：改成浮在分頁列上方 */
+  .status-bar .notice:not(:empty) {
+    position: fixed;
+    z-index: 30;
+    inset: auto 12px 104px;
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+    white-space: normal;
+  }
   .status-bar {
     gap: 10px;
+  }
+  .status-bar a,
+  .system a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .app .system td {
+    vertical-align: middle;
   }
 }

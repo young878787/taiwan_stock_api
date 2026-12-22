@@ -506,4 +506,14 @@
   .side:has(> .watch) {
     height: 72%;
   }
+  /* 刪除鈕放大到 40×40 後仍不蓋到數字 */
+  .watch-rows li .row-remove {
+    top: 2px;
+    right: 0;
+    background: transparent;
+  }
+  .watch-rows .row-main,
+  .watch .watch-columns {
+    padding-right: 42px;
+  }
 }

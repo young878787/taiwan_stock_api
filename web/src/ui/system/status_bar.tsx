@@ -26,6 +26,7 @@ function Conflict({ services }: { services: Services }) {
 
 export function StatusBar({ services }: { services: Services }) {
   const state = services.status.value;
+  const { text, alert } = services.notice.value;
   const status = state.kind === "ok" ? state.status : null;
   const daily = status?.tables.find((t) => t.table === "daily");
   const provisional = services.chart.shown.value?.meta.provisional_volume_date;
@@ -61,9 +62,13 @@ export function StatusBar({ services }: { services: Services }) {
         </span>
       )}
       <Conflict services={services} />
-      {services.notice.value && (
-        <span class="notice" role="status">
-          {services.notice.value}
+      {/* 朗讀區要先在畫面上，內容換了才會念；錯誤則是出現就念 */}
+      <span class="notice" role="status">
+        {!alert && text}
+      </span>
+      {alert && text && (
+        <span class="notice" role="alert">
+          {text}
         </span>
       )}
     </footer>

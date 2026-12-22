@@ -2,7 +2,9 @@
 import { catalog, defaultParams } from "../../indicators/catalog";
 import { IndicatorParamsForm } from "../../indicators/IndicatorParamsForm";
 import type { IndicatorParams } from "../../indicators";
+import { openIndicators } from "../indicators/entry";
 import type { Services } from "../services";
+import { EmptyIndicators } from "../shell/empty";
 import { appendIndicator, MAX_INDICATORS, replaceIndicator } from "../state/layout_edit";
 
 export function IndicatorPanel({ services }: { services: Services }) {
@@ -57,7 +59,7 @@ export function IndicatorPanel({ services }: { services: Services }) {
           );
         })}
       </ul>
-      {items.length === 0 && <p class="muted">尚未套用指標</p>}
+      {items.length === 0 && <EmptyIndicators services={services} onAdd={() => openIndicators(services, () => {})} />}
     </div>
   );
 }

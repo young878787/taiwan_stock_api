@@ -5,13 +5,12 @@ import { withRecent } from "../../../../src/ui/topbar/recents";
 import { keyAction } from "../../../../src/ui/state/keyboard";
 
 const press = (key: string, extra: Partial<QuickInput> = {}): QuickInput => ({
-  key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, isComposing: false, repeat: false, ...extra,
+  key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, isComposing: false, ...extra,
 });
 
 describe("圖表頁快速鍵", () => {
-  it("英數字與輸入法的第一鍵開始搜尋", () => {
-    for (const key of ["2", "0", "a", "Z", "Process"]) expect(quickKey(press(key), false)).toBe("type");
-    for (const key of ["/", "Enter", "Tab", "F5", "台", "Shift"]) expect(quickKey(press(key), false)).toBeNull();
+  it("英數字與符號歸指令面板（command/keys.ts），這裡不處理", () => {
+    for (const key of ["2", "a", "Process", "/", ",", "Enter", "Tab", "F5", "台", "Shift"]) expect(quickKey(press(key), false)).toBeNull();
   });
 
   it("空白鍵與方向鍵切換標的", () => {
@@ -21,16 +20,15 @@ describe("圖表頁快速鍵", () => {
     expect(quickKey(press("ArrowUp"), false)).toBe("previous");
   });
 
-  it("焦點在控制項、組字中、帶修飾鍵、長按都不觸發", () => {
-    expect(quickKey(press("2"), true)).toBeNull();
+  it("焦點在控制項、組字中、帶修飾鍵都不觸發", () => {
+    expect(quickKey(press("ArrowDown"), true)).toBeNull();
     expect(quickKey(press(" "), true)).toBeNull();
-    expect(quickKey(press("2", { isComposing: true }), false)).toBeNull();
-    for (const mod of ["ctrlKey", "metaKey", "altKey"] as const) expect(quickKey(press("s", { [mod]: true }), false)).toBeNull();
-    expect(quickKey(press("a", { repeat: true }), false)).toBeNull();
+    expect(quickKey(press(" ", { isComposing: true }), false)).toBeNull();
+    for (const mod of ["ctrlKey", "metaKey", "altKey"] as const) expect(quickKey(press("ArrowDown", { [mod]: true }), false)).toBeNull();
   });
 
   it("不與 keyboard.ts 已認領的按鍵重疊", () => {
-    for (const key of ["/", "Escape", "Delete"]) {
+    for (const key of ["?", "Escape", "Delete"]) {
       expect(keyAction({ ...press(key), target: null })).not.toBeNull();
       expect(quickKey(press(key), false)).toBeNull();
     }

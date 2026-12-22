@@ -109,6 +109,8 @@ button[aria-expanded="true"],
   display: inline-flex;
 }
 .popover-content {
+  /* 觸控：捲到底時不帶動整頁 */
+  overscroll-behavior: contain;
   position: fixed;
   z-index: 40;
   min-width: 180px;
@@ -281,5 +283,18 @@ ol {
     max-height: 100dvh;
     border: 0;
     border-radius: 0;
+  }
+}
+
+/* 系統設定減少動態：關掉轉場與平滑捲動。延遲保留——骨架要靠它避免閃爍 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-iteration-count: 1 !important;
   }
 }

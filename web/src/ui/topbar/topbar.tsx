@@ -1,9 +1,9 @@
-/** 頂欄：標的、週期、圖型、指標、復原／重做、版面、截圖、全螢幕、主題、換頁。 */
+/** 頂欄：標的、週期、圖型、指標、比較、復原／重做、版面、匯出、全螢幕、主題、換頁。 */
 import {
   AreaChart,
-  Camera,
   CandlestickChart,
   ChevronDown,
+  GitCompareArrows,
   LayoutGrid,
   Maximize,
   Moon,
@@ -13,7 +13,6 @@ import {
   Undo2,
 } from "lucide-preact";
 
-import type { ChartType } from "../../chart";
 import type { Layout } from "../../data";
 import { ICON, IconButton } from "../common/icon_button";
 import { NamedMenu } from "../common/named_menu";
@@ -22,15 +21,10 @@ import { Segmented } from "../common/segmented";
 import { INTERVALS } from "../format/labels";
 import type { Services } from "../services";
 import { ReplayButton } from "../replay/replay_bar";
+import { ExportMenu, MoreMenu } from "../shell/export_menu";
 import { newLayout } from "../state/defaults";
+import { CHART_TYPES, toggleFullscreen } from "./actions";
 import { SearchBox } from "./search_box";
-
-const CHART_TYPES: readonly (readonly [ChartType, string])[] = [
-  ["candle", "實心 K 棒"],
-  ["hollow", "空心 K 棒（上漲空心）"],
-  ["ohlc", "美國線"],
-  ["area", "收盤面積圖"],
-];
 
 const PAGES = [
   ["chart", "#/", "看盤"],
@@ -69,11 +63,18 @@ function LayoutMenu({ services }: { services: Services }) {
   );
 }
 
+/** 除權息事件表還沒入庫：圖上沒有標記不代表這檔沒有除權息。 */
+function eventsMissing(services: Services): boolean {
+  const state = services.status.value;
+  return state.kind === "ok" && !state.status.tables.some(({ table, last_date }) => table === "adj_event" && last_date);
+}
+
 function ChartControls({ services, onIndicators }: { services: Services; onIndicators: () => void }) {
   const { chart, layouts } = services;
   const layout = layouts.current.value;
   const patch = (changes: Partial<Layout>) => services.patchLayout(changes);
   const type = layout?.chart_type ?? "candle";
+  const marks = layout?.marks?.ex_dividend ?? true;
   const { undo, redo } = chart.history.value;
   return (
     <>
@@ -84,10 +85,19 @@ function ChartControls({ services, onIndicators }: { services: Services; onIndic
             {name}
           </MenuItem>
         ))}
+        <hr />
+        <MenuItem checked={marks} onSelect={() => patch({ marks: { ...layout?.marks, ex_dividend: !marks } })}>
+          顯示除權息標記
+        </MenuItem>
+        {eventsMissing(services) && <p class="shell-menu-note">除權息資料尚未入庫</p>}
       </Popover>
-      <button type="button" class="text-button" onClick={onIndicators}>
+      <button type="button" class="text-button" aria-label="設定指標" title="指標（/）" onClick={onIndicators}>
         <SlidersHorizontal {...ICON} />
-        設定指標
+        指標
+      </button>
+      <button type="button" class="text-button desktop" title="和其他標的比較漲跌幅" onClick={() => (services.dialog.value = { kind: "compare" })}>
+        <GitCompareArrows {...ICON} />
+        比較
       </button>
       <ReplayButton services={services} />
       <span class="divider desktop" />
@@ -100,17 +110,18 @@ function ChartControls({ services, onIndicators }: { services: Services; onIndic
       {layouts.state.value === "offline" && <span class="badge warn">版面未載入，變更不會儲存</span>}
       <span class="spacer" />
       <LayoutMenu services={services} />
-      <IconButton label="截圖" hint="下載目前畫面（PNG）" class="desktop" onClick={() => void services.saveSnapshot()}>
-        <Camera {...ICON} />
-      </IconButton>
+      <span class="desktop">
+        <ExportMenu services={services} />
+      </span>
+      <span class="shell-mobile">
+        <MoreMenu services={services} />
+      </span>
       <IconButton label="全螢幕" class="desktop" onClick={() => void toggleFullscreen()}>
         <Maximize {...ICON} />
       </IconButton>
     </>
   );
 }
-
-const toggleFullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 
 export function Topbar({ services, onIndicators }: { services: Services; onIndicators: () => void }) {
   const page = services.route.value.page;
