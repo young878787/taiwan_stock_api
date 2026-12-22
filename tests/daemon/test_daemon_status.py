@@ -156,7 +156,7 @@ def test_maintenance_applies_retention_and_reports_disk(tmp_path):
         result = registry["maintenance"](ctx)
     assert not old.exists() and result.detail["deleted"] == 1 and result.detail["disk_free_gb"] > 0
     with pytest.raises(NotImplementedError):
-        registry["prices"](ctx)
+        registry["weekly_refresh"](ctx)
 
 
 def test_missing_calendar_warns_once_per_process_even_across_snapshots(tmp_path, caplog):

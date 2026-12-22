@@ -22,12 +22,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
 
+from kstock.adapters.symbols import is_listed_universe
 from kstock.obs import UpstreamSchemaChanged
-
-# 宇宙（附錄 §7）：普通股、特別股、TDR、ETF、ETN、受益證券；權證、可轉債、封閉式基金等排除
-INCLUDE_SYMBOL = re.compile(
-    r"^(?:00[5-9]\d|00\d{3}[0-9A-Z]?|01\d{3}T|02\d{3}[0-9A-Z]|91\d{4}|[1-9]\d{3}(?:[A-Z]\d?)?)$"
-)
 
 # `115年12月18日`、`115/12/18`、`1150112` 三種民國日期
 _ROC_DATE = re.compile(r"(\d{2,3})[年/]?(\d{2})[月/]?(\d{2})日?")
@@ -132,7 +128,7 @@ class EventEndpoint:
             try:
                 row = dict(zip(fields, values, strict=True))
                 symbol = str(row[self.symbol_column]).strip()
-                if not INCLUDE_SYMBOL.match(symbol):
+                if not is_listed_universe(symbol):
                     excluded += 1
                     continue
                 ex_date = parse_roc_date(str(row[self.date_column]))

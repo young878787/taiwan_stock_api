@@ -17,10 +17,12 @@ from kstock.adapters.twse import fetch_rwd, parse_holidays
 from kstock.ingest.audit import read_between, write_audited
 from kstock.ingest.job import JobContext, JobResult
 from kstock.models.schema import TABLE_DTYPES
-from kstock.obs import HolidayError, UpstreamNotReady
+from kstock.obs import HolidayError, KstockError, UpstreamNotReady, classify, get_logger, log_event
 from kstock.storage.parquet import ParquetStore
 
 MARKETS = ("TSE", "OTC")
+
+_log = get_logger("ingest", "calendar")
 
 
 def refresh_calendar(ctx: JobContext, year: int) -> JobResult:
@@ -49,6 +51,23 @@ def calendar_says(store: ParquetStore, day: date) -> bool | None:
     """日曆中 `day` 是否為交易日；日曆沒有這天 → None。"""
     rows = read_between(store, "calendar", day, day).filter(pl.col("market") == "TSE")
     return rows["is_trading_day"][0] if rows.height else None
+
+
+def require_trading_day(ctx: JobContext) -> None:
+    """`ctx.trade_date` 休市就 raise `HolidayError`；日曆還沒有這天時先補抓該年度。
+
+    當天最早執行的工作呼叫一次即可。少了這步，日曆空白（首次啟動、跨年）時平日的休市日會被當成
+    交易日，一路等到截止才誤報失敗。補抓失敗只記警告，交給價量工作自己判斷。
+    """
+    day = ctx.trade_date
+    if calendar_says(ctx.store, day) is None:
+        try:
+            refresh_calendar(ctx, day.year)
+        except KstockError as exc:
+            log_event(_log, "WARNING", "calendar_refresh_failed", f"{day.year} 年日曆補抓失敗：{exc}",
+                      error_type=classify(exc), trade_date=day)
+    if calendar_says(ctx.store, day) is False:
+        raise HolidayError(f"{day} 休市（交易日曆）")
 
 
 def raise_no_data(ctx: JobContext, what: str, probe: Callable[[], bool]) -> NoReturn:

@@ -16,13 +16,12 @@ import polars as pl
 
 from kstock.adapters.official import OfficialClient
 from kstock.adapters.official_corporate import ENDPOINTS, EventEndpoint
+from kstock.ingest.audit import write_audited
 from kstock.ingest.job import JobContext, JobResult
 from kstock.models.schema import TABLE_DTYPES, empty_dataframe
 from kstock.obs import UpstreamSchemaChanged, get_logger, log_event
-from kstock.storage.stats import WriteStats
 
 _log = get_logger("ingest", "corporate")
-_audit = get_logger("audit", "ingest")
 
 _TABLE = "adj_event"
 # 同日多筆時誰提供前收與 kind：減資、分割的前收是停牌前的實際收盤價
@@ -131,23 +130,10 @@ def corporate(ctx: JobContext) -> JobResult:
             _log, "WARNING", "event_missing_upstream", f"{missing.height} 筆事件已不在官方表（撤銷或改期？）",
             error_type="data_conflict", symbols=[f"{s}@{d}" for s, d in missing.select("symbol", "ex_date").rows()[:20]],
         )
-    stats = _write_events(ctx, events)
+    stats = write_audited(ctx, _TABLE, events)
     return JobResult(
         rows=events.height,
         changed_symbols=frozenset(changed["symbol"].to_list()),
         detail={"new_events": stats.added, "updated_events": stats.updated, "missing_upstream": missing.height,
                 "coverage_gaps": coverage_gaps(start, end)},
     )
-
-
-def _write_events(ctx: JobContext, events: pl.DataFrame) -> WriteStats:
-    """寫正本並記 audit（合併 WP-A2 後改用 `ingest.audit.write_audited`）。"""
-    stats = ctx.store.write_normalized(_TABLE, events)
-    log_event(
-        _audit, "INFO", "adj_event_written", "adj_event 寫入完成",
-        rows=stats.added + stats.updated, table=_TABLE, added=stats.added, updated=stats.updated,
-        unchanged=stats.unchanged, blocked=stats.blocked,
-        files=[{"path": str(p.path), "sha256_before": p.sha256_before, "sha256_after": p.sha256_after}
-               for p in stats.partitions],
-    )
-    return stats

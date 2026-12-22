@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import polars as pl
 import pytest
-from daemon_support import MON, at, make_settings, write_daily
+from daemon_support import MON, at, make_settings, write_calendar, write_daily
 
 from kstock.daemon.registry import default_registry
 from kstock.ingest.job import IngestState, JobContext
-from kstock.obs import QualityGateFailed
+from kstock.obs import HolidayError, QualityGateFailed
 from kstock.serving import load_meta
 from kstock.storage.parquet import ParquetStore
 
@@ -46,3 +46,10 @@ def test_serving_rebuild_fails_loudly_but_updates_other_symbols(ctx):
     with pytest.raises(QualityGateFailed, match="9999"):
         default_registry(ctx.settings)["serving_rebuild"](ctx)
     assert load_meta(ctx.settings.serve_dir, daily["symbol"][0]) is not None
+
+
+def test_prices_on_holiday_stops_before_fetching_quotes(ctx):
+    """`official=None`：只要真的去抓行情就會出錯；日曆已標休市時不該走到那一步。"""
+    write_calendar(ctx.settings, {MON: False})
+    with pytest.raises(HolidayError):
+        default_registry(ctx.settings)["prices"](ctx)

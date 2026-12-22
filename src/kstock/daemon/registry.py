@@ -3,21 +3,18 @@
 from __future__ import annotations
 
 from kstock.config.settings import Settings
+from kstock.ingest.chips import institutional, margin
 from kstock.ingest.corporate import corporate
+from kstock.ingest.daily_prices import prices, prices_final
 from kstock.ingest.job import IngestState, JobContext, JobFunction, JobResult
+from kstock.ingest.reconcile import cross_check
+from kstock.ingest.trading_calendar import require_trading_day
 from kstock.obs import QualityGateFailed, get_logger, log_event
 from kstock.obs.retention import disk_free_gb, run_retention
 from kstock.serving import rebuild
 
 _LOG = get_logger("scheduler", "maintenance")
-_PENDING = (
-    "prices",
-    "prices_final",
-    "institutional",
-    "margin",
-    "cross_check",
-    "weekly_refresh",
-)
+_PENDING = ("weekly_refresh",)
 
 
 def maintenance(ctx: JobContext) -> JobResult:
@@ -31,6 +28,12 @@ def maintenance(ctx: JobContext) -> JobResult:
     detail = {"compressed": len(result.compressed), "deleted": len(result.deleted), "disk_free_gb": round(free, 1)}
     log_event(_LOG, "INFO", "maintenance_done", "維護完成", **detail)
     return JobResult(rows=len(result.compressed) + len(result.deleted), detail=detail)
+
+
+def daily_prices(ctx: JobContext) -> JobResult:
+    """`prices` 是每個交易日最早的工作，由它確認日曆；後面的工作讀更新後的日曆即可。"""
+    require_trading_day(ctx)
+    return prices(ctx)
 
 
 def serving_rebuild(ctx: JobContext) -> JobResult:
@@ -66,7 +69,12 @@ def default_registry(settings: Settings) -> dict[str, JobFunction]:
     """正式執行用的工作表；`_PENDING` 是還沒接上的佔位（執行會 raise NotImplementedError）。"""
     return {
         **{name: _pending(name) for name in _PENDING},
+        "prices": daily_prices,
+        "prices_final": prices_final,
+        "institutional": institutional,
+        "margin": margin,
         "corporate": corporate,
+        "cross_check": cross_check,
         "serving_rebuild": serving_rebuild,
         "maintenance": maintenance,
     }

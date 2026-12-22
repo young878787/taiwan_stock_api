@@ -9,7 +9,7 @@ import pytest
 from ingest_support import DAY, LOW_FLOORS, PREV_DAY, Env, at, no_data_payload
 
 from kstock.ingest.chips import institutional, margin
-from kstock.ingest.trading_calendar import refresh_calendar
+from kstock.ingest.trading_calendar import refresh_calendar, require_trading_day
 from kstock.obs import HolidayError, QualityGateFailed, UpstreamNotReady
 
 
@@ -115,3 +115,17 @@ def test_refresh_calendar_rejects_another_year(env):
     with pytest.raises(UpstreamNotReady):
         refresh_calendar(env.ctx(), 2026)
     assert env.hashes() == {}
+
+
+def test_weekday_holiday_is_recognised_even_when_calendar_is_empty(env):
+    """2026-12-25（週五，行憲紀念日）：日曆空白時先補抓，當天只發一次日曆請求就判為休市。"""
+    with pytest.raises(HolidayError):
+        require_trading_day(env.ctx(date(2026, 12, 25)))
+    require_trading_day(env.ctx(DAY))  # 已有日曆：交易日放行，不再請求
+    assert [folder for folder, _ in env.replay.calls] == ["twse/holiday_schedule"]
+
+
+def test_calendar_refresh_failure_does_not_block_prices(env, caplog):
+    env.replay.overrides["twse/holiday_schedule"] = lambda *_: b"<html>blocked</html>"
+    require_trading_day(env.ctx(DAY))
+    assert "calendar_refresh_failed" in [getattr(r, "kstock_fields", {}).get("event") for r in caplog.records]

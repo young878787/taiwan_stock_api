@@ -183,7 +183,7 @@ def test_corporate_writes_events_idempotently(store, test_settings, caplog):
     assert first.changed_symbols == frozenset(stored["symbol"])
     assert {"6141", "5274", "0053"} <= first.changed_symbols
     audit = [r.kstock_fields for r in caplog.records if r.name.startswith("kstock.audit")]
-    assert [a["event"] for a in audit] == ["adj_event_written"] and audit[0]["added"] == stored.height
+    assert [a["event"] for a in audit] == ["normalized_written"] and audit[0]["added"] == stored.height
 
     path = store.normalized_files("adj_event")[0]
     before = path.read_bytes()
