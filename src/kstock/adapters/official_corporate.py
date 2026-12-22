@@ -12,6 +12,14 @@ kind 的判定：
     在息值 0 時等於前收，即代表沒有無償配股。上市「權息」列分不出配股與認股，依官方欄位。
   kind 只供顯示，復權因子只看價格。
 - 減資 → capital_reduction；面額變更、ETF 分割與反分割 → split。
+
+減資併現金增資時，參考價取「除權參考價」（官方公式：恢復買賣參考價再計入認股）。官方的漲停價依
+恢復買賣參考價、跌停價依除權參考價，與除權息表的現金增資列（漲停依減除股利參考價、跌停依除權息
+參考價）同一規則，即恢復買賣日就是除權日。
+
+減資與分割表一列代表一個事件，但官方會把同一事件列多次（改名、重新公告；2015-03-20 的 3536 列三次，
+早期公告沒有除權參考價）。同 (symbol, ex_date) 只收一列：有除權參考價者優先，其次取最後列。
+除權息表不這樣處理：同日分列的現金與股票股利是兩個事件，由 `ingest.corporate` 合併。
 """
 
 from __future__ import annotations
@@ -94,6 +102,7 @@ class ParsedEvents:
     events: list[dict]  # 鍵同 adj_event 欄位
     skipped: list[tuple[str, date]]  # 宇宙內但官方尚未給參考價的 (symbol, ex_date)
     excluded: int  # 宇宙外代碼的列數
+    revised: list[tuple[str, date]]  # 重複列舉且數值不同、只收一列的 (symbol, ex_date)
 
 
 @dataclass(frozen=True)
@@ -111,6 +120,7 @@ class EventEndpoint:
     available_from: date | None = None
     # 減資併現金增資時另有除權參考價（官方公式已含減資與認股），有值就以它為準
     override_column: str | None = None
+    one_per_day: bool = False  # 同 (symbol, ex_date) 的多列是同一事件的重複公告
     extra_columns: tuple[str, ...] = ()
 
     def params(self, start: date, end: date) -> dict[str, str]:
@@ -126,6 +136,8 @@ class EventEndpoint:
             raise self._changed(f"缺少欄位 {missing}")
 
         events: list[dict] = []
+        listed: dict[tuple[str, date], tuple[int, bool]] = {}  # (symbol, ex_date) → (events 索引, 有除權參考價)
+        revised: set[tuple[str, date]] = set()
         skipped: list[tuple[str, date]] = []
         excluded = 0
         for values in data:
@@ -141,19 +153,31 @@ class EventEndpoint:
                 if prev_close is None or ref_price is None:
                     skipped.append((symbol, ex_date))
                     continue
-                events.append(
-                    {
-                        "symbol": symbol,
-                        "ex_date": ex_date,
-                        "prev_close": prev_close,
-                        "ref_price": ref_price,
-                        "kind": self.kind_of(row),
-                        "source": self.source,
-                    }
-                )
+                event = {
+                    "symbol": symbol,
+                    "ex_date": ex_date,
+                    "prev_close": prev_close,
+                    "ref_price": ref_price,
+                    "kind": self.kind_of(row),
+                    "source": self.source,
+                }
+                if not self.one_per_day:
+                    events.append(event)
+                    continue
+                key = (symbol, ex_date)
+                overrides = self.override_column is not None and _price(row[self.override_column]) is not None
+                if key not in listed:
+                    listed[key] = (len(events), overrides)
+                    events.append(event)
+                    continue
+                index, had_override = listed[key]
+                if events[index] != event:
+                    revised.add(key)
+                if overrides >= had_override:
+                    events[index], listed[key] = event, (index, overrides)
             except (KeyError, ValueError, TypeError) as exc:
                 raise self._changed(f"資料列無法解析（{type(exc).__name__}: {exc}）") from exc
-        return ParsedEvents(events, skipped, excluded)
+        return ParsedEvents(events, skipped, excluded, sorted(revised))
 
     def _reference(self, row: Mapping[str, object]) -> float | None:
         if self.override_column and (override := _price(row[self.override_column])) is not None:
@@ -199,6 +223,7 @@ def _tpex_resume(name: str, ref_column: str = "恢復買賣開始參考價") -> 
         "最後交易日之收盤價格",
         ref_column,
         lambda row: "split",
+        one_per_day=True,
     )
 
 
@@ -216,21 +241,21 @@ ENDPOINTS: dict[str, EventEndpoint] = {
         EventEndpoint(
             "twse", "TWTAUU", f"{_TWSE}/reducation/TWTAUU", "股票代號", "恢復買賣日期", "停止買賣前收盤價格",
             "恢復買賣參考價", lambda row: "capital_reduction", available_from=date(2011, 1, 1),
-            override_column="除權參考價",
+            override_column="除權參考價", one_per_day=True,
         ),
         EventEndpoint(
             "tpex", "revivt", f"{_TPEX}/revivt", "股票代號", "恢復買賣日期", "最後交易日之收盤價格",
             "減資恢復買賣開始日參考價格", lambda row: "capital_reduction", available_from=date(2013, 1, 1),
-            override_column="除權參考價",
+            override_column="除權參考價", one_per_day=True,
         ),
         EventEndpoint(
             "twse", "TWTB8U", f"{_TWSE}/change/TWTB8U", "股票代號", "恢復買賣日期", "停止買賣前收盤價格",
-            "恢復買賣參考價", lambda row: "split",
+            "恢復買賣參考價", lambda row: "split", one_per_day=True,
         ),
         _tpex_resume("pvChgRslt"),
         EventEndpoint(
             "twse", "TWTCAU", f"{_TWSE}/split/TWTCAU", "ETF代號", "恢復買賣日期", "停止買賣前收盤價格",
-            "恢復買賣參考價", lambda row: "split",
+            "恢復買賣參考價", lambda row: "split", one_per_day=True,
         ),
         _tpex_resume("etfSplitRslt"),
         _tpex_resume("etfRvsRslt"),

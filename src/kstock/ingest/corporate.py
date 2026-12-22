@@ -112,6 +112,13 @@ def _fetch_one(official: OfficialClient, endpoint: EventEndpoint, start: date, e
             source=endpoint.source, rows=len(parsed.skipped),
             symbols=[f"{symbol}@{day}" for symbol, day in parsed.skipped[:20]],
         )
+    if parsed.revised:
+        log_event(
+            _log, "WARNING", "event_listed_twice",
+            f"{endpoint.name} 有 {len(parsed.revised)} 件事件重複列舉且數值不同，各只收一列",
+            source=endpoint.source, rows=len(parsed.revised),
+            symbols=[f"{symbol}@{day}" for symbol, day in parsed.revised[:20]],
+        )
     log_event(
         _log, "INFO", "fetch_done", f"{endpoint.name} 解析完成",
         source=endpoint.source, rows=len(parsed.events), excluded=parsed.excluded,

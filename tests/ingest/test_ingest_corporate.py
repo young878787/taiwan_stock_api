@@ -156,6 +156,21 @@ def test_fetch_events_clips_to_endpoint_start_and_reports_gap(caplog):
     assert coverage_gaps(date(2013, 1, 1), date(2026, 12, 31)) == []
 
 
+def test_reduction_listed_twice_is_not_compounded(caplog):
+    """同一減資事件重複公告（有無除權參考價各一列）：只算一次並記警告，不得把比例連乘。"""
+
+    def twice(name: str, payload: dict) -> dict:
+        if name == "TWTAUU":
+            row = next(r for r in payload["data"] if r[1] == "6141")
+            payload["data"].append([*row[:8], "30.00", *row[9:]])
+        return payload
+
+    with caplog.at_level(logging.WARNING, logger="kstock.ingest"):
+        events = fetch_events(official_for(Upstream(twice)), date(2026, 1, 1), date(2026, 12, 31))
+    assert events.filter(pl.col("symbol") == "6141").select("prev_close", "ref_price").rows() == [(26.75, 30.0)]
+    assert [r.kstock_fields["event"] for r in caplog.records] == ["event_listed_twice"]
+
+
 def test_fetch_events_rejects_reversed_range():
     with pytest.raises(ValueError):
         fetch_events(official_for(Upstream()), date(2026, 2, 1), date(2026, 1, 1))
