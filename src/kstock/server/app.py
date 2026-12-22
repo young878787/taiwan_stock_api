@@ -18,13 +18,14 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 
+from kstock.backtest.jobs import BacktestQueue
 from kstock.config.settings import Settings
 from kstock.config.settings import settings as default_settings
 from kstock.obs import get_logger, log_event, setup_logging, shutdown_logging
 from kstock.server import server_logs
 from kstock.server.middleware import BodyLimit, Guard, RequestContext, is_loopback
 from kstock.server.responses import error
-from kstock.server.routers import indicators, market, research, serve, system, user
+from kstock.server.routers import backtest, indicators, market, research, serve, system, user
 from kstock.server.sources import CollectorSource, ForwardAdjuster, SystemSource, forward_adjust
 from kstock.userstate import UserStateStore
 
@@ -40,15 +41,18 @@ async def _lifespan(app: FastAPI):
     try:
         store = UserStateStore(settings.app_db_path)
         interrupted = store.fail_interrupted_runs()
+        queue = BacktestQueue(store, settings)
     except Exception as exc:
         # 保留日誌設定，讓 uvicorn 接下來的啟動失敗訊息也經過遮罩
         log_event(_log, "ERROR", "startup_failed", f"{type(exc).__name__}: {exc}", exc_info=exc)
         raise
     app.state.user_store = store
+    app.state.backtest_queue = queue
     log_event(_log, "INFO", "server_started", "API 啟動", interrupted_runs=interrupted)
     try:
         yield
     finally:
+        app.state.backtest_queue.close()
         log_event(_log, "INFO", "server_stopped", "API 停止")
         server_logs.release()
         shutdown_logging()
@@ -100,7 +104,7 @@ def create_app(
     app.add_middleware(Guard, token=settings.api_token)
     app.add_middleware(RequestContext)
 
-    for module in (market, indicators, research, user, system):
+    for module in (market, indicators, research, backtest, user, system):
         app.include_router(module.router)
     if dev:
         app.include_router(serve.router)

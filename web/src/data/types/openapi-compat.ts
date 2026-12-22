@@ -13,8 +13,12 @@ import type {
   SymbolMeta,
 } from "./market";
 import type {
+  BacktestJob,
+  BacktestResult,
   ResearchReport,
   ResearchReportsResponse,
+  StrategiesResponse,
+  StrategySpec,
 } from "./research";
 import type {
   AlertsResponse,
@@ -44,6 +48,8 @@ type Assert<T extends true> = T;
 
 export type OpenapiCompat = [
   Assert<Same<AlertsResponse, Api["AlertsResponse"]>>,
+  Assert<Same<Omit<BacktestJob, "spec">, Omit<Api["BacktestJob"], "spec">>>,
+  Assert<Same<BacktestResult, Api["BacktestResult"]>>,
   Assert<Same<BarsResponse, Api["BarsResponse"]>>,
   Assert<Same<ChipsResponse, Api["InstitutionalChips"] | Api["MarginChips"]>>,
   Assert<Same<DrawingItem, Api["DrawingItem"]>>,
@@ -63,6 +69,8 @@ export type OpenapiCompat = [
   Assert<Same<Param, Api["IndicatorParam"]>>,
   Assert<Same<ResearchReport, Api["ResearchReport"]>>,
   Assert<Same<ResearchReportsResponse, Api["ResearchReportsResponse"]>>,
+  Assert<Same<StrategiesResponse, Api["StrategiesResponse"]>>,
+  Assert<Same<Omit<StrategySpec, "params">, Omit<Api["StrategySpec"], "params">>>,
   Assert<Same<SymbolListResponse, Api["SymbolListResponse"]>>,
   Assert<Same<SymbolMeta, Api["SymbolMeta"]>>,
   Assert<Same<SystemStatus, Api["SystemStatus"]>>,

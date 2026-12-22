@@ -43,6 +43,8 @@ def qlab_settings(kstock: Settings | None = None) -> QlabSettings:
     return QlabSettings(
         project_root=s.project_root,
         data_dir=s.data_dir,
+        provider_dir=s.data_dir / "qlab" / "qlib_data",
+        experiment_dir=s.data_dir / "qlab" / "experiments",
         openai_api_key=s.openai_api_key,
         deepseek_api_key=s.deepseek_api_key,
         deepseek_base_url=s.deepseek_base_url,

@@ -1,7 +1,7 @@
 """歷史宇宙回推（WP3 / 階段 C1 修訂版）：MI_INDEX 逐月抽樣 + 官方終止上市清單 → 下市清單。
 
 來源分工：
-- **官方「終止上市公司」清單**（TWSE suspendListingCsvAndHtml，Big5/民國年，2001 起）：
+- **官方「終止上市公司」清單**（TWSE suspendListingCsvAndHtml，cp950/民國年，2001 起）：
   **權威下市來源**——含官方下市日期，且涵蓋「先停牌後下市」的標的
   （停止買賣者不會出現在 MI_INDEX 名單＝抽樣法盲點）；「終止上市」含上市→上櫃轉板，
   轉板股仍在交易，以 instrument 表的活躍清單剔除。
@@ -332,7 +332,7 @@ TERMINATED_SCHEMA = {"symbol": pl.Utf8, "name": pl.Utf8, "delist_date": pl.Date}
 
 
 def parse_terminated_csv(text: str) -> pl.DataFrame:
-    """解析 TWSE「終止上市公司」CSV（Big5、民國年日期）→ (symbol, name, delist_date)。
+    """解析 TWSE「終止上市公司」CSV（cp950、民國年日期）→ (symbol, name, delist_date)。
 
     樣本行：``"民國115年09月01日","三商壽","2867"``。
     這是**權威下市來源**：涵蓋「先停牌後下市」的標的（MI_INDEX 抽樣的盲點——
@@ -361,7 +361,7 @@ def fetch_terminated_list(
     with (_httpx.Client(timeout=timeout) if client is None else client) as c:
         resp = c.get(TERMINATED_URL, params={"lang": "zh", "startYear": "", "type": "csv"})
         resp.raise_for_status()
-        text = resp.content.decode("big5", errors="replace")
+        text = resp.content.decode("cp950", errors="replace")
     return parse_terminated_csv(text)
 
 

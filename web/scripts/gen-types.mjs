@@ -10,7 +10,7 @@
  *
  * 另由 contracts/openapi.v2.json（API 實作產生）輸出 openapi.ts，並產生 openapi-compat.ts 讓 tsc
  * 確認兩邊型別可互相指派。前端一律用 Schema 產生的型別：openapi.ts 只有匿名欄位型別，沒有
- * StockSymbol、IsoDate 這些別名，也不含尚未實作的回測端點。
+ * StockSymbol、IsoDate 這些別名。
  */
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -68,13 +68,19 @@ const OPENAPI_SOURCES = {
 };
 /** 與 Schema 型別比對的項目（左欄為 Schema 型別名）。 */
 const OPENAPI_COMPARED = [
-  "AlertsResponse", "BarsResponse", "ChipsResponse", "DrawingItem", "DrawingPoint", "DrawingSet", "DrawingStyle",
+  "AlertsResponse", "BacktestJob", "BacktestResult", "BarsResponse", "ChipsResponse", "DrawingItem", "DrawingPoint", "DrawingSet", "DrawingStyle",
   "ErrorBody", "Indicator", "IndicatorCatalog", "IndicatorComputeRequest", "IndicatorComputeResponse",
   "JobRunsResponse", "Layout", "LayoutListResponse", "LogEvent", "LogsResponse", "Param", "ResearchReport",
-  "ResearchReportsResponse", "SymbolListResponse", "SymbolMeta", "SystemStatus", "Watchlist", "WatchlistListResponse",
+  "ResearchReportsResponse", "StrategiesResponse", "StrategySpec", "SymbolListResponse", "SymbolMeta", "SystemStatus",
+  "Watchlist", "WatchlistListResponse",
 ];
-/** 端點尚未實作（回測），OpenAPI 沒有對應元件。 */
-const OPENAPI_MISSING = new Set(["api/backtest_job", "api/backtest_result", "api/strategies", "strategy_spec", "api/common"]);
+/**
+ * 不比對的欄位：StrategySpec.params 在手寫 Schema 是依 template 區分的聯集，API 模型是 dict、
+ * 由伺服器依 template 驗證（一致性由 tests/server 以 contracts/examples 雙向檢查）；BacktestJob.spec 即 StrategySpec。
+ */
+const OPENAPI_OMITTED = { StrategySpec: "params", BacktestJob: "spec" };
+/** 只有定義、OpenAPI 沒有對應元件。 */
+const OPENAPI_MISSING = new Set(["api/common"]);
 
 const pascal = (s) => s.split(/[_\-/]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
 
@@ -224,7 +230,8 @@ async function generateOpenapi(schemas, names) {
       covered.add(source);
     }
     imports.push([group, name]);
-    checks.push(`  Assert<Same<${name}, ${sources.map((source) => `Api["${source}"]`).join(" | ")}>>,\n`);
+    const omit = (type) => (OPENAPI_OMITTED[name] ? `Omit<${type}, "${OPENAPI_OMITTED[name]}">` : type);
+    checks.push(`  Assert<Same<${omit(name)}, ${omit(sources.map((source) => `Api["${source}"]`).join(" | "))}>>,\n`);
   }
   const bodies = JSON.stringify(Object.values(doc.paths)).matchAll(/#\/components\/schemas\/(\w+)/g);
   const unchecked = [...new Set([...bodies].map((m) => m[1]))].filter((name) => !covered.has(name));

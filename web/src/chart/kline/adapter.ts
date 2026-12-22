@@ -11,6 +11,7 @@ import type {
   ChartError,
   ChartIndicator,
   ChartInterval,
+  ChartMarker,
   ChartPort,
   CrosshairInfo,
   DrawingTool,
@@ -21,6 +22,7 @@ import type {
 } from "../port";
 import { createDrawingLayer } from "./drawing_layer";
 import { createIndicatorLayer } from "./indicator_layer";
+import { createMarkerLayer } from "./marker_layer";
 import { chartStyles, PALETTES } from "./theme";
 
 const CANDLE = "candle_pane";
@@ -113,12 +115,14 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
   let updatedAt: string | undefined;
   /** 尚未掛載時先收著的線條。 */
   let parked: DrawingSet["items"] = [];
+  let markers: readonly ChartMarker[] = [];
 
   let view: {
     chart: Chart;
     container: HTMLElement;
     drawings: ReturnType<typeof createDrawingLayer>;
     indicators: ReturnType<typeof createIndicatorLayer>;
+    markers: ReturnType<typeof createMarkerLayer>;
     onLeave: () => void;
     /** 掛載前容器自己的底色，卸載時還原。 */
     background: string;
@@ -128,6 +132,10 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
   const onError = (error: ChartError) => listeners.error.forEach((l) => l(error));
 
   const items = () => view?.drawings.items() ?? parked;
+  const anchorContext = () =>
+    meta && bars.length > 0
+      ? { timeline, interval, adjust, events: meta.adjust_events, tickRule: meta.tick_rule }
+      : null;
 
   const getDrawings = (): DrawingSet | null =>
     meta && {
@@ -181,6 +189,7 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
       if (after !== null) chart.scrollByDistance(before - after);
     }
     drawings.sync();
+    view.markers.sync();
   };
 
   const change = (keep: boolean, mutate: () => void) => {
@@ -221,10 +230,7 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
       chart.setStyles(tooltipStyles);
 
       const drawings = createDrawingLayer(chart, {
-        context: () =>
-          meta && bars.length > 0
-            ? { timeline, interval, adjust, events: meta.adjust_events, tickRule: meta.tick_rule }
-            : null,
+        context: anchorContext,
         theme: () => theme,
         onChange: emitChange,
         onSelect: (id) => listeners.select.forEach((l) => l(id)),
@@ -234,7 +240,15 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
       const onLeave = () => listeners.crosshair.forEach((l) => l(null));
       const { background } = container.style;
       container.style.backgroundColor = PALETTES[theme].background;
-      view = { chart, container, drawings, indicators: createIndicatorLayer(chart, () => theme, onError), onLeave, background };
+      view = {
+        chart,
+        container,
+        drawings,
+        indicators: createIndicatorLayer(chart, () => theme, onError),
+        markers: createMarkerLayer(chart, { context: anchorContext, bars: () => bars, theme: () => theme }),
+        onLeave,
+        background,
+      };
       container.addEventListener("mouseleave", onLeave);
       chart.subscribeAction("onCrosshairChange", (data) => {
         if (listeners.crosshair.size === 0) return;
@@ -249,6 +263,7 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
       });
       view.indicators.set(indicators);
       drawings.setItems(parked);
+      view.markers.set(markers);
     },
 
     unmount() {
@@ -270,6 +285,7 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
       view.chart.setStyles(chartStyles(theme));
       view.indicators.refresh();
       view.drawings.sync();
+      view.markers.sync();
     },
 
     setSeries(nextColumns, nextMeta) {
@@ -277,6 +293,8 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
       if (!sameSymbol) {
         updatedAt = undefined;
         parked = [];
+        markers = [];
+        view?.markers.set(markers);
         view?.drawings.cancel();
         view?.drawings.setItems([]);
       }
@@ -362,6 +380,12 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
     },
 
     getPositionSummary: (id) => view?.drawings.summary(id) ?? null,
+
+    setMarkers(next) {
+      markers = next;
+      view?.markers.set(next);
+    },
+    getMarkerViews: () => view?.markers.views() ?? [],
 
     onDrawingsChange: (listener) => subscribe(listeners.change, listener),
     onSelectionChange: (listener) => subscribe(listeners.select, listener),

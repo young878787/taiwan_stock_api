@@ -36,6 +36,7 @@ export interface JobsQuery extends Query {
 
 export interface LogsQuery extends Query {
   run_id?: string;
+  job?: string;
   category?: LogsResponse["events"][number]["category"];
   level?: LogsResponse["events"][number]["level"];
   since?: string;

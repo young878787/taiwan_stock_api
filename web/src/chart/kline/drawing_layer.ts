@@ -40,6 +40,8 @@ const displayPoints = (overlay: Pick<Overlay, "points">): DisplayPoint[] =>
   overlay.points.map((p) => ({ dataIndex: p.dataIndex ?? 0, value: p.value ?? 0 }));
 
 const PRECISION = 2;
+/** 線條的 overlay 群組：整批重畫只清這一組，不動進出場標記。 */
+const GROUP = "ks_drawings";
 
 export function createDrawingLayer(chart: Chart, hooks: DrawingLayerHooks) {
   registerOverlays();
@@ -106,6 +108,7 @@ export function createDrawingLayer(chart: Chart, hooks: DrawingLayerHooks) {
       ...events,
       name: OVERLAY_NAMES[item.tool],
       id: item.id,
+      groupId: GROUP,
       points: toDisplay(item.points, ctx),
       lock: item.locked ?? false,
       visible: item.visible ?? true,
@@ -123,6 +126,7 @@ export function createDrawingLayer(chart: Chart, hooks: DrawingLayerHooks) {
       ...events,
       name: OVERLAY_NAMES[tool],
       id,
+      groupId: GROUP,
       styles: overlayStyles(options.style, hooks.theme(), false),
       extendData: extendData(tool, options),
       onDrawEnd: ({ overlay }) => commitNew(overlay),
@@ -211,7 +215,7 @@ export function createDrawingLayer(chart: Chart, hooks: DrawingLayerHooks) {
     sync(): void {
       const pending = progress;
       progress = null;
-      chart.removeOverlay();
+      chart.removeOverlay({ groupId: GROUP });
       baselines.clear();
       items.forEach(render);
       if (pending) begin(pending.tool, pending.options);

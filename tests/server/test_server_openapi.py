@@ -9,13 +9,15 @@ from pydantic import TypeAdapter, ValidationError
 from server_support import CONTRACTS, clean_env, make_settings, schema_errors  # noqa: F401
 
 from kstock.server import models, openapi
-from kstock.userstate import DrawingSet, Layout, Watchlist
+from kstock.userstate import BacktestJob, BacktestResult, DrawingSet, Layout, Watchlist
 
 COMMITTED = CONTRACTS / "openapi.v2.json"
 
 # contracts 的 Schema → 回應（請求）模型
 MODELS = {
     "api/alerts": models.AlertsResponse,
+    "api/backtest_job": BacktestJob,
+    "api/backtest_result": BacktestResult,
     "api/bars_json": models.BarsResponse,
     "api/chips_json": models.ChipsResponse,
     "api/error": models.ErrorBody,
@@ -27,6 +29,7 @@ MODELS = {
     "api/logs": models.LogsResponse,
     "api/research_report": models.ResearchReport,
     "api/research_reports": models.ResearchReportsResponse,
+    "api/strategies": models.StrategiesResponse,
     "api/symbol_list": models.SymbolListResponse,
     "api/symbol_meta": models.SymbolMeta,
     "api/system_status": models.SystemStatus,
@@ -35,8 +38,6 @@ MODELS = {
     "drawing": DrawingSet,
     "log_event": models.LogEvent,
 }
-# WP-H 實作回測時才建立路由
-NOT_YET = {"api/backtest_job", "api/backtest_result", "api/strategies"}
 
 
 EXAMPLES = [
@@ -60,7 +61,7 @@ def test_model_agrees_with_schema_on_examples(name, path):
 
 def test_every_api_schema_has_a_model():
     schemas = {f"api/{p.name.removesuffix('.schema.json')}" for p in (CONTRACTS / "api").glob("*.schema.json")}
-    assert schemas - set(MODELS) - NOT_YET - {"api/common"} == set()
+    assert schemas - set(MODELS) - {"api/common"} == set()
     assert all(list((CONTRACTS / "examples" / name).glob("valid_*.json")) for name in MODELS)
 
 
@@ -86,6 +87,9 @@ def test_openapi_lists_the_endpoints():
         "GET /api/v2/chips/{symbol}",
         "GET /api/v2/indicators",
         "POST /api/v2/indicators/compute",
+        "GET /api/v2/strategies",
+        "POST /api/v2/backtests",
+        "GET /api/v2/backtests/{job_id}",
         "GET /api/v2/research/reports",
         "GET /api/v2/research/reports/{name}",
         "GET /api/v2/research/reports/{name}/trades/{file}",

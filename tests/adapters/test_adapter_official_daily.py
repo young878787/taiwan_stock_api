@@ -117,3 +117,26 @@ def test_holidays_exclude_trading_days_in_the_list():
 def test_block_trade_rows():
     assert twse.parse_bfiauu_rows(_load("twse/bfiauu/20261221.json"), DAY) > 1
     assert twse.parse_bfiauu_rows(_load("twse/bfiauu/20261222.json"), date(2026, 12, 22)) == 0
+
+
+def test_tri_history_month_table():
+    frame = twse.parse_tri_history(_load("twse/mfi94u/202612.json"))
+    assert set(frame["index_id"]) == {"TAIEX_TRI"}
+    row = frame.filter(frame["date"] == DAY).to_dicts()[0]
+    assert (row["close"], row["open"], row["source"]) == (91527.63, None, "twse")
+    assert twse.parse_tri_history({"stat": "很抱歉，沒有符合條件的資料!"}).height == 0
+
+
+def test_tpex_delisted_both_response_shapes():
+    """不帶分頁參數是 `tables[]`，帶了之後是頂層 `{data, totalCount}`。"""
+    tables = _load("tpex/delisted/2008.json")
+    rows = tpex.parse_delisted({"data": tables["tables"][0]["data"][:2], "totalCount": 2, "stat": "ok"})
+    assert rows[0] == {"symbol": "6108", "name": "競國實業股份有限公司", "delist_date": date(2008, 12, 30)}
+    whole = {**tables, "tables": [{**tables["tables"][0], "totalCount": len(tables["tables"][0]["data"])}]}
+    assert tpex.parse_delisted(whole)[:2] == rows
+
+
+def test_tpex_delisted_truncated_page_is_rejected():
+    page = {"data": [["6108", "競國", "97-12-30"]], "totalCount": 34, "stat": "ok"}
+    with pytest.raises(UpstreamSchemaChanged, match="34"):
+        tpex.parse_delisted(page)

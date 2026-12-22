@@ -1,0 +1,128 @@
+# 官方全市場回補操作說明
+
+`python -m kstock.backfill --official` 用證交所／櫃買中心的逐日表回補 2008 年起的行情、法人、融資券、指數與除權息事件（[ADR 0008](../decisions/0008-official-history-sources.md)）。官方列覆寫同鍵的 FinMind 列；官方沒列出的 FinMind 列原樣保留。
+
+## 執行前檢查
+
+- [ ] **先決定 qlab 的研究宇宙怎麼固定**（見[已知影響](#已知影響qlab-的研究宇宙)）。
+- [ ] 停掉採集服務。回補全程要持有 collector 鎖，daemon 執行中會直接結束（exit 4）。
+  - systemd 部署：`sudo systemctl stop kstock-collector`；前景執行就按 Ctrl-C。
+- [ ] 磁碟可用 ≥ 3 GB（備份要正本大小加 2 GB 餘裕，不足會拒絕執行）。
+- [ ] 這台主機沒有其他程式在大量打 `www.twse.com.tw`／`www.tpex.org.tw`。
+- [ ] 看一次計畫（不連網、不寫任何檔案）：
+
+```bash
+uv run python -m kstock.backfill --official --dry-run
+```
+
+2026-12-22 以現有正本實測：上市 16,961 次請求（約 28.3 小時）、上櫃 12,880 次（約 21.5 小時）。兩主機交錯並行，每主機 6 秒一次，所以總時間看上市；扣掉每天 14:00–19:30，不中斷執行約 1.5 個日曆天（未計限流退避）。
+
+## 執行
+
+```bash
+mkdir -p data/logs
+nohup .venv/bin/python -m kstock.backfill --official > data/logs/backfill.out 2>&1 &
+echo $!                      # 停止時 kill -TERM <這個 PID>
+tail -f data/logs/backfill.out
+```
+
+- 第一次寫入前自動備份 `data/normalized/` 到 `data/backups/normalized-<時間>/`，附 `SHA256SUMS`。續跑沿用同一份。
+- 台北 **14:00–19:30 不發任何請求**：自動寫出資料、放掉 collector 鎖，19:30 取回鎖繼續。期間 daemon 若被啟動並拿走鎖，回補以 exit 4 結束。
+- 只回補今天以前的資料；不改 `data/run/ingest_state.json`。
+- 可縮小範圍：`--start`、`--end`、`--tables daily,institutional,margin,index,adj_event`、`--markets TSE,OTC`、`--max-requests N`、`--until HH:MM`。
+
+### 分批建議
+
+`--until HH:MM` 指「下一次」到達該時刻。
+
+| 方式 | 做法 |
+|---|---|
+| 週末一次跑完 | 週五晚上當日工作都成功後停 daemon，直接跑（不加 `--until`），預估週日下午完成；週一 08:00 前啟動 daemon |
+| 分四個平日夜 | 每晚 21:45 的工作成功後（約 23:45 前）停 daemon，跑 `--official --until 07:50`，結束後啟動 daemon（趕在 08:00 `cross_check` 之前）；重複到完成 |
+
+daemon 重啟後會自行補跑停機期間漏掉的工作。週末一次跑完會蓋過週日 10:00 的 `weekly_refresh`，可事後用 `uv run python -m kstock.ops rerun weekly_refresh` 補跑。
+
+## 中斷、續跑與進度
+
+- Ctrl-C 或 `kill -TERM`：做完目前這個單位、寫出緩衝後結束。連按兩次立即中止（未寫出的部分下次重抓）。
+- 續跑就是重下同一個指令：已 `done`／`holiday` 的（表, 市場, 期間）不再請求。
+- `--refetch` 讓範圍內的單位全部重抓；被它開頭的那次執行中斷後，**續跑不要再帶 `--refetch`**。
+- 進度（唯讀，回補執行中也可看）：
+
+```bash
+.venv/bin/python -m kstock.backfill --official --status
+```
+
+日誌在 `data/logs/`：`ingest/`（限流、失敗）、`quality/`（閘門）、`audit/`（每批寫入的列數與前後雜湊）。
+
+| exit code | 意思 | 處理 |
+|---|---|---|
+| 0 | 完成（未走完的當月指數、當年除權息記 `partial`） | 做完成後驗證 |
+| 3 | 還有未完成：停止條件、中斷、限流、失敗或隔離 | 看輸出與 `--status`，重下同一指令 |
+| 4 | 拿不到 collector 鎖 | 停 daemon 後再跑 |
+| 1 | 備份失敗，或官方版式改變 | 版式改變的現場在 `data/logs/payloads/`，修解析器後再跑；其他表照常完成 |
+
+限流（HTTP 428 或封鎖頁）時退避 60／180／420 秒，第四次仍限流就結束；過一陣子重下同一指令。
+
+`failed`「庫內認為是交易日，官方表卻沒有資料」：先重跑。重跑仍失敗代表庫內日曆把臨時休市（颱風假）當交易日，這種單位可以留著不理。
+
+## 放行隔離批次
+
+列數低於下限（前一個官方日的 0.95 倍；沒有前一日基準時用各年代下限）或欄值檢查不過的批次不寫正本，改存到 `data/quarantine/<表>/`。同一（表, 市場）連續 3 次隔離就停掉該串，其他表照常。
+
+1. `--status` 看原因，到 `data/quarantine/` 打開該批 parquet 確認。
+2. 列數下降若是下市潮、大批上櫃轉上市、長假前後的正常變化，放行；**不要**為此改下限。
+3. 放行（不連網，停 daemon 後執行；欄值檢查仍會做，不過就不放行）：
+
+```bash
+.venv/bin/python -m kstock.backfill --official --accept-quarantine 2015-03-02
+.venv/bin/python -m kstock.backfill --official --accept-quarantine margin:OTC:2016-01-04
+```
+
+4. 重下回補指令，讓停掉的那一串接著跑。
+
+## 還原
+
+備份是**第一次回補寫入前**的狀態；還原會一併丟掉之後 daemon 寫入的資料（重啟後它只補跑最近的缺日）。
+
+```bash
+# 1. 停 daemon 與回補
+cd data/backups/normalized-<時間> && sha256sum -c SHA256SUMS && cd -   # 2. 先確認備份完好
+mv data/normalized data/normalized.before-restore                       # 3. 換回正本（舊的留著）
+cp -a data/backups/normalized-<時間>/normalized data/normalized
+mv data/run/backfill.sqlite3 data/run/backfill.sqlite3.before-restore   # 4. 清掉 checkpoint
+# 5. 啟動 daemon 後重建服務層
+uv run python -m kstock.ops rerun serving_rebuild
+```
+
+## 完成後驗證清單
+
+- [ ] `--status`：沒有 `failed`／`quarantined`（或每一筆都有解釋）。
+- [ ] 覆蓋率報告：
+
+```bash
+uv run python -m kstock.coverage --out data/quality/coverage_report.md   # 同名 .json 一併寫出
+```
+
+  - 各市場 × 各年的缺日數與缺日清單。
+  - 「官方覆寫列數」與「回補前 FinMind vs 官方（抽樣 10 日）」：收盤與股數差異應為 0，不是 0 要逐筆查。
+  - 「官方當日未列出的 FinMind 列」：分類是推定，**要不要刪或改由使用者決定**。
+- [ ] 上櫃法人 2008-01～2014-11 官方沒有，用 FinMind 補（停 daemon；免費額度約 600 次/時，額度用完中止後重跑即續）：
+
+```bash
+SYMBOLS="$(uv run python -m kstock.backfill --official --finmind-symbols)"
+uv run python -m kstock.backfill --start 2008-01-01 --end 2014-11-30 \
+  --tables institutional --symbols "$SYMBOLS" --resume-finmind
+```
+
+- [ ] 啟動 daemon，重建服務層：`uv run python -m kstock.ops rerun serving_rebuild`，再看 `uv run python -m kstock.ops status`。
+- [ ] `uv run python -m qlab verify-data`（預期結果見下一節）。
+
+## 已知影響：qlab 的研究宇宙
+
+**決定處理方式之前，不要重跑 `export-h5`、`export-tw100`、`export`。** 現有的 h5 檔不受回補與 daemon 影響，既有報告仍可重現。
+
+- qlab 匯出的是 `daily` 表的全部標的。回補（或 daemon 開始每日寫入全市場）之後，標的會從 444 檔變成兩千多檔。
+- 正式口徑 tw100＝`sorted(標的鍵)[:100]`，而 `OTC` 排在 `TSE` 之前。2026-12-22 以 instrument 表試算：現在是 `TSE0015`～`TSE2374`，全市場進庫後變成 `OTC00411A`～`OTC00873B`（上櫃 ETF），**重疊 0 檔**，而且匯出不會報錯。
+- 上櫃轉上市的股票：官方列的 `market` 是當時的市場，qlab 載入時統一成最新的市場別，所以一檔股票只有一個鍵（`export_h5.with_latest_market`）。
+- `verify-data` 以代碼對帳，不看市場別，所以回補前匯出的 h5 仍應全數通過；第 6 項會列出「市場別與正本最新值不同」的檔數（例如 2381、2396 上市轉上櫃），這些股票重新匯出後標的鍵會改變。

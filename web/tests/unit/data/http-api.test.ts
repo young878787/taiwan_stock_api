@@ -126,6 +126,23 @@ describe("API client 端點（§6.1）", () => {
   });
 });
 
+describe("離開頁面時的寫入", () => {
+  it("PUT／DELETE 帶 keepalive（重整時不被取消）；本體超過瀏覽器上限則不帶", async () => {
+    const inits: RequestInit[] = [];
+    const api = createApiClient({
+      fetch: (async (_input: RequestInfo | URL, init?: RequestInit) => {
+        inits.push(init as RequestInit);
+        return Response.json({});
+      }) as typeof fetch,
+    });
+    await api.getSymbols();
+    await api.putLayout(layout);
+    await api.deleteLayout(layout.id);
+    await api.putWatchlist({ ...watchlist, name: "長".repeat(30_000) });
+    expect(inits.map((i) => i.keepalive ?? false)).toEqual([false, true, true, false]);
+  });
+});
+
 describe("條件請求", () => {
   it("帶 If-None-Match；304 回 notModified，200 回資料與 ETag", async () => {
     const { calls, fetch } = stub((call) =>

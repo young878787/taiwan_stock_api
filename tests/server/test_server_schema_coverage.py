@@ -45,6 +45,9 @@ _BARS = "/api/v2/bars/{symbol}"
 _CHIPS = "/api/v2/chips/{symbol}"
 _CATALOG = "/api/v2/indicators"
 _COMPUTE = "/api/v2/indicators/compute"
+_STRATEGIES = "/api/v2/strategies"
+_BACKTESTS = "/api/v2/backtests"
+_BACKTEST = "/api/v2/backtests/{job_id}"
 _REPORTS = "/api/v2/research/reports"
 _REPORT = "/api/v2/research/reports/{name}"
 _TRADES = "/api/v2/research/reports/{name}/trades/{file}"
@@ -60,6 +63,15 @@ _WL = f"/api/v2/user/watchlists/{WATCHLIST_ID}"
 _LO = f"/api/v2/user/layouts/{LAYOUT_ID}"
 _DR = "/api/v2/user/drawings/2330"
 _REQUEST = {"symbol": "2330", "indicators": [{"id": "sma", "params": {"n": 5}}]}
+_JOB_ID = "44444444-4444-4444-8444-444444444444"
+_SPEC = {
+    "schema_version": 1,
+    "template": "breakout",
+    "params": {"entry_n": 5, "exit_n": 3},
+    "symbol": "2330",
+    "start": "2026-01-02",
+    "end": "2026-02-12",
+}
 
 CASES = [
     _case("GET", _SYMBOLS, 200, "api/symbol_list"),
@@ -79,6 +91,13 @@ CASES = [
     _case("POST", _COMPUTE, 200, "api/indicator_compute_response", body=_REQUEST),
     _case("POST", _COMPUTE, 404, body={**_REQUEST, "symbol": "9999"}),
     _case("POST", _COMPUTE, 422, body={**_REQUEST, "indicators": [{"id": "sma", "params": {"n": 0}}]}),
+    _case("GET", _STRATEGIES, 200, "api/strategies"),
+    _case("POST", _BACKTESTS, 202, "api/backtest_job", body=_SPEC),
+    _case("POST", _BACKTESTS, 404, body={**_SPEC, "symbol": "9999"}),
+    _case("POST", _BACKTESTS, 422, body={**_SPEC, "params": {"entry_n": 0, "exit_n": 3}}),
+    _case("GET", _BACKTEST, 200, "api/backtest_job", path=f"{_BACKTESTS}/{_JOB_ID}"),
+    _case("GET", _BACKTEST, 404, path=f"{_BACKTESTS}/{_UNKNOWN_ID}"),
+    _case("GET", _BACKTEST, 422, path=f"{_BACKTESTS}/not-a-uuid"),
     _case("GET", _REPORTS, 200, "api/research_reports"),
     _case("GET", _REPORT, 200, "api/research_report", path=f"{_REPORTS}/backtest_report.md"),
     _case("GET", _REPORT, 404, path=f"{_REPORTS}/nope.md"),
@@ -141,6 +160,8 @@ ROUTES = sorted(_routes())
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: f"{c.method} {c.path} {c.status}")
 def test_response_matches_contract(client, case):  # noqa: F811
+    if _JOB_ID in case.path:
+        client.app.state.user_store.create_backtest_run(_SPEC, spec_hash="0" * 64, job_id=_JOB_ID)
     path = chunk_url(client) if case.path == "{chunk}" else case.path
     kwargs = {} if case.body is None else {"json": case.body}
     response = client.request(case.method, path, **kwargs)
@@ -166,6 +187,7 @@ def _url(route: str) -> str:
         ("{watchlist_id}", WATCHLIST_ID),
         ("{layout_id}", LAYOUT_ID),
         ("{file}", "trades_alpha_5d.csv"),
+        ("{job_id}", _JOB_ID),
     ):
         route = route.replace(name, value)
     return route.replace("{name}", "2330.tail.0000000000000000.kbr" if "/serve/" in route else "backtest_report.md")
