@@ -293,6 +293,14 @@ def test_index_is_one_unit_per_month(rig):
     assert rig.run(start=date(2026, 12, 1), tables=("index",)) == 0 and rig.exchange.count() == 6
 
 
+def test_index_month_missing_one_series_is_not_marked_done(rig):
+    """加權指數有資料、報酬指數查無：不能記 done，否則整月報酬指數靜默缺漏。"""
+    rig.exchange.override["MFI94U"] = lambda payload, day: {"stat": "很抱歉，沒有符合條件的資料!"}
+    assert rig.run(start=date(2026, 12, 1), tables=("index",)) == 3
+    assert rig.statuses()[("index", "TSE", "2026-12")] == "quarantined"
+    assert rig.statuses()[("index", "OTC", "2026-12")] == "partial"
+
+
 def test_adj_event_is_one_unit_per_year(rig):
     rig.clock.now = datetime.fromisoformat("2027-01-15T09:00:00+08:00")
     assert rig.run(start=date(2026, 1, 1), end=date(2026, 12, 31), tables=("adj_event",)) == 0

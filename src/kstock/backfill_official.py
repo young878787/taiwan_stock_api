@@ -296,6 +296,9 @@ class _Runner:
         problems = []
         for (day,), part in frame.partition_by("date", as_dict=True).items():
             problems += check_frame(table, part, day)
+        if unit.table == "index" and unit.market == "TSE":
+            if absent := sorted({"TAIEX", "TAIEX_TRI"} - set(frame["index_id"])):
+                problems.append(f"同月缺少 {'、'.join(absent)}")
         if unit.table in DAILY_TABLES:
             floors = self.floors if self.floors is not None else era_floors(unit.start)
             baseline = self.baselines.before(table, unit.market, unit.start)
