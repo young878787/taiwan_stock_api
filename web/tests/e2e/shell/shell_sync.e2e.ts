@@ -4,7 +4,7 @@
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
-import { PORT } from "../vite.config";
+import { PORT, REAL_HEADER } from "../vite.config";
 import { synthetic } from "../chart_mock";
 import { area, drawingMain, drawingRows, drawTrendLine, mockShell, pickDash, styleBar, switchTo, openTab, useRealDrawings, type ShellMock } from "./shell_mock";
 
@@ -23,7 +23,7 @@ async function device(browser: Browser, symbol: string, context?: BrowserContext
 
 const sync = (page: Page) => page.getByTestId("sync-status");
 const serverItems = async (page: Page, symbol: string) => {
-  const response = await page.request.get(`/api/v2/user/drawings/${symbol}`);
+  const response = await page.request.get(`/api/v2/user/drawings/${symbol}`, { headers: { [REAL_HEADER]: "1" } });
   return ((await response.json()) as { items: { id: string; style?: { color?: string } }[] }).items;
 };
 

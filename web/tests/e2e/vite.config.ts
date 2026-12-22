@@ -6,6 +6,11 @@ import { defineConfig } from "vite";
 export const PORT = Number(process.env.KSTOCK_E2E_PORT ?? 4317);
 /** 真實後端（同步測試用）；其餘測試的 API 都被 page.route 攔下，不會走到這裡。 */
 export const API_PORT = PORT + 1;
+/**
+ * 只轉發標明要用真實後端的請求。關分頁時的補送（keepalive）會晚於 page.route 拆除，
+ * 不擋的話，假 API 測試的線條會寫進真實後端，干擾同步測試。
+ */
+export const REAL_HEADER = "x-e2e-real";
 
 export default defineConfig({
   root: fileURLToPath(new URL("../..", import.meta.url)),
@@ -19,5 +24,5 @@ export default defineConfig({
       ),
     },
   },
-  preview: { host: "127.0.0.1", port: PORT, strictPort: true, proxy: { "/api": { target: `http://127.0.0.1:${API_PORT}`, changeOrigin: false } } },
+  preview: { host: "127.0.0.1", port: PORT, strictPort: true, proxy: { "/api": { target: `http://127.0.0.1:${API_PORT}`, changeOrigin: false, bypass: (request) => (request.headers[REAL_HEADER] ? undefined : false) } } },
 });

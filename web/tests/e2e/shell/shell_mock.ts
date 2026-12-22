@@ -4,6 +4,7 @@ import { expect, type Page } from "@playwright/test";
 import type { Layout, SystemStatus, Watchlist } from "../../../src/data";
 import { mockApi, synthetic, type Dataset, type Mock } from "../chart_mock";
 import { alerts, chips, jobRuns, logs, marketCap, quotes, status, symbolList } from "./shell_fixtures";
+import { REAL_HEADER } from "../vite.config";
 
 export interface ShellState {
   layouts: Map<string, Layout>;
@@ -84,7 +85,9 @@ export async function mockShell(page: Page, data: Dataset[] = datasets()): Promi
 
 /** 線條與通知改走真實後端（其餘仍用假 API）。offline 仍可切斷。 */
 export async function useRealDrawings(page: Page): Promise<void> {
-  await page.route(/\/api\/v2\/user\/(drawings|events)/, (route) => route.continue());
+  await page.route(/\/api\/v2\/user\/(drawings|events)/, (route) =>
+    route.continue({ headers: { ...route.request().headers(), [REAL_HEADER]: "1" } }),
+  );
 }
 
 export const area = (page: Page) => page.getByTestId("chart-area");
