@@ -12,9 +12,9 @@ from kstock.ingest.trading_calendar import require_trading_day
 from kstock.obs import QualityGateFailed, get_logger, log_event
 from kstock.obs.retention import disk_free_gb, run_retention
 from kstock.serving import rebuild
+from kstock.universe.weekly_refresh import weekly_refresh
 
 _LOG = get_logger("scheduler", "maintenance")
-_PENDING = ("weekly_refresh",)
 
 
 def maintenance(ctx: JobContext) -> JobResult:
@@ -57,18 +57,10 @@ def serving_rebuild(ctx: JobContext) -> JobResult:
     )
 
 
-def _pending(name: str) -> JobFunction:
-    def job(ctx: JobContext) -> JobResult:
-        raise NotImplementedError(f"工作 {name} 尚未接上實作（由主控整合）")
-
-    job.__doc__ = f"佔位：`{name}` 的實作由主控在整合 A2／A3／B 時接上。"
-    return job
-
-
 def default_registry(settings: Settings) -> dict[str, JobFunction]:
-    """正式執行用的工作表；`_PENDING` 是還沒接上的佔位（執行會 raise NotImplementedError）。"""
+    """正式執行用的工作表。"""
     return {
-        **{name: _pending(name) for name in _PENDING},
+        "weekly_refresh": weekly_refresh,
         "prices": daily_prices,
         "prices_final": prices_final,
         "institutional": institutional,
