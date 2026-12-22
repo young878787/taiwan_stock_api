@@ -84,7 +84,7 @@ export function App({ services }: { services: Services }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [chart, drawing, covered, services]);
 
-  const onIndicators = () => openIndicators(services, () => setTab("indicators"));
+  const onIndicators = () => openIndicators(services);
   const name = TABS.find(([id]) => id === tab)?.[1];
   return (
     <div class="app">

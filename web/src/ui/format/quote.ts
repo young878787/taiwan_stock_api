@@ -125,5 +125,5 @@ export const directionOf = (change: number | null): Direction => (change === nul
 
 export function formatVolume(shares: number | null): string {
   if (shares === null || !Number.isFinite(shares)) return MISSING;
-  return shares < 1000 ? `${Math.round(shares)} 股` : `${thousands(shares / 1000)} 張`;
+  return Math.abs(shares) < 1000 ? `${Math.round(shares)} 股` : `${thousands(shares / 1000)} 張`;
 }

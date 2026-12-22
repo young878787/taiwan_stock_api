@@ -101,7 +101,7 @@ test("空白處的右鍵選單：畫水平線、設定指標、Esc 與點外面�
   await expect(menu).toHaveCount(0);
   await page.mouse.click(...empty, { button: "right" });
   await menu.getByRole("menuitem", { name: "設定指標…" }).click();
-  await expect(page.getByRole("tabpanel", { name: "指標" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "新增指標" })).toBeVisible();
   expect(mock.pageErrors).toEqual([]);
 });
 

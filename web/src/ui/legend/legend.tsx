@@ -118,7 +118,7 @@ function IndicatorRow(props: { services: Services; item: Item; values: Crosshair
   );
 }
 
-export function Legend({ services, onIndicators }: { services: Services; onIndicators: () => void }) {
+export function Legend({ services }: { services: Services; onIndicators: () => void }) {
   const { chart, layouts } = services;
   const { info, panes } = chart.legend.value;
   // 設定對話框預覽中：名稱與數值跟著圖上的參數
@@ -129,7 +129,7 @@ export function Legend({ services, onIndicators }: { services: Services; onIndic
       services={services}
       item={item}
       values={info?.indicators.find((i) => i.index === index)}
-      onSettings={() => openIndicatorSettings(services, index, onIndicators)}
+      onSettings={() => openIndicatorSettings(services, index)}
     />
   );
   const inPane = new Map(panes.flatMap((pane) => (pane.key.kind === "indicator" ? [[pane.key.index, pane] as const] : [])));

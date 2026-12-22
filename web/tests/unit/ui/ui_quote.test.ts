@@ -91,6 +91,8 @@ describe("顯示格式", () => {
     expect(formatVolume(1000)).toBe("1 張");
     expect(formatVolume(999)).toBe("999 股");
     expect(formatVolume(0)).toBe("0 股");
+    // OBV 會是負的
+    expect(formatVolume(-12_345_678)).toBe("-12,346 張");
     expect(formatVolume(null)).toBe("—");
     expect(formatVolume(NaN)).toBe("—");
     expect(formatPrice(null, "stock", "2026-12-17")).toBe("—");

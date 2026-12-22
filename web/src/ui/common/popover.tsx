@@ -59,6 +59,8 @@ export function Popover({ label, hint, trigger, triggerClass = "icon-button", di
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open || event.defaultPrevented) return;
         event.stopPropagation();
+        // 在對話框裡時，這次 Esc 只收浮層、不關對話框
+        event.preventDefault();
         setOpen(false);
         button.current?.focus();
       }}

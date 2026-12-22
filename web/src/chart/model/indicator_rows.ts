@@ -3,7 +3,7 @@
  * 暖機期的 NaN 轉成缺欄位（函式庫視為空值）。成交量以股計算、換算張顯示。
  */
 import { catalog, compute, type IndicatorParams } from "../../indicators";
-import { inShares } from "../../indicators/catalog";
+import { inShares, isBar } from "../../indicators/catalog";
 
 const SHARES_PER_LOT = 1000;
 
@@ -37,7 +37,7 @@ export function figuresOf(id: string): FigureSpec[] {
   const lines: FigureSpec[] = spec.outputs.map(({ name, label }) => ({
     key: name,
     title: `${label ?? name}: `,
-    type: name === "hist" ? "bar" : "line",
+    type: isBar(name) ? "bar" : "line",
   }));
   return id === "vol_ma" ? [{ key: "volume", title: "量(張): ", type: "bar" }, ...lines] : lines;
 }

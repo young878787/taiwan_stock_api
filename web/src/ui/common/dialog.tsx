@@ -6,6 +6,7 @@ import { X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useId, useRef } from "preact/hooks";
 
+import { useDrag } from "./drag";
 import { ICON, IconButton } from "./icon_button";
 
 interface DialogProps {
@@ -17,11 +18,14 @@ interface DialogProps {
   class?: string;
   /** 看得到後面的圖（預覽用）：背景不變暗。 */
   clear?: boolean;
+  /** 可以拖動標題列移開。 */
+  movable?: boolean;
 }
 
-export function Dialog({ title, onClose, children, footer, class: extra, clear }: DialogProps) {
+export function Dialog({ title, onClose, children, footer, class: extra, clear, movable }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const id = useId();
+  const drag = useDrag(ref);
   useEffect(() => {
     const dialog = ref.current as HTMLDialogElement;
     const before = document.activeElement;
@@ -34,7 +38,7 @@ export function Dialog({ title, onClose, children, footer, class: extra, clear }
   return (
     <dialog
       ref={ref}
-      class={["dialog", clear && "clear", extra].filter(Boolean).join(" ")}
+      class={["dialog", clear && "clear", movable && "movable", extra].filter(Boolean).join(" ")}
       aria-labelledby={id}
       onCancel={(event) => {
         event.preventDefault();
@@ -44,7 +48,7 @@ export function Dialog({ title, onClose, children, footer, class: extra, clear }
       onPointerDown={(event) => event.target === event.currentTarget && onClose()}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <header class="dialog-head">
+      <header class="dialog-head" {...(movable && drag)}>
         <h2 id={id}>{title}</h2>
         <IconButton label="關閉" onClick={onClose}>
           <X {...ICON} />

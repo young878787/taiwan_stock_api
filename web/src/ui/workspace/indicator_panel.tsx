@@ -1,63 +1,137 @@
-/** 版面的指標組合：新增、移除、顯示切換、改參數（當下重算）。 */
-import { catalog, defaultParams } from "../../indicators/catalog";
-import { IndicatorParamsForm } from "../../indicators/IndicatorParamsForm";
-import type { IndicatorParams } from "../../indicators";
-import type { Services } from "../services";
-import { appendIndicator, MAX_INDICATORS, replaceIndicator } from "../state/layout_edit";
+/** 側欄「指標」：目前套用的指標總覽。排序、顯示、設定、移除；參數在設定對話框改。 */
+import { Activity, Eye, EyeOff, Plus, Settings2, Trash2 } from "lucide-preact";
+import { useState } from "preact/hooks";
 
-export function IndicatorPanel({ services }: { services: Services }) {
+import { catalog } from "../../indicators/catalog";
+import { ICON, IconButton } from "../common/icon_button";
+import { indicatorName } from "../format/labels";
+import { moveIndicator, type Item } from "../indicators/edit";
+import { openIndicators, openIndicatorSettings } from "../indicators/entry";
+import type { Services } from "../services";
+import { MAX_INDICATORS, replaceIndicator } from "../state/layout_edit";
+
+const SMALL = { ...ICON, size: 15 } as const;
+const PLACES = { main: "主圖", sub: "副圖", volume: "主圖下緣" } as const;
+
+interface RowProps {
+  services: Services;
+  item: Item;
+  index: number;
+  color: string | undefined;
+  /** 拖曳中的提示線畫在哪一側。 */
+  drop: "above" | "below" | null;
+  onDragStart: () => void;
+  onDragOver: () => void;
+  onDrop: () => void;
+  onDragEnd: () => void;
+}
+
+function Row({ services, item, index, color, drop, ...drag }: RowProps) {
   const { layouts } = services;
-  const items = layouts.current.value?.indicators ?? [];
+  const spec = catalog.indicators.find((s) => s.id === item.id);
+  const name = indicatorName(item);
+  const visible = item.visible ?? true;
+  const settings = () => openIndicatorSettings(services, index);
   return (
-    <div class="indicators">
-      <select
-        aria-label="新增指標"
-        value=""
-        disabled={items.length >= MAX_INDICATORS}
-        onChange={(e) => {
-          const id = e.currentTarget.value;
-          e.currentTarget.value = "";
-          if (id) layouts.update(appendIndicator({ id, params: defaultParams(id) }));
+    <li
+      class={`${visible ? "" : "off"} ${drop ? `drop-${drop}` : ""}`}
+      draggable
+      onDragStart={(event) => {
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+        drag.onDragStart();
+      }}
+      onDragOver={(event) => {
+        event.preventDefault();
+        drag.onDragOver();
+      }}
+      onDrop={(event) => {
+        event.preventDefault();
+        drag.onDrop();
+      }}
+      onDragEnd={drag.onDragEnd}
+    >
+      <button
+        type="button"
+        class="ind-item"
+        title={`${spec?.name ?? item.id}\n點一下設定；拖曳或 Alt+↑／↓ 換順序`}
+        onClick={settings}
+        onKeyDown={(event) => {
+          if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+          event.preventDefault();
+          layouts.update(moveIndicator(item, index, index + (event.key === "ArrowUp" ? -1 : 1)));
         }}
       >
-        <option value="">新增指標…</option>
-        {catalog.indicators.map((spec) => (
-          <option key={spec.id} value={spec.id}>
-            {spec.name}
-          </option>
-        ))}
-      </select>
+        <span class="ind-dot" style={{ background: color ?? "var(--border-strong)" }} />
+        <span class="ind-item-name">{name}</span>
+        <span class="muted">{spec && PLACES[spec.pane]}</span>
+      </button>
+      <IconButton label={`${visible ? "隱藏" : "顯示"} ${name}`} onClick={() => layouts.update(replaceIndicator(item, { ...item, visible: !visible }, index))}>
+        {visible ? <Eye {...SMALL} /> : <EyeOff {...SMALL} />}
+      </IconButton>
+      <IconButton label={`設定 ${name}`} onClick={settings}>
+        <Settings2 {...SMALL} />
+      </IconButton>
+      <IconButton label={`移除 ${name}`} onClick={() => layouts.update(replaceIndicator(item, null, index))}>
+        <Trash2 {...SMALL} />
+      </IconButton>
+    </li>
+  );
+}
+
+export function IndicatorPanel({ services }: { services: Services }) {
+  const { layouts, chart } = services;
+  const items = layouts.current.value?.indicators ?? [];
+  const shown = chart.legend.value.info?.indicators ?? [];
+  const [from, setFrom] = useState(-1);
+  const [over, setOver] = useState(-1);
+  const end = () => {
+    setFrom(-1);
+    setOver(-1);
+  };
+  return (
+    <div class="ind-panel">
+      <header class="panel-head">
+        <h2>
+          指標
+          {items.length > 0 && (
+            <span class="muted">
+              {" "}
+              {items.length}/{MAX_INDICATORS}
+            </span>
+          )}
+        </h2>
+        <button type="button" class="text-button" onClick={() => openIndicators(services)}>
+          <Plus {...ICON} size={16} />
+          新增指標
+        </button>
+      </header>
       <ul aria-label="已套用指標">
-        {items.map((item, i) => {
-          const spec = catalog.indicators.find((s) => s.id === item.id);
-          const name = spec?.name ?? `未知指標 ${item.id}`;
-          return (
-            <li key={`${i}-${item.id}`}>
-              <div class="indicator-head">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={item.visible ?? true}
-                    onChange={(e) => layouts.update(replaceIndicator(item, { ...item, visible: e.currentTarget.checked }))}
-                  />
-                  {name}
-                </label>
-                <button type="button" aria-label={`移除 ${name}`} onClick={() => layouts.update(replaceIndicator(item, null))}>
-                  ×
-                </button>
-              </div>
-              {spec && (
-                <IndicatorParamsForm
-                  indicatorId={item.id}
-                  params={item.params as IndicatorParams}
-                  onChange={(params) => layouts.update(replaceIndicator(item, { ...item, params }))}
-                />
-              )}
-            </li>
-          );
-        })}
+        {items.map((item, i) => (
+          <Row
+            key={`${i}-${item.id}`}
+            services={services}
+            item={item}
+            index={i}
+            color={Object.values(shown.find(({ index }) => index === i)?.colors ?? {})[0]}
+            drop={i === over && from >= 0 && from !== over ? (from > over ? "above" : "below") : null}
+            onDragStart={() => setFrom(i)}
+            onDragOver={() => over !== i && setOver(i)}
+            onDrop={() => {
+              const moved = items[from];
+              if (moved) layouts.update(moveIndicator(moved, from, i));
+              end();
+            }}
+            onDragEnd={end}
+          />
+        ))}
       </ul>
-      {items.length === 0 && <p class="muted">尚未套用指標</p>}
+      {items.length === 0 && (
+        <div class="empty">
+          <Activity {...ICON} size={28} />
+          <p>還沒有指標</p>
+          <p class="muted">按「新增指標」挑選，或從「樣版」一次加入常用組合。</p>
+        </div>
+      )}
     </div>
   );
 }

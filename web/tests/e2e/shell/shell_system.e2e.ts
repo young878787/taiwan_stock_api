@@ -102,10 +102,10 @@ test.describe("手機 390×844", () => {
     await expect(page.getByRole("button", { name: "加入 2330" })).toBeVisible();
     await page.keyboard.press("Escape");
     await page.getByRole("tab", { name: "指標" }).click();
-    await expect(page.getByRole("combobox", { name: "新增指標" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "新增指標" })).toBeVisible();
     expect(await page.evaluate(overflow)).toBeLessThanOrEqual(0);
     await page.getByRole("tab", { name: "指標" }).click();
-    await expect(page.getByRole("combobox", { name: "新增指標" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "新增指標" })).toBeHidden();
 
     const chart = await area(page).boundingBox();
     expect(chart?.height).toBeGreaterThan(400);

@@ -26,6 +26,9 @@ export function defaultParams(id: string): IndicatorParams {
 /** 輸出單位是股：畫面換算成張。 */
 export const inShares = (spec: IndicatorSpec): boolean => spec.inputs.includes("volume_shares");
 
+/** 畫成柱狀、依正負上色的輸出（MACD 的 OSC）；其餘畫線。 */
+export const isBar = (output: string): boolean => output === "hist";
+
 const OPTIONS: Record<string, string> = {
   open: "開盤價",
   high: "最高價",
