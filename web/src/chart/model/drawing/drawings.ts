@@ -16,6 +16,8 @@ export interface AnchorContext {
   tickRule: TickRule;
   /** 日 K 的時間軸：週、月圖換算手繪的非整根位置用；省略時同 timeline。 */
   daily?: Timeline;
+  /** 週、月桶走完後的日期；重播中未完成的那根要用它，畫在桶內後面幾天的點才不會位移。省略時同 timeline。 */
+  bucketDate?: (index: number) => string;
 }
 
 /** 畫面上的點：第幾根（手繪可為小數）＋顯示價。 */
@@ -35,8 +37,9 @@ export const displayPrice = (priceRaw: number, time: string, ctx: AnchorContext)
 
 /** 第 bucket 根（週、月）涵蓋日 K 的第幾根到第幾根；範圍外同樣外插。 */
 function daySpan(bucket: number, ctx: AnchorContext, daily: Timeline): [number, number] {
-  const last = daily.indexOf(ctx.timeline.dateAt(bucket));
-  return [Math.min(last, daily.indexOf(ctx.timeline.dateAt(bucket - 1)) + 1), last];
+  const dateAt = ctx.bucketDate ?? ctx.timeline.dateAt;
+  const last = daily.indexOf(dateAt(bucket));
+  return [Math.min(last, daily.indexOf(dateAt(bucket - 1)) + 1), last];
 }
 
 /** 手繪點的位置：週、月圖上依該日在桶內的次序攤開，切換週期不會擠成一直線。 */

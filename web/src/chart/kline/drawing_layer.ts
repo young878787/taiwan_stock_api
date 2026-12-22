@@ -308,6 +308,12 @@ export function createDrawingLayer(chart: Chart, container: HTMLElement, hooks: 
       draft?.resync();
       canvas.reset();
     },
+    /** 最後一根往後走、歷史沒變：圖形重算，進行中的繪圖與拖動不受影響。 */
+    advance(): void {
+      data = undefined;
+      placements = new Map();
+      canvas.reset();
+    },
     start(tool: DrawingTool, options: DrawingOptions = {}): void {
       cancel();
       const ctx = context();

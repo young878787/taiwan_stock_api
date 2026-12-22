@@ -54,7 +54,7 @@ function List({ services, asOf }: { services: Services; asOf: string | null }) {
     } else if (vertical !== null || event.key === " ") {
       event.preventDefault();
       event.stopPropagation();
-      services.stepSymbol(vertical ?? (event.shiftKey ? -1 : 1), asOf);
+      services.stepSymbol(vertical ?? (event.shiftKey ? -1 : 1));
     }
   };
 
@@ -130,7 +130,8 @@ function Splitter({ services }: { services: Services }) {
   );
 }
 
-export function WatchlistPanel({ services, asOf = null }: { services: Services; asOf?: string | null }) {
+export function WatchlistPanel({ services }: { services: Services }) {
+  const asOf = services.chart.replay.date.value;
   const state = services.watchlists.state.value;
   const { volume, detailOpen, detailHeight } = services.watchPrefs.value.value;
   return (

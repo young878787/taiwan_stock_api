@@ -4,6 +4,8 @@ import { dispose, init, registerLocale, type Chart, type Crosshair, type DeepPar
 import type { BarColumns, DrawingSet } from "../../data";
 import { barChange } from "../model/change";
 import { thousands } from "../model/drawing/position";
+import { createDailySeries, type DailySeries } from "../model/replay/daily";
+import { createReplay, type Replay } from "../model/replay/replay";
 import { barTimestamp, buildBars } from "../model/series";
 import { createTimeline, type Timeline } from "../model/timeline";
 import type {
@@ -22,6 +24,7 @@ import type {
   DrawingView,
   MagnetMode,
   PriceScale,
+  ReplayState,
   SeriesMeta,
   ThemeName,
   Unsubscribe,
@@ -29,6 +32,8 @@ import type {
 import { createDrawingLayer } from "./drawing_layer";
 import { createIndicatorLayer } from "./indicator_layer";
 import { createMarkerLayer } from "./marker_layer";
+import { useUtcParts } from "./replay/date_parts";
+import { listenPick } from "./replay/pick";
 import { withTitle } from "./snapshot";
 import { chartStyles, PALETTES } from "./theme";
 
@@ -61,8 +66,8 @@ function registerZhTw(): void {
 
 type Data = KLineData & { bar: ChartBar };
 
-const toData = (bar: ChartBar): Data => ({
-  timestamp: barTimestamp(bar.date),
+const toData = (bar: ChartBar, timestamp = barTimestamp(bar.date)): Data => ({
+  timestamp,
   open: bar.open,
   high: bar.high,
   low: bar.low,
@@ -105,6 +110,8 @@ const Y_AXES = { linear: "normal", log: "logarithm", percent: "percentage" } as 
 /** 最後一根右側留白的像素。 */
 const RIGHT_MARGIN = 56;
 const BAR_SPACE = { min: 1, max: 100 };
+/** 進入重播時重播日那根的位置（佔圖寬的比例）：留右側空白給接下來的 K 棒。 */
+const REPLAY_ANCHOR = 0.75;
 
 interface Listeners {
   change: Set<(drawings: DrawingSet) => void>;
@@ -114,6 +121,7 @@ interface Listeners {
   layout: Set<() => void>;
   activate: Set<(id: string) => void>;
   menu: Set<(target: ContextTarget) => void>;
+  replay: Set<(state: ReplayState | null) => void>;
   error: Set<(error: ChartError) => void>;
 }
 
@@ -130,7 +138,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
   let priceScale: PriceScale = "linear";
   let columns: BarColumns | null = null;
   let meta: SeriesMeta | null = null;
-  let bars: ChartBar[] = [];
+  let bars: readonly ChartBar[] = [];
   let timeline: Timeline = createTimeline([], interval);
   let indicators: readonly ChartIndicator[] = [];
   let updatedAt: string | undefined;
@@ -138,12 +146,19 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
   let parked: DrawingSet["items"] = [];
   let markers: readonly ChartMarker[] = [];
   /** 日 K 原始價（部位走勢、漲跌停價、手繪位置用）；用到才算。 */
-  let daily: { bars: ChartBar[]; timeline: Timeline } | null = null;
+  let daily: DailySeries | null = null;
   /** 繪圖的共通開關：重新掛載後照舊。 */
   let magnet: MagnetMode = "off";
   let continuous = false;
   let drawingsLocked = false;
   let drawingsHidden = false;
+  /** 重播中：bars、timeline、除權息事件一律取自這裡，不得再碰完整序列。 */
+  let replay: Replay | null = null;
+  /** 進入重播前的視窗，離開時還原。 */
+  let returnTo: { interval: ChartInterval; barSpace: number; date: string; x: number } | null = null;
+  /** 函式庫提供的追加／更新一根的入口（DataLoader.subscribeBar）。 */
+  let pushBar: ((data: KLineData) => void) | null = null;
+  let stopPicking: Unsubscribe | null = null;
 
   let view: {
     chart: Chart;
@@ -164,28 +179,26 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     layout: new Set(),
     activate: new Set(),
     menu: new Set(),
+    replay: new Set(),
     error: new Set(),
   };
   const emitLayout = () => listeners.layout.forEach((l) => l());
   const onError = (error: ChartError) => listeners.error.forEach((l) => l(error));
 
+  const events = () => replay?.events ?? meta?.adjust_events ?? [];
+
   const items = () => view?.drawings.items() ?? parked;
   const anchorContext = () =>
     meta && bars.length > 0
-      ? { timeline, interval, adjust, events: meta.adjust_events, tickRule: meta.tick_rule }
+      ? { timeline, interval, adjust, events: events(), tickRule: meta.tick_rule }
       : null;
-  const dailySeries = () => {
-    if (!daily) {
-      const days = columns && meta ? buildBars(columns, meta, "none", "1d") : [];
-      daily = { bars: days, timeline: createTimeline(days.map((b) => b.date), "1d") };
-    }
-    return daily;
-  };
   const drawingData = () => {
     const anchor = anchorContext();
     if (!anchor) return null;
-    const { bars: days, timeline: dailyTimeline } = dailySeries();
-    return { anchor: { ...anchor, daily: dailyTimeline }, bars, days, daily: dailyTimeline, palette: PALETTES[theme] };
+    daily ??= createDailySeries(columns as BarColumns, meta as SeriesMeta);
+    const { days, timeline: dailyTimeline } = daily.at(replay?.state.date ?? null);
+    const bucketDate = replay ? replay.axisDateAt : undefined;
+    return { anchor: { ...anchor, daily: dailyTimeline, ...(bucketDate && { bucketDate }) }, bars, days, daily: dailyTimeline, palette: PALETTES[theme] };
   };
 
   const getDrawings = (): DrawingSet | null =>
@@ -205,7 +218,11 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
 
   const rebuild = () => {
     daily = null;
+    const replayDate = replay?.state.date;
+    replay = null;
     try {
+      if (replayDate !== undefined && columns && meta) replay = createReplay({ columns, meta, adjust, interval }, replayDate);
+      if (replay) return void ({ bars, timeline } = replay);
       bars = columns && meta ? buildBars(columns, meta, adjust, interval) : [];
     } catch (error) {
       bars = [];
@@ -223,7 +240,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
   };
 
   /** 重新餵資料給圖表。keep 時讓可見範圍右端那根留在原本的像素位置。 */
-  const reload = (keep: boolean, previous: ChartBar[]) => {
+  const reload = (keep: boolean, previous: readonly ChartBar[]) => {
     if (!view) return;
     const { chart, drawings } = view;
     const last = Math.min(chart.getVisibleRange().to, previous.length) - 1;
@@ -251,13 +268,44 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     view.chart.setStyles(chartStyles(theme, chartType));
     view.chart.setStyles({
       candle: { priceMark: { last: { line: { color: lastPriceColor }, text: { backgroundColor: lastPriceColor } } } },
+      crosshair: stopPicking
+        ? { horizontal: { show: false }, vertical: { line: { color: PALETTES[theme].drawing, size: 2, style: "solid" } } }
+        : { horizontal: { show: true }, vertical: { line: { size: 1, style: "dashed" } } },
     });
   };
   /** 最新價標籤依漲跌上色；除權息日以參考價為基準，和圖例一致。 */
   const lastPriceColor = (): string => {
     const { up, down, flat } = PALETTES[theme];
-    const { change: diff } = barChange(bars, bars.length - 1, adjust, meta?.adjust_events ?? []);
+    const { change: diff } = barChange(bars, bars.length - 1, adjust, events());
     return !diff ? flat : diff > 0 ? up : down;
+  };
+
+  const dataOf = (bar: ChartBar, index: number): Data => toData(bar, replay?.timestampAt(index));
+
+  /** 把最後一根移到指定的 x。 */
+  const placeLast = (x: number) => {
+    if (!view) return;
+    const at = xOf(view.chart, bars.length - 1);
+    if (at !== null) view.chart.scrollByDistance(x - at);
+  };
+  const chartWidth = () => view?.chart.getSize(CANDLE, "main")?.width ?? 0;
+
+  /** 往後走而歷史沒變：只把新的 K 棒交給函式庫，不整批重載。 */
+  const append = (from: number) => {
+    if (!view || !pushBar) return;
+    for (let i = from; i < bars.length; i++) pushBar(dataOf(bars[i] as ChartBar, i));
+    view.drawings.advance();
+    if (markers.length > 0) view.markers.sync();
+    // 指標在微任務中重算、算完會自己通知；這時就通知會讓圖例的指標值閃一下空白
+    if (view.chart.getIndicators().length === 0) emitLayout();
+  };
+
+  let announced: ReplayState | null = null;
+  const emitReplay = () => {
+    const state = replay?.state ?? null;
+    if (state?.date === announced?.date && state?.atEnd === announced?.atEnd) return;
+    announced = state;
+    listeners.replay.forEach((l) => l(state));
   };
 
   const change = (keep: boolean, mutate: () => void) => {
@@ -265,12 +313,13 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     mutate();
     rebuild();
     reload(keep, previous);
+    emitReplay();
   };
 
   const infoAt = (index: number): CrosshairInfo | null => {
     const bar = bars[index];
     if (!bar || !view) return null;
-    return { bar, ...barChange(bars, index, adjust, meta?.adjust_events ?? []), indicators: view.indicators.valuesAt(index) };
+    return { bar, ...barChange(bars, index, adjust, events()), indicators: view.indicators.valuesAt(index) };
   };
   const crosshairAt = (chart: Chart, x: number | undefined): CrosshairInfo | null => {
     if (x === undefined) return null;
@@ -288,7 +337,8 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
         styles: chartStyles(theme, chartType),
         layout: { barSpaceLimit: BAR_SPACE },
         formatter: {
-          formatDate: ({ timestamp, template }) => {
+          formatDate: ({ dateTimeFormat, timestamp, template }) => {
+            useUtcParts(dateTimeFormat);
             const [year, month, day] = timeline.dateOfTimestamp(timestamp).split("-") as [string, string, string];
             if (!/YYYY|MM|DD/.test(template)) return `${month}-${day}`;
             return template.replace("YYYY", year).replace("MM", month).replace("DD", day).replace(/\s*HH:mm(:ss)?/, "");
@@ -345,7 +395,9 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       chart.setPeriod({ type: PERIODS[interval], span: 1 });
       if (meta) chart.setSymbol({ ticker: meta.symbol, pricePrecision: 2, volumePrecision: 0 });
       chart.setDataLoader({
-        getBars: ({ type, callback }) => callback(type === "init" ? bars.map(toData) : [], false),
+        getBars: ({ type, callback }) => callback(type === "init" ? bars.map(dataOf) : [], false),
+        subscribeBar: ({ callback }) => void (pushBar = callback),
+        unsubscribeBar: () => void (pushBar = null),
       });
       view.indicators.set(indicators);
       drawings.setMagnet(magnet);
@@ -358,6 +410,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
 
     unmount() {
       if (!view) return;
+      stopPicking?.();
       parked = [...view.drawings.items()];
       view.drawings.cancel();
       view.dispose();
@@ -383,6 +436,9 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     setSeries(nextColumns, nextMeta) {
       const sameSymbol = meta?.symbol === nextMeta.symbol;
       if (!sameSymbol) {
+        stopPicking?.();
+        replay = null;
+        returnTo = null;
         updatedAt = undefined;
         parked = [];
         markers = [];
@@ -532,12 +588,71 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     reorderDrawing: (id, move) => view?.drawings.reorder(id, move),
     onDrawingActivate: (listener) => subscribe(listeners.activate, listener),
     onContextMenu: (listener) => subscribe(listeners.menu, listener),
-    // 以下由重播工作包（C）實作
-    setReplay: () => {},
-    getReplay: () => null,
-    stepReplay: () => false,
-    pickBar: () => () => {},
-    onReplayChange: () => () => {},
+    setReplay(date) {
+      if (!columns || !meta || (date === null && !replay)) return;
+      const next = date === null ? null : createReplay({ columns, meta, adjust, interval }, date);
+      if (date !== null && !next) return;
+      view?.drawings.cancel();
+      const entering = !replay;
+      const { chart } = view ?? {};
+      if (chart && entering) {
+        const last = Math.min(chart.getVisibleRange().to, bars.length) - 1;
+        const x = xOf(chart, last);
+        const reference = bars[last];
+        returnTo = reference && x !== null ? { interval, barSpace: chart.getBarSpace().bar, date: reference.date, x } : null;
+      }
+      // 點選的那根留在原位；太靠左或在畫面外時移到右側，後面的 K 棒才看得到
+      const width = chartWidth();
+      const target = next ? timeline.indexOf(next.state.date) : 0;
+      const at = chart && xOf(chart, target);
+      const x = at && at >= width / 2 && at <= width - RIGHT_MARGIN ? at : width * REPLAY_ANCHOR;
+
+      change(false, () => (replay = next));
+      if (next) return placeLast(x);
+      const back = returnTo;
+      returnTo = null;
+      if (!chart || back?.interval !== interval) return;
+      chart.setBarSpace(back.barSpace);
+      const now = xOf(chart, timeline.indexOf(back.date));
+      if (now !== null) chart.scrollByDistance(back.x - now);
+    },
+    getReplay: () => replay?.state ?? null,
+    stepReplay(count) {
+      const previous = bars;
+      const move = replay?.step(count);
+      if (!replay || !move) return false;
+      ({ bars, timeline } = replay);
+      if (move.kind === "append") append(move.from);
+      else if (view) {
+        // 最後一根在畫面上時釘在原位（和追加時相同），否則不動使用者正在看的地方
+        const x = xOf(view.chart, previous.length - 1);
+        const pinned = x !== null && x <= chartWidth();
+        reload(!pinned, previous);
+        if (pinned) placeLast(x);
+      }
+      emitReplay();
+      return true;
+    },
+    pickBar(listener) {
+      stopPicking?.();
+      if (!view) return () => {};
+      const { chart, container } = view;
+      const off = listenPick(container, (x) => {
+        const [point] = chart.convertFromPixel([{ x }], { paneId: CANDLE }) as { dataIndex?: number }[];
+        const bar = bars[Math.min(bars.length - 1, Math.max(0, point?.dataIndex ?? 0))];
+        if (bar) listener(bar.date);
+      });
+      const stop = () => {
+        if (stopPicking !== stop) return;
+        stopPicking = null;
+        off();
+        applyStyles();
+      };
+      stopPicking = stop;
+      applyStyles();
+      return stop;
+    },
+    onReplayChange: (listener) => subscribe(listeners.replay, listener),
 
     getPositionSummary: (id) => view?.drawings.summary(id) ?? null,
 
