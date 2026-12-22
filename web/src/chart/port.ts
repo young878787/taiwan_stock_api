@@ -88,6 +88,8 @@ export interface ViewState {
   /** 主圖價格軸是否自動縮放；函式庫無法可靠判斷時為 null。 */
   autoScale: boolean | null;
   maximized: PaneKey | null;
+  /** 繪圖區右緣到容器右緣（價格軸寬）、主圖（或最大化的那一塊）下緣到容器上緣的像素；尚未掛載時省略。 */
+  plot?: { right: number; bottom: number };
 }
 
 export interface DrawingOptions {
@@ -296,6 +298,7 @@ export interface ChartPort {
   resetView(): void;
   setAutoScale(on: true): void;
   setInvertScale(on: boolean): void;
+  /** 最大化中設為 normal＝還原到最大化之前（原本收合的仍收合）。 */
   setPaneState(key: PaneKey, state: "normal" | "collapsed" | "maximized"): void;
   getViewState(): ViewState;
   onViewState(listener: () => void): Unsubscribe;

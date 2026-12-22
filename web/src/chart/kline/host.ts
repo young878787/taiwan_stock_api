@@ -34,5 +34,7 @@ export interface ChartHost {
   panes(): PaneEntry[];
   /** 圖例的值或位置變了。 */
   emitLayout(): void;
+  /** 十字線不是由滑鼠移動、而是由程式改變時通知（函式庫此時不發事件）；null＝不在圖上。 */
+  emitCrosshair(index: number | null): void;
   onError(error: ChartError): void;
 }

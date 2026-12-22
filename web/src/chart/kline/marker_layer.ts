@@ -19,16 +19,16 @@ interface MarkerData {
   color: string;
 }
 
-/** 買點標在錨點下方、賣點標在上方（實心底色標籤）；不接收事件，才不會擋住繪圖。 */
+/** 買點標在錨點下方、賣點標在上方（價格軸反轉時對調，才不會蓋住 K 棒）；不接收事件，才不會擋住繪圖。 */
 const marker: OverlayTemplate<MarkerData> = {
   name: MARKER_OVERLAY,
   totalStep: 2,
   needDefaultPointFigure: false,
-  createPointFigures: ({ overlay, coordinates }) => {
+  createPointFigures: ({ overlay, coordinates, yAxis }) => {
     const at = coordinates[0];
     if (!at) return [];
     const { kind, text, color } = overlay.extendData;
-    const side = kind === "entry" ? 1 : -1;
+    const side = (kind === "entry") !== (yAxis?.reverse ?? false) ? 1 : -1;
     const tip = { x: at.x, y: at.y + 4 * side };
     return [
       {
@@ -39,7 +39,7 @@ const marker: OverlayTemplate<MarkerData> = {
       },
       {
         type: "text",
-        attrs: { x: at.x, y: at.y + 15 * side, text, align: "center", baseline: kind === "entry" ? "top" : "bottom" },
+        attrs: { x: at.x, y: at.y + 15 * side, text, align: "center", baseline: side > 0 ? "top" : "bottom" },
         styles: { color: "#ffffff", backgroundColor: color, borderSize: 0, paddingLeft: 3, paddingRight: 3, paddingTop: 2 },
         ignoreEvent: true,
       },

@@ -42,7 +42,8 @@ function progress(item: DrawingItem, entry: Pixel, data: SceneData, y: (value: n
     // 判定用的是進場日基準的價格，換成畫面價時也用進場日的因子
     y: y(displayPrice(outcome.price, start.time, anchor)),
   };
-  const gaining = item.tool === "long_position" ? end.y <= entry.y : end.y >= entry.y;
+  // 比價格而不是比畫面高低：價格軸反轉時上下顛倒
+  const gaining = item.tool === "long_position" ? outcome.price >= start.price_raw : outcome.price <= start.price_raw;
   const color = gaining ? palette.up : palette.down;
   const shapes: Shape[] = [
     { ...area(corners(entry, end), withAlpha(color, "3d")), inert: true },
