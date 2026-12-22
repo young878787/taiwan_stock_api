@@ -3,6 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { DrawingItem } from "../../../src/data";
 import { bars, mockApi, openChart, synthetic, type Dataset } from "../chart_mock";
+import { PORT } from "../vite.config";
+import { area, clickAt, drawingRows, drawTrendLine, mockShell, openShell, openTab, switchTo, useRealDrawings, waitForChart } from "./shell_mock";
 
 type Event = Dataset["events"][number];
 const event = (ex_date: string, prev_close: number, ref_price: number): Event => ({ ex_date, prev_close, ref_price, kind: "cash_dividend" });
@@ -188,4 +190,257 @@ test.describe("圖表介面", () => {
 async function hovered(page: Page, x: number, y: number): Promise<string | undefined> {
   await page.mouse.move(x, y);
   return page.evaluate(() => window.__demo.crosshair?.bar.date);
+}
+
+test.describe("操作", () => {
+  const badge = (page: Page) => page.getByTestId("replay-badge");
+  const controls = (page: Page) => page.getByRole("toolbar", { name: "重播控制" });
+  const control = (page: Page, name: string) => controls(page).getByRole("button", { name, exact: true });
+  const replayButton = (page: Page) => page.getByRole("button", { name: "重播", exact: true });
+
+  /** 選日期進入重播。 */
+  async function enter(page: Page, date: string): Promise<void> {
+    await replayButton(page).click();
+    await page.getByLabel("重播日期").fill(date);
+    await page.getByRole("button", { name: "開始", exact: true }).click();
+    await expect(badge(page)).toHaveText(`重播中 ${date}`);
+  }
+
+  /** 最新價放得很遠（三百多元），畫面上一出現就認得出來。 */
+  const secret = () => {
+    const data = withEvents("2330", 400, 560);
+    return rewritten(data, data.tail[149]?.date as string);
+  };
+  const drawingWrites = (page: Page) => {
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/user/drawings/") && request.method() !== "GET") writes.push(request.url());
+    });
+    return writes;
+  };
+
+  test("點一根 K 棒進入、步進、播放到底、離開；畫面文字不含重播日之後的日期與最新價", async ({ page }) => {
+    const data = secret();
+    const mock = await mockShell(page, [data]);
+    await openShell(page);
+    const latest = { date: data.tail.at(-1)?.date as string, price: await page.getByTestId("last-price").innerText() };
+    expect(latest.price).toMatch(/^5\d\d/);
+    const original = await page.getByTestId("legend-date").innerText();
+    expect(original).toBe(latest.date);
+
+    await replayButton(page).click();
+    await expect(page.getByRole("toolbar", { name: "選擇重播起點" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("toolbar", { name: "選擇重播起點" })).toHaveCount(0);
+    await replayButton(page).click();
+    await clickAt(page, 0.3, 0.5);
+    await expect(badge(page)).toBeVisible();
+    await expect(area(page)).toHaveAttribute("data-replay", /^\d{4}-\d{2}-\d{2}$/);
+
+    const text = async () => {
+      const T = (await area(page).getAttribute("data-replay")) as string;
+      const all = await page.locator("body").innerText();
+      const dates = all.match(/\d{4}-\d{2}-\d{2}/g) ?? [];
+      expect(dates.length).toBeGreaterThan(1);
+      expect(dates.filter((d) => d > T)).toEqual([]);
+      expect(all).not.toContain(latest.price);
+      return T;
+    };
+    await page.getByRole("combobox", { name: "搜尋代碼或名稱" }).blur();
+    await page.mouse.move(5, 5);
+    await control(page, "跳到日期").click();
+    await page.getByLabel("重播日期").fill(data.tail[140]?.date as string);
+    await page.getByRole("button", { name: "跳到", exact: true }).click();
+    await expect(badge(page)).toHaveText(`重播中 ${data.tail[140]?.date}`);
+    for (const tab of ["自選", "指標", "物件"] as const) {
+      await openTab(page, tab);
+      await text();
+    }
+    await control(page, "前進一根").click();
+    await expect(badge(page)).toHaveText(`重播中 ${data.tail[141]?.date}`);
+    await expect(page.getByTestId("legend-date")).toHaveText(data.tail[141]?.date as string);
+    await expect(page.getByTestId("last-price")).toHaveText(String(data.tail[141]?.close).replace(/0+$/, ""));
+    await control(page, "後退一根").click();
+    expect(await text()).toBe(data.tail[140]?.date);
+
+    // 鍵盤：剛才用滑鼠點過的按鈕還有焦點，空白鍵仍是播放
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Shift+ArrowRight");
+    await page.keyboard.press("ArrowLeft");
+    await expect(badge(page)).toHaveText(`重播中 ${data.tail[141]?.date}`);
+    await control(page, "播放速度").click();
+    await page.getByRole("menuitemradio", { name: "每秒 10 根" }).click();
+    await page.keyboard.press("Space");
+    await expect(control(page, "暫停")).toBeVisible();
+    await expect.poll(() => area(page).getAttribute("data-replay")).not.toBe(data.tail[141]?.date);
+    await page.keyboard.press("Shift+ArrowDown");
+    await expect(control(page, "播放")).toBeVisible();
+    const paused = await text();
+    await page.waitForTimeout(300);
+    expect(await text()).toBe(paused);
+
+    // 輸入框裡的按鍵不影響重播
+    await page.getByRole("combobox", { name: "搜尋代碼或名稱" }).fill("23");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Space");
+    expect(await area(page).getAttribute("data-replay")).toBe(paused);
+    await page.getByRole("combobox", { name: "搜尋代碼或名稱" }).fill("");
+    await page.getByRole("combobox", { name: "搜尋代碼或名稱" }).blur();
+
+    await control(page, "跳到最新").click();
+    await expect(badge(page)).toHaveText(`重播中 ${latest.date}`);
+    await control(page, "後退一根").click();
+    await control(page, "後退一根").click();
+    await control(page, "播放").click();
+    await expect(badge(page)).toHaveText(`重播中 ${latest.date}`);
+    await expect(control(page, "播放")).toBeDisabled();
+    await control(page, "離開重播").click();
+    await expect(badge(page)).toHaveCount(0);
+    await expect(controls(page)).toHaveCount(0);
+    await expect(page.getByTestId("last-price")).toHaveText(latest.price);
+    await expect(page.getByRole("contentinfo")).toContainText("資料至 2026-12-18");
+    expect(mock.pageErrors).toEqual([]);
+  });
+
+  test("切週期、復權、顯示區間都保留重播日；截圖用重播日；換標的即離開", async ({ page }) => {
+    const data = secret();
+    const mock = await mockShell(page, [data, synthetic("2317", 600, 250)]);
+    await openShell(page);
+    // 週三：週 K、月 K 都還沒走完
+    const T = data.tail.slice(100, 140).find((b) => new Date(b.date).getUTCDay() === 3)?.date as string;
+    await enter(page, T);
+    for (const name of ["週", "月", "日"]) {
+      await page.getByRole("group", { name: "週期" }).getByRole("button", { name, exact: true }).click();
+      await expect(badge(page)).toHaveText(`重播中 ${T}`);
+      await expect(page.getByTestId("legend-date")).toHaveText(T);
+    }
+    const close = data.tail.find((b) => b.date === T)?.close as number;
+    await page.getByRole("button", { name: "前復權" }).click();
+    await expect(badge(page)).toHaveText(`重播中 ${T}`);
+    await expect(page.getByTestId("last-price")).toHaveText(close.toFixed(2)); // T 日收盤＝當時的真實價
+    await page.getByRole("group", { name: "顯示區間" }).getByRole("button", { name: "5年" }).click();
+    await expect(area(page)).toHaveAttribute("data-interval", "1w");
+    await expect(page.getByTestId("legend-date")).toHaveText(T);
+    await control(page, "前進一根").click();
+    const friday = new Date(Date.parse(T) + 2 * 86_400_000).toISOString().slice(0, 10);
+    await expect(badge(page)).toHaveText(`重播中 ${friday}`); // 先走完這一週
+
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "截圖" }).click();
+    expect((await download).suggestedFilename()).toBe(`2330_1w_replay_${friday}.png`);
+
+    await switchTo(page, "2317", "2317");
+    await expect(badge(page)).toHaveCount(0);
+    await expect(page.getByTestId("legend-date")).toHaveText("2008-04-18");
+    expect(mock.pageErrors).toEqual([]);
+  });
+
+  test("線條隔離：舊線預設隱藏、新線不送出；離開時可丟棄或保留", async ({ page }) => {
+    const data = synthetic("2330", 600, 250);
+    const mock = await mockShell(page, [data, synthetic("2317", 600, 250)]);
+    await openShell(page);
+    await drawTrendLine(page);
+    await expect.poll(() => mock.drawings.get("2330")?.items.length).toBe(1);
+    const saved = structuredClone(mock.drawings.get("2330"));
+    const writes = drawingWrites(page);
+    const undo = page.getByRole("button", { name: "復原", exact: true });
+
+    await enter(page, data.tail[180]?.date as string);
+    await expect(drawingRows(page)).toHaveCount(0);
+    await expect(undo).toBeDisabled();
+    await drawTrendLine(page, 0.3);
+    await expect(drawingRows(page)).toHaveCount(1);
+    await expect(page.getByTestId("sync-status")).toHaveText("重播中畫的線不存檔");
+    await page.keyboard.press("Control+z");
+    await expect(drawingRows(page)).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+z");
+    await expect(drawingRows(page)).toHaveCount(1);
+    await control(page, "顯示原有線條").click();
+    await expect(drawingRows(page)).toHaveCount(2);
+    // 原有線條是唯讀副本：在重播中刪掉也不影響存檔
+    await drawingRows(page).first().getByRole("button").click();
+    await page.keyboard.press("Delete");
+    await expect(drawingRows(page)).toHaveCount(1);
+
+    await control(page, "離開重播").click();
+    const prompt = page.getByRole("alertdialog", { name: "離開重播" });
+    await expect(prompt).toContainText("重播中畫了 1 條線");
+    await page.keyboard.press("Escape");
+    await expect(badge(page)).toBeVisible();
+    await page.waitForTimeout(400); // 超過存檔的合併時間
+    expect(writes).toEqual([]);
+    await control(page, "離開重播").click();
+    await expect(prompt.getByRole("button", { name: "丟棄" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(badge(page)).toHaveCount(0);
+    await expect(drawingRows(page)).toHaveCount(1);
+    await page.waitForTimeout(400);
+    expect(writes).toEqual([]);
+    expect(mock.drawings.get("2330")).toEqual(saved);
+    await expect(undo).toBeEnabled(); // 正式的復原堆疊還在
+
+    // 換標的時也先問；保留的線存進原本那一檔
+    await enter(page, data.tail[180]?.date as string);
+    await drawTrendLine(page, 0.3);
+    await page.getByRole("combobox", { name: "搜尋代碼或名稱" }).fill("2317");
+    await expect(page.getByRole("option").first()).toContainText("2317");
+    await page.keyboard.press("Enter");
+    await expect(prompt).toBeVisible(); // 選標的的那一下 Enter 不會順便按到「丟棄」
+    await prompt.getByRole("button", { name: "保留到圖表" }).click();
+    await expect(area(page)).toHaveAttribute("data-symbol", "2317");
+    await expect.poll(() => mock.drawings.get("2330")?.items.length).toBe(2);
+    await expect(drawingRows(page)).toHaveCount(0);
+    await switchTo(page, "2330", "2330");
+    await expect(drawingRows(page)).toHaveCount(2);
+    expect(mock.pageErrors).toEqual([]);
+  });
+
+  test("重播中別處改了線條：不混入畫面，離開後看到最新的（真實後端）", async ({ browser }) => {
+    const data = synthetic("2412", 600, 250);
+    const device = async () => {
+      const page = await browser.newPage({ baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1280, height: 720 } });
+      await mockShell(page, [data]);
+      await useRealDrawings(page);
+      await page.addInitScript(() => localStorage.setItem("kstock.session", JSON.stringify({ symbol: "2412" })));
+      return page;
+    };
+    const [a, b] = [await device(), await device()];
+    for (const page of [a, b]) {
+      await openShellAt(page, "2412");
+      await openTab(page, "物件");
+    }
+    const writes = drawingWrites(b);
+    await enter(b, data.tail[180]?.date as string);
+    const pulled = b.waitForResponse((r) => /drawings\/2412\?since_rev/.test(r.url()));
+    await drawTrendLine(a);
+    await pulled;
+    await b.waitForTimeout(200);
+    await expect(drawingRows(b)).toHaveCount(0);
+    await control(b, "離開重播").click();
+    await expect(drawingRows(b)).toHaveCount(1);
+    expect(writes).toEqual([]);
+    await a.context().close();
+    await b.context().close();
+  });
+
+  test("手機寬度：控制列放得下、按得到", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const data = synthetic("2330", 600, 250);
+    const mock = await mockShell(page, [data]);
+    await openShell(page);
+    await enter(page, data.tail[150]?.date as string);
+    await control(page, "前進一根").click();
+    await expect(badge(page)).toHaveText(`重播中 ${data.tail[151]?.date}`);
+    const box = await controls(page).boundingBox();
+    expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await control(page, "離開重播").click();
+    await expect(badge(page)).toHaveCount(0);
+    expect(mock.pageErrors).toEqual([]);
+  });
+});
+
+async function openShellAt(page: Page, symbol: string): Promise<void> {
+  await page.goto("/");
+  await waitForChart(page, symbol);
 }

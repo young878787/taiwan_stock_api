@@ -1,6 +1,6 @@
 /** 重播的入口按鈕、選起點提示與控制列（圖表下緣置中）。 */
 import { CalendarDays, Dices, Eye, EyeOff, MousePointerClick, Pause, Play, Rewind, SkipForward, StepBack, StepForward, X } from "lucide-preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 import { daysToIso } from "../../data";
 import { ICON, IconButton } from "../common/icon_button";
@@ -66,12 +66,17 @@ function Picker({ services }: { services: Services }) {
 
 function LeavePrompt({ services, count }: { services: Services; count: number }) {
   const { replay } = services.chart;
+  // 在搜尋框按 Enter 換標的時，詢問一出現焦點就在「丟棄」上；同一次按鍵（含按住不放）不能順便把它按下去
+  const pressed = useRef(false);
   return (
     <div
       class="replay-bar"
       role="alertdialog"
       aria-label="離開重播"
+      onKeyPress={(event) => !pressed.current && event.preventDefault()}
       onKeyDown={(event) => {
+        if (event.repeat) event.preventDefault();
+        else pressed.current = true;
         if (event.key !== "Escape") return;
         event.stopPropagation();
         replay.resolveLeave(null);
