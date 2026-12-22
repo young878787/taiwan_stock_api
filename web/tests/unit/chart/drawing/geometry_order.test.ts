@@ -37,6 +37,11 @@ describe("像素幾何", () => {
     expect(reversed[0]).toEqual(right[1]);
   });
 
+  it("平行線一起延伸：離得最遠的那條也到得了畫面外", () => {
+    const [, end] = extendLine({ x: 100, y: 100 }, { x: 200, y: 300 }, false, true, { width: 1000, height: 400 }, 250);
+    expect(end.y - 250).toBeGreaterThanOrEqual(400);
+  });
+
   it("Shift 吸附到水平、垂直、45 度", () => {
     const from = { x: 0, y: 0 };
     expect(snapAngle(from, { x: 100, y: 20 })).toEqual({ x: 100, y: 0 });

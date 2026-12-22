@@ -72,11 +72,14 @@ export function insidePolygon(p: Pixel, points: readonly Pixel[]): boolean {
 export const lineY = (a: Pixel, b: Pixel, x: number): number =>
   a.x === b.x ? a.y : a.y + ((b.y - a.y) * (x - a.x)) / (b.x - a.x);
 
-/** 從 from 沿著 from→through 的方向延伸到畫面外（略超出邊緣，端點不會露出來）。 */
-export function extendTo(from: Pixel, through: Pixel, size: { width: number; height: number }): Pixel {
+/**
+ * 從 from 沿著 from→through 的方向延伸到畫面外（略超出邊緣，端點不會露出來）。
+ * spread 為跟著延伸的平行線離這條線多遠：它們也要到得了畫面外。
+ */
+export function extendTo(from: Pixel, through: Pixel, size: { width: number; height: number }, spread = 0): Pixel {
   const [dx, dy] = [through.x - from.x, through.y - from.y];
   if (dx === 0 && dy === 0) return through;
-  const margin = 50;
+  const margin = 50 + spread;
   const steps: number[] = [];
   if (dx !== 0) steps.push(((dx > 0 ? size.width + margin : -margin) - from.x) / dx);
   if (dy !== 0) steps.push(((dy > 0 ? size.height + margin : -margin) - from.y) / dy);
@@ -86,10 +89,10 @@ export function extendTo(from: Pixel, through: Pixel, size: { width: number; hei
 }
 
 /** 左右延伸：left／right 指畫面方向，與兩點的先後無關。 */
-export function extendLine(a: Pixel, b: Pixel, left: boolean, right: boolean, size: { width: number; height: number }): [Pixel, Pixel] {
+export function extendLine(a: Pixel, b: Pixel, left: boolean, right: boolean, size: { width: number; height: number }, spread = 0): [Pixel, Pixel] {
   const forward = b.x > a.x || (b.x === a.x && b.y <= a.y);
   const [extendA, extendB] = forward ? [left, right] : [right, left];
-  return [extendA ? extendTo(b, a, size) : a, extendB ? extendTo(a, b, size) : b];
+  return [extendA ? extendTo(b, a, size, spread) : a, extendB ? extendTo(a, b, size, spread) : b];
 }
 
 /** 按住 Shift：把 to 吸附到以 from 為中心的水平、垂直或 45 度；diagonal 時只取 45 度（正方形、圓）。 */
