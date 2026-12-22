@@ -26,10 +26,18 @@ function chipsOf(seed: number): { institutional: Institutional; margin: Margin }
   };
 }
 
-/** 重播日之後的值全部換成另一組，之後的日期還整段刪掉一半。 */
-function rewriteChips<T extends Institutional | Margin>(data: T, date: string, seed: number): T {
+/** 重播日當天的籌碼還沒公布（實際的常態）：公布進度只能講到前一天，不能從之後的資料看出來。 */
+function unpublishedOn<T extends Institutional | Margin>(data: T, date: string): T {
+  const at = data.date.indexOf(date);
+  return Object.fromEntries(
+    Object.entries(data).map(([name, column]) => [name, (column as (string | number | null)[]).map((v, i) => (name !== "date" && i === at ? null : v))]),
+  ) as T;
+}
+
+/** 重播日之後的值全部換成另一組，之後的日期刪掉 1－keepRate。 */
+function rewriteChips<T extends Institutional | Margin>(data: T, date: string, seed: number, keepRate: number): T {
   const random = seeded(seed);
-  const keep = data.date.map((d) => d <= date || random() < 0.5);
+  const keep = data.date.map((d) => d <= date || random() < keepRate);
   return Object.fromEntries(
     Object.entries(data).map(([name, column]) => [
       name,
@@ -54,19 +62,23 @@ function outputs(mainData: Daily, otherData: Daily, chips: ReturnType<typeof chi
 }
 
 describe("改動 T 之後的資料，籌碼、比較、標記逐值不變", () => {
-  const chips = chipsOf(5);
+  const published = chipsOf(5);
   for (const interval of INTERVALS) {
     for (const adjust of ADJUSTS) {
       it(`${interval}・${adjust}`, () => {
         const random = seeded(interval.length * 31 + adjust.length);
         for (let round = 0; round < 10; round++) {
           const date = dates[60 + Math.floor(random() * (dates.length - 90))] as string;
+          const chips = { institutional: unpublishedOn(published.institutional, date), margin: unpublishedOn(published.margin, date) };
+          // 單數輪之後完全沒有資料
+          const keepRate = round % 2 ? 0 : 0.5;
           const changed = {
-            institutional: rewriteChips(chips.institutional, date, 70 + round),
-            margin: rewriteChips(chips.margin, date, 90 + round),
+            institutional: rewriteChips(chips.institutional, date, 70 + round, keepRate),
+            margin: rewriteChips(chips.margin, date, 90 + round, keepRate),
           };
           const expected = outputs(main, other, chips, date, interval, adjust);
           expect(outputs(rewriteFuture(main, date, 300 + round), rewriteFuture(other, date, 400 + round), changed, date, interval, adjust)).toEqual(expected);
+          expect(expected.margin.at(-1)?.through).toBeDefined();
           expect(expected.compare[0]?.values.some((v) => v !== null)).toBe(true);
           expect(expected.marks.flatMap((m) => m.events).every((e) => e.ex_date <= date)).toBe(true);
         }

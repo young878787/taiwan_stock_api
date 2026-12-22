@@ -287,7 +287,8 @@ test("重播：T 之後的籌碼、比較標的、除權息不同，數值、匯
   ];
   const chipsOf = (seed: number): Pick<ChipsPane, "data">["data"][] => {
     const date = mainData.tail.map((bar) => bar.date);
-    const column = (k: number) => date.map((d, i) => (d <= T ? ((i * 37 + k * 11) % 90) * 1000 : seed === 0 ? null : (seed + i * k) * 9000));
+    // T 當天還沒公布：公布進度不能從之後的資料看出來
+    const column = (k: number) => date.map((d, i) => (d === T ? null : d < T ? ((i * 37 + k * 11) % 90) * 1000 : seed === 0 ? null : (seed + i * k) * 9000));
     return [
       { date, foreign_buy: column(1), foreign_sell: column(2), investment_trust_buy: column(3), investment_trust_sell: column(4), dealer_buy: column(5), dealer_sell: column(6) },
       { date, margin_balance: column(7), margin_buy: column(8), margin_sell: column(9), short_balance: column(10), short_sell: column(11), short_cover: column(12) },
