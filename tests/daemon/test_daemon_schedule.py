@@ -259,6 +259,21 @@ def test_cross_check_skips_weekend_and_holiday_when_looking_back(tmp_path):
     assert harness.jobs.of("cross_check") == [THU]
 
 
+def test_issued_shares_runs_next_morning_for_the_previous_trading_day(tmp_path):
+    harness = Harness(tmp_path, at(TUE, "07:00"))
+    write_daily(harness.settings, MON)
+    harness.jobs.script["issued_shares"] = [UpstreamNotReady("尚未公布")]
+    harness.start()
+    harness.run_until(at(TUE, "08:15"))
+    assert harness.jobs.of("issued_shares") == []
+    harness.run_until(at(TUE, "08:20"))
+    assert harness.states("issued_shares") == [(MON.isoformat(), "retry_wait")]
+    harness.run_until(at(TUE, "08:50"))
+    assert harness.states("issued_shares") == [(MON.isoformat(), "success")]
+    names = harness.jobs.names()
+    assert "serving_rebuild" not in names[names.index("issued_shares") :]  # 發行股數不影響圖表
+
+
 def test_weekly_refresh_on_sunday(tmp_path):
     harness = started(tmp_path, SUN, "09:00")
     harness.run_until(at(SUN, "10:05"))

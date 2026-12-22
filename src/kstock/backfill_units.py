@@ -19,9 +19,10 @@ from kstock.ingest.gate import FLOORS
 from kstock.models.schema import TABLE_DTYPES
 from kstock.storage.parquet import ParquetStore
 
-TABLES = ("daily", "institutional", "margin", "index", "adj_event")
+TABLES = ("daily", "institutional", "margin", "index", "adj_event", "issued_shares")
 MARKETS = ("TSE", "OTC")
 DAILY_TABLES = ("daily", "institutional", "margin")  # 一個交易日一個單位
+MONTHLY_SNAPSHOT = "issued_shares"  # 一個月一個單位：抓該月最後一個已知交易日
 HOSTS = {"TSE": "www.twse.com.tw", "OTC": "www.tpex.org.tw"}
 DEFAULT_START = date(2008, 1, 1)
 QUIET_START, QUIET_END = time(14, 0), time(19, 30)  # 官方發布時段，一律不發請求
@@ -37,6 +38,8 @@ AVAILABLE_FROM = {
     ("margin", "OTC"): date(2008, 1, 1),
     ("index", "TSE"): date(2008, 1, 1),
     ("index", "OTC"): date(2008, 1, 1),
+    ("issued_shares", "TSE"): date(2008, 1, 2),
+    ("issued_shares", "OTC"): date(2007, 4, 23),
 }
 
 # 各年代的列數下限（沒有前一日官方基準時才用）：約取 A0 完整樣本列數（裁到入庫宇宙後）的 0.85 倍。
@@ -53,6 +56,8 @@ _ERA_FLOORS: dict[tuple[str, str], tuple[tuple[date, int], ...]] = {
     ("margin", "TSE"): ((date(2008, 1, 1), 550), (date(2024, 1, 1), 900)),
     ("margin", "OTC"): ((date(2008, 1, 1), 340), (date(2024, 1, 1), 700)),
 }
+# 發行股數的名單與行情表同規模（MI_QFIIS 2008=712、2015=915、2026=1386），沿用行情下限
+_ERA_FLOORS |= {("issued_shares", market): _ERA_FLOORS["daily", market] for market in MARKETS}
 
 
 def era_floors(day: date) -> dict[tuple[str, str], int]:
@@ -106,6 +111,10 @@ def fetchers(unit: Unit, base_url: str) -> list[Fetch]:
             return [_tpex("inx", day)]
         month = f"{day:%Y%m}01"
         return [_rwd("MI_5MINS_HIST", base_url, date=month), _rwd("MFI94U", base_url, date=month)]
+    if unit.table == MONTHLY_SNAPSHOT:
+        if unit.market == "OTC":
+            return [_tpex("dailyQuotes", day)]
+        return [_rwd("MI_QFIIS", base_url, date=ymd, selectType="ALLBUT0999")]
     if unit.market == "OTC":
         return [_tpex({"daily": "dailyQuotes", "institutional": "insti", "margin": "margin"}[unit.table], day)]
     if unit.table == "daily":
@@ -137,6 +146,9 @@ def parse(unit: Unit, payloads: list[dict]) -> pl.DataFrame | None:
     day = unit.start
     if unit.table == "index":
         return _parse_index(unit, payloads)
+    if unit.table == MONTHLY_SNAPSHOT:
+        parser = tpex.parse_issued_shares if unit.market == "OTC" else twse.parse_mi_qfiis
+        return parser(payloads[0], day)
     if unit.market == "OTC":
         parser = {"daily": tpex.parse_daily_quotes, "institutional": tpex.parse_insti, "margin": tpex.parse_margin}
         return parser[unit.table](payloads[0], day)
@@ -186,6 +198,18 @@ def _periods(start: date, end: date, months: bool) -> list[tuple[str, date, date
     return segments
 
 
+def _monthly_units(market: str, since: date, end: date, days: list[date]) -> list[Unit]:
+    """每月一個單位，日期取該月最後一個候選日；`end` 之前整月已過完才算完整。"""
+    units = []
+    for period, first, last, _ in _periods(since, end, True):
+        within = [d for d in days if first <= d <= last]
+        if within:
+            following = date(first.year + first.month // 12, first.month % 12 + 1, 1)
+            day = max(within)
+            units.append(Unit(MONTHLY_SNAPSHOT, market, period, day, day, last == following - timedelta(days=1)))
+    return units
+
+
 def build_units(
     tables: tuple[str, ...], markets: tuple[str, ...], start: date, end: date, days: list[date]
 ) -> dict[str, deque[Unit]]:
@@ -201,7 +225,9 @@ def build_units(
             since = max(start, AVAILABLE_FROM[table, market])
             if since > end:
                 continue
-            if table == "index":
+            if table == MONTHLY_SNAPSHOT:
+                queues[market] += [(u.start, order, u) for u in _monthly_units(market, since, end, days)]
+            elif table == "index":
                 queues[market] += [
                     (f, order, Unit(table, market, p, f, to, c)) for p, f, to, c in _periods(since, end, True)
                 ]

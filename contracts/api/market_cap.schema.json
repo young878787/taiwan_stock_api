@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/market_cap.schema.json",
+  "title": "GET /api/v2/universe/market-cap",
+  "description": "市值排名。市值＝快照日（as_of）收盤原始價 × 同一天的發行股數；快照日無成交價時往前 30 個日曆日取最後收盤（price_date）。只排普通股。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "data_version",
+    "requested_date",
+    "as_of",
+    "market",
+    "eligible_count",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "data_version": {
+      "$ref": "common.schema.json#/$defs/data_version"
+    },
+    "requested_date": {
+      "$ref": "common.schema.json#/$defs/nullable_date"
+    },
+    "as_of": {
+      "$ref": "common.schema.json#/$defs/date",
+      "description": "實際採用的快照日（≤ requested_date 的最近一個可用快照）"
+    },
+    "market": {
+      "enum": [
+        "all",
+        "TSE",
+        "OTC"
+      ]
+    },
+    "eligible_count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "該市場範圍內可排名的普通股數"
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": [
+          "rank",
+          "symbol",
+          "name",
+          "market",
+          "industry",
+          "close",
+          "price_date",
+          "shares_issued",
+          "market_cap_twd"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "symbol": {
+            "$ref": "common.schema.json#/$defs/symbol"
+          },
+          "name": {
+            "type": "string"
+          },
+          "market": {
+            "enum": [
+              "TSE",
+              "OTC"
+            ]
+          },
+          "industry": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "close": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "原始價（未復權），元"
+          },
+          "price_date": {
+            "$ref": "common.schema.json#/$defs/date"
+          },
+          "shares_issued": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "快照日的發行股數，股"
+          },
+          "market_cap_twd": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "元"
+          }
+        }
+      }
+    }
+  }
+}

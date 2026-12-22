@@ -1,4 +1,4 @@
-"""symbols／meta／bars／chips／indicators 目錄：內容、篩選、快取標頭與復權接點。"""
+"""symbols／meta／bars／chips／indicators 目錄／市值排名：內容、篩選、快取標頭與復權接點。"""
 
 from __future__ import annotations
 
@@ -14,10 +14,12 @@ from server_support import (
     DATES_2026,
     EX_DATE,
     NULL_PRICE_DATE,
+    SHARES_DATE,
     assert_contract,
     clean_env,  # noqa: F401
     client,  # noqa: F401
     daily_frame,
+    seed_market_cap,
     settings,  # noqa: F401
 )
 
@@ -171,3 +173,36 @@ def test_chips_bad_range_and_missing_kind(client):  # noqa: F811
 
 def test_indicator_catalog_is_the_contract_file(client):  # noqa: F811
     assert client.get("/api/v2/indicators").json() == json.loads((CONTRACTS / "indicators.json").read_text("utf-8"))
+
+
+_MARKET_CAP = "/api/v2/universe/market-cap"
+
+
+def test_market_cap_ranking_and_filters(client):  # noqa: F811
+    seed_market_cap(client.app.state.settings)
+    latest = client.get(_MARKET_CAP)
+    assert_contract(latest, "api/market_cap")
+    body = latest.json()
+    assert (body["requested_date"], body["as_of"], body["market"], body["eligible_count"]) == (
+        None, SHARES_DATE.isoformat(), "all", 3)
+    assert [(i["rank"], i["symbol"], i["name"], i["market"]) for i in body["items"]] == [
+        (1, "2330", "台積電", "TSE"), (2, "2317", "鴻海", "TSE"), (3, "6488", "6488", "OTC")]
+    top = body["items"][0]
+    assert top["price_date"] == SHARES_DATE.isoformat() and top["industry"] == "半導體業"
+    assert top["market_cap_twd"] == top["close"] * 25_932_000_000
+
+    otc = client.get(f"{_MARKET_CAP}?market=OTC&limit=1&date=2026-03-31").json()
+    assert (otc["requested_date"], otc["as_of"], otc["eligible_count"]) == ("2026-03-31", SHARES_DATE.isoformat(), 1)
+    assert [(i["rank"], i["symbol"]) for i in otc["items"]] == [(1, "6488")]
+    cached = client.get(_MARKET_CAP, headers={"If-None-Match": latest.headers["etag"]})
+    assert cached.status_code == 304
+
+
+def test_market_cap_errors(client):  # noqa: F811
+    missing = client.get(_MARKET_CAP)
+    assert missing.status_code == 503 and "issued_shares" in missing.json()["detail"]
+    seed_market_cap(client.app.state.settings)
+    early = client.get(f"{_MARKET_CAP}?date=2026-01-02")
+    assert early.status_code == 404 and SHARES_DATE.isoformat() in early.json()["detail"]
+    for query in ("limit=0", "limit=501", "market=EMG", "date=abc", "date=2026-02-30"):
+        assert client.get(f"{_MARKET_CAP}?{query}").status_code == 422, query

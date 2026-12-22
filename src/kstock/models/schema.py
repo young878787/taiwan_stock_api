@@ -117,6 +117,15 @@ INDEX_DAILY_COLUMNS = [
     "source",
 ]
 
+# 每日發行股數（市值排名用）；``market`` 是該日的掛牌市場。
+ISSUED_SHARES_COLUMNS = [
+    "symbol",
+    "market",
+    "date",
+    "shares_issued",
+    "source",
+]
+
 # ``adj_event.kind`` 的值域：現金股利／股票股利／現金加股票／減資／分割或面額變更／其他。
 # 用詞同契約 ``contracts/api/symbol_meta.schema.json``；storage 不檢查值域，由產生事件的 ingest 保證。
 ADJ_KINDS = ("cash_dividend", "stock_dividend", "cash_and_stock", "capital_reduction", "split", "other")
@@ -135,6 +144,7 @@ TABLES = {
     "adj_event": ADJ_EVENT_COLUMNS,
     "calendar": CALENDAR_COLUMNS,
     "index_daily": INDEX_DAILY_COLUMNS,
+    "issued_shares": ISSUED_SHARES_COLUMNS,
 }
 
 # 每張入庫表的冪等鍵（也是正本檔內的排序順序）。minute／tick 尚無入庫路徑，不列。
@@ -146,6 +156,7 @@ TABLE_KEYS: dict[str, tuple[str, ...]] = {
     "adj_event": ("symbol", "ex_date"),
     "calendar": ("date", "market"),
     "index_daily": ("index_id", "date"),
+    "issued_shares": ("symbol", "date"),
     "instrument": ("symbol",),
 }
 
@@ -158,6 +169,7 @@ TABLE_DATE_COLUMN: dict[str, str] = {
     "adj_event": "ex_date",
     "calendar": "date",
     "index_daily": "date",
+    "issued_shares": "date",
 }
 
 # 同鍵來源優先序（設計文件 D1）：數字大者勝，同級 last-wins，低級只能補洞。
@@ -279,6 +291,13 @@ TABLE_DTYPES: dict[str, dict[str, pl.DataType]] = {
         "high": pl.Float64,
         "low": pl.Float64,
         "close": pl.Float64,
+        "source": pl.Utf8,
+    },
+    "issued_shares": {
+        "symbol": pl.Utf8,
+        "market": pl.Utf8,
+        "date": pl.Date,
+        "shares_issued": pl.Int64,  # 股（ETF 為受益權單位數）
         "source": pl.Utf8,
     },
 }

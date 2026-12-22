@@ -15,6 +15,7 @@ import type {
 import type {
   BacktestJob,
   BacktestResult,
+  MarketCapResponse,
   ResearchReport,
   ResearchReportsResponse,
   StrategiesResponse,
@@ -66,6 +67,7 @@ export type OpenapiCompat = [
   Assert<Same<LayoutListResponse, Api["LayoutListResponse"]>>,
   Assert<Same<LogEvent, Api["LogEvent"]>>,
   Assert<Same<LogsResponse, Api["LogsResponse"]>>,
+  Assert<Same<MarketCapResponse, Api["MarketCapResponse"]>>,
   Assert<Same<Param, Api["IndicatorParam"]>>,
   Assert<Same<ResearchReport, Api["ResearchReport"]>>,
   Assert<Same<ResearchReportsResponse, Api["ResearchReportsResponse"]>>,

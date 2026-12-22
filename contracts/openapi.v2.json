@@ -2205,6 +2205,142 @@
         "title": "MarginColumns",
         "type": "object"
       },
+      "MarketCapItem": {
+        "additionalProperties": false,
+        "properties": {
+          "close": {
+            "exclusiveMinimum": 0.0,
+            "title": "Close",
+            "type": "number"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "market": {
+            "enum": [
+              "TSE",
+              "OTC"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "market_cap_twd": {
+            "exclusiveMinimum": 0.0,
+            "title": "Market Cap Twd",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "price_date": {
+            "format": "date",
+            "title": "Price Date",
+            "type": "string"
+          },
+          "rank": {
+            "ge": 1,
+            "title": "Rank",
+            "type": "integer"
+          },
+          "shares_issued": {
+            "ge": 1,
+            "title": "Shares Issued",
+            "type": "integer"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "symbol",
+          "name",
+          "market",
+          "industry",
+          "close",
+          "price_date",
+          "shares_issued",
+          "market_cap_twd"
+        ],
+        "title": "MarketCapItem",
+        "type": "object"
+      },
+      "MarketCapResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "eligible_count": {
+            "ge": 0,
+            "title": "Eligible Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MarketCapItem"
+            },
+            "maxItems": 500,
+            "title": "Items",
+            "type": "array"
+          },
+          "market": {
+            "enum": [
+              "all",
+              "TSE",
+              "OTC"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "requested_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Date"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "data_version",
+          "requested_date",
+          "as_of",
+          "market",
+          "eligible_count",
+          "items"
+        ],
+        "title": "MarketCapResponse",
+        "type": "object"
+      },
       "PerformanceMetrics": {
         "additionalProperties": false,
         "properties": {
@@ -4521,6 +4657,127 @@
         "summary": "Get Status",
         "tags": [
           "system"
+        ]
+      }
+    },
+    "/api/v2/universe/market-cap": {
+      "get": {
+        "description": "市值前 N 名普通股：`date`（含）以前最近的快照，收盤（原始價）× 同日發行股數。",
+        "operationId": "get_market_cap_api_v2_universe_market_cap_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "market",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "TSE",
+                "OTC"
+              ],
+              "title": "Market",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketCapResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置"
+          }
+        },
+        "summary": "Get Market Cap",
+        "tags": [
+          "universe"
         ]
       }
     },

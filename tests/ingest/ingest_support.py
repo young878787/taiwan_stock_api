@@ -33,6 +33,7 @@ _ROUTES = {
     "/fund/TWT38U": "twse/twt38u",
     "/fund/TWT44U": "twse/twt44u",
     "/fund/TWT43U": "twse/twt43u",
+    "/fund/MI_QFIIS": "twse/mi_qfiis",
     "/marginTrading/MI_MARGN": "twse/mi_margn",
     "/block/BFIAUU": "twse/bfiauu",
     "/TAIEX/MI_5MINS_HIST": "twse/mi_5mins_hist",

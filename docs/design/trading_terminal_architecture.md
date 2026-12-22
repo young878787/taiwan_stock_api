@@ -194,6 +194,7 @@ adapters / normalizers / models.schema / storage（既有）
 ### D2 儲存：Parquet 正本 + 衍生服務層 + SQLite 使用者狀態
 
 - **Parquet 仍是唯一正本**（qlab、回測、因子研究都讀它）；新增表：`adj_event`（除權息事件，鍵 `(symbol, ex_date)`，`kind` 值域同 `symbol_meta.schema.json`）、`calendar`（交易日，鍵 `(date, market)`）、`index_daily`（指數日K，鍵 `(index_id, date)`；加權／櫃買含開高低收，報酬指數只有收盤；ADR 0008 第 6 條的報酬指數存這裡）。依 AGENTS 規則同步 `TABLES`、`TABLE_DTYPES`、`DuckStore.register_views`。
+- 市值排名另加 `issued_shares` 表（發行股數，單位股，鍵 `(symbol, date)`；上市 `MI_QFIIS`、上櫃 `dailyQuotes`）。
 - **服務層** `data/serve/` 是可隨時刪掉重建的衍生物（D4）。
 - **使用者狀態**（自選、版面、線條、回測紀錄）放 `data/app.sqlite3`（API 寫）；**維運狀態**（工作執行紀錄 `job_run`、告警 `alert`）放 `data/run/ops.sqlite3`（collector 寫、API 只讀）。`alert` 表由 WP-J（`kstock.obs.alerts`）擁有、`job_run` 由 WP-K 擁有；兩個元件各自遷移，版本記在 `schema_version(component, version)` 表（單一 `user_version` 無法表達兩個元件）。兩者與作業用 `kstock.sqlite3` 分開，各自單一寫入者。
 - 放棄：PostgreSQL/TimescaleDB。理由：單機單人、日K 全市場約 600 萬列（約 150 MB Parquet），DuckDB 掃描綽綽有餘；多一套 DB 只增加維運面。
@@ -295,6 +296,7 @@ adapters / normalizers / models.schema / storage（既有）
 | `corporate`（除權息、減資） | 21:45 | 每 30 min | 23:45 | `serving_rebuild` |
 | `serving_rebuild` | 連鎖觸發（`prices`、`prices_final`、`corporate`、`cross_check` 成功後各一次；輸入沒變的標的略過） | 1 次 | 觸發後 30 min | — |
 | `cross_check`（重抓前一交易日官方表覆寫更正，再與 FinMind 校驗） | 次一交易日 08:00 | 每 30 min | 12:00 | `serving_rebuild` |
+| `issued_shares`（抓前一交易日發行股數） | 次一交易日 08:20 | 每 30 min | 12:00 | — |
 | `weekly_refresh`（instrument、下市清單、覆蓋率） | 週日 10:00 | 每 1 h | 週日 18:00 | — |
 | `maintenance`（日誌壓縮與保留、磁碟檢查） | 每日 03:00 | 1 次 | 04:00 | — |
 
@@ -420,6 +422,7 @@ uv run python -m kstock.ops alerts --open
 | GET | `/serve/bars/daily/{symbol}.{tail\|hist}.{hash}.kbr` | KBR1 分塊（靜態檔） | immutable |
 | GET | `/api/v2/bars/{symbol}?interval=1d&start&end&adjust=none\|forward&format=json\|kbr` | 任意區間查詢（第三方、除錯） | ETag |
 | GET | `/api/v2/chips/{symbol}?kind=institutional\|margin&start&end` | 籌碼副圖 | ETag |
+| GET | `/api/v2/universe/market-cap?date&limit&market=all\|TSE\|OTC` | 市值前 N 名普通股（收盤原始價 × 同日發行股數；無可用快照 503、早於第一個快照 404） | ETag |
 | GET | `/api/v2/indicators` | 指標目錄（即 `indicators.json`） | ETag |
 | POST | `/api/v2/indicators/compute` | 後端計算（給不想在前端算的呼叫端） | — |
 | GET | `/api/v2/strategies` | 可用模板與 JSON Schema | ETag |

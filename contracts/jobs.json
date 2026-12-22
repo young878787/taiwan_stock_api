@@ -75,6 +75,15 @@
       "freshness": []
     },
     {
+      "name": "issued_shares",
+      "description": "前一交易日上市櫃發行股數（市值排名用）；上市 MI_QFIIS、上櫃行情表附帶欄位",
+      "trigger": {"type": "next_trading_day", "at": "08:20"},
+      "retry": {"interval_min": 30},
+      "deadline": {"at": "12:00"},
+      "on_success": [],
+      "freshness": []
+    },
+    {
       "name": "weekly_refresh",
       "description": "instrument、下市清單、覆蓋率；每年 12 月另提醒查證成本表期限（R13）",
       "trigger": {"type": "weekly", "weekday": "sunday", "at": "10:00"},
