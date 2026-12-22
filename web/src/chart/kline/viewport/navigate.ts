@@ -58,6 +58,15 @@ export function createNavigator(host: ChartHost): Navigator {
   };
 
   const latest = (): void => void chart.setOffsetRightDistance(initial.offset);
+  /**
+   * 讓第 index 根的左緣（可帶小數）落在圖的右緣。函式庫的座標換算會取整到像素，
+   * 棒寬很小時會差一根，所以從確知的位置（最新）換算位移。
+   */
+  const alignRight = (index: number): void => {
+    latest();
+    chart.scrollByDistance(initial.offset - (index - count()) * chart.getBarSpace().bar);
+  };
+  const visible = (): number => width() / chart.getBarSpace().bar;
 
   /** 逐格走掉剩下距離的一部分：滑到一半換標的或收到新資料，終點仍是當時的最後一根。 */
   const glide = (): void => {
@@ -94,7 +103,7 @@ export function createNavigator(host: ChartHost): Navigator {
       cancel();
       latest();
     },
-    toEarliest: () => count() > 0 && place(() => chart.scrollByDistance(chart.getBarSpace().halfBar - xOf(0))),
+    toEarliest: () => count() > 0 && place(() => alignRight(visible())),
     reset() {
       cancel();
       chart.setBarSpace(initial.bar);
@@ -104,7 +113,7 @@ export function createNavigator(host: ChartHost): Navigator {
       if (count() === 0) return null;
       const index = indexOf(date);
       place(() => {
-        chart.scrollByDistance(width() / 2 - xOf(index));
+        alignRight(index + 0.5 + visible() / 2);
         placed(index);
       });
       return index;
@@ -120,10 +129,8 @@ export function createNavigator(host: ChartHost): Navigator {
       const fits = wanted() >= 1;
       place(() => {
         chart.setBarSpace(clamp(wanted(), BAR_SPACE.min, BAR_SPACE.max));
-        const { bar, halfBar } = chart.getBarSpace();
-        // 區間太短、放大到上限仍有空白時置中；其餘讓迄日貼齊右緣
-        const middle = width() / 2 - ((end - start) / 2) * bar;
-        chart.scrollByDistance(wanted() > BAR_SPACE.max ? middle - xOf(start) : width() - halfBar - xOf(end));
+        // 區間太短、放大到上限仍有空白時置中；其餘讓迄日貼齊右緣（少一點點，函式庫才不會把下一根也算進可見範圍）
+        alignRight(wanted() > BAR_SPACE.max ? (start + end + 1 + visible()) / 2 : end + 0.99);
       });
       return { fits };
     },

@@ -40,6 +40,8 @@ export interface PaneController {
   maximized(): PaneKey | null;
   /** 容器高度改變：重新決定縮小的倍率。 */
   refit(): void;
+  /** 重新掛載：新圖表上的副圖都是預設樣子，先前的紀錄作廢。 */
+  reset(): void;
   /** 使用者拖完分隔線：高度有變的副圖與要存檔的值。 */
   dragged(): { key: PaneKey; height: number }[];
   /** DOM 節點所在的那一塊（不含座標軸）。 */
@@ -121,6 +123,10 @@ export function createPanes(host: ChartHost, changed: () => void): PaneControlle
       return maximized === CANDLE ? { kind: "main" } : (records.get(maximized)?.key ?? null);
     },
     refit: apply,
+    reset() {
+      records = new Map();
+      maximized = null;
+    },
     dragged() {
       if (maximized !== null) return [];
       const moved = [...records].flatMap(([paneId, record]) => {

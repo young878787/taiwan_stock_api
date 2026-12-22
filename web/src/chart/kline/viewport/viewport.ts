@@ -149,6 +149,7 @@ export const createViewport = (host: ChartHost): ViewportLayer => {
     let dragging = false;
     // 函式庫的快捷鍵掛在整個文件上，在回測頁、輸入框外也會作用；一律改用 ui/nav/keys.ts
     target.setHotkey({ enabled: false });
+    panes.reset();
     axis.apply();
 
     const onCrosshair = (data?: unknown): void => {
