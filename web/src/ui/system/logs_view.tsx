@@ -1,5 +1,5 @@
 /**
- * 日誌查詢。run_id、分類、等級、筆數由伺服器篩選；契約沒有 job 參數，工作名稱在回傳的結果內篩選。
+ * 日誌查詢，篩選全在伺服器端。
  * 內容來自上游回應與例外訊息，一律以文字節點呈現。
  */
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -40,12 +40,13 @@ export function LogsView({ services, runId }: { services: Services; runId: strin
 
   const query: LogsQuery = {
     ...(runId && { run_id: runId }),
+    ...(job && { job }),
     ...(category && { category: category as (typeof CATEGORIES)[number] }),
     ...(level && { level: level as (typeof LEVELS)[number] }),
     limit,
   };
   const { data, error, reload } = useQuery(`logs:${JSON.stringify(query)}`, (signal) => services.api.getSystemLogs(query, signal));
-  const events = data?.events.filter((event) => !job || event.job === job) ?? [];
+  const events = data?.events ?? [];
   const setRun = (next: string) => (location.hash = next ? `#/system?run=${encodeURIComponent(next)}` : "#/system");
 
   const choose = (label: string, value: string, set: (v: string) => void, options: readonly string[]) => (
@@ -90,7 +91,7 @@ export function LogsView({ services, runId }: { services: Services; runId: strin
       {error && <p role="alert">{error}</p>}
       {data?.truncated && (
         <p class="badge warn" role="status">
-          結果超過 {limit} 筆，已截斷。請縮小條件{job && "（工作篩選只套用在已回傳的這些事件上）"}。
+          結果超過 {limit} 筆，已截斷。請縮小條件。
         </p>
       )}
       {data && events.length === 0 && <p class="muted">沒有符合的事件</p>}

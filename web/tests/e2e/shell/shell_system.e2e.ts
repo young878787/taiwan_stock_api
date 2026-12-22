@@ -30,6 +30,7 @@ test("紅燈：狀態列與系統頁顯示；run_id 可點到日誌；內容一�
 
   await logs.getByRole("combobox", { name: "工作" }).selectOption("margin");
   await expect(logs.getByRole("list", { name: "日誌事件" }).getByRole("listitem")).toHaveCount(1);
+  expect(mock.calls.some((c) => c.startsWith("logs?") && c.includes("job=margin"))).toBe(true);
   await logs.getByRole("combobox", { name: "等級" }).selectOption("ERROR");
   await expect.poll(() => mock.calls.some((c) => c.startsWith("logs?") && c.includes("level=ERROR"))).toBe(true);
   await page.getByRole("region", { name: "工作紀錄" }).getByRole("combobox", { name: "狀態" }).selectOption("failed");

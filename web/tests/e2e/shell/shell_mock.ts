@@ -62,7 +62,7 @@ export async function mockShell(page: Page, data: Dataset[] = datasets()): Promi
     const name = url.pathname.split("/").at(-1);
     mock.calls.push(`${name}${url.search}`);
     const body =
-      name === "status" ? mock.status : name === "jobs" ? jobRuns() : name === "alerts" ? alerts() : logs(mock.truncated);
+      name === "status" ? mock.status : name === "jobs" ? jobRuns() : name === "alerts" ? alerts() : logs(mock.truncated, url.searchParams.get("job"));
     return route.fulfill({ json: body });
   });
 

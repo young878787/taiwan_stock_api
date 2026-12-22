@@ -43,24 +43,23 @@ export const alerts = (): AlertsResponse => example<AlertsResponse>("alerts/vali
 /** 內容含 HTML 字樣：畫面必須當純文字呈現。 */
 export const HOSTILE = '<img src=x onerror="window.__pwned=1">';
 
-export function logs(truncated: boolean): LogsResponse {
+/** `job` 比照伺服器篩選。 */
+export function logs(truncated: boolean, job: string | null): LogsResponse {
   const base = example<LogsResponse>("logs/valid_one");
   const first = base.events[0] as LogsResponse["events"][number];
-  return {
-    truncated,
-    events: [
-      { ...first, run_id: "r-20261217-margin-08", job: "margin" },
-      {
-        ...first,
-        ts: "2026-12-17T23:30:00.000+08:00",
-        level: "ERROR",
-        event: "gate_failed",
-        msg: HOSTILE,
-        error_type: "quality_gate",
-        job: "prices",
-        run_id: "r-20261217-margin-08",
-        exc: `Traceback\n  ${HOSTILE}`,
-      },
-    ],
-  };
+  const events: LogsResponse["events"] = [
+    { ...first, run_id: "r-20261217-margin-08", job: "margin" },
+    {
+      ...first,
+      ts: "2026-12-17T23:30:00.000+08:00",
+      level: "ERROR",
+      event: "gate_failed",
+      msg: HOSTILE,
+      error_type: "quality_gate",
+      job: "prices",
+      run_id: "r-20261217-margin-08",
+      exc: `Traceback\n  ${HOSTILE}`,
+    },
+  ];
+  return { truncated, events: events.filter((event) => !job || event.job === job) };
 }

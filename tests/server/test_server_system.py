@@ -111,18 +111,19 @@ def test_jobs_filters_are_passed_through(wired):
 def test_logs_filters_are_passed_through(wired):
     client, source = wired
     source.truncated = True
-    response = client.get(f"{BASE}/logs?run_id=r-1&category=ingest&level=ERROR&since=2026-12-20&limit=5")
+    response = client.get(f"{BASE}/logs?run_id=r-1&job=prices&category=ingest&level=ERROR&since=2026-12-20&limit=5")
     assert response.json()["truncated"] is True
     client.get(f"{BASE}/logs")
     filters = [f for name, f in source.calls if name == "log_events"]
     assert filters[0] == {
         "run_id": "r-1",
+        "job": "prices",
         "category": "ingest",
         "level": "ERROR",
         "since": date(2026, 12, 20),
         "limit": 5,
     }
-    assert filters[1] == {"run_id": None, "category": None, "level": None, "since": None, "limit": 200}
+    assert filters[1] == {"run_id": None, "job": None, "category": None, "level": None, "since": None, "limit": 200}
 
 
 @pytest.mark.parametrize(
@@ -132,6 +133,7 @@ def test_logs_filters_are_passed_through(wired):
         "jobs?job=Prices",
         "jobs?state=done",
         "logs?category=nope",
+        "logs?job=Prices",
         "logs?level=TRACE",
         "logs?limit=1001",
         "logs?run_id=a%27%20or%201",
