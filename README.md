@@ -176,6 +176,18 @@ corepack enable pnpm && pnpm -C web install && pnpm -C web dev
 | `uv run python -m kstock.backfill --official --dry-run` | 官方全市場歷史回補的請求量與時間預估（見[回補指南](docs/guides/backfill.md)） |
 | `pnpm -C web lint && pnpm -C web test && pnpm -C web build` | 前端檢查；`pnpm -C web test:e2e` 跑 Playwright |
 
+### 市值前 100 名企業
+
+```bash
+curl "http://127.0.0.1:8010/api/v2/universe/market-cap?limit=100"                    # 最新
+curl "http://127.0.0.1:8010/api/v2/universe/market-cap?date=2015-06-30&market=OTC"   # 指定日期、只看上櫃
+```
+
+- 上市櫃普通股（不含 ETF、特別股、存託憑證），市值＝收盤價（原始價）× 同一天的發行股數，單位新臺幣元。
+- `date` 取該日（含）以前最近的快照，實際日期看回應的 `as_of`；歷史快照每月一個（月底交易日）。`limit` 1～500，`market` 為 `all`／`TSE`／`OTC`。
+- 資料要先回補（`kstock.backfill --official`，含 `issued_shares`）；行情不完整時回 503，不給殘缺的名單。
+- 回測請用 `membership()` 的逐時點名單，不要拿最新名單回測過去（[ADR 0009](docs/decisions/0009-market-cap-universe.md)）。
+
 正式部署（systemd、Caddy、帳密）、備份還原與除錯見[維運手冊](docs/guides/operations.md)。
 
 ## 目錄結構
