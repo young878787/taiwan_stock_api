@@ -1,6 +1,6 @@
 """R-G 演練（可重複執行）：
 
-    .venv/bin/python deploy/drills/run_drills.py --workdir <空資料夾> [typhoon kill watchdog catchup schema dead]
+    .venv/bin/python deploy/drills/run_drills.py --workdir <空資料夾> [typhoon quarantine kill watchdog catchup schema dead]
 
 需要使用者層級的 systemd；不需要 sudo、不連外網、不讀寫真實資料。全部約 12 分鐘。
 每一步的時間戳附加在 `<workdir>/drills.log`；結束（含失敗）時移除所有 kstock-drill-* unit。
@@ -221,7 +221,38 @@ def _mark_closed(drill: Drill) -> str:
     return done.stdout + done.stderr
 
 
-DRILLS = {"typhoon": typhoon, "kill": kill, "watchdog": watchdog, "catchup": catchup, "schema": schema, "dead": dead}
+def quarantine(drill: Drill) -> None:
+    """閘門隔離：列數不足整批隔離轉紅，查批次、上游恢復後重跑、移走批次回到綠燈。"""
+    drill.seed()
+    (drill.flags / "truncate").touch()
+    drill.start(virtual_now="2026-12-21T14:29:30", jobs="real")
+    drill.start(API, jobs="real")
+
+    def red():
+        s = drill.status()
+        return s if s and any(r["rule"] == "quarantine_open" for r in s["reasons"]) else None
+
+    status = wait_until(red, 120, 0.5, "紅燈")
+    drill.log(f"燈號：{json.dumps(status['reasons'], ensure_ascii=False)}")
+    drill.log("ops jobs --since 1d --state quarantined：\n" + drill.ops("jobs", "--since", "1d", "--state", "quarantined"))
+    batch = next((drill.data / "quarantine").glob("*/*.parquet"))
+    drill.log(f"ops logs --run {batch.stem} --level ERROR：\n" + drill.ops("logs", "--run", batch.stem, "--level", "ERROR"))
+    query = "import sys, polars as pl; df = pl.read_parquet(sys.argv[1]); print(df.height, '列'); print(df.head(3))"
+    drill.log("查批次：\n" + harness.run(str(harness.PYTHON), "-c", query, str(batch), timeout=60).stdout)
+
+    (drill.flags / "truncate").unlink()
+    drill.log("上游恢復後 ops rerun prices --date 2026-12-21：\n" + drill.ops("rerun", "prices", "--date", "2026-12-21"))
+    drill.log(f"重跑成功但批次還在：{json.dumps(drill.status()['reasons'], ensure_ascii=False)}")
+    archive = drill.data / "quarantine_resolved" / batch.parent.name
+    archive.mkdir(parents=True, exist_ok=True)
+    batch.rename(archive / batch.name)
+    fixed = wait_until(lambda: (s := drill.status()) and s["overall"] == "green" and s["open_alerts"] == 0 and s, 180, 2, "綠燈")
+    drill.log(f"移走批次後 green（{fixed['generated_at']}）")
+    drill.stop()
+    drill.stop(API)
+
+
+DRILLS = {"quarantine": quarantine, "typhoon": typhoon, "kill": kill, "watchdog": watchdog, "catchup": catchup, "schema": schema, "dead": dead}
 
 
 def main() -> int:

@@ -3,6 +3,7 @@
 沒有錄製的日期由 2026-12-21 的樣本改寫日期字串產生（只為了讓補跑有資料可寫，數值無意義）。
 `flags/rename-close` 存在時，上市行情表的「收盤價」欄改名，模擬上游改版。
 `flags/closed-YYYYMMDD` 存在時，該日的逐日表回「查無資料」，模擬臨時停市。
+`flags/truncate` 存在時，上市行情表只回前半段列，讓品質閘門隔離該批。
 """
 
 from __future__ import annotations
@@ -67,6 +68,13 @@ def _rename_close(payload: dict) -> dict:
     return payload
 
 
+def _truncate(payload: dict) -> dict:
+    for table in payload.get("tables") or []:
+        if (table.get("fields") or [])[:1] == ["證券代號"]:
+            table["data"] = table["data"][: len(table["data"]) // 2]
+    return payload
+
+
 def _load(folder: str, name: str) -> dict:
     return json.loads((FIXTURES / folder / name).read_text(encoding="utf-8"))
 
@@ -94,6 +102,8 @@ def transport(flags: Path) -> httpx.MockTransport:
         payload = _load(folder, f"{_NO_DATA:%Y%m%d}.json") if closed else payload_for(folder, day)
         if folder == "twse/mi_index" and (flags / "rename-close").exists():
             payload = _rename_close(payload)
+        if folder == "twse/mi_index" and (flags / "truncate").exists():
+            payload = _truncate(payload)
         return httpx.Response(200, content=json.dumps(payload, ensure_ascii=False).encode("utf-8"))
 
     return httpx.MockTransport(handler)
