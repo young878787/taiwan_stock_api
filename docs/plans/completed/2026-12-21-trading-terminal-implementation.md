@@ -1,6 +1,6 @@
 # 看盤終端動工計畫：工作包分波、步驟、閘門與驗收（M1 看盤 MVP → M2 回測）
 
-狀態：**動工中**（使用者 2026-12-21：§4 P1～P7 全部採建議；2026-12-22 指示開工，整合分支 `feat/trading-terminal`，結果見 §6）。建立於 2026-12-21，基準 commit `ad28ca7`。前置已完成：WP0 契約（[ADR 0007](../../decisions/0007-wp0-contracts.md)）、歷史回補改以官方來源為主（[ADR 0008](../../decisions/0008-official-history-sources.md)）。使用者 2026-12-21 指示：「詳細把動工計劃、細節、階段、驗證寫成計劃書放在 docs/plans/active 紀錄，先不實作」。
+狀態：**已結案（2026-12-22）**：程式全部完成並合併到 `feat/trading-terminal`（未 push），決策見 [ADR 0004](../../decisions/0004-trading-terminal-architecture.md)、[ADR 0008](../../decisions/0008-official-history-sources.md)、[ADR 0009](../../decisions/0009-market-cap-universe.md)。**M1、M2 尚未驗收**：全市場回補、正式部署、5 個交易日觀察與 H-* 人工確認都還沒做，清單見 §6.5。使用者確認：2026-12-21 §4 P1～P7 全部採建議；2026-12-22 指示開工、拍板 §6.3 所列事項，並指示先結案。建立於 2026-12-21，基準 commit `ad28ca7`。前置已完成：WP0 契約（[ADR 0007](../../decisions/0007-wp0-contracts.md)）、歷史回補改以官方來源為主（[ADR 0008](../../decisions/0008-official-history-sources.md)）。使用者 2026-12-21 指示：「詳細把動工計劃、細節、階段、驗證寫成計劃書放在 docs/plans/active 紀錄，先不實作」。
 
 目標與架構以[設計文件](../../design/trading_terminal_architecture.md)為準（§2 成功標準 S1–S8、§5 決策 D1–D12、§6 契約、§10 工作包、§11 里程碑）。本計畫只補設計文件沒寫的部分：**執行順序、每一步的驗證指令、波次之間的閘門、需要使用者拍板的事項**。工作包的內容與擁有路徑不在這裡重複；有衝突時以設計文件為準，並回頭修正本檔。
 
@@ -397,15 +397,15 @@ M3（WP-I Shioaji）與 M4 不在本計畫內（見 §1.4）。
 ## 6. 實作結果
 
 2026-12-22 填寫，整合分支 `feat/trading-terminal`（未 push）。工作包 A0、A1、A2、A3、A4、B、C、D、E、F1～F4、G、H、J、K 的**程式**全部合併；
-真實全市場回補、正式部署與 5 個交易日觀察**尚未執行**，因此 M1、M2 都還不能結案。
+真實全市場回補、正式部署與 5 個交易日觀察**尚未執行**，因此 M1、M2 都還沒有驗收；使用者 2026-12-22 指示先結案，未完成項目見 §6.5。
 
 ### 6.1 自動化
 
 | 項目 | 結果（2026-12-22） |
 |---|---|
-| V-ALL | pytest 2,155 passed／收集 2,155（基線 404）；ruff、ast-grep test＋scan、行數／檔數／同步檔檢查 0 違規 |
-| V-WEB | lint 0 error；Vitest 341 passed；首屏 JS+CSS 37.77 KB gzip（上限 200） |
-| E2E（Playwright Chromium，本機＋假 API） | 33／33；冷啟動 120 ms、冷切換 61 ms、熱切換 47 ms、拖曳 60 fps。**不是區網量測** |
+| V-ALL | pytest 2,274 passed／收集 2,274（基線 404）；ruff、ast-grep test＋scan、行數／檔數／同步檔檢查 0 違規 |
+| V-WEB | lint 0 error；Vitest 341 passed；首屏 JS+CSS 37.86 KB gzip（上限 200） |
+| E2E（Playwright Chromium，本機＋假 API） | 36／36；冷切換 51 ms、熱切換 42 ms（中位數）。**不是區網量測** |
 
 ### 6.2 真實環境
 
@@ -443,3 +443,15 @@ H-A0、H-A3、H-A4、H-F2、H-M1、H-M2 都還沒有確認。另有下列決定�
 - 正本目前沒有 `adj_event` 與 `index_daily`，因此回測頁的報酬**未含息**、也沒有大盤基準，頁面會標示。
 - 官方端點查不到 2011 年以前的上市減資與 2013 年以前的上櫃減資。
 - collector 死掉時不會自己發告警，只有 API 燈號會在約 300 秒後轉紅（維運手冊 §8.6）。
+
+### 6.5 結案時未完成的項目
+
+| 項目 | 狀態與下一步 |
+|---|---|
+| R-K 完整一日 | 演練執行到 2026-12-22 23:52，結果未填 |
+| R-A4 全市場回補 | 排定 2026-12-22 23:55 開始；完成後照[回補操作說明](../../guides/backfill.md)的驗證清單檢查 |
+| qlab 資料重建 | 回補完成後，依操作說明「回補後重建 qlab 資料」執行；在此之前沒有新宇宙的正式績效數字，`data/qlab/qlib_data` 也有 14 個被舊測試覆蓋的檔案待復原 |
+| 正式部署 | 需要使用者以 sudo 安裝 Caddy 並啟用 systemd（[維運手冊](../../guides/operations.md)） |
+| R-M1 | 部署後連續觀察 5 個交易日 |
+| H-A0、H-A3、H-A4、H-F2、H-M1、H-M2 | 等使用者確認 |
+| 60 KB 分塊預算、`corporate` 是否提早 | 等使用者決定（§6.3） |
