@@ -14,7 +14,7 @@ import pytest
 from ingest_support import FIXTURES, LOW_FLOORS, at, load, no_data_payload
 
 from conftest import make_daily_bars
-from kstock import backfill_official
+from kstock import backfill, backfill_official
 from kstock.backfill_official import Options, accept_quarantine, run_official
 from kstock.backfill_state import Checkpoint, checkpoint_path
 from kstock.config.settings import Settings
@@ -514,3 +514,66 @@ def test_dry_run_counts_without_network_or_files(rig):
 
 def test_fixture_templates_exist():
     assert all((FIXTURES / name).exists() for name in _TEMPLATES.values())
+
+
+# ---------------------------------------------------------------- CLI
+
+
+@pytest.fixture
+def cli(test_settings, monkeypatch):
+    """攔下引擎，記錄 CLI 組出的參數。"""
+    seen: dict = {}
+    monkeypatch.setattr(backfill, "settings", test_settings)
+    monkeypatch.setattr(backfill_official, "run_official", lambda options, **kw: seen.update(run=options) or 3)
+    monkeypatch.setattr(backfill_official, "accept_quarantine", lambda specs, **kw: seen.update(accept=specs) or 0)
+    return seen
+
+
+def test_cli_official_defaults_and_exit_code(cli):
+    assert backfill.main(["--official"]) == 3
+    assert cli["run"] == Options()
+
+
+def test_cli_official_passes_every_option(cli):
+    argv = "--official --start 2010-01-01 --end 2010-02-01 --tables daily,margin --markets OTC"
+    argv += " --max-requests 7 --until 07:50 --refetch --dry-run"
+    backfill.main(argv.split())
+    assert cli["run"] == Options(
+        start=date(2010, 1, 1), end=date(2010, 2, 1), tables=("daily", "margin"), markets=("OTC",),
+        max_requests=7, until="07:50", refetch=True, dry_run=True,
+    )
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "--tables hourly", "--markets EMG", "--until 7pm", "--start 2010-13-01", "--symbols 2330", "--sleep 0",
+        "--dry-run --accept-quarantine 2015-03-02", "--no-such",
+    ],
+)
+def test_cli_official_rejects_bad_input(cli, extra):
+    try:
+        code = backfill.main(["--official", *extra.split()])
+    except SystemExit as exc:
+        code = exc.code
+    assert code not in (0, 3) and "run" not in cli
+
+
+@pytest.mark.parametrize("flag", ["--refetch", "--status", "--max-requests 3", "--markets TSE"])
+def test_cli_official_only_flags_need_official(cli, flag):
+    assert backfill.main(flag.split()) == 1 and not cli
+
+
+def test_cli_accept_status_and_finmind_symbols(cli, test_settings, capsys):
+    assert backfill.main(["--official", "--accept-quarantine", "2015-03-02", "--accept-quarantine", "margin:OTC:2016-01-04"]) == 0
+    assert cli["accept"] == ["2015-03-02", "margin:OTC:2016-01-04"]
+    ParquetStore(settings_=test_settings).write_normalized(
+        "daily", make_daily_bars("8069", ["2010-03-01"], [50.0], market="OTC")
+    )
+    ParquetStore(settings_=test_settings).write_normalized("daily", make_daily_bars("2330", ["2010-03-01"], [60.0]))
+    capsys.readouterr()
+    assert backfill.main(["--official", "--finmind-symbols"]) == 0
+    assert capsys.readouterr().out == "8069\n"
+    assert backfill.main(["--official", "--status"]) == 0
+    assert "checkpoint" in capsys.readouterr().out
+    assert "run" not in cli

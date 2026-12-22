@@ -678,7 +678,7 @@ def plan_lines(options: Options, settings: Settings, now: datetime) -> list[str]
             "免費額度約 600 次/時）。官方上櫃價量回補完成後、daemon 停止時執行：",
             '  SYMBOLS="$(uv run python -m kstock.backfill --official --finmind-symbols)"',
             '  uv run python -m kstock.backfill --start 2008-01-01 --end 2014-11-30 --tables institutional'
-            ' --symbols "$SYMBOLS" --no-skip',
+            ' --symbols "$SYMBOLS" --resume-finmind',
         ]
     if store.normalized_files("daily"):
         size = sum(p.stat().st_size for p in settings.normalized_dir.rglob("*.parquet"))
