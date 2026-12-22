@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import signal
 import time
@@ -135,18 +136,29 @@ def schema(drill: Drill) -> None:
     run_id = failed["run_id"]
     drill.log(f"SOP 4 ops logs --run {run_id}：\n" + drill.ops("logs", "--run", run_id))
     drill.log(f"SOP 5 ops payload {run_id}：\n" + drill.ops("payload", run_id))
+    payload = next((drill.data / "logs" / "payloads" / run_id).glob("*.json.gz"))
+    body = json.loads(gzip.decompress(payload.read_bytes()))
+    fields = next(t["fields"] for t in body["tables"] if t.get("fields", [""])[0] == "證券代號")
+    drill.log(f"SOP 6 看現場的欄名：{fields}")
+    fixture = drill.dir / "new-fixture.json"
+    fixture.write_bytes(gzip.decompress(payload.read_bytes()))
+    drill.log(f"SOP 7 現場轉成回歸樣本（演練寫到 {fixture.name}，實務上放 tests/fixtures/http/…）：{fixture.stat().st_size} bytes")
     drill.log(f"SOP 完成距紅燈 {time.time() - seen:.1f} 秒")
 
     (drill.flags / "rename-close").unlink()
     drill.stop()  # 部署修正＝重啟 collector
     drill.start(jobs="real")
     drill.log("修正後 ops rerun prices --date 2026-12-21：\n" + drill.ops("rerun", "prices", "--date", "2026-12-21"))
+    rerun_done = time.time()
     fixed = wait_until(lambda: (s := drill.status()) and s["overall"] == "green" and s, 180, 2, "回到綠燈")
     drill.log(f"回到 green（{fixed['generated_at']}，open_alerts={fixed['open_alerts']}）")
+    wait_until(lambda: drill.status()["open_alerts"] == 0, 120, 2, "告警解除")
+    drill.log(f"告警解除距 rerun 成功 {time.time() - rerun_done:.1f} 秒；最後一則通知：{drill.sink.received[-1][1][:60]}")
     drill.log("ops alerts：\n" + drill.ops("alerts"))
     drill.stop()
     drill.stop(API)
-    drill.log("API 收 SIGTERM 的紀錄：\n" + journal(API, seen)[-600:])
+    api_log = "".join(p.read_text(encoding="utf-8") for p in sorted((drill.data / "logs" / "api").glob("*.jsonl")))
+    drill.log(f"API 日誌有 server_stopped（lifespan 有收尾）：{'server_stopped' in api_log}")
 
 
 def _epoch(iso: str) -> float:

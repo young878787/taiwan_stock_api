@@ -28,6 +28,8 @@ PYTHON = ROOT / ".venv" / "bin" / "python"
 UNIT_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "systemd" / "user"
 COLLECTOR, API = "kstock-drill-collector.service", "kstock-drill-api.service"
 PORT = 18010
+# 停止後 unit 會被回收、`systemctl show` 只剩預設值，改由 ExecStopPost 把結束狀態印進 journal
+_REPORT_EXIT = 'ExecStopPost=/bin/sh -c \'echo "drill-exit result=$SERVICE_RESULT code=$EXIT_CODE status=$EXIT_STATUS"\''
 # 使用者 systemd 沒有權限做這些（啟動會以 218/CAPABILITIES 失敗）
 _USER_UNSUPPORTED = ("PrivateDevices=", "ProtectKernelModules=", "ProtectKernelLogs=", "ProtectClock=")
 
@@ -153,7 +155,7 @@ class Drill:
             elif line.startswith("SystemCallFilter=") and env["KSTOCK_DRILL_LANDLOCK"]:
                 line += "\nSystemCallFilter=@sandbox"  # 演練的 Landlock 呼叫需要
             elif line == "[Install]":
-                lines += overrides  # 放在 [Service] 最後：後寫的設定才算數
+                lines += (_REPORT_EXIT, *overrides)  # 放在 [Service] 最後：後寫的設定才算數
             lines.append(line)
         return "\n".join(lines) + "\n"
 
@@ -173,12 +175,14 @@ class Drill:
         state = show(unit, "ActiveState", "MainPID")
         self.log(f"啟動 {unit}（{state}，虛擬時間 {virtual_now or '沿用'}）")
 
-    def stop(self, unit: str = COLLECTOR) -> dict[str, str]:
+    def stop(self, unit: str = COLLECTOR) -> None:
         began = time.time()
         systemctl("stop", unit)
-        state = show(unit, "ActiveState", "Result", "ExecMainCode", "ExecMainStatus")
-        self.log(f"停止 {unit}：{time.time() - began:.1f} 秒，{state}")
-        return state
+        took = time.time() - began
+        report = wait_until(
+            lambda: [line for line in journal(unit, began).splitlines() if "drill-exit" in line], 10, what="結束狀態"
+        )
+        self.log(f"停止 {unit}（SIGTERM）：{took:.1f} 秒，{report[-1].split(': ', 1)[1]}")
 
     # ---------------------------------------------------------------- 查詢
 
