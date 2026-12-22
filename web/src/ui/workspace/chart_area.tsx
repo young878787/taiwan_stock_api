@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "preact/hooks";
 
 import { Legend } from "../legend/legend";
+import { ReplayBar } from "../replay/replay_bar";
 import type { Services } from "../services";
 
 export function ChartArea({ services, onIndicators }: { services: Services; onIndicators: () => void }) {
@@ -24,9 +25,11 @@ export function ChartArea({ services, onIndicators }: { services: Services; onIn
       data-adjust={layout?.adjust}
       data-scale={layout?.price_scale ?? "linear"}
       data-bars={chart.shown.value?.bars}
+      data-replay={chart.replay.date.value ?? undefined}
     >
       <div class="chart" ref={container} />
       {ready && <Legend services={services} onSettings={onIndicators} />}
+      {ready && <ReplayBar services={services} />}
       {!ready && (
         <div class={`overlay ${load.kind}`} role={load.kind === "error" ? "alert" : "status"}>
           {load.kind === "error" ? (

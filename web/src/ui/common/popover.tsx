@@ -29,7 +29,9 @@ export function Popover({ label, hint, trigger, triggerClass = "icon-button", di
     if (from && size) {
       // 固定定位：外層工具列會捲動、裁切，不能用相對定位
       const left = align === "side" ? from.right + 6 : align === "end" ? from.right - size.width : from.left;
-      const top = align === "side" ? from.top : from.bottom + 6;
+      const below = from.bottom + 6;
+      // 下方放不下（例如圖表下緣的控制列）就往上展開，不蓋住按鈕
+      const top = align === "side" ? from.top : below + size.height > window.innerHeight - 8 ? from.top - size.height - 6 : below;
       setAt({
         left: Math.max(8, Math.min(left, window.innerWidth - size.width - 8)),
         top: Math.max(8, Math.min(top, window.innerHeight - size.height - 8)),

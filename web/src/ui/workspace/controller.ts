@@ -18,6 +18,7 @@ import {
 } from "../../data";
 import type { IndicatorParams } from "../../indicators";
 import { quoteOf, type Quote } from "../format/quote";
+import { createReplayControl } from "../replay/control";
 
 export interface Shown {
   symbol: string;
@@ -71,10 +72,30 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
   /** 圖表上目前的標的。 */
   let drawn: string | null = null;
   let indicatorsKey = "";
+  /** 圖表上的完整序列（重播時圖表只畫到重播日）。 */
+  let source: { symbol: string; bars: BarColumns; meta: SymbolMeta } | null = null;
 
   const refreshDrawings = () => (drawings.value = [...(port.value?.getDrawings()?.items ?? [])]);
   const refreshHistory = () => {
-    if (store && drawn !== null) history.value = store.history(drawn);
+    if (store && drawn !== null) history.value = replay.history() ?? store.history(drawn);
+  };
+
+  const replay = createReplayControl({
+    source: () => (drawn !== null && source?.symbol === drawn ? source : null),
+    notify,
+    onChange: () => {
+      refreshDrawings();
+      refreshHistory();
+      const current = shown.peek();
+      if (current && source?.symbol === current.symbol) shown.value = { ...current, quote: quoteNow(source.bars, source.meta) };
+    },
+  });
+  let asOf: typeof import("../../chart").asOf | null = null;
+  /** 重播中只看得到重播日的行情。 */
+  const quoteNow = (bars: BarColumns, meta: SymbolMeta): Quote | null => {
+    const date = replay.date.peek();
+    const visible = date !== null && asOf ? asOf(bars, meta, date) : { columns: bars, meta };
+    return quoteOf(visible.columns, visible.meta);
   };
 
   const applyLayout = (next: Layout | null) => {
@@ -105,6 +126,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
       waiting = { bars, meta };
       return;
     }
+    source = { symbol: meta.symbol, bars, meta };
     chart.setSeries(bars, meta);
     if (drawn !== meta.symbol) {
       drawn = meta.symbol;
@@ -120,6 +142,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
   const open = async (symbol: string): Promise<void> => {
     const refresh = shown.value?.symbol === symbol && requested.value === symbol && load.value.kind === "ready";
     requested.value = symbol;
+    if (symbol !== drawn) replay.abandon();
     if (!refresh) {
       performance.mark("kstock:switch", { detail: symbol });
       load.value = { kind: "loading" };
@@ -129,7 +152,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     let offline = false;
     const apply = (bars: BarColumns, meta: SymbolMeta) => {
       draw(bars, meta);
-      shown.value = { symbol, meta, bars: bars.n, offline, quote: quoteOf(bars, meta) };
+      shown.value = { symbol, meta, bars: bars.n, offline, quote: quoteNow(bars, meta) };
       load.value = { kind: "ready" };
     };
     try {
@@ -167,6 +190,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     sync,
     history,
     conflicts,
+    replay,
     open,
 
     /** 掛到容器上；回傳卸載函式。 */
@@ -182,6 +206,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
           const binding = chartModule.bindDrawingStore(chart, drawingStore);
           store = drawingStore;
           openDrawings = (symbol) => binding.open(symbol);
+          asOf = chartModule.asOf;
           port.value = chart;
 
           cleanups.push(
@@ -205,6 +230,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
               else notify("這條線已在別處改過，無法復原這一步");
             }),
             effect(() => applyLayout(layout())),
+            replay.attach({ port: chart, store: drawingStore, binding, createScratch: chartModule.createScratch }),
             () => {
               binding.dispose();
               drawingStore.dispose();
@@ -247,8 +273,8 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     removeSelected(): void {
       if (load.value.kind === "ready" && selected.value !== null) port.value?.removeDrawing(selected.value);
     },
-    undo: () => drawn !== null && (store?.undo(drawn) ?? false),
-    redo: () => drawn !== null && (store?.redo(drawn) ?? false),
+    undo: () => replay.undo() ?? (drawn !== null && (store?.undo(drawn) ?? false)),
+    redo: () => replay.redo() ?? (drawn !== null && (store?.redo(drawn) ?? false)),
     /** 處理最早的一筆衝突：useMine＝用我的版本蓋過去，否則維持伺服器版本。 */
     resolveConflict(useMine: boolean): void {
       const [conflict, ...rest] = conflicts.value;
@@ -262,6 +288,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     refreshDrawings: () => drawn !== null && store?.refresh(drawn),
     /** 取消繪圖或取消選取；有做事回傳 true。 */
     escape(): boolean {
+      if (replay.cancelPick()) return true;
       if (tool.value !== null) port.value?.cancelDrawing();
       else if (selected.value !== null) port.value?.selectDrawing(null);
       else return false;

@@ -29,6 +29,7 @@ export function StatusBar({ services }: { services: Services }) {
   const status = state.kind === "ok" ? state.status : null;
   const daily = status?.tables.find((t) => t.table === "daily");
   const provisional = services.chart.shown.value?.meta.provisional_volume_date;
+  const replaying = services.chart.replay.date.value;
   const reason = status?.reasons.find((r) => r.light === status.overall);
 
   return (
@@ -42,12 +43,18 @@ export function StatusBar({ services }: { services: Services }) {
           <span class="light red">無法連線到伺服器{state.kind === "offline" && state.code > 0 ? `（HTTP ${state.code}）` : ""}</span>
         )}
       </a>
-      {daily && <span>資料至 {daily.last_date ?? "—"}</span>}
+      {replaying ? (
+        <span class="badge warn" data-testid="replay-status">
+          重播至 {replaying}（之後的資料已隱藏）
+        </span>
+      ) : (
+        daily && <span>資料至 {daily.last_date ?? "—"}</span>
+      )}
       <span class={`sync ${services.chart.sync.value.kind}`} data-testid="sync-status">
-        {syncText(services.chart.sync.value)}
+        {replaying && services.chart.sync.value.kind === "saved" ? "重播中畫的線不存檔" : syncText(services.chart.sync.value)}
       </span>
-      {provisional && <span class="badge warn">成交量為暫值（{provisional}）</span>}
-      {reason && (
+      {provisional && !replaying && <span class="badge warn">成交量為暫值（{provisional}）</span>}
+      {reason && !replaying && (
         <span class="reason" title={status?.reasons.map((r) => r.detail).join("\n")}>
           {reason.detail}
           {status && status.reasons.length > 1 && ` 等 ${status.reasons.length} 項`}

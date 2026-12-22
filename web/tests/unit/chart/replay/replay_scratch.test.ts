@@ -59,7 +59,7 @@ describe("圖表與存檔脫鉤", () => {
     const outbox = fakeOutbox();
     const store = createDrawingStore({ api: server.api, outbox });
     const shown: DrawingSet[] = [];
-    let draw = (_: DrawingSet) => {};
+    let draw: (drawings: DrawingSet) => void = () => {};
     const port = {
       onDrawingsChange: (listener: (d: DrawingSet) => void) => ((draw = listener), () => {}),
       setDrawings: (d: DrawingSet) => void shown.push(d),

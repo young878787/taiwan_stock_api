@@ -83,8 +83,13 @@ export function createServices() {
   });
   const openSymbol = (symbol: string) => {
     if (!isSymbol(symbol)) return;
-    session.save({ symbol });
-    void chart.open(symbol);
+    const open = () => {
+      session.save({ symbol });
+      void chart.open(symbol);
+    };
+    // 換標的就離開重播；重播中畫了線時先問去留
+    if (symbol === chart.requested.peek()) open();
+    else chart.replay.leave(open);
   };
 
   const patchLayout = (changes: Partial<Layout>) =>
@@ -103,11 +108,13 @@ export function createServices() {
     if (!shown || !layout || !last) return;
     const interval = INTERVALS.find(([id]) => id === layout.interval)?.[1] ?? "";
     const adjust = ADJUSTS.find(([id]) => id === layout.adjust)?.[1] ?? "";
-    const picture = await chart.port.peek()?.snapshot(`${shown.symbol} ${shown.meta.name}  ${interval} K・${adjust}  資料至 ${last}`);
+    const replaying = chart.replay.date.peek();
+    const title = `${shown.symbol} ${shown.meta.name}  ${interval} K・${adjust}  ${replaying ? `重播至 ${replaying}` : `資料至 ${last}`}`;
+    const picture = await chart.port.peek()?.snapshot(title);
     if (!picture) return;
     const link = document.createElement("a");
     link.href = picture;
-    link.download = `${shown.symbol}_${layout.interval}_${last}.png`;
+    link.download = `${shown.symbol}_${layout.interval}_${replaying ? `replay_${replaying}` : last}.png`;
     link.click();
   };
 

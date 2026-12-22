@@ -22,6 +22,7 @@ function Headline({ services, info }: { services: Services; info: CrosshairInfo 
   const listed = services.symbols.value.find((s) => s.symbol === symbol);
   const layout = services.layouts.current.value;
   const meta = shown?.meta;
+  const replaying = chart.replay.date.value;
   const rule = meta?.tick_rule ?? "stock";
   const bar = info?.bar;
   const price = (value: number | null) => formatPrice(value, rule, bar?.date ?? "");
@@ -39,7 +40,13 @@ function Headline({ services, info }: { services: Services; info: CrosshairInfo 
         {layout?.adjust === "forward" && `・${ADJUSTS[1][1]}`}
         {meta && `・${MARKETS[meta.market]}`}
       </span>
-      {listed?.status === "delisted" && <span class="badge warn">已下市</span>}
+      {replaying && (
+        <span class="replay-badge" data-testid="replay-badge">
+          重播中 {replaying}
+        </span>
+      )}
+      {/* 重播時不透露這檔後來下市 */}
+      {listed?.status === "delisted" && !replaying && <span class="badge warn">已下市</span>}
       {bar && info && (
         <>
           <span class="muted" data-testid="legend-date">

@@ -21,6 +21,7 @@ import { MenuItem, Popover } from "../common/popover";
 import { Segmented } from "../common/segmented";
 import { INTERVALS } from "../format/labels";
 import type { Services } from "../services";
+import { ReplayButton } from "../replay/replay_bar";
 import { newLayout } from "../state/defaults";
 import { SearchBox } from "./search_box";
 
@@ -88,6 +89,7 @@ function ChartControls({ services, onIndicators }: { services: Services; onIndic
         <SlidersHorizontal {...ICON} />
         設定指標
       </button>
+      <ReplayButton services={services} />
       <span class="divider desktop" />
       <IconButton label="復原" hint="復原（Ctrl+Z）" class="desktop" disabled={undo === 0} onClick={() => chart.undo()}>
         <Undo2 {...ICON} />
