@@ -37,16 +37,17 @@ const HIGHLIGHT_ALPHA = "59";
 
 const DASHES = { solid: [], dashed: [6, 4], dotted: [1.5, 3] } as const;
 
+/** 虛線間隔隨線寬放大，粗線才看得出是虛線。 */
+export const dashPattern = (dash: keyof typeof DASHES, width: number): number[] => DASHES[dash].map((v) => v * Math.max(1, width / 1.5));
+
 /** 契約的線條樣式 → 畫法；沒指定的用該工具的預設。 */
 export function styleOf(item: DrawingItem, palette: Palette): { stroke: Stroke; fill: string; fontSize: number } {
   const { color = palette.drawing, width = TOOLS[item.tool].width ?? DEFAULT_WIDTH, dash = "solid", fill, font_size } = item.style ?? {};
-  // 虛線間隔隨線寬放大，粗線才看得出是虛線
-  const scale = Math.max(1, width / 1.5);
   return {
     stroke: {
       color: item.tool === "highlighter" ? withAlpha(color, HIGHLIGHT_ALPHA) : color,
       width,
-      dash: DASHES[dash].map((v) => v * scale),
+      dash: dashPattern(dash, width),
     },
     fill: fill ?? withAlpha(color.slice(0, 7), "24"),
     fontSize: font_size ?? DEFAULT_FONT,

@@ -32,7 +32,7 @@ describe("參數表單狀態", () => {
   it("違反 fast < slow 時顯示表單錯誤；改另一欄滿足條件後兩欄一起送出", () => {
     const first = editParam(createFormState("macd", {}), "macd", {}, "fast", "30");
     expect(first.params).toBeNull();
-    expect(viewParamsForm(first.state, "macd", {}).formError).toMatch(/fast.*slow/);
+    expect(viewParamsForm(first.state, "macd", {}).formError).toBe("快線必須小於慢線");
     const second = editParam(first.state, "macd", {}, "slow", "40");
     expect(second.params).toEqual({ fast: 30, slow: 40, signal: 9, source: "close" });
   });

@@ -23,18 +23,34 @@ export function defaultParams(id: string): IndicatorParams {
   return Object.fromEntries(specOf(id).params.map((p) => [p.name, p.default]));
 }
 
+/** 輸出單位是股：畫面換算成張。 */
+export const inShares = (spec: IndicatorSpec): boolean => spec.inputs.includes("volume_shares");
+
+const OPTIONS: Record<string, string> = {
+  open: "開盤價",
+  high: "最高價",
+  low: "最低價",
+  close: "收盤價",
+  sma: "簡單平均",
+  wilder: "Wilder 平滑",
+};
+/** 選項的中文名。 */
+export const optionLabel = (value: string): string => OPTIONS[value] ?? value;
+
+const labelOf = (param: ParamSpec | undefined): string => param?.label ?? param?.name ?? "";
+
 /** 單一參數值的違規說明；合法時回傳 null。 */
 export function checkParam(param: ParamSpec, value: unknown): string | null {
   if (param.type === "enum") {
     return typeof value === "string" && param.values.includes(value)
       ? null
-      : `${param.name} 必須是 ${param.values.join("、")} 之一`;
+      : `${labelOf(param)}必須是 ${param.values.map(optionLabel).join("、")} 之一`;
   }
   const kind = param.type === "integer" ? "整數" : "數值";
   const isKind = param.type === "integer" ? Number.isInteger(value) : Number.isFinite(value);
   return isKind && (value as number) >= param.min && (value as number) <= param.max
     ? null
-    : `${param.name} 必須是 ${param.min}～${param.max} 的${kind}`;
+    : `${labelOf(param)}必須是 ${param.min}～${param.max} 的${kind}`;
 }
 
 /** 跨參數限制（目錄的 `constraints`，目前只有 `a < b` 形式）；遇到不認得的寫法直接失敗。 */
@@ -47,7 +63,8 @@ export function checkConstraints(
     if (!match) throw new Error(`無法解析指標限制：${rule}`);
     const [, left, right] = match as unknown as [string, string, string];
     if (!((params[left] as number) < (params[right] as number))) {
-      return { field: left, message: `${left} 必須小於 ${right}` };
+      const [a, b] = [left, right].map((name) => labelOf(spec.params.find((p) => p.name === name)));
+      return { field: left, message: `${a}必須小於${b}` };
     }
   }
   return null;

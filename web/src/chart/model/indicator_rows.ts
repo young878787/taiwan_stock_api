@@ -3,6 +3,7 @@
  * 暖機期的 NaN 轉成缺欄位（函式庫視為空值）。成交量以股計算、換算張顯示。
  */
 import { catalog, compute, type IndicatorParams } from "../../indicators";
+import { inShares } from "../../indicators/catalog";
 
 const SHARES_PER_LOT = 1000;
 
@@ -24,28 +25,18 @@ export interface FigureSpec {
 export interface IndicatorRow {
   /** 各圖形的顯示值；缺值不放欄位。 */
   [key: string]: unknown;
-  /** 原單位的指標值（vol_ma 為股）；暖機期為 null。 */
+  /** 原單位的指標值（vol_ma、obv 為股）；暖機期為 null。 */
   values: Record<string, number | null>;
   /** 收盤不低於開盤（量柱配色）。 */
   up: boolean;
 }
 
-const TITLES: Record<string, Record<string, string>> = {
-  boll: { mid: "中軌: ", upper: "上軌: ", lower: "下軌: " },
-  macd: { dif: "DIF: ", signal: "MACD: ", hist: "OSC: " },
-  rsi: { value: "RSI: " },
-  kd: { k: "K: ", d: "D: " },
-  vol_ma: { ma_short: "均量短: ", ma_long: "均量長: " },
-  sma: { value: "SMA: " },
-  ema: { value: "EMA: " },
-};
-
 export function figuresOf(id: string): FigureSpec[] {
   const spec = catalog.indicators.find((s) => s.id === id);
   if (!spec) return [];
-  const lines: FigureSpec[] = spec.outputs.map(({ name }) => ({
+  const lines: FigureSpec[] = spec.outputs.map(({ name, label }) => ({
     key: name,
-    title: TITLES[id]?.[name] ?? `${name}: `,
+    title: `${label ?? name}: `,
     type: name === "hist" ? "bar" : "line",
   }));
   return id === "vol_ma" ? [{ key: "volume", title: "量(張): ", type: "bar" }, ...lines] : lines;
@@ -65,7 +56,8 @@ export function indicatorRows(id: string, params: IndicatorParams, bars: readonl
     params,
   );
   const names = Object.keys(outputs);
-  const scale = id === "vol_ma" ? SHARES_PER_LOT : 1;
+  const spec = catalog.indicators.find((s) => s.id === id);
+  const scale = spec && inShares(spec) ? SHARES_PER_LOT : 1;
 
   return bars.map((bar, i) => {
     const values: Record<string, number | null> = {};

@@ -5,7 +5,7 @@
  * 代價是 O(根數 × 視窗)，上限參數下 5,000 根仍在預算內（見 indicators.bench.ts）。
  */
 
-const blank = (length: number): Float64Array => new Float64Array(length).fill(Number.NaN);
+export const blank = (length: number): Float64Array => new Float64Array(length).fill(Number.NaN);
 
 export function sma(x: Float64Array, n: number): Float64Array {
   const out = blank(x.length);

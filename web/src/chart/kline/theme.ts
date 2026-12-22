@@ -12,7 +12,7 @@ export interface Palette {
   background: string;
   /** 線條的預設色。 */
   drawing: string;
-  /** 指標線的預設色，依輸出順序。 */
+  /** 指標線的預設色，依清單與輸出順序輪用；六色，均線組的六條線不重複。 */
   lines: string[];
 }
 
@@ -25,7 +25,7 @@ export const PALETTES: Record<ThemeName, Palette> = {
     grid: "#f0f1f5",
     background: "#ffffff",
     drawing: "#4c6ef5",
-    lines: ["#e8890c", "#2f7ed8", "#a44bc4", "#0c8599"],
+    lines: ["#e8890c", "#2f7ed8", "#a44bc4", "#0c8599", "#d6458b", "#8d6243"],
   },
   dark: {
     up: "#ff7b82",
@@ -35,7 +35,7 @@ export const PALETTES: Record<ThemeName, Palette> = {
     grid: "#20242f",
     background: "#14161d",
     drawing: "#6f8bff",
-    lines: ["#ffa94d", "#5fb0f7", "#cf8bea", "#45c9d8"],
+    lines: ["#ffa94d", "#5fb0f7", "#cf8bea", "#45c9d8", "#f78fc0", "#b98a63"],
   },
 };
 
