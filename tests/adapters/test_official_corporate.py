@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import json
 from datetime import date
 from pathlib import Path
@@ -24,13 +23,14 @@ def rows_of(payload: dict) -> tuple[list[str], list[list]]:
     return table["fields"], table["data"]
 
 
-def event(name: str, path: str, symbol: str, ex_date: date | None = None) -> dict:
-    found = [
-        e for e in ENDPOINTS[name].parse(load(path)).events
-        if e["symbol"] == symbol and ex_date in (None, e["ex_date"])
-    ]
-    assert len(found) == 1, f"{path} {symbol}: {found}"
+def event_of(parsed, symbol: str, ex_date: date | None = None) -> dict:
+    found = [e for e in parsed.events if e["symbol"] == symbol and ex_date in (None, e["ex_date"])]
+    assert len(found) == 1, f"{symbol}: {found}"
     return found[0]
+
+
+def event(name: str, path: str, symbol: str, ex_date: date | None = None) -> dict:
+    return event_of(ENDPOINTS[name].parse(load(path)), symbol, ex_date)
 
 
 @pytest.mark.parametrize(
@@ -120,13 +120,44 @@ def test_rows_without_reference_price_are_skipped_not_guessed():
     assert parsed.skipped == [("1414", date(2026, 1, 12)), ("2380", date(2026, 6, 29))]
 
 
-def test_reduction_with_cash_increase_uses_ex_right_reference():
-    """減資併現金增資：官方公式的「除權參考價」已含減資與認股，以它為參考價（樣本無實例，改自真實列）。"""
+@pytest.mark.parametrize(
+    ("symbol", "ex_date", "prev_close", "ref_price"),
+    [
+        ("3312", date(2018, 4, 10), 6.54, 8.34),  # 恢復買賣參考價 8.48、除權參考價 8.34
+        ("3536", date(2015, 3, 20), 6.58, 13.06),  # 同一事件列三次：13.33（早期公告無除權參考價）與 13.06
+        ("2408", date(2014, 9, 9), 8.10, 80.93),  # 完全相同的列重複（改名前後各一）
+    ],
+)
+def test_reduction_listed_once_and_cash_increase_uses_ex_right_reference(symbol, ex_date, prev_close, ref_price):
+    """減資併現金增資：跌停價依「除權參考價」、漲停依「恢復買賣參考價」，恢復買賣日即除權日。"""
+    found = event("TWTAUU", "twse/twtauu/2011_2024.json", symbol, ex_date)
+    assert (found["prev_close"], found["ref_price"]) == (prev_close, ref_price)
+
+
+def test_duplicate_listing_is_reported_only_when_values_differ():
+    payload = load("twse/twtauu/2011_2024.json")
+    assert ENDPOINTS["TWTAUU"].parse(payload).revised == [("3536", date(2015, 3, 20))]
+    payload["data"].reverse()  # 沒有除權參考價的早期公告排在最後，仍以有值的列為準
+    assert event_of(ENDPOINTS["TWTAUU"].parse(payload), "3536", date(2015, 3, 20))["ref_price"] == 13.06
+
+
+def test_later_listing_replaces_earlier_one():
     payload = load("twse/twtauu/2026.json")
-    row = copy.deepcopy(payload["data"][0])
-    row[payload["fields"].index("除權參考價")] = "17.00"
-    payload["data"] = [row]
-    assert ENDPOINTS["TWTAUU"].parse(payload).events[0]["ref_price"] == 17.0
+    first = payload["data"][0]
+    revised = list(first)
+    revised[payload["fields"].index("恢復買賣參考價")] = "18.30"
+    payload["data"] = [first, revised]
+    parsed = ENDPOINTS["TWTAUU"].parse(payload)
+    assert [e["ref_price"] for e in parsed.events] == [18.30]
+    assert parsed.revised == [("1414", date(2026, 1, 12))]
+
+
+def test_tpex_row_of_transferred_stock_without_price_is_skipped():
+    """3454 於 2011-07-27：上市表有正常列；上櫃表同日殘列（前收 0、參考價為負）不得收。"""
+    twse = event("TWT49U", "twse/twt49u/2011.json", "3454", date(2011, 7, 27))
+    assert (twse["prev_close"], twse["ref_price"]) == (84.20, 79.07)
+    parsed = ENDPOINTS["exDailyQ"].parse(load("tpex/ex_daily_q/2011.json"))
+    assert (parsed.events, parsed.skipped) == ([], [("3454", date(2011, 7, 27))])
 
 
 @pytest.mark.parametrize(
