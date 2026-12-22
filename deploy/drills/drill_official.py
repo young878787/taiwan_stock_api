@@ -2,6 +2,7 @@
 
 沒有錄製的日期由 2026-12-21 的樣本改寫日期字串產生（只為了讓補跑有資料可寫，數值無意義）。
 `flags/rename-close` 存在時，上市行情表的「收盤價」欄改名，模擬上游改版。
+`flags/closed-YYYYMMDD` 存在時，該日的逐日表回「查無資料」，模擬臨時停市。
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "http"
 _TEMPLATE = date(2026, 12, 21)
 _RECORDED = (date(2026, 12, 18), _TEMPLATE)
 _APPENDED = (date(2026, 12, 22), date(2026, 12, 23))
+_NO_DATA = date(2026, 12, 22)  # 這一天的樣本是發布前錄的「查無資料」回應
 _ROUTES = {
     "/afterTrading/MI_INDEX": "twse/mi_index",
     "/fund/T86": "twse/t86",
@@ -87,7 +89,9 @@ def transport(flags: Path) -> httpx.MockTransport:
         if folder is None:
             return httpx.Response(404, text=f"演練替身沒有這個端點：{request.url.path}")
         raw = request.url.params["date"].replace("/", "")
-        payload = payload_for(folder, date(int(raw[:4]), int(raw[4:6]), int(raw[6:8])))
+        day = date(int(raw[:4]), int(raw[4:6]), int(raw[6:8]))
+        closed = folder not in (*_MONTHLY, "twse/holiday_schedule") and (flags / f"closed-{day:%Y%m%d}").exists()
+        payload = _load(folder, f"{_NO_DATA:%Y%m%d}.json") if closed else payload_for(folder, day)
         if folder == "twse/mi_index" and (flags / "rename-close").exists():
             payload = _rename_close(payload)
         return httpx.Response(200, content=json.dumps(payload, ensure_ascii=False).encode("utf-8"))

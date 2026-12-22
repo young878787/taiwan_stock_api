@@ -1,6 +1,6 @@
 """R-G 演練（可重複執行）：
 
-    .venv/bin/python deploy/drills/run_drills.py --workdir <空資料夾> [kill watchdog catchup schema dead]
+    .venv/bin/python deploy/drills/run_drills.py --workdir <空資料夾> [typhoon kill watchdog catchup schema dead]
 
 需要使用者層級的 systemd；不需要 sudo、不連外網、不讀寫真實資料。全部約 12 分鐘。
 每一步的時間戳附加在 `<workdir>/drills.log`；結束（含失敗）時移除所有 kstock-drill-* unit。
@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import os
 import signal
 import time
 from datetime import datetime
@@ -188,7 +189,39 @@ def dead(drill: Drill) -> None:
     drill.stop(API)
 
 
-DRILLS = {"kill": kill, "watchdog": watchdog, "catchup": catchup, "schema": schema, "dead": dead}
+def typhoon(drill: Drill) -> None:
+    """臨時停市：工作等到 16:00 失敗轉紅，改日曆後重跑得到休市、燈號回綠。"""
+    drill.seed()
+    (drill.flags / "closed-20261221").touch()
+    drill.start(virtual_now="2026-12-21T15:59:30", jobs="real")
+    drill.start(API, jobs="real")
+
+    def red():
+        s = drill.status()
+        return s if s and any(r["rule"] == "job_failed" for r in s["reasons"]) else None
+
+    status = wait_until(red, 120, 0.5, "紅燈")
+    drill.log(f"停市日 16:00 後燈號：{json.dumps(status['reasons'], ensure_ascii=False)}")
+    drill.log("ops jobs --since 1d --state failed：\n" + drill.ops("jobs", "--since", "1d", "--state", "failed"))
+    drill.log("collector 還在跑就改日曆：\n" + _mark_closed(drill))
+    drill.stop()
+    drill.log("停掉 collector 後改日曆：\n" + _mark_closed(drill))
+    drill.start(jobs="real")
+    drill.log("ops rerun prices --date 2026-12-21：\n" + drill.ops("rerun", "prices", "--date", "2026-12-21"))
+    fixed = wait_until(lambda: (s := drill.status()) and s["overall"] == "green" and s["open_alerts"] == 0 and s, 180, 2, "綠燈")
+    drill.log(f"回到 green（{fixed['generated_at']}）：daily {fixed['tables'][0]}")
+    drill.stop()
+    drill.stop(API)
+
+
+def _mark_closed(drill: Drill) -> str:
+    env = {**os.environ, **drill.environment(None, "real", False)}
+    command = (str(harness.PYTHON), str(harness.DEPLOY / "mark_closed.py"), "2026-12-21", "--note", "颱風停市")
+    done = harness.run(*command, env=env, check=False, timeout=120)
+    return done.stdout + done.stderr
+
+
+DRILLS = {"typhoon": typhoon, "kill": kill, "watchdog": watchdog, "catchup": catchup, "schema": schema, "dead": dead}
 
 
 def main() -> int:
