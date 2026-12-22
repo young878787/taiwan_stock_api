@@ -149,6 +149,104 @@ def vol_ma(volume: Series, short: int, long: int) -> dict[str, Out]:
     return {"ma_short": sma(volume, short), "ma_long": sma(volume, long)}
 
 
+def bias(xs: Series, n: int) -> Out:
+    """乖離率（%）：(x − SMA(n)) / SMA(n) × 100。"""
+    return [None if m is None else (x - m) / m * 100.0 for x, m in zip(xs, sma(xs, n))]
+
+
+def _check_hlc(high: Series, low: Series, close: Series) -> None:
+    for name, xs in (("high", high), ("low", low), ("close", close)):
+        _check(xs, name)
+    if not len(high) == len(low) == len(close):
+        raise ValueError("high/low/close 長度必須一致")
+
+
+def wr(high: Series, low: Series, close: Series, n: int) -> Out:
+    """威廉指標：(C − 最近 n 根最高) / (最高 − 最低) × 100，範圍 −100～0；最高 == 最低時取 −50。"""
+    _check_hlc(high, low, close)
+    _check_period(n)
+    out: Out = [None] * len(close)
+    for i in range(n - 1, len(close)):
+        hh = max(high[i - n + 1 : i + 1])
+        ll = min(low[i - n + 1 : i + 1])
+        out[i] = -50.0 if hh == ll else (close[i] - hh) / (hh - ll) * 100.0
+    return out
+
+
+def _true_range(high: Series, low: Series, close: Series) -> Series:
+    """TR = max(高−低, |高−昨收|, |低−昨收|)；首根沒有昨收，取高−低。"""
+    return [
+        high[i] - low[i]
+        if i == 0
+        else max(high[i] - low[i], abs(high[i] - close[i - 1]), abs(low[i] - close[i - 1]))
+        for i in range(len(close))
+    ]
+
+
+def _wilder(xs: Series, n: int) -> Out:
+    """Wilder 平滑：索引 n−1 為前 n 個的平均，之後 s = (s₋₁·(n−1) + x) / n。"""
+    out: Out = [None] * len(xs)
+    if len(xs) < n:
+        return out
+    prev = out[n - 1] = sum(xs[:n]) / n
+    for i in range(n, len(xs)):
+        prev = out[i] = (prev * (n - 1) + xs[i]) / n
+    return out
+
+
+def atr(high: Series, low: Series, close: Series, n: int, smooth: str) -> Out:
+    """ATR：TR 的簡單平均（sma）或 Wilder 平滑（wilder）；兩者都自索引 n−1 起有值。"""
+    _check_hlc(high, low, close)
+    _check_period(n)
+    if smooth not in ("sma", "wilder"):
+        raise ValueError(f"smooth 必須是 sma 或 wilder，收到 {smooth!r}")
+    tr = _true_range(high, low, close)
+    return sma(tr, n) if smooth == "sma" else _wilder(tr, n)
+
+
+def dmi(high: Series, low: Series, close: Series, n: int, adx_smooth: int) -> dict[str, Out]:
+    """DMI：TR、±DM 自索引 1 起，Wilder 平滑；±DI 自索引 n、ADX 自索引 n+adx_smooth−1 起有值。"""
+    _check_hlc(high, low, close)
+    _check_period(n)
+    _check_period(adx_smooth, "adx_smooth")
+    size = len(close)
+    plus_dm, minus_dm = [], []
+    for i in range(1, size):
+        up, down = high[i] - high[i - 1], low[i - 1] - low[i]
+        plus_dm.append(up if up > down and up > 0 else 0.0)
+        minus_dm.append(down if down > up and down > 0 else 0.0)
+    smoothed = [_wilder(xs, n) for xs in (plus_dm, minus_dm, _true_range(high, low, close)[1:])]
+    plus_di: Out = [None] * size
+    minus_di: Out = [None] * size
+    dx: Series = []
+    for i, (p, m, tr) in enumerate(zip(*smoothed), start=1):
+        if tr is None:
+            continue
+        plus_di[i] = 0.0 if tr == 0 else p / tr * 100.0
+        minus_di[i] = 0.0 if tr == 0 else m / tr * 100.0
+        total = plus_di[i] + minus_di[i]
+        dx.append(0.0 if total == 0 else abs(plus_di[i] - minus_di[i]) / total * 100.0)
+    adx = ([None] * n + _wilder(dx, adx_smooth))[:size]
+    return {"plus_di": plus_di, "minus_di": minus_di, "adx": adx}
+
+
+def obv(close: Series, volume: Series) -> Out:
+    """OBV：首根 0；收盤高於昨收加當日量、低於則減、相等不變。"""
+    _check(close, "close")
+    _check(volume, "volume_shares")
+    if len(close) != len(volume):
+        raise ValueError("close/volume_shares 長度必須一致")
+    out: Out = []
+    total = 0.0
+    for i in range(len(close)):
+        if i > 0 and close[i] > close[i - 1]:
+            total += volume[i]
+        elif i > 0 and close[i] < close[i - 1]:
+            total -= volume[i]
+        out.append(total)
+    return out
+
+
 def compute(indicator: str, params: dict, bars: dict[str, Series]) -> dict[str, Out]:
     """依指標目錄的 id 與參數計算；bars 為欄式 OHLCV（open/high/low/close/volume_shares）。"""
     if indicator == "sma":
@@ -165,4 +263,14 @@ def compute(indicator: str, params: dict, bars: dict[str, Series]) -> dict[str, 
         return kd(bars["high"], bars["low"], bars["close"], params["n"], params["k_smooth"], params["d_smooth"])
     if indicator == "vol_ma":
         return vol_ma(bars["volume_shares"], params["short"], params["long"])
+    if indicator == "bias":
+        return {"value": bias(bars[params["source"]], params["n"])}
+    if indicator == "wr":
+        return {"value": wr(bars["high"], bars["low"], bars["close"], params["n"])}
+    if indicator == "atr":
+        return {"value": atr(bars["high"], bars["low"], bars["close"], params["n"], params["smooth"])}
+    if indicator == "dmi":
+        return dmi(bars["high"], bars["low"], bars["close"], params["n"], params["adx_smooth"])
+    if indicator == "obv":
+        return {"value": obv(bars["close"], bars["volume_shares"])}
     raise KeyError(f"未知指標：{indicator}")

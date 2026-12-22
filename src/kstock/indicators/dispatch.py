@@ -7,7 +7,7 @@ from pathlib import Path
 
 import polars as pl
 
-from kstock.indicators import averages, oscillators
+from kstock.indicators import averages, oscillators, trend, volume
 from kstock.indicators.errors import IndicatorInputError
 from kstock.indicators.spec import indicator_spec, resolve_params
 
@@ -19,6 +19,11 @@ _IMPLEMENTATIONS = {
     "rsi": oscillators.rsi,
     "kd": oscillators.kd,
     "vol_ma": averages.vol_ma,
+    "bias": oscillators.bias,
+    "wr": oscillators.wr,
+    "atr": trend.atr,
+    "dmi": trend.dmi,
+    "obv": volume.obv,
 }
 
 

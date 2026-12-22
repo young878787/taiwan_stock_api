@@ -134,6 +134,87 @@
         "ma_short": [null, 28000250.0, 24500250.0, 29000125.0, 31000125.0],
         "ma_long": [null, null, 24666833.333333332, 29666916.666666668, 26666750.0]
       }
+    },
+    {
+      "indicator": "bias",
+      "params": {"n": 20, "source": "close"},
+      "outputs": {
+        "value": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "bias",
+      "params": {"n": 5, "source": "close"},
+      "outputs": {
+        "value": [null, null, null, null, 1.4692378328741964]
+      }
+    },
+    {
+      "indicator": "wr",
+      "params": {"n": 14},
+      "outputs": {
+        "value": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "wr",
+      "params": {"n": 3},
+      "outputs": {
+        "value": [null, null, -50.0, -12.5, -11.11111111111111]
+      }
+    },
+    {
+      "indicator": "atr",
+      "params": {"n": 14, "smooth": "sma"},
+      "outputs": {
+        "value": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "atr",
+      "params": {"n": 14, "smooth": "wilder"},
+      "outputs": {
+        "value": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "atr",
+      "params": {"n": 3, "smooth": "sma"},
+      "outputs": {
+        "value": [null, null, 20.0, 23.333333333333332, 20.0]
+      }
+    },
+    {
+      "indicator": "atr",
+      "params": {"n": 3, "smooth": "wilder"},
+      "outputs": {
+        "value": [null, null, 20.0, 21.666666666666668, 19.444444444444446]
+      }
+    },
+    {
+      "indicator": "dmi",
+      "params": {"n": 14, "adx_smooth": 14},
+      "outputs": {
+        "plus_di": [null, null, null, null, null],
+        "minus_di": [null, null, null, null, null],
+        "adx": [null, null, null, null, null]
+      }
+    },
+    {
+      "indicator": "dmi",
+      "params": {"n": 3, "adx_smooth": 2},
+      "outputs": {
+        "plus_di": [null, null, null, 28.571428571428577, 29.729729729729737],
+        "minus_di": [null, null, null, 7.142857142857144, 5.405405405405406],
+        "adx": [null, null, null, null, 64.61538461538461]
+      }
+    },
+    {
+      "indicator": "obv",
+      "params": {},
+      "outputs": {
+        "value": [0.0, -31000500.0, -13000500.0, 26999750.0, 48999750.0]
+      }
     }
   ]
 }

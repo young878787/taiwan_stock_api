@@ -157,6 +157,39 @@ def test_macd_hist_is_dif_minus_signal_without_doubling():
             assert h == pytest.approx(d - s, abs=1e-12)
 
 
+def test_bias_and_wr_hand_computed():
+    assert indicators_ref.bias([10.0, 11.0, 12.0], 2) == [None, pytest.approx(100 / 21), pytest.approx(100 / 23)]
+    high, low = [10.0, 12.0, 11.0], [8.0, 9.0, 9.0]
+    # 收在最高 → 0、收在最低 → −100；窗內全距 8～12
+    assert indicators_ref.wr(high, low, [9.0, 12.0, 9.0], 2) == [None, 0.0, pytest.approx(-100.0)]
+    assert indicators_ref.wr([5.0] * 3, [5.0] * 3, [5.0] * 3, 2) == [None, -50.0, -50.0]
+
+
+def test_atr_uses_previous_close_gap_in_both_smoothings():
+    # 第 2 根跳空：高 14、低 13，昨收 10 → TR = 4；TR 序列為 2、4、1
+    bars = ([11.0, 14.0, 14.0], [9.0, 13.0, 13.0], [10.0, 13.5, 13.5])
+    assert indicators_ref.atr(*bars, 2, "sma") == [None, 3.0, 2.5]
+    assert indicators_ref.atr(*bars, 2, "wilder") == [None, 3.0, 2.0]
+    assert indicators_ref.atr(*bars, 1, "wilder") == [2.0, 4.0, 1.0]
+
+
+def test_dmi_hand_computed_and_flat():
+    # +DM = 2、0；−DM = 0、3；TR = 3、4（昨收 9、11）
+    out = indicators_ref.dmi([10.0, 12.0, 11.0], [8.0, 9.0, 6.0], [9.0, 11.0, 7.0], 1, 1)
+    assert out["plus_di"] == [None, pytest.approx(200 / 3), 0.0]
+    assert out["minus_di"] == [None, 0.0, pytest.approx(60.0)]
+    assert out["adx"] == [None, pytest.approx(100.0), pytest.approx(100.0)]
+    flat = indicators_ref.dmi([5.0] * 4, [5.0] * 4, [5.0] * 4, 2, 2)
+    assert flat == {"plus_di": [None, None, 0.0, 0.0], "minus_di": [None, None, 0.0, 0.0], "adx": [None, None, None, 0.0]}
+    # 上移與下移相等時兩邊都不算
+    tie = indicators_ref.dmi([10.0, 11.0], [8.0, 7.0], [9.0, 9.0], 1, 1)
+    assert (tie["plus_di"][1], tie["minus_di"][1]) == (0.0, 0.0)
+
+
+def test_obv_starts_from_zero_and_ignores_unchanged_close():
+    assert indicators_ref.obv([10.0, 11.0, 11.0, 9.0], [100.0, 200.0, 300.0, 50.0]) == [0.0, 200.0, 200.0, 150.0]
+
+
 @pytest.mark.parametrize("bad", [[1.0, None, 3.0], [1.0, float("nan"), 3.0]], ids=["none", "nan"])
 def test_indicators_reject_missing_input(bad):
     with pytest.raises(ValueError):
