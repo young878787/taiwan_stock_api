@@ -1,0 +1,4413 @@
+{
+  "components": {
+    "schemas": {
+      "AdjustEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "ex_date": {
+            "format": "date",
+            "title": "Ex Date",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "cash_dividend",
+              "stock_dividend",
+              "cash_and_stock",
+              "capital_reduction",
+              "split",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "prev_close": {
+            "exclusiveMinimum": 0.0,
+            "title": "Prev Close",
+            "type": "number"
+          },
+          "ref_price": {
+            "exclusiveMinimum": 0.0,
+            "title": "Ref Price",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ex_date",
+          "prev_close",
+          "ref_price",
+          "kind"
+        ],
+        "title": "AdjustEvent",
+        "type": "object"
+      },
+      "Alert": {
+        "additionalProperties": false,
+        "properties": {
+          "first_at": {
+            "format": "date-time",
+            "title": "First At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "light": {
+            "enum": [
+              "yellow",
+              "red"
+            ],
+            "title": "Light",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "rule": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Rule",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "resolved"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "rule",
+          "key",
+          "light",
+          "state",
+          "first_at",
+          "last_at",
+          "resolved_at",
+          "message"
+        ],
+        "title": "Alert",
+        "type": "object"
+      },
+      "AlertsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "alerts": {
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "alerts"
+        ],
+        "title": "AlertsResponse",
+        "type": "object"
+      },
+      "BarsColumns": {
+        "additionalProperties": false,
+        "properties": {
+          "close": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Close",
+            "type": "array"
+          },
+          "date": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Date",
+            "type": "array"
+          },
+          "high": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "High",
+            "type": "array"
+          },
+          "low": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Low",
+            "type": "array"
+          },
+          "open": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Open",
+            "type": "array"
+          },
+          "turnover_twd": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Turnover Twd",
+            "type": "array"
+          },
+          "volume_shares": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Volume Shares",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume_shares",
+          "turnover_twd"
+        ],
+        "title": "BarsColumns",
+        "type": "object"
+      },
+      "BarsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "adjust": {
+            "enum": [
+              "none",
+              "forward"
+            ],
+            "title": "Adjust",
+            "type": "string"
+          },
+          "columns": {
+            "$ref": "#/components/schemas/BarsColumns"
+          },
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "interval": {
+            "const": "1d",
+            "title": "Interval",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "symbol",
+          "interval",
+          "adjust",
+          "data_version",
+          "columns"
+        ],
+        "title": "BarsResponse",
+        "type": "object"
+      },
+      "ChunkInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "ge": 16,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "first_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Date"
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date"
+          },
+          "part": {
+            "enum": [
+              "tail",
+              "hist"
+            ],
+            "title": "Part",
+            "type": "string"
+          },
+          "rows": {
+            "ge": 0,
+            "title": "Rows",
+            "type": "integer"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "url": {
+            "pattern": "^/serve/bars/daily/[0-9A-Z]+\\.(tail|hist)\\.[0-9a-f]{8,64}\\.kbr$",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part",
+          "url",
+          "rows",
+          "first_date",
+          "last_date",
+          "sha256",
+          "bytes"
+        ],
+        "title": "ChunkInfo",
+        "type": "object"
+      },
+      "DrawingItem": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_mode": {
+            "enum": [
+              "raw",
+              "forward"
+            ],
+            "title": "Created Mode",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "locked": {
+            "default": false,
+            "title": "Locked",
+            "type": "boolean"
+          },
+          "params": {
+            "$ref": "#/components/schemas/DrawingParams"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/DrawingPoint"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Points",
+            "type": "array"
+          },
+          "style": {
+            "$ref": "#/components/schemas/DrawingStyle"
+          },
+          "text": {
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          },
+          "tool": {
+            "enum": [
+              "trend_line",
+              "horizontal_line",
+              "ray",
+              "parallel_channel",
+              "fib_retracement",
+              "rectangle",
+              "text",
+              "long_position",
+              "short_position"
+            ],
+            "title": "Tool",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "tool",
+          "points",
+          "created_mode",
+          "created_at"
+        ],
+        "title": "DrawingItem",
+        "type": "object"
+      },
+      "DrawingParams": {
+        "additionalProperties": false,
+        "properties": {
+          "levels": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Levels",
+            "type": "array"
+          },
+          "qty_lots": {
+            "exclusiveMinimum": 0.0,
+            "title": "Qty Lots",
+            "type": "number"
+          }
+        },
+        "title": "DrawingParams",
+        "type": "object"
+      },
+      "DrawingPoint": {
+        "additionalProperties": false,
+        "description": "錨點一律為原始價（未復權）＋交易日（D7）。",
+        "properties": {
+          "price_raw": {
+            "exclusiveMinimum": 0.0,
+            "title": "Price Raw",
+            "type": "number"
+          },
+          "time": {
+            "format": "date",
+            "title": "Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "time",
+          "price_raw"
+        ],
+        "title": "DrawingPoint",
+        "type": "object"
+      },
+      "DrawingSet": {
+        "additionalProperties": false,
+        "description": "單一標的的線條集合。",
+        "properties": {
+          "interval": {
+            "const": "1d",
+            "title": "Interval",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DrawingItem"
+            },
+            "maxItems": 500,
+            "title": "Items",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "symbol",
+          "interval",
+          "items"
+        ],
+        "title": "DrawingSet",
+        "type": "object"
+      },
+      "DrawingStyle": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+            "title": "Color",
+            "type": "string"
+          },
+          "dash": {
+            "enum": [
+              "solid",
+              "dashed",
+              "dotted"
+            ],
+            "title": "Dash",
+            "type": "string"
+          },
+          "fill": {
+            "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+            "title": "Fill",
+            "type": "string"
+          },
+          "width": {
+            "maximum": 10.0,
+            "minimum": 0.5,
+            "title": "Width",
+            "type": "number"
+          }
+        },
+        "title": "DrawingStyle",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {},
+                "type": "array"
+              }
+            ],
+            "title": "Detail"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "HealthReason": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "light": {
+            "enum": [
+              "yellow",
+              "red"
+            ],
+            "title": "Light",
+            "type": "string"
+          },
+          "rule": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule",
+          "light",
+          "detail"
+        ],
+        "title": "HealthReason",
+        "type": "object"
+      },
+      "IndicatorCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "conventions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Conventions",
+            "type": "array"
+          },
+          "indicators": {
+            "items": {
+              "$ref": "#/components/schemas/IndicatorDefinition"
+            },
+            "title": "Indicators",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "tolerance": {
+            "$ref": "#/components/schemas/IndicatorTolerance"
+          }
+        },
+        "required": [
+          "schema_version",
+          "tolerance",
+          "conventions",
+          "indicators"
+        ],
+        "title": "IndicatorCatalog",
+        "type": "object"
+      },
+      "IndicatorComputeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "adjust": {
+            "default": "none",
+            "enum": [
+              "none",
+              "forward"
+            ],
+            "title": "Adjust",
+            "type": "string"
+          },
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "indicators": {
+            "items": {
+              "$ref": "#/components/schemas/IndicatorSpec"
+            },
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Indicators",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "indicators"
+        ],
+        "title": "IndicatorComputeRequest",
+        "type": "object"
+      },
+      "IndicatorComputeResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "adjust": {
+            "enum": [
+              "none",
+              "forward"
+            ],
+            "title": "Adjust",
+            "type": "string"
+          },
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "date": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Date",
+            "type": "array"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/IndicatorResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "symbol",
+          "adjust",
+          "data_version",
+          "date",
+          "results"
+        ],
+        "title": "IndicatorComputeResponse",
+        "type": "object"
+      },
+      "IndicatorDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "constraints": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Constraints",
+            "type": "array"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inputs": {
+            "items": {
+              "enum": [
+                "source",
+                "open",
+                "high",
+                "low",
+                "close",
+                "volume_shares"
+              ],
+              "type": "string"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "outputs": {
+            "items": {
+              "$ref": "#/components/schemas/IndicatorOutput"
+            },
+            "title": "Outputs",
+            "type": "array"
+          },
+          "pane": {
+            "enum": [
+              "main",
+              "sub",
+              "volume"
+            ],
+            "title": "Pane",
+            "type": "string"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/IndicatorParam"
+            },
+            "title": "Params",
+            "type": "array"
+          },
+          "warmup": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Warmup",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "pane",
+          "inputs",
+          "params",
+          "outputs",
+          "warmup",
+          "formula"
+        ],
+        "title": "IndicatorDefinition",
+        "type": "object"
+      },
+      "IndicatorOutput": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "IndicatorOutput",
+        "type": "object"
+      },
+      "IndicatorParam": {
+        "additionalProperties": false,
+        "properties": {
+          "default": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Default"
+          },
+          "max": {
+            "title": "Max",
+            "type": "number"
+          },
+          "min": {
+            "title": "Min",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "integer",
+              "number",
+              "enum"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "default"
+        ],
+        "title": "IndicatorParam",
+        "type": "object"
+      },
+      "IndicatorResult": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "outputs": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Outputs",
+            "type": "object"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "params",
+          "outputs"
+        ],
+        "title": "IndicatorResult",
+        "type": "object"
+      },
+      "IndicatorSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "params"
+        ],
+        "title": "IndicatorSpec",
+        "type": "object"
+      },
+      "IndicatorTolerance": {
+        "additionalProperties": false,
+        "properties": {
+          "abs_or_rel": {
+            "exclusiveMinimum": 0.0,
+            "title": "Abs Or Rel",
+            "type": "number"
+          },
+          "rule": {
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "abs_or_rel",
+          "rule"
+        ],
+        "title": "IndicatorTolerance",
+        "type": "object"
+      },
+      "InstitutionalChips": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "$ref": "#/components/schemas/InstitutionalColumns"
+          },
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "kind": {
+            "const": "institutional",
+            "title": "Kind",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "symbol",
+          "kind",
+          "data_version",
+          "columns"
+        ],
+        "title": "InstitutionalChips",
+        "type": "object"
+      },
+      "InstitutionalColumns": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Date",
+            "type": "array"
+          },
+          "dealer_buy": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Dealer Buy",
+            "type": "array"
+          },
+          "dealer_sell": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Dealer Sell",
+            "type": "array"
+          },
+          "foreign_buy": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Foreign Buy",
+            "type": "array"
+          },
+          "foreign_sell": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Foreign Sell",
+            "type": "array"
+          },
+          "investment_trust_buy": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Investment Trust Buy",
+            "type": "array"
+          },
+          "investment_trust_sell": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Investment Trust Sell",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "foreign_buy",
+          "foreign_sell",
+          "investment_trust_buy",
+          "investment_trust_sell",
+          "dealer_buy",
+          "dealer_sell"
+        ],
+        "title": "InstitutionalColumns",
+        "type": "object"
+      },
+      "JobRun": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "ge": 1,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "network",
+                  "rate_limited",
+                  "upstream_not_ready",
+                  "holiday",
+                  "upstream_schema_changed",
+                  "quality_gate",
+                  "data_conflict",
+                  "bug"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Type"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "job": {
+            "title": "Job",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          },
+          "run_id": {
+            "minLength": 8,
+            "title": "Run Id",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "enum": [
+              "scheduled",
+              "running",
+              "success",
+              "skipped_holiday",
+              "retry_wait",
+              "failed",
+              "quarantined"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "trade_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trade Date"
+          },
+          "trigger": {
+            "enum": [
+              "schedule",
+              "catch_up",
+              "chained",
+              "manual"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "job",
+          "trade_date",
+          "state",
+          "attempt",
+          "started_at",
+          "finished_at",
+          "error_type"
+        ],
+        "title": "JobRun",
+        "type": "object"
+      },
+      "JobRunsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/JobRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "runs"
+        ],
+        "title": "JobRunsResponse",
+        "type": "object"
+      },
+      "JobSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "job": {
+            "title": "Job",
+            "type": "string"
+          },
+          "last_failure_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure At"
+          },
+          "last_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run Id"
+          },
+          "last_state": {
+            "anyOf": [
+              {
+                "enum": [
+                  "scheduled",
+                  "running",
+                  "success",
+                  "skipped_holiday",
+                  "retry_wait",
+                  "failed",
+                  "quarantined"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last State"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          }
+        },
+        "required": [
+          "job",
+          "last_state",
+          "last_run_id",
+          "last_success_at",
+          "last_failure_at"
+        ],
+        "title": "JobSummary",
+        "type": "object"
+      },
+      "Layout": {
+        "additionalProperties": false,
+        "properties": {
+          "adjust": {
+            "enum": [
+              "none",
+              "forward"
+            ],
+            "title": "Adjust",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "indicators": {
+            "items": {
+              "$ref": "#/components/schemas/LayoutIndicator"
+            },
+            "maxItems": 20,
+            "title": "Indicators",
+            "type": "array"
+          },
+          "interval": {
+            "enum": [
+              "1d",
+              "1w",
+              "1mo"
+            ],
+            "title": "Interval",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "id",
+          "name",
+          "interval",
+          "adjust",
+          "indicators",
+          "updated_at"
+        ],
+        "title": "Layout",
+        "type": "object"
+      },
+      "LayoutIndicator": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Id",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "style": {
+            "additionalProperties": {
+              "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+              "type": "string"
+            },
+            "title": "Style",
+            "type": "object"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "params"
+        ],
+        "title": "LayoutIndicator",
+        "type": "object"
+      },
+      "LayoutListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "layouts": {
+            "items": {
+              "$ref": "#/components/schemas/Layout"
+            },
+            "title": "Layouts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "layouts"
+        ],
+        "title": "LayoutListResponse",
+        "type": "object"
+      },
+      "LogEvent": {
+        "additionalProperties": false,
+        "description": "contracts/log_event.schema.json。",
+        "properties": {
+          "category": {
+            "enum": [
+              "scheduler",
+              "ingest",
+              "quality",
+              "serving",
+              "api",
+              "backtest",
+              "shioaji",
+              "audit",
+              "alert"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "duration_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Ms"
+          },
+          "error_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "network",
+                  "rate_limited",
+                  "upstream_not_ready",
+                  "holiday",
+                  "upstream_schema_changed",
+                  "quality_gate",
+                  "data_conflict",
+                  "bug"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Type"
+          },
+          "event": {
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "title": "Event",
+            "type": "string"
+          },
+          "exc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exc"
+          },
+          "extra": {
+            "additionalProperties": true,
+            "title": "Extra",
+            "type": "object"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z][a-z0-9_]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job"
+          },
+          "level": {
+            "enum": [
+              "DEBUG",
+              "INFO",
+              "WARNING",
+              "ERROR",
+              "CRITICAL"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "logger": {
+            "pattern": "^kstock\\.(scheduler|ingest|quality|serving|api|backtest|shioaji|audit|alert)(\\.[a-z0-9_]+)*$",
+            "title": "Logger",
+            "type": "string"
+          },
+          "msg": {
+            "title": "Msg",
+            "type": "string"
+          },
+          "payload_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payload Path"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "ge": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "twse",
+                  "tpex",
+                  "finmind",
+                  "shioaji",
+                  "yfinance",
+                  "internal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "trade_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trade Date"
+          },
+          "ts": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?\\+08:00$",
+            "title": "Ts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ts",
+          "level",
+          "category",
+          "logger",
+          "event",
+          "msg"
+        ],
+        "title": "LogEvent",
+        "type": "object"
+      },
+      "LogsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/LogEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "events",
+          "truncated"
+        ],
+        "title": "LogsResponse",
+        "type": "object"
+      },
+      "MarginChips": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "$ref": "#/components/schemas/MarginColumns"
+          },
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "kind": {
+            "const": "margin",
+            "title": "Kind",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "symbol",
+          "kind",
+          "data_version",
+          "columns"
+        ],
+        "title": "MarginChips",
+        "type": "object"
+      },
+      "MarginColumns": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Date",
+            "type": "array"
+          },
+          "margin_balance": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Margin Balance",
+            "type": "array"
+          },
+          "margin_buy": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Margin Buy",
+            "type": "array"
+          },
+          "margin_sell": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Margin Sell",
+            "type": "array"
+          },
+          "short_balance": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Short Balance",
+            "type": "array"
+          },
+          "short_cover": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Short Cover",
+            "type": "array"
+          },
+          "short_sell": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Short Sell",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "margin_balance",
+          "margin_buy",
+          "margin_sell",
+          "short_balance",
+          "short_sell",
+          "short_cover"
+        ],
+        "title": "MarginColumns",
+        "type": "object"
+      },
+      "ResearchReport": {
+        "additionalProperties": false,
+        "properties": {
+          "markdown": {
+            "title": "Markdown",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[A-Za-z0-9_.-]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "trades": {
+            "items": {
+              "pattern": "^[A-Za-z0-9_.-]+\\.csv$",
+              "type": "string"
+            },
+            "title": "Trades",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "markdown",
+          "trades"
+        ],
+        "title": "ResearchReport",
+        "type": "object"
+      },
+      "ResearchReportSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "factor_report",
+              "backtest_report",
+              "exec_timing_report",
+              "oos_report",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[A-Za-z0-9_.-]+$",
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "trades": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Trades",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "kind",
+          "updated_at"
+        ],
+        "title": "ResearchReportSummary",
+        "type": "object"
+      },
+      "ResearchReportsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchReportSummary"
+            },
+            "title": "Reports",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reports"
+        ],
+        "title": "ResearchReportsResponse",
+        "type": "object"
+      },
+      "SymbolListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "symbols": {
+            "items": {
+              "$ref": "#/components/schemas/SymbolListing"
+            },
+            "title": "Symbols",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "data_version",
+          "symbols"
+        ],
+        "title": "SymbolListResponse",
+        "type": "object"
+      },
+      "SymbolListing": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "stock",
+              "etf",
+              "etn",
+              "bond_etf"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "delist_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delist Date"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "list_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Date"
+          },
+          "market": {
+            "enum": [
+              "TSE",
+              "OTC",
+              "EMG"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "delisted",
+              "suspended"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "name",
+          "market",
+          "category",
+          "industry",
+          "list_date",
+          "delist_date",
+          "status"
+        ],
+        "title": "SymbolListing",
+        "type": "object"
+      },
+      "SymbolMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "adjust_events": {
+            "items": {
+              "$ref": "#/components/schemas/AdjustEvent"
+            },
+            "title": "Adjust Events",
+            "type": "array"
+          },
+          "category": {
+            "enum": [
+              "stock",
+              "etf",
+              "etn",
+              "bond_etf"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "chunks": {
+            "items": {
+              "$ref": "#/components/schemas/ChunkInfo"
+            },
+            "maxItems": 2,
+            "title": "Chunks",
+            "type": "array"
+          },
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "delist_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delist Date"
+          },
+          "industry": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Industry"
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date"
+          },
+          "list_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Date"
+          },
+          "market": {
+            "enum": [
+              "TSE",
+              "OTC",
+              "EMG"
+            ],
+            "title": "Market",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "provisional_volume_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisional Volume Date"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "tick_rule": {
+            "enum": [
+              "stock",
+              "etf"
+            ],
+            "title": "Tick Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "symbol",
+          "name",
+          "market",
+          "category",
+          "tick_rule",
+          "last_date",
+          "provisional_volume_date",
+          "data_version",
+          "chunks",
+          "adjust_events"
+        ],
+        "title": "SymbolMeta",
+        "type": "object"
+      },
+      "SystemStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "data_version": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Version"
+          },
+          "disk_free_gb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disk Free Gb"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "heartbeat_age_s": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heartbeat Age S"
+          },
+          "jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobSummary"
+            },
+            "title": "Jobs",
+            "type": "array"
+          },
+          "open_alerts": {
+            "ge": 0,
+            "title": "Open Alerts",
+            "type": "integer"
+          },
+          "overall": {
+            "enum": [
+              "green",
+              "yellow",
+              "red"
+            ],
+            "title": "Overall",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/HealthReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/TableStatus"
+            },
+            "title": "Tables",
+            "type": "array"
+          }
+        },
+        "required": [
+          "generated_at",
+          "overall",
+          "heartbeat_age_s",
+          "data_version",
+          "tables",
+          "jobs",
+          "reasons",
+          "disk_free_gb",
+          "open_alerts"
+        ],
+        "title": "SystemStatus",
+        "type": "object"
+      },
+      "TableStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "lag_trading_days": {
+            "anyOf": [
+              {
+                "ge": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lag Trading Days"
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date"
+          },
+          "light": {
+            "enum": [
+              "green",
+              "yellow",
+              "red"
+            ],
+            "title": "Light",
+            "type": "string"
+          },
+          "table": {
+            "title": "Table",
+            "type": "string"
+          }
+        },
+        "required": [
+          "table",
+          "last_date",
+          "lag_trading_days",
+          "light"
+        ],
+        "title": "TableStatus",
+        "type": "object"
+      },
+      "Watchlist": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Symbols",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "symbols",
+          "updated_at"
+        ],
+        "title": "Watchlist",
+        "type": "object"
+      },
+      "WatchlistListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "watchlists": {
+            "items": {
+              "$ref": "#/components/schemas/Watchlist"
+            },
+            "title": "Watchlists",
+            "type": "array"
+          }
+        },
+        "required": [
+          "watchlists"
+        ],
+        "title": "WatchlistListResponse",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "台股看盤終端 API。量一律為股、日期 ISO YYYY-MM-DD；規格以 contracts/ 的 JSON Schema 為準。",
+    "title": "kstock API v2",
+    "version": "2.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v2/bars/{symbol}": {
+      "get": {
+        "description": "任意區間日K，直接讀正本。`format=kbr` 回 KBR1（只支援原始價）。",
+        "operationId": "get_bars_api_v2_bars__symbol__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "interval",
+            "required": false,
+            "schema": {
+              "const": "1d",
+              "default": "1d",
+              "title": "Interval",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "adjust",
+            "required": false,
+            "schema": {
+              "default": "none",
+              "enum": [
+                "none",
+                "forward"
+              ],
+              "title": "Adjust",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "json",
+                "kbr"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BarsResponse"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置或功能尚未接線"
+          }
+        },
+        "summary": "Get Bars",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/v2/chips/{symbol}": {
+      "get": {
+        "description": "三大法人或融資融券，單位股。",
+        "operationId": "get_chips_api_v2_chips__symbol__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "institutional",
+                "margin"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "institutional": "#/components/schemas/InstitutionalChips",
+                      "margin": "#/components/schemas/MarginChips"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/InstitutionalChips"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MarginChips"
+                    }
+                  ],
+                  "title": "Response Get Chips Api V2 Chips  Symbol  Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置或功能尚未接線"
+          }
+        },
+        "summary": "Get Chips",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/v2/indicators": {
+      "get": {
+        "description": "指標目錄（contracts/indicators.json 原樣）。",
+        "operationId": "get_catalog_api_v2_indicators_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicatorCatalog"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          }
+        },
+        "summary": "Get Catalog",
+        "tags": [
+          "indicators"
+        ]
+      }
+    },
+    "/api/v2/indicators/compute": {
+      "post": {
+        "description": "以全部歷史計算後裁切到 start..end（裁切不影響暖機）。",
+        "operationId": "compute_api_v2_indicators_compute_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IndicatorComputeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicatorComputeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "請求本體過大"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置或功能尚未接線"
+          }
+        },
+        "summary": "Compute",
+        "tags": [
+          "indicators"
+        ]
+      }
+    },
+    "/api/v2/research/reports": {
+      "get": {
+        "operationId": "list_reports_api_v2_research_reports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchReportsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          }
+        },
+        "summary": "List Reports",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/v2/research/reports/{name}": {
+      "get": {
+        "operationId": "get_report_api_v2_research_reports__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Get Report",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/v2/research/reports/{name}/trades/{file}": {
+      "get": {
+        "description": "交易明細 CSV 原檔（UTF-8 BOM）。",
+        "operationId": "get_trades_api_v2_research_reports__name__trades__file__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "title": "File",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Get Trades",
+        "tags": [
+          "research"
+        ]
+      }
+    },
+    "/api/v2/symbols": {
+      "get": {
+        "description": "全部標的清單（服務層預建檔原樣回傳）。",
+        "operationId": "get_symbols_api_v2_symbols_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置或功能尚未接線"
+          }
+        },
+        "summary": "Get Symbols",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/v2/symbols/{symbol}/meta": {
+      "get": {
+        "description": "分塊位置、復權事件與基本資料。",
+        "operationId": "get_symbol_meta_api_v2_symbols__symbol__meta_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SymbolMeta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置或功能尚未接線"
+          }
+        },
+        "summary": "Get Symbol Meta",
+        "tags": [
+          "market"
+        ]
+      }
+    },
+    "/api/v2/system/alerts": {
+      "get": {
+        "description": "告警，新到舊（最多 500 筆）；`open=true` 只回未解除者。",
+        "operationId": "get_alerts_api_v2_system_alerts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "open",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Open",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Get Alerts",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/jobs": {
+      "get": {
+        "description": "工作執行紀錄，新到舊（最多 1000 筆）。",
+        "operationId": "get_jobs_api_v2_system_jobs_get",
+        "parameters": [
+          {
+            "description": "日期 YYYY-MM-DD 或 ISO 8601 時間（未帶時區視為台北）",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "日期 YYYY-MM-DD 或 ISO 8601 時間（未帶時區視為台北）",
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "scheduled",
+                    "running",
+                    "success",
+                    "skipped_holiday",
+                    "retry_wait",
+                    "failed",
+                    "quarantined"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "job",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9_]*$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRunsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置或功能尚未接線"
+          }
+        },
+        "summary": "Get Jobs",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/logs": {
+      "get": {
+        "description": "日誌事件由舊到新；超過 `limit` 保留最新的部分。",
+        "operationId": "get_logs_api_v2_system_logs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z0-9._-]{1,128}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "scheduler",
+                    "ingest",
+                    "quality",
+                    "serving",
+                    "api",
+                    "backtest",
+                    "shioaji",
+                    "audit",
+                    "alert"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DEBUG",
+                    "INFO",
+                    "WARNING",
+                    "ERROR",
+                    "CRITICAL"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "description": "日期 YYYY-MM-DD 或 ISO 8601 時間（未帶時區視為台北）",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "日期 YYYY-MM-DD 或 ISO 8601 時間（未帶時區視為台北）",
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置或功能尚未接線"
+          }
+        },
+        "summary": "Get Logs",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/system/status": {
+      "get": {
+        "description": "燈號總覽；判定規則唯一來源為 `kstock.obs.health`。",
+        "operationId": "get_status_api_v2_system_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置或功能尚未接線"
+          }
+        },
+        "summary": "Get Status",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v2/user/drawings/{symbol}": {
+      "delete": {
+        "operationId": "delete_drawings_api_v2_user_drawings__symbol__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Delete Drawings",
+        "tags": [
+          "user"
+        ]
+      },
+      "get": {
+        "description": "沒有資料時回 200 與空 `items`。",
+        "operationId": "get_drawings_api_v2_user_drawings__symbol__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawingSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Get Drawings",
+        "tags": [
+          "user"
+        ]
+      },
+      "put": {
+        "operationId": "put_drawings_api_v2_user_drawings__symbol__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrawingSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawingSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "請求本體過大"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Put Drawings",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/api/v2/user/layouts": {
+      "get": {
+        "operationId": "list_layouts_api_v2_user_layouts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LayoutListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          }
+        },
+        "summary": "List Layouts",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/api/v2/user/layouts/{layout_id}": {
+      "delete": {
+        "operationId": "delete_layout_api_v2_user_layouts__layout_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "layout_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Layout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Delete Layout",
+        "tags": [
+          "user"
+        ]
+      },
+      "get": {
+        "operationId": "get_layout_api_v2_user_layouts__layout_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "layout_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Layout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Layout"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Get Layout",
+        "tags": [
+          "user"
+        ]
+      },
+      "put": {
+        "operationId": "put_layout_api_v2_user_layouts__layout_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "layout_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Layout Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Layout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Layout"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "請求本體過大"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Put Layout",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/api/v2/user/watchlists": {
+      "get": {
+        "operationId": "list_watchlists_api_v2_user_watchlists_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          }
+        },
+        "summary": "List Watchlists",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/api/v2/user/watchlists/{watchlist_id}": {
+      "delete": {
+        "operationId": "delete_watchlist_api_v2_user_watchlists__watchlist_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watchlist_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Watchlist Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Delete Watchlist",
+        "tags": [
+          "user"
+        ]
+      },
+      "get": {
+        "operationId": "get_watchlist_api_v2_user_watchlists__watchlist_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watchlist_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Watchlist Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watchlist"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Get Watchlist",
+        "tags": [
+          "user"
+        ]
+      },
+      "put": {
+        "operationId": "put_watchlist_api_v2_user_watchlists__watchlist_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "watchlist_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Watchlist Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Watchlist"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Watchlist"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "請求本體過大"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Put Watchlist",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/metrics": {
+      "get": {
+        "description": "Prometheus 文字格式：本程序的請求指標，加上採集端現況（接線後）。",
+        "operationId": "get_metrics_metrics_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          }
+        },
+        "summary": "Get Metrics",
+        "tags": [
+          "system"
+        ]
+      }
+    }
+  }
+}

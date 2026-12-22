@@ -1,0 +1,190 @@
+"""每個路由都要有 Schema 驗證案例（成功與錯誤），並一律受 401／403 保護。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pytest
+from fastapi.routing import iter_route_contexts
+from server_support import (
+    LAYOUT_ID,
+    WATCHLIST_ID,
+    assert_contract,
+    chunk_url,
+    clean_env,  # noqa: F401  （fixture）
+    client,  # noqa: F401
+    drawing_doc,
+    layout_doc,
+    make_client,
+    make_settings,
+    settings,  # noqa: F401
+    watchlist_doc,
+)
+
+from kstock.server import create_app
+
+
+@dataclass(frozen=True)
+class Case:
+    method: str
+    route: str
+    path: str
+    status: int
+    check: str | None = "api/error"
+    body: object = None
+
+
+def _case(method, route, status, check="api/error", *, path=None, body=None) -> Case:
+    return Case(method, route, path or route, status, check, body)
+
+
+_UNKNOWN_ID = "99999999-9999-4999-8999-999999999999"
+_SYMBOLS = "/api/v2/symbols"
+_META = "/api/v2/symbols/{symbol}/meta"
+_BARS = "/api/v2/bars/{symbol}"
+_CHIPS = "/api/v2/chips/{symbol}"
+_CATALOG = "/api/v2/indicators"
+_COMPUTE = "/api/v2/indicators/compute"
+_REPORTS = "/api/v2/research/reports"
+_REPORT = "/api/v2/research/reports/{name}"
+_TRADES = "/api/v2/research/reports/{name}/trades/{file}"
+_WATCHLISTS = "/api/v2/user/watchlists"
+_WATCHLIST = "/api/v2/user/watchlists/{watchlist_id}"
+_LAYOUTS = "/api/v2/user/layouts"
+_LAYOUT = "/api/v2/user/layouts/{layout_id}"
+_DRAWINGS = "/api/v2/user/drawings/{symbol}"
+_SYSTEM = "/api/v2/system"
+_SERVE = "/serve/bars/daily/{name}"
+
+_WL = f"/api/v2/user/watchlists/{WATCHLIST_ID}"
+_LO = f"/api/v2/user/layouts/{LAYOUT_ID}"
+_DR = "/api/v2/user/drawings/2330"
+_REQUEST = {"symbol": "2330", "indicators": [{"id": "sma", "params": {"n": 5}}]}
+
+CASES = [
+    _case("GET", _SYMBOLS, 200, "api/symbol_list"),
+    _case("GET", _META, 200, "api/symbol_meta", path="/api/v2/symbols/2330/meta"),
+    _case("GET", _META, 404, path="/api/v2/symbols/9999/meta"),
+    _case("GET", _META, 422, path="/api/v2/symbols/abc/meta"),
+    _case("GET", _BARS, 200, "api/bars_json", path="/api/v2/bars/2330"),
+    _case("GET", _BARS, 200, "api/bars_json", path="/api/v2/bars/2330?adjust=forward"),
+    _case("GET", _BARS, 200, "kbr", path="/api/v2/bars/2330?format=kbr"),
+    _case("GET", _BARS, 404, path="/api/v2/bars/9999"),
+    _case("GET", _BARS, 422, path="/api/v2/bars/2330?start=2026-02-01&end=2026-01-01"),
+    _case("GET", _CHIPS, 200, "api/chips_json", path="/api/v2/chips/2330?kind=institutional"),
+    _case("GET", _CHIPS, 200, "api/chips_json", path="/api/v2/chips/2330?kind=margin"),
+    _case("GET", _CHIPS, 404, path="/api/v2/chips/9999?kind=margin"),
+    _case("GET", _CHIPS, 422, path="/api/v2/chips/2330?kind=broker"),
+    _case("GET", _CATALOG, 200, "indicators"),
+    _case("POST", _COMPUTE, 200, "api/indicator_compute_response", body=_REQUEST),
+    _case("POST", _COMPUTE, 404, body={**_REQUEST, "symbol": "9999"}),
+    _case("POST", _COMPUTE, 422, body={**_REQUEST, "indicators": [{"id": "sma", "params": {"n": 0}}]}),
+    _case("GET", _REPORTS, 200, "api/research_reports"),
+    _case("GET", _REPORT, 200, "api/research_report", path=f"{_REPORTS}/backtest_report.md"),
+    _case("GET", _REPORT, 404, path=f"{_REPORTS}/nope.md"),
+    _case("GET", _TRADES, 200, "csv", path=f"{_REPORTS}/backtest_report.md/trades/trades_alpha_5d.csv"),
+    _case("GET", _TRADES, 404, path=f"{_REPORTS}/backtest_report.md/trades/oos_trades_alpha_5d.csv"),
+    _case("GET", _WATCHLISTS, 200, "api/watchlist_list"),
+    _case("GET", _WATCHLIST, 200, "api/watchlist", path=_WL),
+    _case("GET", _WATCHLIST, 404, path=f"{_WATCHLISTS}/{_UNKNOWN_ID}"),
+    _case("PUT", _WATCHLIST, 200, "api/watchlist", path=_WL, body=watchlist_doc(name="改名")),
+    _case("PUT", _WATCHLIST, 422, path=f"{_WATCHLISTS}/{_UNKNOWN_ID}", body=watchlist_doc()),
+    _case("DELETE", _WATCHLIST, 204, "empty", path=_WL),
+    _case("DELETE", _WATCHLIST, 404, path=f"{_WATCHLISTS}/{_UNKNOWN_ID}"),
+    _case("GET", _LAYOUTS, 200, "api/layout_list"),
+    _case("GET", _LAYOUT, 200, "api/layout", path=_LO),
+    _case("GET", _LAYOUT, 404, path=f"{_LAYOUTS}/{_UNKNOWN_ID}"),
+    _case("PUT", _LAYOUT, 200, "api/layout", path=_LO, body=layout_doc(interval="1w")),
+    _case("PUT", _LAYOUT, 422, path=_LO, body=layout_doc(interval="5m")),
+    _case("DELETE", _LAYOUT, 204, "empty", path=_LO),
+    _case("DELETE", _LAYOUT, 422, path=f"{_LAYOUTS}/not-a-uuid"),
+    _case("GET", _DRAWINGS, 200, "drawing", path=_DR),
+    _case("GET", _DRAWINGS, 422, path="/api/v2/user/drawings/abc"),
+    _case("PUT", _DRAWINGS, 200, "drawing", path=_DR, body=drawing_doc()),
+    _case("PUT", _DRAWINGS, 422, path=_DR, body=drawing_doc("2317")),
+    _case("DELETE", _DRAWINGS, 204, "empty", path=_DR),
+    _case("DELETE", _DRAWINGS, 404, path="/api/v2/user/drawings/2317"),
+    _case("GET", f"{_SYSTEM}/status", 200, "api/system_status"),
+    _case("GET", f"{_SYSTEM}/jobs", 200, "api/job_runs"),
+    _case("GET", f"{_SYSTEM}/jobs", 422, path=f"{_SYSTEM}/jobs?state=nope"),
+    _case("GET", f"{_SYSTEM}/alerts", 200, "api/alerts"),
+    _case("GET", f"{_SYSTEM}/alerts", 422, path=f"{_SYSTEM}/alerts?open=maybe"),
+    _case("GET", f"{_SYSTEM}/logs", 200, "api/logs"),
+    _case("GET", f"{_SYSTEM}/logs", 422, path=f"{_SYSTEM}/logs?limit=0"),
+    _case("GET", "/metrics", 200, "metrics"),
+    _case("GET", _SERVE, 200, "kbr", path="{chunk}"),
+    _case("GET", _SERVE, 404, path="/serve/bars/daily/2330.tail.0000000000000000.kbr"),
+]
+
+_WRITE = ("PUT", "POST", "DELETE")
+
+
+def _routes() -> set[tuple[str, str]]:
+    app = create_app(make_settings_for_listing(), host="127.0.0.1", dev=True)
+    return {
+        (method, context.path)
+        for context in iter_route_contexts(app.routes)
+        for method in context.methods
+        if method != "HEAD"
+    }
+
+
+def make_settings_for_listing():
+    """只列舉路由，不啟動 lifespan，不會碰磁碟。"""
+    from pathlib import Path
+
+    return make_settings(Path("/nonexistent-kstock-listing"))
+
+
+ROUTES = sorted(_routes())
+
+
+@pytest.mark.parametrize("case", CASES, ids=lambda c: f"{c.method} {c.path} {c.status}")
+def test_response_matches_contract(client, case):  # noqa: F811
+    path = chunk_url(client) if case.path == "{chunk}" else case.path
+    kwargs = {} if case.body is None else {"json": case.body}
+    response = client.request(case.method, path, **kwargs)
+    assert response.status_code == case.status, response.text
+    assert_contract(response, case.check)
+
+
+def test_every_route_has_a_success_case():
+    covered = {(c.method, c.route) for c in CASES if c.status < 300}
+    assert set(ROUTES) - covered == set(), "新路由要在 CASES 補成功案例"
+    assert covered - set(ROUTES) == set(), "CASES 指到不存在的路由"
+
+
+def test_every_parameterised_or_write_route_has_an_error_case():
+    covered = {(c.method, c.route) for c in CASES if c.status >= 400}
+    needed = {(m, r) for m, r in ROUTES if "{" in r or m in _WRITE}
+    assert needed - covered == set()
+
+
+def _url(route: str) -> str:
+    for name, value in (
+        ("{symbol}", "2330"),
+        ("{watchlist_id}", WATCHLIST_ID),
+        ("{layout_id}", LAYOUT_ID),
+        ("{file}", "trades_alpha_5d.csv"),
+    ):
+        route = route.replace(name, value)
+    return route.replace("{name}", "2330.tail.0000000000000000.kbr" if "/serve/" in route else "backtest_report.md")
+
+
+@pytest.mark.parametrize(("method", "route"), ROUTES)
+def test_every_route_rejects_missing_token(settings, method, route):  # noqa: F811
+    with make_client(make_settings(settings.data_dir.parent, api_token="s3cret-token"), dev=True) as c:
+        response = c.request(method, _url(route), json={})
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+    assert_contract(response, "api/error")
+
+
+@pytest.mark.parametrize(("method", "route"), ROUTES)
+def test_every_route_rejects_foreign_origin_or_host(client, method, route):  # noqa: F811
+    if method in _WRITE:
+        response = client.request(method, _url(route), json={}, headers={"Origin": "http://evil.example"})
+    else:
+        response = client.request(method, _url(route), headers={"Host": "evil.example"})
+    assert response.status_code == 403, response.text
+    assert_contract(response, "api/error")
