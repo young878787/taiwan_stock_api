@@ -9,6 +9,7 @@ import type {
   IndicatorComputeRequest,
   IndicatorComputeResponse,
   Param,
+  QuotesResponse,
   SymbolListResponse,
   SymbolMeta,
 } from "./market";
@@ -77,6 +78,7 @@ export type OpenapiCompat = [
   Assert<Same<LogsResponse, Api["LogsResponse"]>>,
   Assert<Same<MarketCapResponse, Api["MarketCapResponse"]>>,
   Assert<Same<Param, Api["IndicatorParam"]>>,
+  Assert<Same<QuotesResponse, Api["QuotesResponse"]>>,
   Assert<Same<ResearchReport, Api["ResearchReport"]>>,
   Assert<Same<ResearchReportsResponse, Api["ResearchReportsResponse"]>>,
   Assert<Same<StrategiesResponse, Api["StrategiesResponse"]>>,

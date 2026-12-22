@@ -18,6 +18,7 @@ from pathlib import Path
 import adjust_ref
 import indicators_ref
 import kbr1
+import quotes_ref
 import resample_ref
 
 CONTRACTS = Path(__file__).resolve().parent.parent
@@ -302,6 +303,56 @@ def resample_case() -> dict:
     }
 
 
+def _weekdays(first: str, count: int) -> list[str]:
+    day, out = date.fromisoformat(first), []
+    while len(out) < count:
+        if day.weekday() < 5:
+            out.append(day.isoformat())
+        day += timedelta(days=1)
+    return out
+
+
+def quotes_case() -> dict:
+    """最後交易日行情：漲跌基準、均量視窗與各種缺值。"""
+
+    def case(name, note, days, closes, volumes, events=(), provisional=None) -> dict:
+        columns = {"date": days, "close": closes, "volume_shares": volumes}
+        events = [{"kind": "cash_dividend", **e} for e in events]
+        return {"name": name, "note": note, "columns": columns, "adjust_events": events,
+                "provisional_volume_date": provisional, "expected": quotes_ref.quote(columns, events, provisional)}
+
+    month = _weekdays("2026-11-02", 32)  # 2026-11-02～2026-12-15
+    rising = [100.0 + i * 0.5 for i in range(32)]
+    lots = [1_000_000.0 + i * 10_000 for i in range(32)]
+    short = _weekdays("2026-12-14", 4)  # 12-14～12-17
+    cases = [
+        case("normal_up", "31 列以上：均量取當日之前 30 列，不含當日也不含最早一列", month, rising, lots),
+        case("exactly_29_prior", "當日之前只有 29 列：均量為 null", month[2:], rising[2:], lots[2:]),
+        case("volume_missing_in_window", "視窗內有一列缺成交量：均量為 null", month, rising,
+             [None if i == 20 else v for i, v in enumerate(lots)]),
+        case("ex_dividend", "除息日：原始價下跌但高於參考價，漲跌為正", short, [101.0, 100.0, 100.0, 96.0],
+             [2e6, 2e6, 2e6, 3e6],
+             [{"ex_date": "2026-12-17", "prev_close": 100.0, "ref_price": 95.0}]),
+        case("ex_dividend_yesterday", "昨日除息、已公告但未到的事件都不影響今日基準", short, [101.0, 100.0, 96.0, 97.0],
+             [2e6, 2e6, 3e6, 1e6],
+             [{"ex_date": "2026-12-16", "prev_close": 100.0, "ref_price": 95.0},
+              {"ex_date": "2026-12-28", "prev_close": 97.0, "ref_price": 90.0}]),
+        case("resumed_after_halt", "停牌期間（沒有任何列）除權，復牌首日以參考價為基準",
+             ["2026-11-30", "2026-12-01", "2026-12-17"], [50.0, 52.0, 27.5], [5e5, 6e5, 9e5],
+             [{"ex_date": "2026-12-10", "prev_close": 52.0, "ref_price": 26.0, "kind": "stock_dividend"}]),
+        case("resumed_after_no_trade_rows", "停牌期間有無成交列：往前找最後一個收盤", short, [30.0, None, None, 31.5],
+             [4e5, 0.0, 0.0, 7e5]),
+        case("no_trade_today", "當日無成交：收盤與漲跌為 null，量為 0，基準照列", short, [30.0, 30.5, 31.0, None],
+             [4e5, 4e5, 4e5, 0.0]),
+        case("first_listing_day", "首日上市：沒有前一日收盤，不猜承銷價", ["2026-12-17"], [88.8], [1.5e7]),
+        case("provisional_volume", "量為暫值；平盤；當日缺成交量", short, [30.0, 30.5, 31.0, 31.0],
+             [4e5, 4e5, 4e5, None], provisional="2026-12-17"),
+        case("delisted", "下市股：日期是它自己的最後交易日", ["2022-08-01", "2022-08-02"], [1.23, 1.17], [8e5, 1200500.0]),
+    ]
+    return {"case": "daily_quotes", "description": "單一標的最後交易日的行情；後端 kstock.serving.quotes 與前端 quoteOf 共用。",
+            "cases": cases}
+
+
 def build_all() -> dict[str, bytes]:
     """全部樣本：{相對 contracts/fixtures 的路徑: 內容}。"""
     catalog = json.loads((CONTRACTS / "indicators.json").read_text(encoding="utf-8"))
@@ -318,6 +369,7 @@ def build_all() -> dict[str, bytes]:
     out["kbr/manifest.json"] = _json_bytes(manifest)
     out["adjust/dividend_and_stock_dividend.json"] = _json_bytes(adjust_case())
     out["resample/weekly_monthly.json"] = _json_bytes(resample_case())
+    out["quotes/daily_quotes.json"] = _json_bytes(quotes_case())
     return out  # NaN 由 json.dumps(allow_nan=False) 擋下
 
 

@@ -31,7 +31,7 @@ daemon 排程呼叫上面兩步；狀態寫 run/ops.sqlite3，server 與 ops 讀
 | `src/kstock/obs/` | 跨層的日誌、錯誤分類、指標、告警、`ops.sqlite3`、健康規則；只依賴標準庫與 `kstock.config` |
 | `src/kstock/ingest/` | 每日工作本體：價量、籌碼、除權息、日曆、跨來源比對；品質閘門、audit、collector 鎖 |
 | `src/kstock/universe/` | 市值排名（`market_cap`：快照日收盤 × 同日發行股數，API 與 qlab 共用）、上市全市場清單、每週更新 |
-| `src/kstock/serving/` | 由正本重建服務層：復權因子、KBR1 分塊、標的目錄與 meta |
+| `src/kstock/serving/` | 由正本重建服務層：復權因子、KBR1 分塊、標的目錄與 meta；由服務層彙整多檔最後交易日行情（`quotes.py`） |
 | `src/kstock/indicators/` | 指標正式實作（與前端 `web/src/indicators/` 共用黃金樣本）；不取代 `features/` |
 | `src/kstock/userstate/` | 使用者狀態與回測紀錄（`app.sqlite3`） |
 | `src/kstock/server/` | API v2（`python -m kstock.server`），規格 `contracts/openapi.v2.json`；v1 在 `src/kstock/api/`，互不相干 |

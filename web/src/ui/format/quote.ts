@@ -16,6 +16,8 @@ export interface Quote {
   close: number | null;
   volumeShares: number | null;
   turnoverTwd: number | null;
+  /** 該日之前 30 個交易日的平均量（不含當日）；不足或有缺值為 null。 */
+  avgVolume30dShares: number | null;
   /** 漲跌比較基準：前一交易日收盤；除權息日為參考價。 */
   base: number | null;
   change: number | null;
@@ -27,7 +29,16 @@ export interface Quote {
 
 export type QuoteMeta = Pick<SymbolMeta, "tick_rule" | "adjust_events">;
 
-/** 由原始價欄取最後一個交易日的行情；沒有任何列時為 null。 */
+const AVERAGE_ROWS = 30;
+
+function averageVolume(volumes: Float64Array): number | null {
+  const end = volumes.length - 1;
+  const window = volumes.subarray(Math.max(0, end - AVERAGE_ROWS), end);
+  const sum = window.reduce((a, b) => a + b, 0);
+  return window.length < AVERAGE_ROWS || Number.isNaN(sum) ? null : sum / AVERAGE_ROWS;
+}
+
+/** 由原始價欄取最後一個交易日的行情；沒有任何列時為 null。規則同後端 quotes 端點（樣本 contracts/fixtures/quotes/）。 */
 export function quoteOf(columns: BarColumns, meta: QuoteMeta): Quote | null {
   const last = columns.n - 1;
   if (last < 0) return null;
@@ -68,6 +79,7 @@ export function quoteOf(columns: BarColumns, meta: QuoteMeta): Quote | null {
     close,
     volumeShares: amount(columns.volumeShares),
     turnoverTwd: amount(columns.turnoverTwd),
+    avgVolume30dShares: averageVolume(columns.volumeShares),
     base,
     change,
     changePct: change === null || base === null ? null : (change / base) * 100,

@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/quotes.schema.json",
+  "title": "GET /api/v2/quotes?symbols=2330,2317",
+  "description": "多檔最後交易日行情（收盤口徑，非盤中報價）。symbols 以逗號分隔、最多 500 檔（同自選清單上限），重複者只算一次；quotes 依要求順序。計算規則見 contracts/tools/quotes_ref.py，樣本 contracts/fixtures/quotes/。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "data_version",
+    "quotes",
+    "missing"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "data_version": {
+      "$ref": "common.schema.json#/$defs/data_version"
+    },
+    "quotes": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "date",
+          "close",
+          "base",
+          "change",
+          "change_pct",
+          "volume_shares",
+          "avg_volume_30d_shares",
+          "ex_dividend",
+          "provisional"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "symbol": {
+            "$ref": "common.schema.json#/$defs/symbol"
+          },
+          "date": {
+            "$ref": "common.schema.json#/$defs/date",
+            "description": "該檔自己的最後交易日；停牌、下市股會早於 data_version 的日期"
+          },
+          "close": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "原始價，元；當日無成交為 null"
+          },
+          "base": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "漲跌基準：前一個有成交的收盤；期間有除權息時為參考價；首日上市為 null"
+          },
+          "change": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "close − base，元"
+          },
+          "change_pct": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "change ÷ base × 100，%"
+          },
+          "volume_shares": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "股"
+          },
+          "avg_volume_30d_shares": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "該日之前 30 個交易日的平均成交量（不含當日），股；不足 30 日或有缺值為 null"
+          },
+          "ex_dividend": {
+            "type": "boolean",
+            "description": "base 取自除權息參考價"
+          },
+          "provisional": {
+            "type": "boolean",
+            "description": "成交量仍是暫值"
+          }
+        }
+      }
+    },
+    "missing": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "common.schema.json#/$defs/symbol"
+      },
+      "description": "沒有行情的代碼（查無此檔，或服務層沒有可讀的日K）；不影響其他檔"
+    }
+  }
+}

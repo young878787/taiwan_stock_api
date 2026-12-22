@@ -1,15 +1,23 @@
-"""標的清單、meta、任意區間日K、籌碼。"""
+"""標的清單、meta、多檔行情、任意區間日K、籌碼。"""
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
-from kstock.serving import encode_kbr1
+from kstock.serving import encode_kbr1, latest_quotes, load_symbols
 from kstock.serving.layout import meta_path, symbols_path
 from kstock.server.data import BAR_COLUMNS, between, chip_columns, dates, numbers, read_symbol, shares
-from kstock.server.models import Adjust, BarsResponse, ChipsKind, ChipsResponse, SymbolListResponse, SymbolMeta
+from kstock.server.models import (
+    Adjust,
+    BarsResponse,
+    ChipsKind,
+    ChipsResponse,
+    QuotesResponse,
+    SymbolListResponse,
+    SymbolMeta,
+)
 from kstock.server.responses import NOT_MODIFIED, cached, dumps, errors
 from kstock.server.routers.common import (
     AppSettings,
@@ -24,6 +32,8 @@ router = APIRouter(prefix="/api/v2", tags=["market"])
 
 _KBR = "application/octet-stream"
 _NOT_BUILT = "服務層尚未建置"
+_MAX_QUOTES = 500  # 同自選清單上限：一份清單一次查完
+_SYMBOLS = rf"^[0-9]{{4}}[0-9A-Z]{{0,2}}(,[0-9]{{4}}[0-9A-Z]{{0,2}}){{0,{_MAX_QUOTES - 1}}}$"
 
 
 @router.get("/symbols", response_model=SymbolListResponse, responses={**NOT_MODIFIED, **errors(503)})
@@ -44,6 +54,26 @@ def get_symbol_meta(request: Request, settings: AppSettings, symbol: SymbolPath)
         if not symbols_path(settings.serve_dir).is_file():
             raise HTTPException(503, _NOT_BUILT) from None
         raise HTTPException(404, f"symbol {symbol} 不存在") from None
+
+
+@router.get("/quotes", response_model=QuotesResponse, responses={**NOT_MODIFIED, **errors(422, 503)})
+def get_quotes(
+    request: Request,
+    settings: AppSettings,
+    symbols: Annotated[str, Query(pattern=_SYMBOLS, description=f"逗號分隔的代碼，最多 {_MAX_QUOTES} 檔")],
+) -> Response:
+    """多檔最後交易日的收盤行情；查無的代碼列在 `missing`，不影響其他檔。"""
+    listing = load_symbols(settings.serve_dir)
+    if listing is None:
+        raise HTTPException(503, _NOT_BUILT)
+    quotes, missing = latest_quotes(settings.serve_dir, dict.fromkeys(symbols.split(",")))
+    document = {
+        "schema_version": 1,
+        "data_version": listing["data_version"],
+        "quotes": quotes,
+        "missing": missing,
+    }
+    return cached(request, dumps(document))
 
 
 @router.get(

@@ -110,6 +110,29 @@ class SymbolMeta(ContractModel):
     adjust_events: list[AdjustEvent]
 
 
+Price = Annotated[float, Field(gt=0)]
+
+
+class QuoteItem(ContractModel):
+    symbol: Symbol
+    date: IsoDate
+    close: Price | None
+    base: Price | None
+    change: float | None
+    change_pct: float | None
+    volume_shares: Annotated[JsonInt, Field(ge=0)] | None
+    avg_volume_30d_shares: Annotated[float, Field(ge=0)] | None
+    ex_dividend: bool
+    provisional: bool
+
+
+class QuotesResponse(ContractModel):
+    schema_version: SchemaVersion
+    data_version: DataVersion
+    quotes: Annotated[list[QuoteItem], Field(max_length=500)]
+    missing: Annotated[list[Symbol], Field(max_length=500)]
+
+
 # ── 研究宇宙 ──
 
 

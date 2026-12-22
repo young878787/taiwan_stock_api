@@ -424,7 +424,8 @@ uv run python -m kstock.ops alerts --open
 | GET | `/api/v2/symbols/{symbol}/meta` | 分塊 URL、復權因子、最後資料日、最後一根成交量是否為暫值（`provisional_volume_date`） | ETag |
 | GET | `/serve/bars/daily/{symbol}.{tail\|hist}.{hash}.kbr` | KBR1 分塊（靜態檔） | immutable |
 | GET | `/api/v2/bars/{symbol}?interval=1d&start&end&adjust=none\|forward&format=json\|kbr` | 任意區間查詢（第三方、除錯） | ETag |
-| GET | `/api/v2/chips/{symbol}?kind=institutional\|margin&start&end` | 籌碼副圖 | ETag |
+| GET | `/api/v2/chips/{symbol}?kind=institutional\|margin&start&end` | 籌碼副圖、詳情卡 | ETag |
+| GET | `/api/v2/quotes?symbols=2330,2317` | 多檔最後交易日行情（收盤口徑，最多 500 檔，2026-12-22 新增）；除權息日以參考價為漲跌基準，查無的代碼列在 `missing`、不讓整批失敗 | ETag |
 | GET | `/api/v2/universe/market-cap?date&limit&market=all\|TSE\|OTC` | 市值前 N 名普通股（收盤原始價 × 同日發行股數；無可用快照 503、早於第一個快照 404） | ETag |
 | GET | `/api/v2/indicators` | 指標目錄（即 `indicators.json`） | ETag |
 | POST | `/api/v2/indicators/compute` | 後端計算（給不想在前端算的呼叫端） | — |
@@ -432,7 +433,7 @@ uv run python -m kstock.ops alerts --open
 | POST | `/api/v2/backtests` | 送出回測 → `202 {job_id}` | — |
 | GET | `/api/v2/backtests/{job_id}` | 狀態與結果（指標、淨值序列、交易明細） | — |
 | GET | `/api/v2/research/reports` 、`/{name}`、`/{name}/trades/{file}` | qlab 報告清單、單篇、交易明細 CSV（`text/csv`） | ETag |
-| GET/PUT/DELETE | `/api/v2/user/watchlists[/{id}]` | 自選股 | — |
+| GET/PUT/DELETE | `/api/v2/user/watchlists[/{id}]` | 自選股；`sections`（選填）為可收合分組，`symbols` 仍是成員與順序的唯一依據，舊文件與舊前端不受影響 | — |
 | GET/PUT/DELETE | `/api/v2/user/layouts[/{id}]` | 版面（指標組合與參數、週期、復權模式、圖型、價格座標與反轉、副圖高度、籌碼副圖、比較標的、事件標記） | — |
 | GET | `/api/v2/user/drawings/{symbol}?since_rev=N` | 線條（D7 座標）與目前版本 `rev`；沒有資料時回 200 與空 `items`。帶 `since_rev` 回增量（含已刪除的 id）；版本太舊或比伺服器新時回全量 | — |
 | POST | `/api/v2/user/drawings/{symbol}/ops` | 逐條寫入：每筆回 `applied`／`duplicate`／`conflict`（見下） | — |
@@ -488,6 +489,7 @@ offset  型別         內容
 | `contracts/fixtures/kbr/` | KBR1 位元組樣本與 `manifest.json`（含違規檔與錯誤代碼） |
 | `contracts/fixtures/adjust/` | 復權樣本（前／向後復權因子、線條錨點換算，D3／D7） |
 | `contracts/fixtures/resample/` | 週／月 K 重採樣樣本（2026-12-22 新增，計畫 P5）：週＝ISO 週、月＝曆月，桶日期＝桶內最後交易日，無成交列不參與價格，先復權再重採樣，暫值量加總並標示 |
+| `contracts/fixtures/quotes/` | 最後交易日行情樣本（2026-12-22 新增）：除權息、停牌後復牌、當日無成交、首日上市、暫值、30 日均量視窗；後端 `kstock.serving.quotes` 與前端 `quoteOf` 共用 |
 | `contracts/tools/` | 參考實作（標準庫）與樣本產生腳本 `gen_fixtures.py`；正式程式不得 import（HB-14） |
 | `contracts/strategy_spec.schema.json` | 回測模板參數 Schema（D8；v1 只做多） |
 | `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |

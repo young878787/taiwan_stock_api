@@ -7,6 +7,7 @@
 from kstock.serving.build import RebuildReport, SymbolFailure, rebuild
 from kstock.serving.kbr import KbrError, decode_kbr1, encode_kbr1
 from kstock.serving.layout import load_meta, load_symbols
+from kstock.serving.quotes import latest_quotes
 
 __all__ = [
     "KbrError",
@@ -14,6 +15,7 @@ __all__ = [
     "SymbolFailure",
     "decode_kbr1",
     "encode_kbr1",
+    "latest_quotes",
     "load_meta",
     "load_symbols",
     "rebuild",

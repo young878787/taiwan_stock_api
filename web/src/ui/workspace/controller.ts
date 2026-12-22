@@ -23,6 +23,8 @@ export interface Shown {
   symbol: string;
   meta: SymbolMeta;
   quote: Quote | null;
+  /** 原始價日K。 */
+  columns: BarColumns;
   bars: number;
   /** 伺服器連不上、顯示的是快取。 */
   offline: boolean;
@@ -129,7 +131,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     let offline = false;
     const apply = (bars: BarColumns, meta: SymbolMeta) => {
       draw(bars, meta);
-      shown.value = { symbol, meta, bars: bars.n, offline, quote: quoteOf(bars, meta) };
+      shown.value = { symbol, meta, columns: bars, bars: bars.n, offline, quote: quoteOf(bars, meta) };
       load.value = { kind: "ready" };
     };
     try {

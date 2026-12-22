@@ -46,6 +46,7 @@ _SYMBOLS = "/api/v2/symbols"
 _META = "/api/v2/symbols/{symbol}/meta"
 _BARS = "/api/v2/bars/{symbol}"
 _CHIPS = "/api/v2/chips/{symbol}"
+_QUOTES = "/api/v2/quotes"
 _CATALOG = "/api/v2/indicators"
 _COMPUTE = "/api/v2/indicators/compute"
 _STRATEGIES = "/api/v2/strategies"
@@ -95,6 +96,9 @@ CASES = [
     _case("GET", _CHIPS, 200, "api/chips_json", path="/api/v2/chips/2330?kind=margin"),
     _case("GET", _CHIPS, 404, path="/api/v2/chips/9999?kind=margin"),
     _case("GET", _CHIPS, 422, path="/api/v2/chips/2330?kind=broker"),
+    _case("GET", _QUOTES, 200, "api/quotes", path=f"{_QUOTES}?symbols=2330,9999"),
+    _case("GET", _QUOTES, 422),
+    _case("GET", _QUOTES, 422, path=f"{_QUOTES}?symbols=2330,abc"),
     _case("GET", _MARKET_CAP, 200, "api/market_cap"),
     _case("GET", _MARKET_CAP, 404, path=f"{_MARKET_CAP}?date=2026-01-02"),
     _case("GET", _MARKET_CAP, 422, path=f"{_MARKET_CAP}?limit=501"),

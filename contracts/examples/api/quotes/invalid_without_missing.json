@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "data_version": "2026-12-18+3f2a9c1d",
+  "quotes": [
+    {
+      "symbol": "2330",
+      "date": "2026-12-18",
+      "close": 1085.0,
+      "base": 1080.0,
+      "change": 5.0,
+      "change_pct": 0.46296296296296297,
+      "volume_shares": 31204567,
+      "avg_volume_30d_shares": 28500123.5,
+      "ex_dividend": false,
+      "provisional": false
+    }
+  ]
+}

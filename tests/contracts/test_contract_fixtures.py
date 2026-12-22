@@ -255,3 +255,26 @@ def test_resample_conserves_volume_and_rejects_unsorted():
     bad = {k: v[::-1] for k, v in fx["bars"].items()}
     with pytest.raises(ValueError):
         resample_ref.resample(bad, "1w")
+
+
+# ---------------------------------------------------------------- 最後交易日行情
+
+
+def test_quotes_hand_computed():
+    cases = {c["name"]: c["expected"] for c in load_json(FIXTURES / "quotes" / "daily_quotes.json")["cases"]}
+
+    def pick(name, *keys):
+        return tuple(cases[name][k] for k in keys)
+
+    # 31 個先前交易日的第 2～31 列：1,010,000～1,300,000 等差，平均 1,155,000
+    assert pick("normal_up", "close", "base", "change", "avg_volume_30d_shares") == (115.5, 115.0, 0.5, 1_155_000.0)
+    assert pick("exactly_29_prior", "avg_volume_30d_shares") == (None,)
+    assert pick("volume_missing_in_window", "avg_volume_30d_shares") == (None,)
+    assert pick("ex_dividend", "base", "change", "ex_dividend") == (95.0, 1.0, True)
+    assert pick("ex_dividend_yesterday", "base", "change", "ex_dividend") == (96.0, 1.0, False)
+    assert pick("resumed_after_halt", "base", "change", "ex_dividend") == (26.0, 1.5, True)
+    assert pick("resumed_after_no_trade_rows", "base", "change") == (30.0, 1.5)
+    assert pick("no_trade_today", "date", "close", "base", "change", "volume_shares") == ("2026-12-17", None, 31.0, None, 0.0)
+    assert pick("first_listing_day", "base", "change", "change_pct") == (None, None, None)
+    assert pick("provisional_volume", "change", "volume_shares", "provisional") == (0.0, None, True)
+    assert pick("delisted", "date", "change") == ("2022-08-02", -0.06)
