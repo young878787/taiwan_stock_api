@@ -1,7 +1,7 @@
 
 # AGENTS.md
 
-台股量化研究資料管道（套件名 `kstock`）。架構全貌見 `docs/design/taiwan_stock_api_architecture_summary.md`，API 用法見 `README.md`。
+台股量化研究資料管道與看盤終端（套件名 `kstock`、前端 `web/`）。模組職責見 `ARCHITECTURE.md`，研究管道全貌見 `docs/design/taiwan_stock_api_architecture_summary.md`，API 用法見 `README.md`。
 
 ## 溝通角色（不變量）
 
@@ -45,6 +45,23 @@ adapters（FinMind/TWSE/yfinance）→ normalizers → models/schema.py
 
 - 寫入邏輯會讀舊檔合併，鍵見 `models/schema.py` 的 `TABLE_KEYS`（多為 `(symbol, date)`）；同鍵依來源優先序 `twse = tpex > finmind > shioaji > 其他`，同級才 last-wins，低級只能補洞。同一天重跑是冪等更新而非 append，內容沒變不重寫檔案；`write_normalized` 回傳 `WriteStats`（新增／更新／被擋列數與前後雜湊）供 audit。
 - **無 date 參考表**（instrument）用 `ParquetStore.write_reference_table(table, df, subset)`：單檔 upsert、以 `subset`（instrument 用 `["symbol"]`）為冪等鍵；入庫 CLI：`uv run python -m kstock.instruments`。
+
+## 看盤終端（daemon／API v2／web）
+
+```bash
+uv run python -m kstock.daemon                  # 常駐採集（依 contracts/jobs.json）
+uv run python -m kstock.server --dev            # API v2，127.0.0.1:8010
+uv run python -m kstock.server.openapi --check  # contracts/openapi.v2.json 是否最新
+uv run python -m kstock.ops status              # 燈號；另有 jobs/logs/payload/rerun/alerts
+uv run python -m kstock.backfill --official --dry-run   # 官方全市場回補（docs/guides/backfill.md）
+pnpm -C web lint && pnpm -C web test && pnpm -C web build    # 動到 web/ 必跑；E2E 為 pnpm -C web test:e2e
+```
+
+- **單一寫入者**：`data/normalized` 與 `data/serve` 只能在持有 collector 鎖時寫。不帶 `--official` 的 FinMind 回補與 `kstock.update` 不拿鎖，執行前先停 daemon。
+- **契約先行**：Schema、排程、指標、OpenAPI 改動先改 `contracts/`，前端型別由它產生，不手寫。
+- **認證**：由 Caddy 帳密統一負責並注入 API token；前端不保管 token。只公開 `serve/bars/daily/` 的分塊，`/metrics` 不對外。
+- 部署、備份、燈號與錯誤處置見 `docs/guides/operations.md`。
+- **全市場回補後的研究宇宙**：正本多了上櫃與新標的後重跑 `qlab export-h5`，`code_first_n(100)` 會換成另一批股票且不報錯（2026-12-22 以副本實測：與原名單重疊 0 檔）。宇宙固定方式拍板前，不要重跑 `export-h5`／`export-tw100`／`export`。
 
 ## 設定與環境
 
