@@ -402,6 +402,7 @@ export interface components {
             visible?: boolean;
         };
         LayoutIndicator: {
+            color_index?: number;
             id: string;
             line?: {
                 [key: string]: components["schemas"]["LineStyle"];

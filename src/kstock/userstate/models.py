@@ -69,6 +69,7 @@ class LayoutIndicator(ContractModel):
     params: dict[str, Any]
     visible: bool = True
     style: dict[str, Color] = None
+    color_index: Annotated[int, Field(ge=0, le=19)] = None
     line: dict[str, LineStyle] = None
     pane: PaneState = None
 

@@ -34,7 +34,7 @@ describe("版面的修改", () => {
     expect(swapPanes(layout, indicator(1), indicator(2))(moved).indicators.map(({ id }) => id)).toEqual(["macd", "rsi", "sma"]);
   });
   it("對調整筆設定；指標與籌碼不能互換", () => {
-    expect(swapPanes(layout, indicator(2), indicator(1))(layout).indicators).toEqual([layout.indicators[0], layout.indicators[2], layout.indicators[1]]);
+    expect(swapPanes(layout, indicator(2), indicator(1))(layout).indicators).toEqual([layout.indicators[0], { ...layout.indicators[2], color_index: 2 }, { ...layout.indicators[1], color_index: 1 }]);
     expect(swapPanes(layout, MARGIN, INSTITUTIONAL)(layout).chips?.map(({ kind }) => kind)).toEqual(["margin", "institutional"]);
     expect(swapPanes(layout, indicator(2), INSTITUTIONAL)(layout)).toBe(layout);
   });

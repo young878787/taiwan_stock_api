@@ -2,7 +2,7 @@
 import type { ChipsKind } from "../../chart";
 import type { Layout } from "../../data";
 import { defaultParams } from "../../indicators/catalog";
-import { appendIndicator } from "../state/layout_edit";
+import { appendIndicator, keepColors } from "../state/layout_edit";
 import type { Entry } from "./search";
 
 export type Item = Layout["indicators"][number];
@@ -38,5 +38,5 @@ export const moveIndicator =
     if (JSON.stringify(layout.indicators[from]) !== JSON.stringify(target)) return layout;
     const indicators = [...layout.indicators];
     indicators.splice(to, 0, ...indicators.splice(from, 1));
-    return { ...layout, indicators };
+    return { ...layout, indicators: keepColors(layout.indicators, indicators) };
   };

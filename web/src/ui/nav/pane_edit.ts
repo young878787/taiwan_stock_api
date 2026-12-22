@@ -1,7 +1,7 @@
 /** 副圖按鈕對版面內容的修改；指標與籌碼副圖共用同一組操作。 */
 import type { PaneKey, PaneView } from "../../chart";
 import type { Layout } from "../../data";
-import { replaceIndicator } from "../state/layout_edit";
+import { keepColors, replaceIndicator } from "../state/layout_edit";
 
 export type SubKey = PaneView["key"];
 type Edit = (layout: Layout) => Layout;
@@ -60,7 +60,7 @@ export const swapPanes =
       const same = JSON.stringify(layout.indicators[key.index]) === wanted;
       return same ? key.index : layout.indicators.findIndex((item) => JSON.stringify(item) === wanted);
     }) as [number, number];
-    return i < 0 || j < 0 ? layout : { ...layout, indicators: swap(layout.indicators, i, j) };
+    return i < 0 || j < 0 ? layout : { ...layout, indicators: keepColors(layout.indicators, swap(layout.indicators, i, j)) };
   };
 
 /** 同一組裡上面與下面的副圖。panes 由上到下。 */

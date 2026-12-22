@@ -2135,6 +2135,12 @@
       "LayoutIndicator": {
         "additionalProperties": false,
         "properties": {
+          "color_index": {
+            "maximum": 19.0,
+            "minimum": 0.0,
+            "title": "Color Index",
+            "type": "integer"
+          },
           "id": {
             "pattern": "^[a-z][a-z0-9_]*$",
             "title": "Id",

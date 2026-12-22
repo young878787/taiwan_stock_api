@@ -245,6 +245,10 @@ export interface Layout {
       [k: string]: string;
     };
     /**
+     * 預設線色的起點；省略＝清單中的位置。移除或換序時寫入，其他線才不會跟著換色
+     */
+    color_index?: number;
+    /**
      * 輸出欄名 → 線的粗細與線型
      */
     line?: {

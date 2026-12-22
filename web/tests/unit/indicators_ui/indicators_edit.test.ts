@@ -59,3 +59,13 @@ it("兩個一模一樣的指標：依位置改到正確的那一個", () => {
   // 別的分頁移除了前面一個：位置對不上時以內容找
   expect(days(replaceIndicator(target, null, 2)(layout(20, 5)))).toEqual([5]);
 });
+
+it("移除、換序、新增都不改變其他指標的預設線色；新的挑沒人用的", () => {
+  const colors = (doc: Layout) => Object.fromEntries(doc.indicators.map((item, i) => [String(item.params.n), item.color_index ?? i]));
+  const doc = layout(5, 10, 20, 60);
+  const removed = replaceIndicator(doc.indicators[0] as Item, null, 0)(doc);
+  expect(colors(removed)).toEqual({ 10: 1, 20: 2, 60: 3 });
+  expect(colors(moveIndicator(removed.indicators[2] as Item, 2, 0)(removed))).toEqual({ 10: 1, 20: 2, 60: 3 });
+  const added = addEntry(entry("sma"))(replaceIndicator(removed.indicators[1] as Item, null, 1)(removed));
+  expect(added.indicators.map(({ color_index }, i) => color_index ?? i)).toEqual([1, 3, 2]);
+});

@@ -45,6 +45,8 @@ export interface ChartIndicator {
   visible?: boolean;
   /** 輸出欄名 → 顏色（#rrggbb 或 #rrggbbaa），同版面契約的 style。 */
   style?: Record<string, string>;
+  /** 預設線色的起點；省略＝清單中的位置。 */
+  colorIndex?: number;
   /** 輸出欄名 → 線的粗細（1～4）與線型。 */
   line?: Record<string, { width?: number; dash?: "solid" | "dashed" | "dotted" }>;
   /** 副圖的高度與收合；主圖上的指標不使用。 */

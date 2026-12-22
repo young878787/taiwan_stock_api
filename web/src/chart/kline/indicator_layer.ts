@@ -126,8 +126,9 @@ export function createIndicatorLayer(
     if (axis) chart.overrideYAxis({ paneId: CANDLE, id: axis.id, name: axis.name, gap: wanted ? PRICE_GAP_WITH_VOLUME : PRICE_GAP });
   };
 
-  const lookOf = ({ id, style, line }: ChartIndicator, order: number): Look => {
+  const lookOf = ({ id, style, line, colorIndex = -1 }: ChartIndicator, index: number): Look => {
     const palette = PALETTES[theme()].lines;
+    const order = colorIndex < 0 ? index : colorIndex;
     const outputs = figuresOf(id).filter((f) => f.type === "line");
     return {
       colors: Object.fromEntries(outputs.map((f, i) => [f.key, style?.[f.key] ?? (palette[(order + i) % palette.length] as string)])),

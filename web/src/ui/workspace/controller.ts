@@ -118,11 +118,12 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     if (key !== indicatorsKey) {
       indicatorsKey = key;
       chart.setIndicators(
-        next.indicators.map(({ id, params, visible, style, line, pane }) => ({
+        next.indicators.map(({ id, params, visible, style, color_index, line, pane }) => ({
           id,
           params: params as IndicatorParams,
           ...(visible !== undefined && { visible }),
           ...(style && { style }),
+          ...(color_index !== undefined && { colorIndex: color_index }),
           ...(line && { line }),
           ...(pane && { pane }),
         })),
