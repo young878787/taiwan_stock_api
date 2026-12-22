@@ -393,24 +393,6 @@ main {
   width: 100%;
 }
 
-.drawing-detail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  margin: 0 0 8px;
-  padding: 6px;
-  min-width: 0;
-}
-.drawing-detail label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.drawing-detail input[type="number"] {
-  width: 70px;
-}
 .position {
   width: 100%;
 }

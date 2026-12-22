@@ -6,7 +6,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 
 import { PORT } from "../vite.config";
 import { synthetic } from "../chart_mock";
-import { area, drawingRows, drawTrendLine, mockShell, switchTo, openTab, useRealDrawings, type ShellMock } from "./shell_mock";
+import { area, drawingMain, drawingRows, drawTrendLine, mockShell, pickDash, styleBar, switchTo, openTab, useRealDrawings, type ShellMock } from "./shell_mock";
 
 async function device(browser: Browser, symbol: string, context?: BrowserContext): Promise<{ page: Page; mock: ShellMock; context: BrowserContext }> {
   const owner = context ?? (await browser.newContext({ baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1280, height: 720 } }));
@@ -34,10 +34,10 @@ test("兩台裝置：一邊畫、改、刪，另一邊 1 秒內跟著變", async
   await expect(drawingRows(b.page)).toHaveCount(1, { timeout: 1000 });
   await expect(sync(a.page)).toHaveText("線條已儲存");
 
-  await drawingRows(b.page).getByRole("button").click();
-  await b.page.getByLabel("鎖定").check();
-  await drawingRows(a.page).getByRole("button").click();
-  await expect(a.page.getByLabel("鎖定")).toBeChecked({ timeout: 1000 });
+  await drawingMain(b.page).click();
+  await styleBar(b.page).getByRole("button", { name: "鎖定" }).click();
+  await drawingMain(a.page).click();
+  await expect(styleBar(a.page).getByRole("button", { name: "鎖定" })).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
 
   await a.page.keyboard.press("Delete");
   await expect(drawingRows(b.page)).toHaveCount(0, { timeout: 1000 });
@@ -88,18 +88,18 @@ test("離線期間兩邊改同一條：採伺服器版本並提示，可用我�
   await expect(sync(a.page)).toHaveText("線條已儲存");
 
   a.mock.offline = true;
-  await drawingRows(a.page).getByRole("button").click();
-  await a.page.getByLabel("線型").selectOption("dotted");
+  await drawingMain(a.page).click();
+  await pickDash(a.page, "點線");
   await expect(sync(a.page)).toHaveText("離線，待送 1 筆");
-  await drawingRows(b.page).getByRole("button").click();
-  await b.page.getByLabel("線型").selectOption("dashed");
+  await drawingMain(b.page).click();
+  await pickDash(b.page, "虛線");
   await expect(sync(b.page)).toHaveText("線條已儲存");
 
   a.mock.offline = false;
   await expect(a.page.getByRole("alert")).toContainText("已在別處修改", { timeout: 10_000 });
-  await expect(a.page.getByLabel("線型")).toHaveValue("dashed");
+  await expect(styleBar(a.page).getByRole("button", { name: "線型：虛線" })).toBeVisible();
   await a.page.getByRole("button", { name: "用我的覆蓋" }).click();
-  await expect(b.page.getByLabel("線型")).toHaveValue("dotted", { timeout: 2000 });
+  await expect(styleBar(b.page).getByRole("button", { name: "線型：點線" })).toBeVisible({ timeout: 2000 });
   await expect(a.page.getByRole("alert")).toHaveCount(0);
   await a.context.close();
   await b.context.close();

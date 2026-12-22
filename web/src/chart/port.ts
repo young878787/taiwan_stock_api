@@ -254,6 +254,8 @@ export interface ChartPort {
   /** 以既有線條的內容新增一條（貼上、再製）：換新 id 並錯開位置；回傳新 id，達上限時為 null。 */
   insertCopy(item: DrawingItem): string | null;
   reorderDrawing(id: string, move: LayerMove): void;
+  /** 使用者的整組修改（改座標、拖曳圖層、全部刪除）：整組換掉，並當成一次改動發出 onDrawingsChange。 */
+  replaceDrawings(items: readonly DrawingItem[]): void;
   /** 部位規劃線條的試算；不是部位工具時為 null。 */
   getPositionSummary(id: string): PositionSummary | null;
 

@@ -105,8 +105,11 @@ export async function clickAt(page: Page, fx: number, fy: number): Promise<void>
   await page.mouse.click(x, y);
 }
 
+/** 左側工具列（收藏列有同名的按鈕）。 */
+export const toolRail = (page: Page) => page.getByRole("toolbar", { name: "繪圖工具" });
+
 export async function drawTrendLine(page: Page, y = 0.2): Promise<void> {
-  await page.getByRole("button", { name: "趨勢線", exact: true }).click();
+  await toolRail(page).getByRole("button", { name: "趨勢線", exact: true }).click();
   await clickAt(page, 0.55, y);
   await clickAt(page, 0.8, y + 0.15);
   await openTab(page, "物件");
@@ -121,3 +124,11 @@ export async function openTab(page: Page, name: "自選" | "指標" | "物件"):
 /** 展開頂欄的版面選單。 */
 export const openLayouts = (page: Page) => page.getByRole("button", { name: "版面", exact: true }).click();
 export const drawingRows = (page: Page) => page.getByRole("list", { name: "線條清單" }).getByRole("listitem");
+/** 清單每一列的主按鈕（點了即選取）；列上另有隱藏、鎖定、刪除。 */
+export const drawingMain = (page: Page) => drawingRows(page).locator(".row-main");
+/** 選取線條時的浮動樣式列。 */
+export const styleBar = (page: Page) => page.getByTestId("style-bar");
+export async function pickDash(page: Page, name: "實線" | "虛線" | "點線"): Promise<void> {
+  await styleBar(page).getByRole("button", { name: /^線型/ }).click();
+  await page.getByRole("menuitemradio", { name }).click();
+}
