@@ -370,3 +370,23 @@ test("折線雙擊結束；取消不留線；漲跌停價只支援股票檔位",
   expect(await page.evaluate(() => window.__demo.port.activeTool())).toBeNull();
   expect((await errorsOf(page)).map((e) => e.code)).toEqual(["drawing"]);
 });
+
+test("全部工具的畫面：淺色與深色截圖", async ({ page }) => {
+  const mock = await mockApi(page, [withDividend()]);
+  await page.setViewportSize({ width: 1800, height: 1100 });
+  await openChart(page, "2330");
+  // 每種工具一格，6 欄 × 4 列；由 TOOLS 的座標縮放進格子
+  const [columns, cell] = [6, { x: 275, y: 200 }];
+  for (const [i, tool] of ALL.entries()) {
+    const origin: At = [20 + (i % columns) * cell.x, 110 + Math.floor(i / columns) * cell.y];
+    await draw(page, tool, TOOLS[tool].map(([x, y]): At => [origin[0] + (x - 280) * 0.65, origin[1] + (y - 190) * 0.75]));
+  }
+  await page.evaluate(() => window.__demo.port.setIndicators([]));
+  await page.screenshot({ path: "test-results/overlays-light.png" });
+  await page.evaluate(() => window.__demo.port.setTheme("dark"));
+  await page.waitForTimeout(100);
+  await page.screenshot({ path: "test-results/overlays-dark.png" });
+  expect(await views(page)).toHaveLength(ALL.length);
+  expect(await errorsOf(page)).toEqual([]);
+  expect(mock.pageErrors).toEqual([]);
+});

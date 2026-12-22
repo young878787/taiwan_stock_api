@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
-import type { ChartIndicator } from "../../src/chart";
+import type { ChartIndicator, DrawingTool } from "../../src/chart";
 import { bars, chartBox, mockApi, openChart, synthetic } from "./chart_mock";
 
 const ALL = ["sma", "ema", "boll", "vol_ma", "macd", "rsi", "kd"];
@@ -161,4 +161,101 @@ test("5,000 根改指標參數：重算＋重繪", async ({ page }) => {
     print(`[perf] ${label}：中位數 ${ms(quantile(times, 0.5))}，p95 ${ms(quantile(times, 0.95))}，最長 ${ms(Math.max(...times))}`);
   }
   expect(quantile(single.times, 0.5)).toBeLessThanOrEqual(BUDGET_MS);
+});
+
+/** 每種工具的錨點數；手繪另給 60 點。 */
+const POINTS: Record<DrawingTool, number> = {
+  trend_line: 2, ray: 2, horizontal_line: 1, horizontal_ray: 1, vertical_line: 1, cross_line: 1, arrow: 2,
+  parallel_channel: 3, rectangle: 2, ellipse: 2, triangle: 3, polyline: 6, brush: 60, highlighter: 60,
+  fib_retracement: 2, fib_extension: 3, fib_channel: 3, long_position: 3, short_position: 3,
+  text: 1, callout: 2, price_label: 1, measure: 2, limit_price: 1,
+};
+
+test("5,000 根＋畫面上 200 條線（24 種工具輪流）：拖動其中一條與平移", async ({ page }) => {
+  await open5000(page);
+  const target = await page.evaluate((counts) => {
+    const { port } = window.__demo;
+    const shown = port.getBars().slice(-110, -10);
+    const tools = Object.keys(counts) as (keyof typeof counts)[];
+    let seed = 11;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const items = Array.from({ length: 200 }, (_, i) => {
+      const tool = i === 199 ? "trend_line" : (tools[i % tools.length] as (typeof tools)[number]);
+      const first = Math.floor(random() * 60);
+      const points = Array.from({ length: counts[tool] }, (_, k) => {
+        const bar = shown[Math.min(99, first + (counts[tool] > 6 ? Math.floor(k / 3) : k * 12))];
+        return { time: bar?.date ?? "", price_raw: Math.round((bar?.close ?? 0) * (0.97 + random() * 0.06) * 100) / 100 };
+      });
+      if (tool.endsWith("position")) {
+        const entry = points[0]?.price_raw ?? 0;
+        const sign = tool === "long_position" ? 1 : -1;
+        points[1] = { time: points[2]?.time ?? "", price_raw: entry * (1 + 0.06 * sign) };
+        points[2] = { time: points[2]?.time ?? "", price_raw: entry * (1 - 0.03 * sign) };
+      }
+      return {
+        id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+        tool,
+        points: points as [(typeof points)[number]],
+        ...((tool === "text" || tool === "callout") && { text: "備註" }),
+        created_mode: "raw" as const,
+        created_at: "2026-12-23T00:00:00Z",
+      };
+    });
+    port.setDrawings({ schema_version: 2, symbol: "5000", interval: "1d", items });
+    const { x, y } = port.getDrawingViews().at(-1)?.anchors[0] ?? {};
+    return { x: x as number, y: y as number, id: items[199]?.id, count: port.getDrawingViews().length };
+  }, POINTS);
+  expect(target.count).toBe(200);
+  const box = await chartBox(page);
+  await page.waitForTimeout(300);
+
+  const idle = await sample(page, () => page.waitForTimeout(500));
+  report("200 條線、靜止", idle);
+  // 每個影格都派送一次移動（滑鼠指令往返太慢，約三個影格才動一次），量「事件處理＋重繪」
+  await page.mouse.move(box.x + target.x, box.y + target.y);
+  await page.mouse.down();
+  const drag = await page.evaluate(
+    async ([left, top]) => {
+      const main = document.elementFromPoint(left, top) as HTMLElement;
+      const frames: number[] = [];
+      const work: number[] = [];
+      let last = 0;
+      for (let i = 0; i < 240; i++) {
+        const time = await new Promise<number>((resolve) => window.requestAnimationFrame(resolve));
+        if (last) frames.push(time - last);
+        last = time;
+        // 上一格的繪製在這一格的 rAF 內做完
+        work.push(window.__perf.busy);
+        window.__perf.busy = 0;
+        const start = performance.now();
+        const at = { clientX: left + 150 * Math.sin(i / 20), clientY: top + 80 * Math.cos(i / 15) };
+        main.dispatchEvent(new PointerEvent("pointermove", { ...at, pointerId: 1, isPrimary: true, buttons: 1, bubbles: true }));
+        window.__perf.busy += performance.now() - start;
+      }
+      return { frames, work: work.slice(2) };
+    },
+    [box.x + target.x, box.y + target.y] as const,
+  );
+  await page.mouse.up();
+  const total = drag.frames.reduce((sum, f) => sum + f, 0);
+  print(
+    `[perf] 200 條線、每影格拖動一條的端點（7 個指標）：平均 ${((1000 * drag.frames.length) / total).toFixed(1)} fps，影格 p95 ${ms(quantile(drag.frames, 0.95))}，` +
+      `事件＋重繪 中位數 ${ms(quantile(drag.work, 0.5))}、p95 ${ms(quantile(drag.work, 0.95))}、最長 ${ms(Math.max(...drag.work))}`,
+  );
+  expect(quantile(drag.work, 0.5)).toBeLessThanOrEqual(BUDGET_MS);
+  expect(await page.evaluate(() => window.__demo.port.selectedDrawing())).toBe(target.id);
+  await page.evaluate(() => window.__demo.port.setIndicators([]));
+  await page.waitForTimeout(200);
+  report("200 條線、平移圖表（無指標）", await sample(page, async () => {
+    await page.evaluate(() => window.__demo.port.setDrawingsLocked(true));
+    await page.mouse.move(box.x + 900, box.y + 60);
+    await page.mouse.down();
+    for (let round = 0; round < 3; round++) {
+      await page.mouse.move(box.x + 600, box.y + 60, { steps: 40 });
+      await page.mouse.move(box.x + 900, box.y + 60, { steps: 40 });
+    }
+    await page.mouse.up();
+  }));
+  await page.screenshot({ path: "test-results/perf-200-lines.png" });
+  expect(await page.evaluate(() => window.__demo.errors)).toEqual([]);
 });

@@ -114,10 +114,10 @@ export function createDrawingCanvas(chart: Chart, source: CanvasSource) {
     const onTop: (() => void)[] = [];
     for (const { entry, scene } of result.drawn) {
       const state = source.active(entry.item.id);
-      for (const shape of scene.shapes) paintShape(ctx, shape, state === "hovered" ? 1 : 0);
+      for (const shape of scene.shapes) paintShape(ctx, shape, state === "hovered" ? 1 : 0, background);
       if (state && !source.locked(entry.item)) {
         const { stroke } = styleOf(entry.item, data.palette);
-        onTop.push(() => paintHandles(ctx, scene.handles, stroke.color.slice(0, 7), background));
+        onTop.push(() => paintHandles(ctx, scene.handles, stroke.color.slice(0, 7)));
       }
     }
     onTop.forEach((paint) => paint());
