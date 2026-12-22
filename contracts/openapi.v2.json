@@ -591,7 +591,8 @@
           "benchmark": {
             "enum": [
               "taiex_total_return",
-              "equal_weight_fallback"
+              "equal_weight_fallback",
+              "unavailable"
             ],
             "title": "Benchmark",
             "type": "string"
@@ -607,7 +608,10 @@
             "type": "string"
           },
           "returns": {
-            "const": "backward_adjusted_total_return",
+            "enum": [
+              "backward_adjusted_total_return",
+              "unadjusted_price_return"
+            ],
             "title": "Returns",
             "type": "string"
           }
@@ -873,6 +877,13 @@
               ]
             },
             "title": "Benchmark",
+            "type": "array"
+          },
+          "buy_and_hold": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Buy And Hold",
             "type": "array"
           },
           "date": {
@@ -2377,6 +2388,9 @@
                 "type": "null"
               }
             ]
+          },
+          "buy_and_hold": {
+            "$ref": "#/components/schemas/PerformanceMetrics"
           },
           "excess_annual_return_net": {
             "anyOf": [

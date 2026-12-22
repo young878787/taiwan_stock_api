@@ -43,7 +43,15 @@ const metrics = (total: number) => ({
   exposure: 0.5,
 });
 
-function result(benchmark = true): BacktestResult {
+interface Variant {
+  benchmark?: boolean;
+  /** false＝舊版結果（沒有買進持有欄位）。 */
+  held?: boolean;
+  /** false＝正本沒有任何復權事件資料。 */
+  adjusted?: boolean;
+}
+
+function result({ benchmark = true, held = true, adjusted = true }: Variant = {}): BacktestResult {
   const dates = PERIOD.map((b) => b.date);
   const first = PERIOD[0]?.close as number;
   const curve = (scale: number) => PERIOD.map((b) => 1 + (b.close / first - 1) * scale);
@@ -66,8 +74,8 @@ function result(benchmark = true): BacktestResult {
     period: { start: dates[0] as string, end: dates[dates.length - 1] as string, bars: dates.length },
     conventions: {
       execution: "signal_t_close_effective_t1",
-      returns: "backward_adjusted_total_return",
-      benchmark: "taiex_total_return",
+      returns: adjusted ? "backward_adjusted_total_return" : "unadjusted_price_return",
+      benchmark: benchmark ? "taiex_total_return" : "unavailable",
       direction: "long_only",
     },
     costs_applied: [
@@ -76,6 +84,7 @@ function result(benchmark = true): BacktestResult {
     metrics: {
       net: metrics(0.1234),
       gross: metrics(0.1501),
+      ...(held && { buy_and_hold: { ...metrics(0.4567), trade_count: 1, exposure: 1 } }),
       benchmark: benchmark ? metrics(0.0801) : null,
       excess_annual_return_net: benchmark ? 0.0216 : null,
     },
@@ -83,6 +92,7 @@ function result(benchmark = true): BacktestResult {
       date: dates,
       net: curve(0.8),
       gross: curve(0.9),
+      ...(held && { buy_and_hold: curve(1.6) }),
       benchmark: benchmark ? curve(0.5) : dates.map(() => null),
     },
     trades: [trade(20, 60), trade(200, 260), trade(350, null)],
@@ -183,16 +193,28 @@ test("送出、輪詢、結果呈現與 K 線標記", async ({ page }) => {
   await expect(row).toContainText("+12.34%");
   await expect(row).toContainText("+15.01%");
   await expect(row).toContainText("+8.01%");
+  await expect(row).toContainText("+45.67%");
+  await expect(page.getByRole("columnheader", { name: "買進持有（同標的）" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "績效" })).toContainText("期末不賣出");
+  // 主數字仍是策略淨績效
+  await expect(page.locator(".bt-headline")).not.toContainText("+45.67%");
   await expect(page.getByText("+2.16 個百分點")).toBeVisible();
   await expect(page.getByText("樣本不足一年")).toHaveCount(0);
   await page.getByText("指標定義").click();
   await expect(page.getByText("不是逐筆交易的勝率")).toBeVisible();
 
   const chart = page.getByRole("img", { name: /淨值曲線/ });
-  await expect(chart.locator("path.bt-line")).toHaveCount(3);
+  await expect(chart.locator("path.bt-line")).toHaveCount(4);
+  await expect(page.locator(".bt-legend")).toContainText("買進持有（同標的）");
+  // 不只靠顏色：買進持有的線型與其他三條都不同，圖例色塊同樣是點線
+  const dash = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).strokeDasharray);
+  const others = await Promise.all(["net", "gross", "benchmark"].map((key) => dash(`path.bt-line-${key}`)));
+  expect(others).not.toContain(await dash("path.bt-line-buy_and_hold"));
+  await expect(page.locator(".bt-legend .bt-key-buy_and_hold")).toHaveCSS("border-top-style", "dotted");
   await chart.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(page.locator(".bt-tooltip")).toContainText(PERIOD[PERIOD.length - 2]?.date as string);
+  await expect(page.locator(".bt-tooltip")).toContainText("買進持有（同標的）");
   // 靠右的日期：提示框要跟著十字線到右半邊
   const tip = await page.locator(".bt-tooltip").boundingBox();
   const plot = await chart.boundingBox();
@@ -200,6 +222,7 @@ test("送出、輪詢、結果呈現與 K 線標記", async ({ page }) => {
 
   await expect(page.getByRole("region", { name: "交易明細" }).getByRole("row")).toHaveCount(4);
   await expect(page.getByText("持倉中（以最後收盤標記")).toBeVisible();
+  await expect(page.getByRole("region", { name: "交易明細" })).toContainText("復權含息價");
 
   // 三筆交易＝3 個進場點＋2 個出場點（持倉中沒有出場點）
   await expect.poll(() => page.evaluate(() => window.__backtest.port?.getMarkerViews().length)).toBe(5);
@@ -217,13 +240,61 @@ test("送出、輪詢、結果呈現與 K 線標記", async ({ page }) => {
 });
 
 test("基準從缺時明講，不畫基準線", async ({ page }) => {
-  await serve(page, [{ state: "done", result: result(false) }]);
+  await serve(page, [{ state: "done", result: result({ benchmark: false }) }]);
   await fill(page);
   await submit(page);
   await expect(page.getByText("基準從缺（原因見限制事項）")).toBeVisible();
-  await expect(page.locator("path.bt-line")).toHaveCount(2);
+  await expect(page.locator("path.bt-line")).toHaveCount(3);
+  await expect(page.locator("path.bt-line-benchmark")).toHaveCount(0);
   await page.goto("/backtest-demo.html?theme=dark&symbol=2330&poll=20");
   await expect(page.locator(".bt-root")).toHaveAttribute("data-theme", "dark");
+});
+
+test("沒有復權事件資料時不得宣稱含息", async ({ page }) => {
+  await serve(page, [{ state: "done", result: result({ adjusted: false, benchmark: false }) }]);
+  await fill(page);
+  await submit(page);
+  const trades = page.getByRole("region", { name: "交易明細" });
+  await expect(trades).toContainText("未含息");
+  await expect(trades).not.toContainText("復權含息");
+  await expect(page.getByRole("region", { name: "成本與口徑" })).toContainText("未含息");
+  await expect(page.getByRole("region", { name: "成本與口徑" })).not.toContainText("含息價");
+});
+
+test("舊版結果沒有買進持有：不出欄、不畫線、不出錯", async ({ page }) => {
+  const { mock } = await serve(page, [{ state: "done", result: result({ held: false }) }]);
+  await fill(page);
+  await submit(page);
+  await expect(page.getByRole("region", { name: "績效" })).toBeVisible();
+  await expect(page.locator("path.bt-line")).toHaveCount(3);
+  await expect(page.locator(".bt-result")).not.toContainText("買進持有");
+  await expect(page.getByRole("row", { name: /^總報酬/ }).getByRole("cell")).toHaveCount(3);
+  await page.getByText("資料表（每月最後交易日的淨值）").click();
+  await expect(page.getByRole("columnheader", { name: "TAIEX 報酬指數", exact: true })).toBeVisible();
+  expect(mock.pageErrors).toEqual([]);
+});
+
+test("窄螢幕：整頁不橫向溢出，提示框留在畫面內", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await serve(page, [{ state: "done", result: result() }]);
+  await fill(page);
+  await submit(page);
+  const chart = page.getByRole("img", { name: /淨值曲線/ });
+  await expect(chart.locator("path.bt-line")).toHaveCount(4);
+  await page.getByText("資料表（每月最後交易日的淨值）").click();
+  await chart.scrollIntoViewIfNeeded();
+  const box = await chart.boundingBox();
+  if (!box) throw new Error("圖表沒有版面");
+  expect(box.x + box.width).toBeLessThanOrEqual(360);
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  for (const at of [0.2, 0.45, 0.5, 0.55, 0.95]) {
+    await page.mouse.move(box.x + box.width * at, box.y + 40);
+    const tip = await page.locator(".bt-tooltip").boundingBox();
+    expect(tip?.x, `指標在 ${at}`).toBeGreaterThanOrEqual(0);
+    expect((tip?.x ?? 0) + (tip?.width ?? 0), `指標在 ${at}`).toBeLessThanOrEqual(360);
+    expect(await overflow(), `指標在 ${at}`).toBeLessThanOrEqual(0);
+  }
+  await page.screenshot({ path: "test-results/backtest-narrow.png", fullPage: true });
 });
 
 test("伺服器的 422 顯示在欄位；失敗的工作顯示訊息", async ({ page }) => {

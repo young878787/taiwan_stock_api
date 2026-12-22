@@ -205,11 +205,14 @@ export interface BacktestResult {
      * t 日收盤訊號、t 日收盤（盤後定價）成交、t+1 起計損益
      */
     execution: "signal_t_close_effective_t1";
-    returns: "backward_adjusted_total_return";
     /**
-     * fallback 時結果頁須醒目標註
+     * unadjusted_price_return＝正本沒有任何復權事件資料：報酬未含息、未處理減資分割，畫面不得稱為含息
      */
-    benchmark: "taiex_total_return" | "equal_weight_fallback";
+    returns: "backward_adjusted_total_return" | "unadjusted_price_return";
+    /**
+     * unavailable＝基準從缺（metrics.benchmark 為 null）；fallback 時結果頁須醒目標註
+     */
+    benchmark: "taiex_total_return" | "equal_weight_fallback" | "unavailable";
     direction: "long_only";
   };
   /**
@@ -252,6 +255,22 @@ export interface BacktestResult {
        */
       exposure?: number | null;
     };
+    /**
+     * 同標的買進持有（含成本）：第一個可交易日收盤買進、損益自次日起、期末不賣出；與 net 同期間、同價格、同成本表。舊版結果沒有此欄位
+     */
+    buy_and_hold?: {
+      total_return: number;
+      annual_return: number;
+      sharpe: number;
+      max_drawdown: number;
+      volatility: number;
+      trade_count?: number;
+      win_rate?: number | null;
+      /**
+       * 持倉日占比
+       */
+      exposure?: number | null;
+    };
     benchmark: {
       total_return: number;
       annual_return: number;
@@ -277,6 +296,10 @@ export interface BacktestResult {
     date: IsoDate[];
     net: number[];
     gross: number[];
+    /**
+     * 同標的買進持有的淨值；舊版結果沒有此欄位
+     */
+    buy_and_hold?: number[];
     benchmark: (number | null)[];
   };
   trades: {

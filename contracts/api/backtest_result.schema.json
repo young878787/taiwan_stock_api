@@ -73,14 +73,19 @@
           "description": "t 日收盤訊號、t 日收盤（盤後定價）成交、t+1 起計損益"
         },
         "returns": {
-          "const": "backward_adjusted_total_return"
+          "enum": [
+            "backward_adjusted_total_return",
+            "unadjusted_price_return"
+          ],
+          "description": "unadjusted_price_return＝正本沒有任何復權事件資料：報酬未含息、未處理減資分割，畫面不得稱為含息"
         },
         "benchmark": {
           "enum": [
             "taiex_total_return",
-            "equal_weight_fallback"
+            "equal_weight_fallback",
+            "unavailable"
           ],
-          "description": "fallback 時結果頁須醒目標註"
+          "description": "unavailable＝基準從缺（metrics.benchmark 為 null）；fallback 時結果頁須醒目標註"
         },
         "direction": {
           "const": "long_only"
@@ -239,6 +244,59 @@
             }
           }
         },
+        "buy_and_hold": {
+          "type": "object",
+          "required": [
+            "total_return",
+            "annual_return",
+            "sharpe",
+            "max_drawdown",
+            "volatility"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "total_return": {
+              "type": "number"
+            },
+            "annual_return": {
+              "type": "number"
+            },
+            "sharpe": {
+              "type": "number"
+            },
+            "max_drawdown": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "volatility": {
+              "type": "number",
+              "minimum": 0
+            },
+            "trade_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "win_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "exposure": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1,
+              "description": "持倉日占比"
+            }
+          },
+          "description": "同標的買進持有（含成本）：第一個可交易日收盤買進、損益自次日起、期末不賣出；與 net 同期間、同價格、同成本表。舊版結果沒有此欄位"
+        },
         "benchmark": {
           "anyOf": [
             {
@@ -335,6 +393,13 @@
           "items": {
             "type": "number"
           }
+        },
+        "buy_and_hold": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "同標的買進持有的淨值；舊版結果沒有此欄位"
         },
         "benchmark": {
           "type": "array",

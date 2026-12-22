@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "data_version": "2026-12-18+3f2a9c1d",
+  "spec_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "symbol": "2330",
+  "category": "stock",
+  "period": {
+    "start": "2016-01-04",
+    "end": "2026-12-18",
+    "bars": 2690
+  },
+  "conventions": {
+    "execution": "signal_t_close_effective_t1",
+    "returns": "unadjusted_price_return",
+    "benchmark": "unavailable",
+    "direction": "long_only"
+  },
+  "costs_applied": [
+    {
+      "effective_from": "2008-01-01",
+      "effective_to": null,
+      "commission_rate": 0.001425,
+      "sell_tax_rate": 0.003,
+      "slippage_bps": 0,
+      "status": "enacted"
+    }
+  ],
+  "metrics": {
+    "net": {
+      "total_return": 0.42,
+      "annual_return": 0.071,
+      "sharpe": 0.55,
+      "max_drawdown": 0.31,
+      "volatility": 0.19,
+      "trade_count": 38,
+      "win_rate": 0.52,
+      "exposure": 0.61
+    },
+    "gross": {
+      "total_return": 0.61,
+      "annual_return": 0.094,
+      "sharpe": 0.55,
+      "max_drawdown": 0.31,
+      "volatility": 0.19,
+      "trade_count": 38,
+      "win_rate": 0.52,
+      "exposure": 0.61
+    },
+    "buy_and_hold": {
+      "total_return": 3.1,
+      "annual_return": 0.141,
+      "sharpe": 0.83,
+      "max_drawdown": 0.45,
+      "volatility": 0.27,
+      "trade_count": 1,
+      "win_rate": 0.51,
+      "exposure": 1.0
+    },
+    "benchmark": null,
+    "excess_annual_return_net": null
+  },
+  "equity": {
+    "date": [
+      "2016-01-04",
+      "2016-01-05"
+    ],
+    "net": [
+      1.0,
+      0.998
+    ],
+    "gross": [
+      1.0,
+      1.0
+    ],
+    "buy_and_hold": [
+      1.0,
+      1.0035
+    ],
+    "benchmark": [
+      null,
+      null
+    ]
+  },
+  "trades": [
+    {
+      "entry_date": "2016-01-04",
+      "entry_price_raw": 143.0,
+      "exit_date": "2016-02-17",
+      "exit_price_raw": 151.5,
+      "holding_days": 25,
+      "return_gross": 0.0594,
+      "return_net": 0.0535,
+      "status": "closed"
+    }
+  ],
+  "limitations": [
+    "無復權事件資料，報酬未含息／未處理減資分割。",
+    "漲跌停無法成交未建模",
+    "手續費最低 20 元未建模",
+    "整張限制與流動性衝擊未建模"
+  ]
+}

@@ -1,8 +1,9 @@
 """StrategySpec → backtest_result 契約文件。同 spec、同正本、同成本表的兩次結果逐位元相同。
 
 口徑（AGENTS 評估規則、設計文件 D8）：t 日收盤訊號、t 日收盤（盤後定價）成交、t+1 起計損益；
-訊號與報酬用向後復權價（含息），交易明細成交價為原始價；主數字為淨績效；
-基準只用 TAIEX 報酬指數（含息），沒有就從缺。沒有成交價的日期不進序列。
+訊號與報酬用向後復權價（含息；正本沒有任何復權事件資料時標為未含息），交易明細成交價為原始價；
+主數字為淨績效；基準只用 TAIEX 報酬指數（含息），沒有就從缺。沒有成交價的日期不進序列。
+「同標的買進持有」＝同一個引擎、部位恆為 1：同期間、同價格、同成本，與策略期末持倉一樣不計出場成本。
 """
 
 from __future__ import annotations
@@ -156,6 +157,7 @@ def run_strategy(spec: StrategySpec, settings: Settings) -> dict:
         raise BacktestInputError(str(exc)) from None
     slippage = spec.cost.slippage_bps / 10_000
     net = run_backtest(signals, adjusted, fee_rate=fees, tax_rate=taxes, slippage_rate=slippage)
+    hold = run_backtest([1] * len(dates), adjusted, fee_rate=fees, tax_rate=taxes, slippage_rate=slippage)
     gross = run_backtest(signals, adjusted, fee_rate=0.0, tax_rate=0.0)
     held, benchmark_curve, benchmark_notes = _benchmark(dates, market.benchmark)
     trades, pending_exit = build_trades(dates, raw, adjusted, signals, net.daily_returns)
@@ -169,14 +171,15 @@ def run_strategy(spec: StrategySpec, settings: Settings) -> dict:
         "period": {"start": dates[0].isoformat(), "end": dates[-1].isoformat(), "bars": len(dates)},
         "conventions": {
             "execution": "signal_t_close_effective_t1",
-            "returns": "backward_adjusted_total_return",
-            "benchmark": "taiex_total_return",
+            "returns": "unadjusted_price_return" if market.event_coverage is None else "backward_adjusted_total_return",
+            "benchmark": "unavailable" if held is None else "taiex_total_return",
             "direction": "long_only",
         },
         "costs_applied": applied,
         "metrics": {
             "net": _metrics(net),
             "gross": _metrics(gross),
+            "buy_and_hold": _metrics(hold),
             "benchmark": None if held is None else {name: getattr(held, name) for name in _METRICS},
             "excess_annual_return_net": None if held is None else net.annual_return - held.annual_return,
         },
@@ -184,6 +187,7 @@ def run_strategy(spec: StrategySpec, settings: Settings) -> dict:
             "date": [day.isoformat() for day in dates],
             "net": net.equity,
             "gross": gross.equity,
+            "buy_and_hold": hold.equity,
             "benchmark": benchmark_curve,
         },
         "trades": trades,

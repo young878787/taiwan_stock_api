@@ -1,11 +1,12 @@
 /**
- * 淨值曲線（SVG，不引入圖表套件）：淨（主）、毛、基準三條線，起點 1.0。
+ * 淨值曲線（SVG，不引入圖表套件）：淨（主）、毛、同標的買進持有、基準，起點 1.0；沒有資料的序列不畫。
  * 指標移動或鍵盤左右鍵顯示該日數值；下方可展開逐月資料表。
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import type { BacktestResult } from "../data";
 import { linePath, monthEnds, niceTicks } from "./equity";
+import { HELD_LABEL } from "./format";
 
 const HEIGHT = 260;
 const MARGIN = { top: 8, right: 8, bottom: 22, left: 44 };
@@ -13,6 +14,7 @@ const MARGIN = { top: 8, right: 8, bottom: 22, left: 44 };
 const SERIES = [
   { key: "net", label: "淨（含成本）" },
   { key: "gross", label: "毛（免成本）" },
+  { key: "buy_and_hold", label: HELD_LABEL },
   { key: "benchmark", label: "TAIEX 報酬指數" },
 ] as const;
 
@@ -32,8 +34,10 @@ export function EquityChart({ equity }: { equity: BacktestResult["equity"] }) {
     return () => observer.disconnect();
   }, []);
 
-  const series = SERIES.filter((s) => s.key !== "benchmark" || equity.benchmark.some((v) => v !== null));
-  const all = series.flatMap((s) => equity[s.key]).filter((v): v is number => v !== null);
+  // 基準從缺時整欄是 null；舊版結果沒有買進持有欄
+  const values = (key: (typeof SERIES)[number]["key"]): readonly (number | null)[] => equity[key] ?? [];
+  const series = SERIES.filter((s) => values(s.key).some((v) => v !== null));
+  const all = series.flatMap((s) => values(s.key)).filter((v): v is number => v !== null);
   const ticks = niceTicks(Math.min(...all), Math.max(...all), 4);
   const low = ticks[0] as number;
   const high = ticks[ticks.length - 1] as number;
@@ -90,19 +94,23 @@ export function EquityChart({ equity }: { equity: BacktestResult["equity"] }) {
             </text>
           ))}
           {[...series].reverse().map((s) => (
-            <path key={s.key} class={`bt-line bt-line-${s.key}`} d={linePath(equity[s.key], x, y)} />
+            <path key={s.key} class={`bt-line bt-line-${s.key}`} d={linePath(values(s.key), x, y)} />
           ))}
           {hover !== null && <line class="bt-crosshair" x1={x(hover)} x2={x(hover)} y1={MARGIN.top} y2={HEIGHT - MARGIN.bottom} />}
         </svg>
         {hover !== null && (
-          <div class="bt-tooltip" role="status" style={x(hover) > width / 2 ? { right: `${width - x(hover) + 8}px` } : { left: `${x(hover) + 8}px` }}>
-            <div>{equity.date[hover]}</div>
-            {series.map((s) => (
-              <div key={s.key}>
-                <span class={`bt-key bt-key-${s.key}`} aria-hidden="true" />
-                {s.label} <b>{value(equity[s.key][hover])}</b>
-              </div>
-            ))}
+          // 靠右半邊時佔位排在右側；放不下時佔位縮短，提示框不超出圖面（窄螢幕）
+          <div class={x(hover) > width / 2 ? "bt-tooltip-row bt-tooltip-end" : "bt-tooltip-row"}>
+            <span style={{ flexBasis: `${(x(hover) > width / 2 ? width - x(hover) : x(hover)) + 8}px` }} />
+            <div class="bt-tooltip" role="status">
+              <div>{equity.date[hover]}</div>
+              {series.map((s) => (
+                <div key={s.key}>
+                  <span class={`bt-key bt-key-${s.key}`} aria-hidden="true" />
+                  {s.label} <b>{value(values(s.key)[hover])}</b>
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -124,7 +132,7 @@ export function EquityChart({ equity }: { equity: BacktestResult["equity"] }) {
                   <tr key={i}>
                     <td>{equity.date[i]}</td>
                     {series.map((s) => (
-                      <td key={s.key}>{value(equity[s.key][i])}</td>
+                      <td key={s.key}>{value(values(s.key)[i])}</td>
                     ))}
                   </tr>
                 ))}

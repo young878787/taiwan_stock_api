@@ -106,8 +106,8 @@ class ResultPeriod(ContractModel):
 
 class Conventions(ContractModel):
     execution: Literal["signal_t_close_effective_t1"]
-    returns: Literal["backward_adjusted_total_return"]
-    benchmark: Literal["taiex_total_return", "equal_weight_fallback"]
+    returns: Literal["backward_adjusted_total_return", "unadjusted_price_return"]
+    benchmark: Literal["taiex_total_return", "equal_weight_fallback", "unavailable"]
     direction: Literal["long_only"]
 
 
@@ -136,6 +136,7 @@ class ResultMetrics(ContractModel):
 
     net: PerformanceMetrics
     gross: PerformanceMetrics
+    buy_and_hold: PerformanceMetrics = None
     benchmark: PerformanceMetrics | None
     excess_annual_return_net: float | None = None
 
@@ -144,6 +145,7 @@ class EquityCurve(ContractModel):
     date: list[IsoDate]
     net: list[float]
     gross: list[float]
+    buy_and_hold: list[float] = None
     benchmark: list[float | None]
 
 

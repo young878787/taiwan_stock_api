@@ -102,13 +102,13 @@ export interface components {
         };
         Conventions: {
             /** @enum {string} */
-            benchmark: "taiex_total_return" | "equal_weight_fallback";
+            benchmark: "taiex_total_return" | "equal_weight_fallback" | "unavailable";
             /** @constant */
             direction: "long_only";
             /** @constant */
             execution: "signal_t_close_effective_t1";
-            /** @constant */
-            returns: "backward_adjusted_total_return";
+            /** @enum {string} */
+            returns: "backward_adjusted_total_return" | "unadjusted_price_return";
         };
         CostSpec: {
             category_override?: ("stock" | "etf" | "etn" | "bond_etf") | null;
@@ -168,6 +168,7 @@ export interface components {
         };
         EquityCurve: {
             benchmark: (number | null)[];
+            buy_and_hold?: number[];
             date: string[];
             gross: number[];
             net: number[];
@@ -414,6 +415,7 @@ export interface components {
         };
         ResultMetrics: {
             benchmark: components["schemas"]["PerformanceMetrics"] | null;
+            buy_and_hold?: components["schemas"]["PerformanceMetrics"];
             excess_annual_return_net?: number | null;
             gross: components["schemas"]["PerformanceMetrics"];
             net: components["schemas"]["PerformanceMetrics"];
