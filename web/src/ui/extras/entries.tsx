@@ -16,10 +16,11 @@ export const CHIPS_ENTRIES: readonly { kind: ChipsKind; name: string; summary: s
 /** 比較期間不能用的座標：「線性」「對數」停用時的說明。 */
 export const COMPARE_SCALE_HINT = "比較時只能用百分比座標";
 
+/** 手機寬度放不下，由指令面板開啟（對話框 `{ kind: "compare" }`）。 */
 export function CompareButton({ services }: { services: Services }) {
   const active = (services.layouts.current.value?.compare ?? []).length > 0;
   return (
-    <button type="button" class="text-button" title="和其他標的比較漲跌幅" aria-pressed={active} onClick={() => (services.dialog.value = { kind: "compare" })}>
+    <button type="button" class="text-button desktop" title="和其他標的比較漲跌幅" aria-pressed={active} onClick={() => (services.dialog.value = { kind: "compare" })}>
       <GitCompareArrows {...ICON} />
       比較
     </button>
