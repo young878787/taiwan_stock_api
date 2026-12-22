@@ -1,4 +1,5 @@
 /** 離線的假 API：meta、KBR1 分塊、線條存取；附開頁與讀圖表狀態的小工具。 */
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, type Route } from "@playwright/test";
@@ -21,6 +22,8 @@ export interface Dataset {
   hist: Bar[];
   tail: Bar[];
   events: SymbolMeta["adjust_events"];
+  /** 省略時為 stock。 */
+  tickRule?: SymbolMeta["tick_rule"];
 }
 
 const DAY = 86_400_000;
@@ -152,7 +155,7 @@ export async function mockApi(page: Page, datasets: Dataset[]): Promise<Mock> {
 
   const chunks = new Map<string, { part: "hist" | "tail"; body: Buffer }>();
   const metas = new Map<string, SymbolMeta>();
-  for (const { symbol, hist, tail, events } of datasets) {
+  for (const { symbol, hist, tail, events, tickRule = "stock" } of datasets) {
     const parts = (["tail", "hist"] as const).flatMap((part) => {
       const bars = part === "tail" ? tail : hist;
       if (bars.length === 0) return [];
@@ -169,7 +172,7 @@ export async function mockApi(page: Page, datasets: Dataset[]): Promise<Mock> {
       name: `測試 ${symbol}`,
       market: "TSE",
       category: "stock",
-      tick_rule: "stock",
+      tick_rule: tickRule,
       last_date: tail.at(-1)?.date ?? null,
       provisional_volume_date: null,
       data_version: `${tail.at(-1)?.date}+00000000`,
@@ -250,4 +253,23 @@ export const bars = (page: Page) => page.evaluate(() => window.__demo.port.getBa
 export async function waitForSave(mock: Mock, predicate: (set: DrawingSet) => boolean): Promise<DrawingSet> {
   await expect.poll(() => mock.saves.some(predicate), { timeout: 5000 }).toBe(true);
   return mock.saves.filter(predicate).at(-1) as DrawingSet;
+}
+
+/** 以 jsonschema（repo 的 dev 依賴）驗證存檔本體，含格式檢查。 */
+export function schemaErrors(body: DrawingSet): string {
+  const script = [
+    "import json, sys",
+    "from jsonschema import Draft202012Validator, FormatChecker",
+    "schema = json.load(open('contracts/drawing.schema.json'))",
+    "validator = Draft202012Validator(schema, format_checker=FormatChecker())",
+    "print('\\n'.join(e.json_path + ' ' + e.message for e in validator.iter_errors(json.load(sys.stdin))), end='')",
+  ].join("\n");
+  const run = spawnSync("uv", ["run", "python", "-c", script], {
+    cwd: REPO,
+    input: JSON.stringify(body),
+    encoding: "utf-8",
+    timeout: 30_000,
+  });
+  if (run.status !== 0) throw new Error(`契約驗證沒有執行成功：${run.stderr}`);
+  return run.stdout;
 }
