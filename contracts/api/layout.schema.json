@@ -44,6 +44,48 @@
       "default": "linear",
       "description": "主圖價格座標；percent 以畫面最左一根收盤為 0%"
     },
+    "invert_scale": {"type": "boolean", "default": false, "description": "主圖價格軸上下顛倒"},
+    "chips": {
+      "type": "array",
+      "maxItems": 2,
+      "description": "籌碼副圖；kind 不可重複（伺服器 422）",
+      "items": {
+        "type": "object",
+        "required": ["kind", "series"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {"enum": ["institutional", "margin"], "description": "三大法人買賣超／融資融券"},
+          "series": {"enum": ["total", "foreign", "investment_trust", "dealer", "margin_balance", "short_balance", "short_ratio"]},
+          "visible": {"type": "boolean", "default": true},
+          "pane": {"$ref": "#/$defs/pane"}
+        },
+        "allOf": [
+            {"if": {"properties": {"kind": {"const": "institutional"}}}, "then": {"properties": {"series": {"enum": ["total", "foreign", "investment_trust", "dealer"]}}}},
+            {"if": {"properties": {"kind": {"const": "margin"}}}, "then": {"properties": {"series": {"enum": ["margin_balance", "short_balance", "short_ratio"]}}}}
+          ]
+      }
+    },
+    "marks": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "圖上事件標記的開關",
+      "properties": {"ex_dividend": {"type": "boolean", "default": true}}
+    },
+    "compare": {
+      "type": "array",
+      "maxItems": 3,
+      "description": "比較標的；symbol 不可重複（伺服器 422）",
+      "items": {
+        "type": "object",
+        "required": ["symbol", "color"],
+        "additionalProperties": false,
+        "properties": {
+          "symbol": {"type": "string", "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$"},
+          "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
+          "visible": {"type": "boolean", "default": true}
+        }
+      }
+    },
     "indicators": {
       "type": "array",
       "maxItems": 20,
@@ -72,13 +114,37 @@
               "type": "string",
               "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
             }
-          }
+          },
+          "line": {
+            "type": "object",
+            "description": "輸出欄名 → 線的粗細與線型",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "width": {"type": "integer", "minimum": 1, "maximum": 4},
+                "dash": {"enum": ["solid", "dashed", "dotted"]}
+              }
+            }
+          },
+          "pane": {"$ref": "#/$defs/pane"}
         }
       }
     },
     "updated_at": {
       "type": "string",
       "format": "date-time"
+    }
+  },
+  "$defs": {
+    "pane": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "副圖的高度（像素）與收合；主圖上的指標不使用",
+      "properties": {
+        "height": {"type": "integer", "minimum": 60, "maximum": 600},
+        "collapsed": {"type": "boolean", "default": false}
+      }
     }
   }
 }

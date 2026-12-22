@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "3c5e7a9b-1d3f-4a5b-8c7d-9e1f2a3b4c5d",
+  "name": "預設",
+  "interval": "1d",
+  "adjust": "none",
+  "indicators": [
+    {
+      "id": "ema",
+      "params": {
+        "n": 20,
+        "source": "close"
+      },
+      "style": {
+        "value": "#ff9800"
+      },
+      "line": {
+        "value": {
+          "width": 5
+        }
+      }
+    },
+    {
+      "id": "vol_ma",
+      "params": {
+        "short": 5,
+        "long": 20
+      }
+    },
+    {
+      "id": "macd",
+      "params": {
+        "fast": 12,
+        "slow": 26,
+        "signal": 9,
+        "source": "close"
+      }
+    },
+    {
+      "id": "kd",
+      "params": {
+        "n": 9,
+        "k_smooth": 3,
+        "d_smooth": 3
+      },
+      "visible": false
+    }
+  ],
+  "updated_at": "2026-12-20T20:00:00+08:00"
+}

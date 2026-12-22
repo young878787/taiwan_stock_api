@@ -257,24 +257,31 @@ export interface components {
             symbol: string;
         };
         IndicatorDefinition: {
+            /** @enum {string} */
+            category?: "trend" | "momentum" | "volatility" | "volume";
             constraints?: string[];
             formula: string;
             id: string;
             inputs: ("source" | "open" | "high" | "low" | "close" | "volume_shares")[];
+            keywords?: string[];
             name: string;
             outputs: components["schemas"]["IndicatorOutput"][];
             /** @enum {string} */
             pane: "main" | "sub" | "volume";
             params: components["schemas"]["IndicatorParam"][];
+            short_name?: string;
+            summary?: string;
             warmup: {
                 [key: string]: string;
             };
         };
         IndicatorOutput: {
+            label?: string;
             name: string;
         };
         IndicatorParam: {
             default: number | string;
+            label?: string;
             max?: number;
             min?: number;
             name: string;
@@ -358,11 +365,16 @@ export interface components {
              * @enum {string}
              */
             chart_type?: "candle" | "hollow" | "ohlc" | "area";
+            chips?: components["schemas"]["LayoutChips"][];
+            compare?: components["schemas"]["LayoutCompare"][];
             /** Format: uuid */
             id: string;
             indicators: components["schemas"]["LayoutIndicator"][];
             /** @enum {string} */
             interval: "1d" | "1w" | "1mo";
+            /** @default false */
+            invert_scale?: boolean;
+            marks?: components["schemas"]["LayoutMarks"];
             name: string;
             /**
              * @default linear
@@ -374,8 +386,27 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
+        LayoutChips: {
+            /** @enum {string} */
+            kind: "institutional" | "margin";
+            pane?: components["schemas"]["PaneState"];
+            /** @enum {string} */
+            series: "total" | "foreign" | "investment_trust" | "dealer" | "margin_balance" | "short_balance" | "short_ratio";
+            /** @default true */
+            visible?: boolean;
+        };
+        LayoutCompare: {
+            color: string;
+            symbol: string;
+            /** @default true */
+            visible?: boolean;
+        };
         LayoutIndicator: {
             id: string;
+            line?: {
+                [key: string]: components["schemas"]["LineStyle"];
+            };
+            pane?: components["schemas"]["PaneState"];
             params: {
                 [key: string]: unknown;
             };
@@ -387,6 +418,15 @@ export interface components {
         };
         LayoutListResponse: {
             layouts: components["schemas"]["Layout"][];
+        };
+        LayoutMarks: {
+            /** @default true */
+            ex_dividend?: boolean;
+        };
+        LineStyle: {
+            /** @enum {string} */
+            dash?: "solid" | "dashed" | "dotted";
+            width?: number;
         };
         LogEvent: {
             /** @enum {string} */
@@ -463,6 +503,11 @@ export interface components {
             requested_date: string | null;
             /** @constant */
             schema_version: 1;
+        };
+        PaneState: {
+            /** @default false */
+            collapsed?: boolean;
+            height?: number;
         };
         PerformanceMetrics: {
             annual_return: number;

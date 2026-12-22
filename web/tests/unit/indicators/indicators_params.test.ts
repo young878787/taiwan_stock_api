@@ -64,9 +64,9 @@ describe("目錄與參數", () => {
 
   it("describeParams 產生欄位描述", () => {
     expect(describeParams("boll")).toEqual([
-      { name: "n", type: "integer", default: 20, min: 2, max: 500, step: 1 },
-      { name: "k", type: "number", default: 2, min: 0.1, max: 10, step: 0.1 },
-      { name: "source", type: "enum", default: "close", values: ["open", "high", "low", "close"] },
+      { name: "n", label: "天數", type: "integer", default: 20, min: 2, max: 500, step: 1 },
+      { name: "k", label: "標準差倍數", type: "number", default: 2, min: 0.1, max: 10, step: 0.1 },
+      { name: "source", label: "價格", type: "enum", default: "close", values: ["open", "high", "low", "close"] },
     ]);
   });
 });

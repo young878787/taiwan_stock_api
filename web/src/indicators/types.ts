@@ -18,8 +18,8 @@ export type IndicatorParams = Record<string, number | string>;
 export type IndicatorOutputs = Record<string, Float64Array>;
 
 export type ParamSpec =
-  | { name: string; type: "integer" | "number"; default: number; min: number; max: number }
-  | { name: string; type: "enum"; default: string; values: string[] };
+  | { name: string; label?: string; type: "integer" | "number"; default: number; min: number; max: number }
+  | { name: string; label?: string; type: "enum"; default: string; values: string[] };
 
 export type ParamField =
   | Extract<ParamSpec, { type: "enum" }>
@@ -28,11 +28,17 @@ export type ParamField =
 export interface IndicatorSpec {
   id: string;
   name: string;
+  /** 圖例用的短名。 */
+  short_name?: string;
+  category?: "trend" | "momentum" | "volatility" | "volume";
+  summary?: string;
+  /** 搜尋用的別名。 */
+  keywords?: string[];
   pane: "main" | "sub" | "volume";
   inputs: ("source" | keyof IndicatorBars)[];
   params: ParamSpec[];
   constraints?: string[];
-  outputs: { name: string }[];
+  outputs: { name: string; label?: string }[];
   /** 輸出欄名 → 第一個非暖機索引的運算式。 */
   warmup: Record<string, string>;
   formula: string;

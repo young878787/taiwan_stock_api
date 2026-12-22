@@ -211,3 +211,18 @@ def test_layout_rejects_indicator_not_in_catalog_or_out_of_range(indicator):
 def test_layout_params_kept_as_sent():
     layout = Layout.model_validate(_layout({"id": "ema", "params": {"n": 5.0}}))
     assert layout.to_contract()["indicators"][0]["params"] == {"n": 5.0}
+
+
+@pytest.mark.parametrize(
+    "patch",
+    [
+        {"compare": [{"symbol": "2317", "color": "#4c6ef5"}, {"symbol": "2317", "color": "#e8890c"}]},
+        {"chips": [{"kind": "margin", "series": "margin_balance"}, {"kind": "margin", "series": "short_ratio"}]},
+    ],
+    ids=["比較標的重複", "籌碼副圖重複"],
+)
+def test_layout_rejects_duplicate_overlays(patch):
+    doc = example("layout", "valid_default.json") | patch
+    with pytest.raises(ValidationError, match="不可重複"):
+        Layout.model_validate(doc)
+    Layout.model_validate(doc, context=SCHEMA_ONLY)  # 已存的舊資料仍讀得出來

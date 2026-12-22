@@ -1313,6 +1313,16 @@
       "IndicatorDefinition": {
         "additionalProperties": false,
         "properties": {
+          "category": {
+            "enum": [
+              "trend",
+              "momentum",
+              "volatility",
+              "volume"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
           "constraints": {
             "items": {
               "type": "string"
@@ -1343,6 +1353,13 @@
             "title": "Inputs",
             "type": "array"
           },
+          "keywords": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keywords",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1370,6 +1387,14 @@
             "title": "Params",
             "type": "array"
           },
+          "short_name": {
+            "title": "Short Name",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
           "warmup": {
             "additionalProperties": {
               "type": "string"
@@ -1394,6 +1419,10 @@
       "IndicatorOutput": {
         "additionalProperties": false,
         "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1421,6 +1450,10 @@
               }
             ],
             "title": "Default"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
           },
           "max": {
             "title": "Max",
@@ -1947,6 +1980,22 @@
             "title": "Chart Type",
             "type": "string"
           },
+          "chips": {
+            "items": {
+              "$ref": "#/components/schemas/LayoutChips"
+            },
+            "maxItems": 2,
+            "title": "Chips",
+            "type": "array"
+          },
+          "compare": {
+            "items": {
+              "$ref": "#/components/schemas/LayoutCompare"
+            },
+            "maxItems": 3,
+            "title": "Compare",
+            "type": "array"
+          },
           "id": {
             "format": "uuid",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
@@ -1969,6 +2018,14 @@
             ],
             "title": "Interval",
             "type": "string"
+          },
+          "invert_scale": {
+            "default": false,
+            "title": "Invert Scale",
+            "type": "boolean"
+          },
+          "marks": {
+            "$ref": "#/components/schemas/LayoutMarks"
           },
           "name": {
             "maxLength": 50,
@@ -2009,6 +2066,72 @@
         "title": "Layout",
         "type": "object"
       },
+      "LayoutChips": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "institutional",
+              "margin"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "pane": {
+            "$ref": "#/components/schemas/PaneState"
+          },
+          "series": {
+            "enum": [
+              "total",
+              "foreign",
+              "investment_trust",
+              "dealer",
+              "margin_balance",
+              "short_balance",
+              "short_ratio"
+            ],
+            "title": "Series",
+            "type": "string"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "series"
+        ],
+        "title": "LayoutChips",
+        "type": "object"
+      },
+      "LayoutCompare": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",
+            "title": "Color",
+            "type": "string"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "visible": {
+            "default": true,
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "symbol",
+          "color"
+        ],
+        "title": "LayoutCompare",
+        "type": "object"
+      },
       "LayoutIndicator": {
         "additionalProperties": false,
         "properties": {
@@ -2016,6 +2139,16 @@
             "pattern": "^[a-z][a-z0-9_]*$",
             "title": "Id",
             "type": "string"
+          },
+          "line": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LineStyle"
+            },
+            "title": "Line",
+            "type": "object"
+          },
+          "pane": {
+            "$ref": "#/components/schemas/PaneState"
           },
           "params": {
             "additionalProperties": true,
@@ -2058,6 +2191,40 @@
           "layouts"
         ],
         "title": "LayoutListResponse",
+        "type": "object"
+      },
+      "LayoutMarks": {
+        "additionalProperties": false,
+        "properties": {
+          "ex_dividend": {
+            "default": true,
+            "title": "Ex Dividend",
+            "type": "boolean"
+          }
+        },
+        "title": "LayoutMarks",
+        "type": "object"
+      },
+      "LineStyle": {
+        "additionalProperties": false,
+        "properties": {
+          "dash": {
+            "enum": [
+              "solid",
+              "dashed",
+              "dotted"
+            ],
+            "title": "Dash",
+            "type": "string"
+          },
+          "width": {
+            "ge": 1,
+            "le": 4,
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "title": "LineStyle",
         "type": "object"
       },
       "LogEvent": {
@@ -2576,6 +2743,24 @@
           "items"
         ],
         "title": "MarketCapResponse",
+        "type": "object"
+      },
+      "PaneState": {
+        "additionalProperties": false,
+        "properties": {
+          "collapsed": {
+            "default": false,
+            "title": "Collapsed",
+            "type": "boolean"
+          },
+          "height": {
+            "ge": 60,
+            "le": 600,
+            "title": "Height",
+            "type": "integer"
+          }
+        },
+        "title": "PaneState",
         "type": "object"
       },
       "PerformanceMetrics": {

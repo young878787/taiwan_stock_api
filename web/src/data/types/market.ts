@@ -89,6 +89,19 @@ export interface ErrorBody {
 export interface Indicator {
   id: Ident;
   name: string;
+  /**
+   * 圖例用的短名
+   */
+  short_name?: string;
+  category?: "trend" | "momentum" | "volatility" | "volume";
+  /**
+   * 一行說明
+   */
+  summary?: string;
+  /**
+   * 搜尋用的別名
+   */
+  keywords?: string[];
   pane: "main" | "sub" | "volume";
   /**
    * @minItems 1
@@ -101,6 +114,10 @@ export interface Indicator {
    */
   outputs: {
     name: Ident;
+    /**
+     * 中文欄名
+     */
+    label?: string;
   }[];
   warmup: {
     [k: string]: string;
@@ -117,6 +134,10 @@ export interface Param {
    * @minItems 1
    */
   values?: string[];
+  /**
+   * 中文欄名
+   */
+  label?: string;
 }
 /**
  * 指標目錄（D6）

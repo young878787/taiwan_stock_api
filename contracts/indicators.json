@@ -12,96 +12,124 @@
     {
       "id": "sma",
       "name": "簡單移動平均",
+      "short_name": "SMA",
+      "category": "trend",
+      "summary": "最近 n 根的平均價，看趨勢方向與支撐壓力",
+      "keywords": ["均線", "移動平均", "ma"],
       "pane": "main",
       "inputs": ["source"],
       "params": [
-        {"name": "n", "type": "integer", "default": 20, "min": 1, "max": 500},
-        {"name": "source", "type": "enum", "default": "close", "values": ["open", "high", "low", "close"]}
+        {"name": "n", "label": "天數", "type": "integer", "default": 20, "min": 1, "max": 500},
+        {"name": "source", "label": "價格", "type": "enum", "default": "close", "values": ["open", "high", "low", "close"]}
       ],
-      "outputs": [{"name": "value"}],
+      "outputs": [{"name": "value", "label": "均線"}],
       "warmup": {"value": "n-1"},
       "formula": "value_t = (x_{t−n+1} + … + x_t) / n"
     },
     {
       "id": "ema",
       "name": "指數移動平均",
+      "short_name": "EMA",
+      "category": "trend",
+      "summary": "近期價格權重較高的均線，反應比 SMA 快",
+      "keywords": ["均線", "指數平均", "ma"],
       "pane": "main",
       "inputs": ["source"],
       "params": [
-        {"name": "n", "type": "integer", "default": 20, "min": 1, "max": 500},
-        {"name": "source", "type": "enum", "default": "close", "values": ["open", "high", "low", "close"]}
+        {"name": "n", "label": "天數", "type": "integer", "default": 20, "min": 1, "max": 500},
+        {"name": "source", "label": "價格", "type": "enum", "default": "close", "values": ["open", "high", "low", "close"]}
       ],
-      "outputs": [{"name": "value"}],
+      "outputs": [{"name": "value", "label": "均線"}],
       "warmup": {"value": "n-1"},
       "formula": "α = 2/(n+1)；value_{n−1} = SMA(x, n)_{n−1}（種子）；之後 value_t = α·x_t + (1−α)·value_{t−1}"
     },
     {
       "id": "boll",
       "name": "布林通道",
+      "short_name": "布林",
+      "category": "volatility",
+      "summary": "均線加減標準差，看波動擴張與收斂",
+      "keywords": ["bollinger", "bb", "通道"],
       "pane": "main",
       "inputs": ["source"],
       "params": [
-        {"name": "n", "type": "integer", "default": 20, "min": 2, "max": 500},
-        {"name": "k", "type": "number", "default": 2.0, "min": 0.1, "max": 10},
-        {"name": "source", "type": "enum", "default": "close", "values": ["open", "high", "low", "close"]}
+        {"name": "n", "label": "天數", "type": "integer", "default": 20, "min": 2, "max": 500},
+        {"name": "k", "label": "標準差倍數", "type": "number", "default": 2.0, "min": 0.1, "max": 10},
+        {"name": "source", "label": "價格", "type": "enum", "default": "close", "values": ["open", "high", "low", "close"]}
       ],
-      "outputs": [{"name": "mid"}, {"name": "upper"}, {"name": "lower"}],
+      "outputs": [{"name": "mid", "label": "中軌"}, {"name": "upper", "label": "上軌"}, {"name": "lower", "label": "下軌"}],
       "warmup": {"mid": "n-1", "upper": "n-1", "lower": "n-1"},
       "formula": "mid = SMA(x, n)；sd_t = sqrt(Σ(x_i − mid_t)² / n)（母體標準差，同一視窗）；upper/lower = mid ± k·sd"
     },
     {
       "id": "macd",
       "name": "MACD",
+      "short_name": "MACD",
+      "category": "momentum",
+      "summary": "快慢均線的差距，看動能轉折",
+      "keywords": ["指數平滑異同", "dif", "osc"],
       "pane": "sub",
       "inputs": ["source"],
       "params": [
-        {"name": "fast", "type": "integer", "default": 12, "min": 1, "max": 200},
-        {"name": "slow", "type": "integer", "default": 26, "min": 2, "max": 500},
-        {"name": "signal", "type": "integer", "default": 9, "min": 1, "max": 200},
-        {"name": "source", "type": "enum", "default": "close", "values": ["open", "high", "low", "close"]}
+        {"name": "fast", "label": "快線", "type": "integer", "default": 12, "min": 1, "max": 200},
+        {"name": "slow", "label": "慢線", "type": "integer", "default": 26, "min": 2, "max": 500},
+        {"name": "signal", "label": "訊號線", "type": "integer", "default": 9, "min": 1, "max": 200},
+        {"name": "source", "label": "價格", "type": "enum", "default": "close", "values": ["open", "high", "low", "close"]}
       ],
       "constraints": ["fast < slow"],
-      "outputs": [{"name": "dif"}, {"name": "signal"}, {"name": "hist"}],
+      "outputs": [{"name": "dif", "label": "DIF"}, {"name": "signal", "label": "MACD"}, {"name": "hist", "label": "OSC"}],
       "warmup": {"dif": "slow-1", "signal": "slow+signal-2", "hist": "slow+signal-2"},
       "formula": "dif = EMA(x, fast) − EMA(x, slow)；signal = EMA(dif, signal)，以 dif 第一段 signal 個值的 SMA 為種子；hist = dif − signal（不乘 2；看盤軟體的 OSC 柱同此定義）"
     },
     {
       "id": "rsi",
       "name": "相對強弱指標（Wilder）",
+      "short_name": "RSI",
+      "category": "momentum",
+      "summary": "漲跌力道的比例，0～100",
+      "keywords": ["相對強弱"],
       "pane": "sub",
       "inputs": ["source"],
       "params": [
-        {"name": "n", "type": "integer", "default": 14, "min": 1, "max": 200},
-        {"name": "source", "type": "enum", "default": "close", "values": ["open", "high", "low", "close"]}
+        {"name": "n", "label": "天數", "type": "integer", "default": 14, "min": 1, "max": 200},
+        {"name": "source", "label": "價格", "type": "enum", "default": "close", "values": ["open", "high", "low", "close"]}
       ],
-      "outputs": [{"name": "value"}],
+      "outputs": [{"name": "value", "label": "RSI"}],
       "warmup": {"value": "n"},
       "formula": "d_t = x_t − x_{t−1}；gain = max(d,0)、loss = max(−d,0)；索引 n 以 d_1..d_n 的算術平均為種子，之後 avg_t = (avg_{t−1}·(n−1) + 當根值)/n；RSI = 100 − 100/(1 + avg_gain/avg_loss)；avg_loss = 0 時 avg_gain > 0 → 100、否則 → 50"
     },
     {
       "id": "kd",
       "name": "KD 隨機指標（台股慣例）",
+      "short_name": "KD",
+      "category": "momentum",
+      "summary": "收盤在近期高低區間的位置，0～100",
+      "keywords": ["kdj", "隨機指標", "stochastic"],
       "pane": "sub",
       "inputs": ["high", "low", "close"],
       "params": [
-        {"name": "n", "type": "integer", "default": 9, "min": 1, "max": 200},
-        {"name": "k_smooth", "type": "integer", "default": 3, "min": 1, "max": 50},
-        {"name": "d_smooth", "type": "integer", "default": 3, "min": 1, "max": 50}
+        {"name": "n", "label": "天數", "type": "integer", "default": 9, "min": 1, "max": 200},
+        {"name": "k_smooth", "label": "K 平滑", "type": "integer", "default": 3, "min": 1, "max": 50},
+        {"name": "d_smooth", "label": "D 平滑", "type": "integer", "default": 3, "min": 1, "max": 50}
       ],
-      "outputs": [{"name": "k"}, {"name": "d"}],
+      "outputs": [{"name": "k", "label": "K"}, {"name": "d", "label": "D"}],
       "warmup": {"k": "n-1", "d": "n-1"},
       "formula": "RSV_t = (C_t − 最近 n 根最低價) / (最近 n 根最高價 − 最低價) × 100，最高 = 最低時 RSV = 50；K_t = K_{t−1}·(k_smooth−1)/k_smooth + RSV_t/k_smooth；D_t = D_{t−1}·(d_smooth−1)/d_smooth + K_t/d_smooth；K、D 前值初始為 50"
     },
     {
       "id": "vol_ma",
       "name": "成交量均線",
+      "short_name": "均量",
+      "category": "volume",
+      "summary": "成交量柱與短、長期平均量",
+      "keywords": ["成交量", "均量", "volume"],
       "pane": "volume",
       "inputs": ["volume_shares"],
       "params": [
-        {"name": "short", "type": "integer", "default": 5, "min": 1, "max": 500},
-        {"name": "long", "type": "integer", "default": 20, "min": 1, "max": 500}
+        {"name": "short", "label": "短期天數", "type": "integer", "default": 5, "min": 1, "max": 500},
+        {"name": "long", "label": "長期天數", "type": "integer", "default": 20, "min": 1, "max": 500}
       ],
-      "outputs": [{"name": "ma_short"}, {"name": "ma_long"}],
+      "outputs": [{"name": "ma_short", "label": "短期均量"}, {"name": "ma_long", "label": "長期均量"}],
       "warmup": {"ma_short": "short-1", "ma_long": "long-1"},
       "formula": "ma_short = SMA(volume_shares, short)；ma_long = SMA(volume_shares, long)；單位為股，顯示時才換算張"
     }

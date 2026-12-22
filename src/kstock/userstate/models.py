@@ -39,17 +39,58 @@ class Watchlist(ContractModel):
     updated_at: DateTimeStr
 
 
+class PaneState(ContractModel):
+    height: Annotated[JsonInt, Field(ge=60, le=600)] = None
+    collapsed: bool = False
+
+
+class LineStyle(ContractModel):
+    width: Annotated[JsonInt, Field(ge=1, le=4)] = None
+    dash: Literal["solid", "dashed", "dotted"] = None
+
+
 class LayoutIndicator(ContractModel):
     id: Annotated[str, Field(pattern=r"^[a-z][a-z0-9_]*$")]
     params: dict[str, Any]
     visible: bool = True
     style: dict[str, Color] = None
+    line: dict[str, LineStyle] = None
+    pane: PaneState = None
 
     @model_validator(mode="after")
     def _in_catalog(self, info: ValidationInfo) -> LayoutIndicator:
         if not (info.context or {}).get("skip_catalog"):
             check_indicator(self.id, self.params)
         return self
+
+
+CHIPS_SERIES = {
+    "institutional": ("total", "foreign", "investment_trust", "dealer"),
+    "margin": ("margin_balance", "short_balance", "short_ratio"),
+}
+
+
+class LayoutChips(ContractModel):
+    kind: Literal["institutional", "margin"]
+    series: Literal["total", "foreign", "investment_trust", "dealer", "margin_balance", "short_balance", "short_ratio"]
+    visible: bool = True
+    pane: PaneState = None
+
+    @model_validator(mode="after")
+    def _series_of_kind(self) -> LayoutChips:
+        if self.series not in CHIPS_SERIES[self.kind]:
+            raise ValueError(f"{self.kind} 沒有序列 {self.series}")
+        return self
+
+
+class LayoutMarks(ContractModel):
+    ex_dividend: bool = True
+
+
+class LayoutCompare(ContractModel):
+    symbol: Symbol
+    color: Color
+    visible: bool = True
 
 
 class Layout(ContractModel):
@@ -60,8 +101,24 @@ class Layout(ContractModel):
     adjust: Literal["none", "forward"]
     chart_type: Literal["candle", "hollow", "ohlc", "area"] = "candle"
     price_scale: Literal["linear", "log", "percent"] = "linear"
+    invert_scale: bool = False
     indicators: Annotated[list[LayoutIndicator], Field(max_length=20)]
+    chips: Annotated[list[LayoutChips], Field(max_length=2)] = None
+    marks: LayoutMarks = None
+    compare: Annotated[list[LayoutCompare], Field(max_length=3)] = None
     updated_at: DateTimeStr
+
+    @model_validator(mode="after")
+    def _no_duplicates(self, info: ValidationInfo) -> Layout:
+        if (info.context or {}).get("skip_catalog"):
+            return self
+        for name, keys in (
+            ("chips", [c.kind for c in self.chips or []]),
+            ("compare", [c.symbol for c in self.compare or []]),
+        ):
+            if len(set(keys)) != len(keys):
+                raise ValueError(f"{name} 不可重複")
+        return self
 
 
 MAX_DRAWINGS = 500

@@ -199,6 +199,40 @@ export interface Layout {
    */
   price_scale?: "linear" | "log" | "percent";
   /**
+   * 主圖價格軸上下顛倒
+   */
+  invert_scale?: boolean;
+  /**
+   * 籌碼副圖；kind 不可重複（伺服器 422）
+   *
+   * @maxItems 2
+   */
+  chips?: {
+    /**
+     * 三大法人買賣超／融資融券
+     */
+    kind: "institutional" | "margin";
+    series: "total" | "foreign" | "investment_trust" | "dealer" | "margin_balance" | "short_balance" | "short_ratio";
+    visible?: boolean;
+    pane?: Pane;
+  }[];
+  /**
+   * 圖上事件標記的開關
+   */
+  marks?: {
+    ex_dividend?: boolean;
+  };
+  /**
+   * 比較標的；symbol 不可重複（伺服器 422）
+   *
+   * @maxItems 3
+   */
+  compare?: {
+    symbol: string;
+    color: string;
+    visible?: boolean;
+  }[];
+  /**
    * @maxItems 20
    */
   indicators: {
@@ -210,8 +244,25 @@ export interface Layout {
     style?: {
       [k: string]: string;
     };
+    /**
+     * 輸出欄名 → 線的粗細與線型
+     */
+    line?: {
+      [k: string]: {
+        width?: number;
+        dash?: "solid" | "dashed" | "dotted";
+      };
+    };
+    pane?: Pane;
   }[];
   updated_at: string;
+}
+/**
+ * 副圖的高度（像素）與收合；主圖上的指標不使用
+ */
+export interface Pane {
+  height?: number;
+  collapsed?: boolean;
 }
 /**
  * GET /api/v2/user/layouts

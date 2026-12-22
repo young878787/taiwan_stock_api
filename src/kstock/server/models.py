@@ -208,15 +208,21 @@ class IndicatorParam(ContractModel):
     min: float = None
     max: float = None
     values: list[str] = None
+    label: str = None
 
 
 class IndicatorOutput(ContractModel):
     name: str
+    label: str = None
 
 
 class IndicatorDefinition(ContractModel):
     id: str
     name: str
+    short_name: str = None
+    category: Literal["trend", "momentum", "volatility", "volume"] = None
+    summary: str = None
+    keywords: list[str] = None
     pane: Literal["main", "sub", "volume"]
     inputs: list[Literal["source", "open", "high", "low", "close", "volume_shares"]]
     params: list[IndicatorParam]
