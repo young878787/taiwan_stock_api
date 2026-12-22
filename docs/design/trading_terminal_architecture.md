@@ -498,7 +498,7 @@ offset  型別         內容
 | 冷啟動到 K 線可見（區網、無快取） | ≤ 1.0 s | Playwright + `performance.mark` |
 | 熱切換標的（IndexedDB 命中） | ≤ 150 ms | 同上 |
 | 冷切換標的（區網） | ≤ 300 ms | 同上 |
-| 單檔 18 年日K 分塊（br 壓縮後） | ≤ 60 KB | 建置腳本統計 |
+| 單檔日K 分塊（2008 年起全部歷史，br 壓縮後） | ≤ 80 KB（2026-12-22 由 60 KB 放寬：回補滿 18 年後 2330、2454 推估 65～68 KB） | 建置結果的 `largest_chunks` |
 | 5,000 根改指標參數重算 + 重繪 | ≤ 16 ms（一幀） | Vitest bench + Playwright |
 | 5,000 根拖曳縮放 | 穩定 60 fps | Playwright trace |
 | 每日分塊重建（全市場） | ≤ 5 min | 排程 log |
