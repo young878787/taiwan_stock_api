@@ -24,6 +24,7 @@ class JobSpec:
     deadline_at: time | None
     deadline_after_min: int | None
     timeout_min: int
+    owns_dates: bool  # 負責讓某張表逐日齊全（契約有 freshness）：漏掉任何一天都是缺口
 
 
 def load_jobs(contracts_dir: str | Path) -> dict[str, JobSpec]:
@@ -62,6 +63,7 @@ def load_jobs(contracts_dir: str | Path) -> dict[str, JobSpec]:
             deadline_at=_time(deadline.get("at")),
             deadline_after_min=deadline.get("after_trigger_min"),
             timeout_min=job.get("timeout_min", doc["defaults"]["timeout_min"]),
+            owns_dates=bool(job["freshness"]),
         )
     return {
         name: replace(spec, downstream=tuple(child for child, other in specs.items() if name in other.upstreams))

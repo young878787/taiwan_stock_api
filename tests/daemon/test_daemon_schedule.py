@@ -31,7 +31,7 @@ def started(tmp_path, day=MON, clock="09:00") -> Harness:
     return harness
 
 
-def test_full_trading_day_runs_in_order_and_chains_twice(tmp_path):
+def test_full_trading_day_runs_in_order_and_chains_after_each_writer(tmp_path):
     harness = started(tmp_path)
     assert harness.jobs.calls == []
     harness.run_until(at(MON, "23:59"))
@@ -43,10 +43,11 @@ def test_full_trading_day_runs_in_order_and_chains_twice(tmp_path):
         "serving_rebuild",
         "margin",
         "corporate",
+        "serving_rebuild",
     ]
     assert {day for _, day in harness.jobs.calls} == {MON}
     assert all(row["state"] == "success" for row in harness.rows())
-    assert [r["trigger"] for r in harness.rows("serving_rebuild")] == ["chained", "chained"]
+    assert [r["trigger"] for r in harness.rows("serving_rebuild")] == ["chained"] * 3
     assert harness.rows("prices")[0]["rows"] == 10
 
 
@@ -166,7 +167,7 @@ def test_quality_gate_quarantines_and_alerts_until_next_success(tmp_path):
     assert ("job_quarantined", "prices") not in open_alerts(harness)
 
 
-def test_bug_fails_without_retry_and_alert_survives_until_success(tmp_path):
+def test_bug_fails_without_retry_and_alert_survives_until_that_day_succeeds(tmp_path):
     harness = Harness(tmp_path, at(FRI, "14:00"))
     harness.jobs.script["prices"] = [KeyError("boom")]
     harness.start()
@@ -178,8 +179,12 @@ def test_bug_fails_without_retry_and_alert_survives_until_success(tmp_path):
     assert harness.states("prices")[-1] == (SAT.isoformat(), "skipped_holiday")
     assert ("job_failed", "prices") in open_alerts(harness)
 
-    harness.run_until(at(SUN.replace(day=28), "14:35"), minutes=15)  # 週一成功 → 恢復
+    harness.run_until(at(SUN.replace(day=28), "14:35"), minutes=15)
     assert harness.states("prices")[-1] == ("2026-12-28", "success")
+    assert ("job_failed", "prices") in open_alerts(harness)  # 週一成功，但正本仍缺週五
+
+    harness.service.runs.add_rerun_request("prices", FRI)
+    harness.run_until(at(SUN.replace(day=28), "14:40"))
     assert ("job_failed", "prices") not in open_alerts(harness)
     alerts = AlertStore.from_settings(harness.settings).list()
     assert [a["state"] for a in alerts if a["rule"] == "job_failed"] == ["resolved"]

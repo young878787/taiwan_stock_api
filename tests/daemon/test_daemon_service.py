@@ -257,6 +257,16 @@ def test_collector_lock_context_manager(tmp_path):
         assert waited
 
 
+# 子程序不受測試的禁連網防護：正式的工作表在交易日 14:30 後會真的連官方網站，必須換成假工作
+FAKE_DAEMON = """
+from kstock.daemon import __main__ as entry
+from kstock.daemon.jobspec import load_jobs
+from kstock.ingest.job import JobResult
+entry.default_registry = lambda s: {name: lambda ctx: JobResult() for name in load_jobs(s.contracts_dir)}
+raise SystemExit(entry.main(["--foreground"]))
+"""
+
+
 def test_real_process_starts_and_stops_on_sigterm(tmp_path):
     """端到端：`python -m kstock.daemon` 送 READY、收 SIGTERM 後送 STOPPING 並正常結束。"""
     server = NotifySocket()
@@ -270,7 +280,7 @@ def test_real_process_starts_and_stops_on_sigterm(tmp_path):
         "NOTIFY_SOCKET": server.address,
     }
     process = subprocess.Popen(
-        [sys.executable, "-m", "kstock.daemon", "--foreground"],
+        [sys.executable, "-c", FAKE_DAEMON],
         env=env,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from kstock.config.settings import Settings
-from kstock.ingest.job import JobContext, JobFunction, JobResult
-from kstock.obs import get_logger, log_event
+from kstock.ingest.corporate import corporate
+from kstock.ingest.job import IngestState, JobContext, JobFunction, JobResult
+from kstock.obs import QualityGateFailed, get_logger, log_event
 from kstock.obs.retention import disk_free_gb, run_retention
+from kstock.serving import rebuild
 
 _LOG = get_logger("scheduler", "maintenance")
 _PENDING = (
@@ -13,8 +15,6 @@ _PENDING = (
     "prices_final",
     "institutional",
     "margin",
-    "corporate",
-    "serving_rebuild",
     "cross_check",
     "weekly_refresh",
 )
@@ -33,6 +33,27 @@ def maintenance(ctx: JobContext) -> JobResult:
     return JobResult(rows=len(result.compressed) + len(result.deleted), detail=detail)
 
 
+def serving_rebuild(ctx: JobContext) -> JobResult:
+    """重建服務層。檢查全部標的、只重建輸入有變的，所以不需要上游告知改了哪些代碼。
+
+    個別標的失敗時，其餘標的照常更新（失敗者保留舊輸出），但工作要以失敗收場：否則畫面停在
+    舊資料卻沒有人知道。
+    """
+    report = rebuild(
+        ctx.store,
+        ctx.settings.serve_dir,
+        provisional_volume_date=IngestState.load(ctx.settings).provisional_volume_date,
+        today=ctx.clock().date(),
+    )
+    if report.failed:
+        listed = "、".join(f"{f.symbol}（{f.code}）" for f in report.failed[:10])
+        raise QualityGateFailed(f"{len(report.failed)} 檔建置失敗，保留舊輸出：{listed}")
+    return JobResult(
+        rows=report.rebuilt,
+        detail={"rebuilt": report.rebuilt, "skipped": report.skipped, "excluded": len(report.excluded)},
+    )
+
+
 def _pending(name: str) -> JobFunction:
     def job(ctx: JobContext) -> JobResult:
         raise NotImplementedError(f"工作 {name} 尚未接上實作（由主控整合）")
@@ -42,9 +63,10 @@ def _pending(name: str) -> JobFunction:
 
 
 def default_registry(settings: Settings) -> dict[str, JobFunction]:
-    """正式執行用的工作表。
-
-    除 `maintenance` 外都是佔位（執行會 raise NotImplementedError，記為 failed 並告警），
-    由主控整合時換成 ingest／serving 的真實入口；`settings` 留給那些入口建構依賴。
-    """
-    return {**{name: _pending(name) for name in _PENDING}, "maintenance": maintenance}
+    """正式執行用的工作表；`_PENDING` 是還沒接上的佔位（執行會 raise NotImplementedError）。"""
+    return {
+        **{name: _pending(name) for name in _PENDING},
+        "corporate": corporate,
+        "serving_rebuild": serving_rebuild,
+        "maintenance": maintenance,
+    }

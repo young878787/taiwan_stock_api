@@ -34,7 +34,7 @@ def build_snapshot(settings: Settings, now: datetime) -> HealthSnapshot:
     now = now_taipei(lambda: now)
     today = now.date()
     store = ParquetStore(settings_=settings)
-    runs = RunStore.from_settings(settings, readonly=True)
+    runs = RunStore.from_settings(settings, clock=lambda: now, readonly=True)
     try:
         calendar = CalendarView(store, closed=runs.observed_holidays())
         expected = calendar.last_trading_day(today)

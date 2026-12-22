@@ -37,9 +37,9 @@ def test_catches_up_three_missing_trading_days_in_order(tmp_path):
     for day in (TUE, WED, THU):
         row = [r for r in harness.rows("prices_final") if r["trade_date"] == day.isoformat()]
         assert [r["state"] for r in row] == ["success"] and "不重抓" in row[0]["message"]
-    # 重建只在全部補完後跑一次
+    # 補跑全部完成後只重建一次；之後 cross_check（週五 08:00 那次）再觸發一次
     names = harness.jobs.names()
-    assert harness.jobs.of("serving_rebuild") == [THU]
+    assert harness.jobs.of("serving_rebuild") == [THU, THU]
     assert names.index("serving_rebuild") > max(i for i, name in enumerate(names) if name == "corporate")
     assert {r["trigger"] for r in harness.rows("prices") if r["trade_date"] > MON.isoformat()} == {"catch_up"}
     # maintenance 不補跑；cross_check 只補最近一次

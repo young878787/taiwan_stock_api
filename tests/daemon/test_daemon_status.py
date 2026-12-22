@@ -86,10 +86,30 @@ def test_job_runs_output_matches_contract_and_filters(tmp_path):
     assert len(runstore.list_runs(harness.settings, limit=2)) == 2
 
 
+def test_failed_day_stays_red_until_that_day_is_rerun(tmp_path):
+    """週一法人失敗、週二成功：正本缺週一，燈號不得因週二成功而轉綠。"""
+    harness = Harness(tmp_path, at(MON, "09:00"))
+    harness.jobs.script["institutional"] = [KeyError("x")]
+    harness.jobs.script["corporate"] = [KeyError("x")]
+    harness.start()
+    harness.run_until(at(TUE, "22:00"))
+
+    def states() -> dict:
+        return {j.job: j.last_state for j in build_snapshot(harness.settings, harness.clock()).jobs}
+
+    [gap] = [j for j in build_snapshot(harness.settings, harness.clock()).jobs if j.job == "institutional"]
+    assert gap.last_state == "failed"
+    assert harness.service.runs.get(gap.last_run_id).trade_date == MON
+    assert states()["corporate"] == "success"  # 每次重抓整年度：下一次成功就補齊
+    harness.service.runs.add_rerun_request("institutional", MON)
+    harness.run_until(at(TUE, "22:05"))
+    assert states()["institutional"] == "success"
+
+
 def test_jobs_contract_parsing():
     jobs = load_jobs(CONTRACTS)
     assert list(jobs)[0] == "prices" and jobs["prices"].timeout_min == 15
-    assert jobs["serving_rebuild"].upstreams == ("prices", "prices_final")
+    assert jobs["serving_rebuild"].upstreams == ("prices", "prices_final", "corporate", "cross_check")
     assert jobs["weekly_refresh"].weekday == 6
     assert jobs["maintenance"].calendar == "every_day" and jobs["maintenance"].max_attempts == 1
 

@@ -10,14 +10,14 @@ API 與 `kstock.ops` 用模組層的唯讀函式 `list_runs`／`job_statuses`；
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from kstock.config.settings import Settings
-from kstock.daemon.jobspec import load_jobs
+from kstock.daemon.jobspec import JobSpec, load_jobs
 from kstock.obs import Clock, isoformat_ms, new_run_id, now_taipei, opsdb
 from kstock.obs.health import JobStatus
 
@@ -60,6 +60,7 @@ _MIGRATIONS = [
     );
     """
 ]
+GAP_WINDOW = timedelta(days=30)  # 與補跑範圍相同：更早的缺口由覆蓋率報告負責
 PENDING_STATES = ("scheduled", "running", "retry_wait")
 DONE_STATES = ("success", "skipped_holiday", "failed", "quarantined")
 _NEXT_SEQ = "(SELECT coalesce(max(max(coalesce(start_seq, 0), coalesce(finish_seq, 0))), 0) + 1 FROM job_run)"
@@ -384,16 +385,34 @@ class RunStore:
             for r in rows
         ]
 
-    def job_statuses(self, jobs: Iterable[str]) -> list[JobStatus]:
-        """各工作的現況。最近一次「成功或失敗」是失敗時一律回 `failed`（直到再次成功才解除）。"""
-        return [self._job_status(name) for name in jobs]
+    def job_statuses(self, jobs: Mapping[str, JobSpec]) -> list[JobStatus]:
+        """各工作的現況。最近一次「成功或失敗」是失敗時一律回 `failed`（直到再次成功才解除）。
 
-    def _job_status(self, job: str) -> JobStatus:
+        負責逐日資料的工作（`owns_dates`）另看每個交易日：某天失敗後，隔天成功不算補上，
+        要到那一天重跑成功才解除，否則正本中間缺一天、燈號卻是綠的。
+        """
+        return [self._job_status(name, spec.owns_dates) for name, spec in jobs.items()]
+
+    def _oldest_gap(self, job: str) -> JobRun | None:
+        """近 `GAP_WINDOW` 內，最後一次「成功或失敗」是失敗的最舊交易日。"""
+        since = (now_taipei(self.clock).date() - GAP_WINDOW).isoformat()
+        gaps = self._runs(
+            "job = ? AND trade_date >= ? AND state = 'failed' AND NOT EXISTS (SELECT 1 FROM job_run AS later "
+            "WHERE later.job = job_run.job AND later.trade_date = job_run.trade_date "
+            "AND later.state IN ('success', 'failed') AND later.finish_seq > job_run.finish_seq)",
+            (job, since),
+            "trade_date LIMIT 1",
+        )
+        return gaps[0] if gaps else None
+
+    def _job_status(self, job: str, owns_dates: bool) -> JobStatus:
         latest = self._runs("job = ?", (job,), "id DESC LIMIT 1")
         if not latest:
             return JobStatus(job=job, last_state=None)
         decisive = self._runs("job = ? AND state IN ('success', 'failed')", (job,), "finish_seq DESC LIMIT 1")
         shown = decisive[0] if decisive and decisive[0].state == "failed" else latest[0]
+        if owns_dates and shown.state != "failed":
+            shown = self._oldest_gap(job) or shown
         times = dict(
             (r[0], datetime.fromisoformat(r[1]))
             for r in self._query(
