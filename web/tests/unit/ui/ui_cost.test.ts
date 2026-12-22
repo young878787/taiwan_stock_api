@@ -25,8 +25,9 @@ describe("部位規劃的含稅費估算（contracts/cost_schedule.json）", () 
   });
 
   it("依日期查表；未完成立法的區段要標示", () => {
-    expect(estimateNet(summarizePosition("long", 30, 31, 29, 1), "bond_etf", "2026-12-31")?.taxRate).toBe(0);
-    expect(estimateNet(summarizePosition("long", 30, 31, 29, 1), "bond_etf", "2027-01-01")).toMatchObject({ taxRate: 0.001, pending: true });
+    const bond = (date: string) => estimateNet(summarizePosition("long", 30, 31, 29, 1), "bond_etf", date);
+    expect(bond("2036-12-31")).toMatchObject({ taxRate: 0, pending: false });
+    expect(bond("2037-01-01")).toMatchObject({ taxRate: 0.001, pending: true });
   });
 
   it("方向錯誤的部位不給淨風報比；扣完成本沒有賺頭也不給", () => {
