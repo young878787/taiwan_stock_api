@@ -70,3 +70,22 @@ def test_transfer_from_otc_to_tse_stays_one_instrument(settings):
     assert set(pv.index.get_level_values("instrument")) == {"TSE2330"}
     report = data_check.verify_daily_pv(_h5(settings, [590.0, float("nan"), 601.0]))
     assert "結論：全部通過" in report
+
+
+def test_old_h5_with_outdated_market_label_still_matches_by_symbol(settings):
+    """上市轉上櫃：舊 h5 標 TSE、正本最新是 OTC，同一代碼的列仍要對得上，並提示標的鍵會改變。"""
+    store = ParquetStore(settings_=settings)
+    late = make_daily_bars("2330", ["2024-01-05"], [605.0]).with_columns(market=pl.lit("OTC"), source=pl.lit("tpex"))
+    store.write_normalized("daily", late)
+    report = data_check.verify_daily_pv(_h5(settings, [590.0, float("nan"), 601.0]))
+    assert "結論：全部通過" in report
+    assert "市場別與正本最新值不同 1 檔" in _row(report, "h5 標的 ⊆ parquet")
+
+
+def test_symbol_split_into_two_instruments_is_flagged(settings):
+    path = _h5(settings, [590.0, float("nan"), 601.0])
+    frame = pd.read_hdf(path, key="data")
+    keys = ["OTC2330", "TSE2330", "TSE2330"]
+    frame.index = pd.MultiIndex.from_arrays([pd.to_datetime(DATES), keys], names=["datetime", "instrument"])
+    frame.to_hdf(path, key="data")
+    assert "❌" in _row(data_check.verify_daily_pv(path), "每個代碼只有一個標的鍵")

@@ -28,6 +28,7 @@ from kstock.config.settings import settings as kstock_settings
 from qlab.dataset.export_h5 import with_latest_market
 
 DEFAULT_H5 = kstock_settings.data_dir / "qlab" / "factor_source_data_tw" / "daily_pv.h5"
+_MARKET_PREFIX = r"^(?:TSE|OTC|EMG)"  # 標的鍵 {market}{symbol} 的市場別
 
 
 def _load_parquet_daily() -> pl.DataFrame:
@@ -68,21 +69,26 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
     _add("日期範圍", True, f"{dt_min:%Y-%m-%d} ~ {dt_max:%Y-%m-%d}")
 
     # ── 2. 與 parquet 資料庫對帳 ──
+    # 以代碼對帳，不看市場別：舊 h5 的市場別可能與官方不同（FinMind 舊列一律標 TSE）
     daily = _load_parquet_daily()
-    daily_pd = daily.with_columns(
-        (pl.col("market") + pl.col("symbol")).alias("instrument")
-    ).to_pandas()
-    db = daily_pd[["instrument", "date", "close", "volume_shares"]].copy()
+    db = daily.select("symbol", "date", "close", "volume_shares").to_pandas()
     db["date"] = pd.to_datetime(db["date"])
 
-    h5_syms = set(idx.get_level_values("instrument"))
-    db_syms = set(db["instrument"])
+    keys = pd.Series(idx.get_level_values("instrument").unique())
+    symbols = keys.str.replace(_MARKET_PREFIX, "", regex=True)
+    split = sorted(set(symbols[symbols.duplicated()]))
+    _add("每個代碼只有一個標的鍵", not split, f"被切成多個標的 {len(split)} 檔" + (f"：{split[:5]}" if split else ""))
+
+    current = set((daily["market"] + daily["symbol"]).unique())
+    n_relabeled = int((~keys.isin(current)).sum())
+    h5_syms, db_syms = set(symbols), set(db["symbol"])
     missing_in_db = h5_syms - db_syms
     _add(
         "h5 標的 ⊆ parquet 資料庫（來源一致）",
         not missing_in_db,
         f"h5 {len(h5_syms)} 檔；資料庫 {len(db_syms)} 檔；缺失 {len(missing_in_db)}"
-        + (f"：{sorted(missing_in_db)[:5]}" if missing_in_db else ""),
+        + (f"：{sorted(missing_in_db)[:5]}" if missing_in_db else "")
+        + (f"；市場別與正本最新值不同 {n_relabeled} 檔（重新匯出後標的鍵會改變）" if n_relabeled else ""),
     )
 
     db_dates = set(db["date"].dt.normalize())
@@ -95,10 +101,11 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
         + (f"：{sorted(extra_dates)[:3]}" if extra_dates else ""),
     )
 
-    # 全量 (instrument, date) merge 比對數值
+    # 全量 (symbol, date) merge 比對數值
     pv_flat = pv.reset_index()
     pv_flat["date"] = pd.to_datetime(pv_flat["datetime"]).dt.normalize()
-    merged = pv_flat.merge(db, on=["instrument", "date"], how="left", validate="one_to_one", indicator="_match")
+    pv_flat["symbol"] = pv_flat["instrument"].str.replace(_MARKET_PREFIX, "", regex=True)
+    merged = pv_flat.merge(db, on=["symbol", "date"], how="left", validate="one_to_one", indicator="_match")
     # 正本 close 為 null ＝ 官方當日無成交：h5 同為缺值是合法列，h5 卻有價格則是不符
     matched = merged["_match"] == "both"
     blank = matched & merged["close"].isna() & merged["$close"].isna()
