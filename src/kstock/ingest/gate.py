@@ -84,13 +84,13 @@ def baseline_rows(store: ParquetStore, table: str, market: str, day: date) -> in
     return official.filter(pl.col("date") == official["date"].max()).height
 
 
-def _count_problems(
-    store: ParquetStore, table: str, market: str | None, rows: int, day: date,
-    floors: Mapping[tuple[str, str], int] | None,
+def count_problems(
+    table: str, market: str | None, rows: int, baseline: int,
+    floors: Mapping[tuple[str, str], int] | None = None,
 ) -> list[str]:
+    """列數檢查：`baseline` 是前一個有官方資料日期的列數（0 ＝ 沒有，改用下限）。"""
     if (table, market) not in FLOORS:
         return [] if rows else ["沒有任何列"]
-    baseline = baseline_rows(store, table, market, day)
     if baseline:
         if rows < baseline * RATIO:
             return [f"列數 {rows} 低於前一交易日 {baseline} 的 {RATIO} 倍"]
@@ -105,7 +105,8 @@ def commit(
 ) -> Diff:
     """過閘門 → 寫正本並記 audit；不過 → 隔離並 raise `QualityGateFailed`。回傳寫入前的差異。"""
     problems = check_frame(table, frame, ctx.trade_date)
-    problems += _count_problems(ctx.store, table, market, frame.height, ctx.trade_date, floors)
+    baseline = baseline_rows(ctx.store, table, market, ctx.trade_date) if (table, market) in FLOORS else 0
+    problems += count_problems(table, market, frame.height, baseline, floors)
     if problems:
         path = ctx.store.write_quarantine(table, frame, ctx.run_id)
         message = f"{table}／{market or '全部'} 未通過品質閘門：{'；'.join(problems)}"

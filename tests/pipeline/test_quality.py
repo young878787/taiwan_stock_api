@@ -104,3 +104,25 @@ def test_rounding_noise_not_flagged():
 def test_dataclass_misc():
     i = QualityIssue("2330", "ohlc_nonpositive", "2024-01-02", "close=0")
     assert i.as_dict()["symbol"] == "2330"
+
+def test_blank_price_row_is_not_reported_as_nonpositive():
+    """官方無成交／有量無價：開高低收全空是合法列。"""
+    df = _bars(["2024-01-02", "2024-01-03", "2024-01-04"], [100.0, 101.0, 102.0])
+    blank = pl.when(pl.col("date") == pl.date(2024, 1, 3))
+    df = df.with_columns(blank.then(None).otherwise(pl.col(c)).alias(c) for c in ("open", "high", "low", "close"))
+    assert check_daily_quality(df).passed
+
+
+def test_partly_blank_price_row_is_still_flagged():
+    df = _bars(["2024-01-02", "2024-01-03"], [100.0, 101.0])
+    df = df.with_columns(pl.lit(None, dtype=pl.Float64).alias("close"))
+    issues = [i for i in check_daily_quality(df).issues if i.check == "ohlc_nonpositive"]
+    assert len(issues) == 2
+
+
+def test_price_jump_is_detected_across_a_blank_row():
+    df = _bars(["2024-01-02", "2024-01-03", "2024-01-04"], [100.0, 100.0, 130.0])
+    blank = pl.when(pl.col("date") == pl.date(2024, 1, 3))
+    df = df.with_columns(blank.then(None).otherwise(pl.col(c)).alias(c) for c in ("open", "high", "low", "close"))
+    jumps = [i.date for i in check_daily_quality(df).issues if i.check == "price_jump"]
+    assert jumps == ["2024-01-04"]

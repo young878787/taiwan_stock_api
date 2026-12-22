@@ -204,6 +204,7 @@ _RWD_PATHS = {
     "MI_MARGN": "marginTrading/MI_MARGN",
     "BFIAUU": "block/BFIAUU",
     "MI_5MINS_HIST": "TAIEX/MI_5MINS_HIST",
+    "MFI94U": "TAIEX/MFI94U",
     "holidaySchedule": "holidaySchedule/holidaySchedule",
 }
 T86_START = date(2012, 5, 2)  # 之前要用 TWT38U／44U／43U 三張分表
@@ -272,6 +273,20 @@ def parse_taiex_history(payload: dict, day: date) -> pl.DataFrame:
                 records.append({"index_id": "TAIEX", "date": day, "open": open_, "high": high, "low": low,
                                 "close": close, "source": "twse"})
     return _index_frame(records)
+
+
+def parse_tri_history(payload: dict) -> pl.DataFrame:
+    """MFI94U（按月）的加權報酬指數，整月全部列（只有收盤）；查無資料 → 空表。"""
+    if payload.get("stat") != "OK":
+        return _index_frame([])
+    fields = [str(f).strip() for f in payload.get("fields") or []]
+    day = field_index(fields, "日\u3000期", "MFI94U")
+    close = field_index(fields, "發行量加權股價報酬指數", "MFI94U")
+    return _index_frame([
+        {"index_id": "TAIEX_TRI", "date": parse_date(row[day]), "open": None, "high": None, "low": None,
+         "close": parse_number(row[close]), "source": "twse"}
+        for row in payload.get("data") or []
+    ])
 
 
 def parse_bfiauu_rows(payload: dict, day: date) -> int:

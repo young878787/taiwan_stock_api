@@ -97,12 +97,17 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
     # 全量 (instrument, date) merge 比對數值
     pv_flat = pv.reset_index()
     pv_flat["date"] = pd.to_datetime(pv_flat["datetime"]).dt.normalize()
-    merged = pv_flat.merge(db, on=["instrument", "date"], how="left", validate="one_to_one")
-    n_unmatched = int(merged["close"].isna().sum())
-    _add("每列都能對應到 parquet 一列（不缺列）", n_unmatched == 0, f"未對應 {n_unmatched:,} 列")
+    merged = pv_flat.merge(db, on=["instrument", "date"], how="left", validate="one_to_one", indicator="_match")
+    # 正本 close 為 null ＝ 官方當日無成交：h5 同為缺值是合法列，h5 卻有價格則是不符
+    matched = merged["_match"] == "both"
+    blank = matched & merged["close"].isna() & merged["$close"].isna()
+    n_blank = int(blank.sum())
+    excluded = f"（排除無成交列 {n_blank:,} 列）" if n_blank else ""
+    n_unmatched = int((~matched).sum())
+    _add("每列都能對應到 parquet 一列（不缺列）", n_unmatched == 0, f"未對應 {n_unmatched:,} 列{excluded}")
 
     close_diff = (merged["$close"] - merged["close"]).abs()
-    close_ok = int((close_diff > 1e-9).sum())
+    close_ok = int(((close_diff > 1e-9) | (merged["close"].isna() & merged["$close"].notna())).sum())
     _add(
         f"$close ≡ parquet close（全量 {len(merged):,} 列）",
         close_ok == 0,
@@ -130,8 +135,8 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
             + ("來源 parquet 同位置亦為 0 → 上游停牌資料；回測端視為缺價防禦" if same_as_source else "⚠️ 僅 h5 有、parquet 無 → 轉檔異常")
             + "）",
         )
-    n_nan = int(merged["$close"].isna().sum())
-    _add("close 無 NaN/inf", n_nan == 0, f"NaN/inf 共 {n_nan} 列")
+    n_nan = int((merged["$close"].isna() & ~blank).sum())
+    _add("close 無 NaN/inf", n_nan == 0, f"NaN/inf 共 {n_nan} 列{excluded}")
     pv_sorted = pv.sort_index()
     # 孤立 1.0（真洞）：同標的前後日 factor 都明顯 <1，唯獨中間某日 =1.0。
     # 注意「除息後 factor 回 1.0」是正常現象（最新日期 Adj=Close），不可誤判。

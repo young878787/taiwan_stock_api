@@ -31,7 +31,9 @@ _PATHS = {
     "insti": "insti/dailyTrade",
     "margin": "margin/balance",
     "inx": "indexInfo/inx",
+    "deListed": "company/deListed",
 }
+_DELISTED_PAGE = 500  # 不帶分頁參數只回 10 筆；單一年度遠低於此數
 _QUOTE_COLUMNS = ("代號", "開盤", "最高", "最低", "收盤", "成交股數", "成交金額(元)", "成交筆數")
 _INSTI_COLUMNS = ("foreign_buy", "foreign_sell", "investment_trust_buy", "investment_trust_sell",
                   "dealer_buy", "dealer_sell")
@@ -43,6 +45,31 @@ def fetch(client: OfficialClient, endpoint: str, day: date, base_url: str = BASE
     if endpoint == "insti":
         params |= {"type": "Daily", "sect": "EW"}
     return client.get_json("tpex", endpoint, f"{base_url.rstrip('/')}/{_PATHS[endpoint]}", params)
+
+
+def fetch_delisted(client: OfficialClient, year: int, base_url: str = BASE_URL) -> dict:
+    """某年度的終止上櫃公司清單。"""
+    params = {
+        "date": str(year), "response": "json", "paging-table": "0", "paging-size": str(_DELISTED_PAGE),
+        "paging-offset": "0", "paging-order": "0", "paging-dir": "asc",
+    }
+    return client.get_json("tpex", "deListed", f"{base_url.rstrip('/')}/{_PATHS['deListed']}", params)
+
+
+def parse_delisted(payload: dict) -> list[dict]:
+    """終止上櫃清單 → [{symbol, name, delist_date}]。欄位依位置：代號、名稱、日期（民國）。"""
+    if payload.get("stat") != "ok":
+        raise UpstreamSchemaChanged(f"deListed 回應 stat={payload.get('stat')!r}")
+    table = payload["tables"][0] if payload.get("tables") else payload
+    data, total = table.get("data"), table.get("totalCount")
+    if data is None:
+        raise UpstreamSchemaChanged("deListed 回應缺少 data")
+    if total is not None and int(total) > len(data):
+        raise UpstreamSchemaChanged(f"deListed 只回 {len(data)} 筆，共 {total} 筆（分頁參數失效？）")
+    return [
+        {"symbol": str(row[0]).strip(), "name": str(row[1]).strip(), "delist_date": parse_date(row[2])}
+        for row in data
+    ]
 
 
 def _tables(payload: dict, day: date, endpoint: str, first_field: str) -> list[tuple[list[str], list[list]]]:
