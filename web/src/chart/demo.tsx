@@ -16,13 +16,34 @@ import {
   type ChartIndicator,
   type ChartInterval,
   type ChartPort,
+  type ContextTarget,
   type CrosshairInfo,
   type DrawingStore,
   type DrawingStoreEvent,
   type DrawingTool,
+  type MagnetMode,
+  type PriceScale,
   type ThemeName,
 } from "./index";
 
+/** 按鈕只放常用的，其餘在下拉選單：示範頁的圖表高度固定，E2E 的座標才不會跟著變。 */
+const MORE_TOOLS: [DrawingTool, string][] = [
+  ["horizontal_ray", "水平射線"],
+  ["vertical_line", "垂直線"],
+  ["cross_line", "十字線"],
+  ["arrow", "箭頭"],
+  ["polyline", "折線"],
+  ["triangle", "三角形"],
+  ["ellipse", "橢圓"],
+  ["brush", "畫筆"],
+  ["highlighter", "螢光筆"],
+  ["fib_extension", "費波那契延伸"],
+  ["fib_channel", "費波那契通道"],
+  ["callout", "標註"],
+  ["price_label", "價格標籤"],
+  ["measure", "量尺"],
+  ["limit_price", "漲跌停價"],
+];
 const TOOLS: [DrawingTool, string][] = [
   ["trend_line", "趨勢線"],
   ["horizontal_line", "水平線"],
@@ -43,6 +64,9 @@ interface DemoState {
   errors: ChartError[];
   saves: DrawingStoreEvent[];
   crosshair: CrosshairInfo | null;
+  /** 雙擊的線條與右鍵選單的內容，依發生順序。 */
+  activated: string[];
+  menus: ContextTarget[];
 }
 
 declare global {
@@ -57,7 +81,7 @@ const loader = createBarsLoader({ api, cache: createIdbCache() });
 const port = createChartPort({ theme: (params.get("theme") as ThemeName | null) ?? "light" });
 const store = createDrawingStore({ api, debounceMs: 200 });
 const binding = bindDrawingStore(port, store);
-const demo: DemoState = { port, store, loaded: null, errors: [], saves: [], crosshair: null };
+const demo: DemoState = { port, store, loaded: null, errors: [], saves: [], crosshair: null, activated: [], menus: [] };
 window.__demo = demo;
 window.addEventListener("pagehide", () => void store.flush());
 
@@ -98,6 +122,8 @@ function App() {
         demo.errors.push(error);
         setStatus(error.message);
       }),
+      port.onDrawingActivate((id) => demo.activated.push(id)),
+      port.onContextMenu((target) => demo.menus.push(target)),
       port.onCrosshair((info) => (demo.crosshair = info)),
       store.subscribe((event) => {
         demo.saves.push(event);
@@ -126,6 +152,8 @@ function App() {
     setAdjust(next);
   };
 
+  const start = (name: DrawingTool) => port.startDrawing(name, name === "text" || name === "callout" ? { text } : {});
+
   return (
     <div class="demo">
       <div class="bar">
@@ -139,11 +167,33 @@ function App() {
           <option value="none">原始價</option>
           <option value="forward">前復權</option>
         </select>
+        <select aria-label="座標軸" onChange={(e) => port.setPriceScale(e.currentTarget.value as PriceScale)}>
+          <option value="linear">線性</option>
+          <option value="log">對數</option>
+          <option value="percent">百分比</option>
+        </select>
+        <select aria-label="磁吸" onChange={(e) => port.setMagnet(e.currentTarget.value as MagnetMode)}>
+          <option value="off">不吸附</option>
+          <option value="weak">弱磁吸</option>
+          <option value="strong">強磁吸</option>
+        </select>
+        <select
+          aria-label="其他工具"
+          value={MORE_TOOLS.some(([name]) => name === tool) ? (tool as string) : ""}
+          onChange={(e) => e.currentTarget.value && start(e.currentTarget.value as DrawingTool)}
+        >
+          <option value="">其他工具</option>
+          {MORE_TOOLS.map(([name, label]) => (
+            <option key={name} value={name}>
+              {label}
+            </option>
+          ))}
+        </select>
         {TOOLS.map(([name, label]) => (
           <button
             key={name}
             aria-pressed={tool === name}
-            onClick={() => (tool === name ? port.cancelDrawing() : port.startDrawing(name, name === "text" ? { text } : {}))}
+            onClick={() => (tool === name ? port.cancelDrawing() : start(name))}
           >
             {label}
           </button>

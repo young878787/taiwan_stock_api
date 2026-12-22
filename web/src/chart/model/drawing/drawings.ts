@@ -6,6 +6,7 @@ import { forwardToRaw, rawToForward, type AdjustEvent, type DrawingItem, type Dr
 import type { AdjustView, ChartInterval, DrawingOptions, DrawingPatch, DrawingTool } from "../../port";
 import { snapToTick, type TickRule } from "../ticks";
 import type { Timeline } from "../timeline";
+import { hasText, isFreehand, isPosition, MAX_POINTS, TOOLS } from "./tools";
 
 export interface AnchorContext {
   timeline: Timeline;
@@ -13,41 +14,64 @@ export interface AnchorContext {
   adjust: AdjustView;
   events: readonly AdjustEvent[];
   tickRule: TickRule;
+  /** 日 K 的時間軸：週、月圖換算手繪的非整根位置用；省略時同 timeline。 */
+  daily?: Timeline;
 }
 
-/** 畫面上的點：第幾根＋顯示價。 */
+/** 畫面上的點：第幾根（手繪可為小數）＋顯示價。 */
 export interface DisplayPoint {
   dataIndex: number;
   value: number;
 }
 
 export const MAX_ITEMS = 500;
-export const DEFAULT_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 export const DEFAULT_TEXT = "文字";
 export const DEFAULT_QTY_LOTS = 1;
 
-const POINTS: Partial<Record<DrawingTool, number>> = {
-  trend_line: 2,
-  horizontal_line: 1,
-  ray: 2,
-  parallel_channel: 3,
-  fib_retracement: 2,
-  rectangle: 2,
-  text: 1,
-  long_position: 3,
-  short_position: 3,
-};
-
-export const pointCount = (tool: DrawingTool): number => POINTS[tool] ?? 0;
-export const isPosition = (tool: DrawingTool): boolean => tool === "long_position" || tool === "short_position";
+export const pointCount = (tool: DrawingTool): number => TOOLS[tool].points ?? 0;
 
 export const displayPrice = (priceRaw: number, time: string, ctx: AnchorContext): number =>
   ctx.adjust === "forward" ? rawToForward(priceRaw, time, ctx.events) : priceRaw;
 
-export const toDisplay = (points: readonly DrawingPoint[], ctx: AnchorContext): DisplayPoint[] =>
-  points.map((p) => ({ dataIndex: ctx.timeline.indexOf(p.time), value: displayPrice(p.price_raw, p.time, ctx) }));
+/** 第 bucket 根（週、月）涵蓋日 K 的第幾根到第幾根；範圍外同樣外插。 */
+function daySpan(bucket: number, ctx: AnchorContext, daily: Timeline): [number, number] {
+  const last = daily.indexOf(ctx.timeline.dateAt(bucket));
+  return [Math.min(last, daily.indexOf(ctx.timeline.dateAt(bucket - 1)) + 1), last];
+}
 
-const rawPrice = (value: number, time: string, ctx: AnchorContext): number => {
+/** 手繪點的位置：週、月圖上依該日在桶內的次序攤開，切換週期不會擠成一直線。 */
+function freehandIndex({ time, offset = 0 }: DrawingPoint, ctx: AnchorContext): number {
+  if (ctx.interval === "1d") return ctx.timeline.indexOf(time) + offset;
+  const daily = ctx.daily ?? ctx.timeline;
+  const bucket = ctx.timeline.indexOf(time);
+  const [first, last] = daySpan(bucket, ctx, daily);
+  return bucket - 0.5 + (daily.indexOf(time) + offset - first + 0.5) / (last - first + 1);
+}
+
+function freehandTime(index: number, ctx: AnchorContext): Pick<DrawingPoint, "time" | "offset"> {
+  const daily = (ctx.interval === "1d" ? undefined : ctx.daily) ?? ctx.timeline;
+  let position = index;
+  if (ctx.interval !== "1d") {
+    const bucket = Math.round(index);
+    const [first, last] = daySpan(bucket, ctx, daily);
+    position = first - 0.5 + (index - bucket + 0.5) * (last - first + 1);
+  }
+  const day = Math.round(position);
+  const offset = Math.round((position - day) * 1000) / 1000;
+  return { time: daily.dateAt(day), ...(offset !== 0 && { offset }) };
+}
+
+/** 部位的停利、停損是「進場日基準」的價格，三個點都用進場日的因子換算。 */
+const priceDate = (tool: DrawingTool | undefined, points: readonly DrawingPoint[], i: number): string =>
+  ((tool !== undefined && isPosition(tool) ? points[0] : points[i]) as DrawingPoint).time;
+
+export const toDisplay = (points: readonly DrawingPoint[], ctx: AnchorContext, tool?: DrawingTool): DisplayPoint[] =>
+  points.map((p, i) => ({
+    dataIndex: tool !== undefined && isFreehand(tool) ? freehandIndex(p, ctx) : ctx.timeline.indexOf(p.time),
+    value: displayPrice(p.price_raw, priceDate(tool, points, i), ctx),
+  }));
+
+export const rawPrice = (value: number, time: string, ctx: AnchorContext): number => {
   const raw = ctx.adjust === "forward" ? forwardToRaw(value, time, ctx.events) : value;
   return Math.max(0.01, Math.round(raw * 10_000) / 10_000);
 };
@@ -65,18 +89,27 @@ export function fromDisplay(
   original: readonly DrawingPoint[] | null,
   ctx: AnchorContext,
 ): DrawingPoint[] {
-  let entryDate: string | null = original?.[0]?.time ?? null;
+  const position = isPosition(tool);
+  const freehand = isFreehand(tool);
+  let entryDate: string | null = null;
   return placed.map((point, i) => {
     const before = baseline?.[i];
     const kept = original?.[i];
-    const sameBar = before?.dataIndex === point.dataIndex;
+    const sameBar = before !== undefined && Math.abs(before.dataIndex - point.dataIndex) < 1e-9;
     const sameValue = before !== undefined && Math.abs(point.value - before.value) <= 1e-9 * Math.max(1, before.value);
-    if (kept && sameBar && sameValue) return kept;
-
-    const time = kept && sameBar && ctx.interval === "1d" ? kept.time : ctx.timeline.dateAt(point.dataIndex);
-    if (i === 0) entryDate = time;
-    const raw = rawPrice(point.value, time, ctx);
-    return { time, price_raw: isPosition(tool) ? snapToTick(raw, ctx.tickRule, entryDate ?? time) : raw };
+    // 進場日換了，停利、停損的換算基準也跟著換
+    const sameBasis = !position || i === 0 || entryDate === original?.[0]?.time;
+    if (kept && sameBar && sameValue && sameBasis) {
+      if (i === 0) entryDate = kept.time;
+      return kept;
+    }
+    const at = freehand
+      ? freehandTime(point.dataIndex, ctx)
+      : { time: kept && sameBar && ctx.interval === "1d" ? kept.time : ctx.timeline.dateAt(point.dataIndex) };
+    if (i === 0) entryDate = at.time;
+    if (!position) return { ...at, price_raw: rawPrice(point.value, at.time, ctx) };
+    const basis = entryDate ?? at.time;
+    return { ...at, price_raw: snapToTick(rawPrice(point.value, basis, ctx), ctx.tickRule, basis) };
   });
 }
 
@@ -106,30 +139,49 @@ export function createItem(
     created_at: now(),
   };
   if (options.style) item.style = { ...options.style };
-  if (tool === "text") item.text = options.text || DEFAULT_TEXT;
-  if (tool === "fib_retracement") item.params = { levels: [...(options.levels ?? DEFAULT_LEVELS)] };
-  if (isPosition(tool)) item.params = { qty_lots: options.qtyLots ?? DEFAULT_QTY_LOTS };
+  if (hasText(tool)) item.text = options.text || DEFAULT_TEXT;
+  const params = paramsOf(tool, options);
+  if (TOOLS[tool].levels) params.levels ??= [...TOOLS[tool].levels];
+  if (isPosition(tool)) params.qty_lots ??= DEFAULT_QTY_LOTS;
+  if (Object.keys(params).length > 0) item.params = params;
   return item;
+}
+
+type Params = NonNullable<DrawingItem["params"]>;
+
+/** 介面選項 → 契約 params；該工具用不到的一律忽略。 */
+function paramsOf(tool: DrawingTool, options: Omit<DrawingOptions, "style" | "text">): Params {
+  const { levels, qtyLots, extendLeft, extendRight, middleLine } = options;
+  const { extend, levels: preset } = TOOLS[tool];
+  return {
+    ...(preset && levels && { levels: [...levels] as Params["levels"] }),
+    ...(isPosition(tool) && qtyLots !== undefined && { qty_lots: qtyLots }),
+    ...(extend && extendLeft !== undefined && { extend_left: extendLeft }),
+    ...(extend && extendRight !== undefined && { extend_right: extendRight }),
+    ...(tool === "parallel_channel" && middleLine !== undefined && { middle_line: middleLine }),
+  };
 }
 
 export function patchItem(item: DrawingItem, patch: DrawingPatch, now: () => string = isoNow): DrawingItem {
   const next: DrawingItem = { ...item, updated_at: now() };
   if (patch.style) next.style = { ...item.style, ...patch.style };
-  if (patch.text !== undefined && item.tool === "text") next.text = patch.text;
+  if (patch.text !== undefined && hasText(item.tool)) next.text = patch.text;
   if (patch.locked !== undefined) next.locked = patch.locked;
   if (patch.visible !== undefined) next.visible = patch.visible;
-  if (patch.levels && item.tool === "fib_retracement") next.params = { ...item.params, levels: [...patch.levels] };
-  if (patch.qtyLots !== undefined && isPosition(item.tool)) next.params = { ...item.params, qty_lots: patch.qtyLots };
+  const params = paramsOf(item.tool, patch);
+  if (Object.keys(params).length > 0) next.params = { ...item.params, ...params };
   return next;
 }
 
 /** 依契約檢查一個線條；合法時為 null。 */
 export function itemProblem(item: DrawingItem): string | null {
-  const count = POINTS[item.tool];
-  if (count === undefined) return `目前版本不支援的繪圖工具：${item.tool}`;
-  if (item.points.length !== count) return `${item.tool} 需要 ${count} 個錨點，實際 ${item.points.length} 個`;
+  const spec = TOOLS[item.tool] as (typeof TOOLS)[DrawingTool] | undefined;
+  if (!spec) return `目前版本不支援的繪圖工具：${item.tool}`;
+  const count = item.points.length;
+  if (spec.points !== null && count !== spec.points) return `${item.tool} 需要 ${spec.points} 個錨點，實際 ${count} 個`;
+  if (spec.points === null && (count < 2 || count > MAX_POINTS)) return `${item.tool} 需要 2～${MAX_POINTS} 個錨點，實際 ${count} 個`;
   if (item.points.some((p) => !(p.price_raw > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(p.time))) return "錨點的日期或價格不合法";
-  if (item.tool === "text" && item.text === undefined) return "text 線條缺少文字";
+  if (hasText(item.tool) && item.text === undefined) return `${item.tool} 線條缺少文字`;
   const qty = item.params?.qty_lots;
   if (qty !== undefined && !(qty > 0)) return "張數必須大於 0";
   return null;

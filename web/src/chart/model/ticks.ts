@@ -51,9 +51,16 @@ function tickCents(cents: number, rule: TickRule, date: string): number {
 export const tickSize = (price: number, rule: TickRule, date: string): number =>
   tickCents(Math.round(price * 100), rule, date) / 100;
 
-/** 吸附到最接近的檔位（元）；最低一檔為 0.01。 */
-export function snapToTick(price: number, rule: TickRule, date: string): number {
+const ROUND = {
+  nearest: Math.round,
+  // 0.1 分以下是浮點雜訊，不得因此多退一檔
+  down: (ticks: number) => Math.floor(ticks + 1e-3),
+  up: (ticks: number) => Math.ceil(ticks - 1e-3),
+};
+
+/** 吸附到最接近（或往下、往上）的檔位（元）；最低一檔為 0.01。 */
+export function snapToTick(price: number, rule: TickRule, date: string, mode: keyof typeof ROUND = "nearest"): number {
   const cents = price * 100;
   const tick = tickCents(Math.round(cents), rule, date);
-  return Math.max(tick, Math.round(cents / tick) * tick) / 100;
+  return Math.max(tick, ROUND[mode](cents / tick) * tick) / 100;
 }
