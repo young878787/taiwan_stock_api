@@ -19,6 +19,7 @@ ExecStart=@KSTOCK_ROOT@/.venv/bin/python -m kstock.server --host 127.0.0.1 --por
 Restart=always
 RestartSec=10
 TimeoutStopSec=30
+# 全市場服務層、32 併發、1,200 請求實測峰值 452 MiB
 MemoryMax=2G
 LimitCORE=0
 
