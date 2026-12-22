@@ -107,7 +107,7 @@ def test_cost_schedule_periods_contiguous_from_2008_and_open_ended():
 
 
 def test_cost_schedule_current_rates_match_agents_rules():
-    """與 AGENTS 評估規則一致：股票來回 0.585%、ETF 證交稅 0.1%、債券 ETF 2017–2026 停徵。"""
+    """與 AGENTS 評估規則一致：股票來回 0.585%、ETF 證交稅 0.1%、債券 ETF 2017–2036 停徵。"""
     doc = load_json(CONTRACTS / "cost_schedule.json")
 
     def rate(cat: str, day: str) -> dict:
@@ -126,7 +126,9 @@ def test_cost_schedule_current_rates_match_agents_rules():
     assert rate("bond_etf", "2020-06-01")["sell_tax_rate"] == 0.0
     assert rate("bond_etf", "2016-06-01")["sell_tax_rate"] == 0.001
     assert rate("day_trade_stock", "2026-12-21")["sell_tax_rate"] == 0.0015
-    assert rate("bond_etf", "2027-01-02")["status"] == "pending_legislation"
+    # 2026-12-22 三讀：停徵延長至 2036-12-31；期滿後的稅率仍是假設
+    assert (rate("bond_etf", "2027-01-02")["sell_tax_rate"], rate("bond_etf", "2027-01-02")["status"]) == (0.0, "enacted")
+    assert rate("bond_etf", "2037-01-02")["status"] == "pending_legislation"
 
 
 def test_backtest_engine_defaults_match_stock_cost_schedule():
