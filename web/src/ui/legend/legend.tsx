@@ -4,6 +4,8 @@
  */
 import { Eye, EyeOff, Settings2, X } from "lucide-preact";
 
+import { useState } from "preact/hooks";
+
 import type { CrosshairInfo } from "../../chart";
 import type { Layout } from "../../data";
 import { catalog } from "../../indicators/catalog";
@@ -14,9 +16,12 @@ import { ChipsLegend } from "../extras/chips_legend";
 import { CompareLegend } from "../extras/compare_legend";
 import { openIndicatorSettings } from "../indicators/entry";
 import { PaneButtons } from "../nav/pane_buttons";
+import { useViewState } from "../nav/use_view";
 import type { Services } from "../services";
 import { replaceIndicator } from "../state/layout_edit";
 
+/** 主圖上的指標超過這個數目時，其餘先收起來，免得蓋住 K 棒。 */
+const MAX_ROWS = 6;
 const SMALL = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
 
 function Headline({ services, info }: { services: Services; info: CrosshairInfo | null }) {
@@ -95,7 +100,10 @@ function IndicatorRow(props: { services: Services; item: Item; values: Crosshair
   const edit = (next: Item | null) => services.layouts.update(replaceIndicator(item, next));
   return (
     <div class={visible ? "legend-row" : "legend-row off"}>
-      <span class="legend-name">{name}</span>
+      {/* 單擊只選取（焦點停在這一列，操作鈕就留著），雙擊才開設定 */}
+      <button type="button" class="legend-name nav-legend-name" title={`${name}（雙擊開啟設定）`} onClick={(e) => e.currentTarget.focus()} onDblClick={props.onSettings}>
+        {name}
+      </button>
       {visible &&
         values &&
         spec?.outputs.map(({ name: output }) => (
@@ -131,11 +139,17 @@ export function Legend({ services, onIndicators }: { services: Services; onIndic
       onSettings={() => openIndicatorSettings(services, index, onIndicators)}
     />
   );
+  const view = useViewState(services);
+  const [expanded, setExpanded] = useState(false);
+  /** 某個副圖最大化時主圖不在畫面上，它的圖例也收起來。 */
+  const hidden = view?.maximized != null && view.maximized.kind !== "main";
   const inPane = new Map(panes.flatMap((pane) => (pane.key.kind === "indicator" ? [[pane.key.index, pane] as const] : [])));
   const volume = info?.bar.volumeShares;
+  const onMain = items.flatMap((item, index) => (inPane.has(index) ? [] : [{ item, index }]));
+  const rest = onMain.length - MAX_ROWS;
   return (
     <>
-      <div class="legend" aria-label="最新行情">
+      <div class="legend" aria-label="最新行情" hidden={hidden}>
         <Headline services={services} info={info} />
         {info && (
           <div class="legend-row">
@@ -143,18 +157,24 @@ export function Legend({ services, onIndicators }: { services: Services; onIndic
             <span>{formatVolume(volume === undefined || Number.isNaN(volume) ? null : volume)}</span>
           </div>
         )}
-        {items.map((item, index) => !inPane.has(index) && row(item, index))}
+        {(expanded ? onMain : onMain.slice(0, MAX_ROWS)).map(({ item, index }) => row(item, index))}
+        {rest > 0 && (
+          <button type="button" class="nav-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? "收起" : `其餘 ${rest} 個指標`}
+          </button>
+        )}
         <CompareLegend services={services} info={info} />
       </div>
       {items.map((item, index) => {
         const pane = inPane.get(index);
-        return pane === undefined ? null : (
-          <div key={`pane-${index}`} class="legend" style={{ top: `${pane.top + 4}px` }}>
+        // 別的副圖最大化時高度為 0
+        return pane === undefined || pane.height <= 0 ? null : (
+          <div key={`pane-${index}`} class="legend" style={{ top: `${pane.top + (item.pane?.collapsed && !hidden ? 3 : 4)}px` }}>
             {row(item, index)}
           </div>
         );
       })}
-      {panes.map((pane) => pane.key.kind === "chips" && <ChipsLegend key={pane.key.chips} services={services} pane={pane} info={info} />)}
+      {panes.map((pane) => pane.key.kind === "chips" && pane.height > 0 && <ChipsLegend key={pane.key.chips} services={services} pane={pane} info={info} />)}
       {panes.map((pane) => {
         const item = pane.key.kind === "indicator" ? items[pane.key.index] : undefined;
         const name = item ? indicatorName(item) : pane.key.kind === "chips" ? CHIPS_NAMES[pane.key.chips] : "";

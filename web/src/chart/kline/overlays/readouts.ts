@@ -72,11 +72,13 @@ export const limitPrice: Builder = ({ item, at, frame, data, stroke, fontSize })
     ];
   };
   const [up, down] = [limits.up, limits.down].map((price) => frame.y(displayPrice(price, point.time, anchor))) as [number, number];
+  // 價格軸反轉時漲停在下面，文字要跟著放到外側
+  const upright = up <= down;
   return {
     shapes: [
       line({ x, y: up }, { x, y: down }, { color: palette.flat, width: 1, dash: [2, 3] }),
-      ...row("漲停", limits.up, palette.up, true),
-      ...row("跌停", limits.down, palette.down, false),
+      ...row("漲停", limits.up, palette.up, upright),
+      ...row("跌停", limits.down, palette.down, !upright),
     ],
     handles: anchorHandles([{ x, y: (up + down) / 2 }]),
   };

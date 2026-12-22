@@ -37,7 +37,7 @@ import { createIndicatorLayer } from "./indicator_layer";
 import { createMarkerLayer } from "./marker_layer";
 import { useUtcParts } from "./replay/date_parts";
 import { listenPick } from "./replay/pick";
-import { withTitle } from "./snapshot";
+import { chartPicture, withTitle } from "./snapshot";
 import { chartStyles, PALETTES } from "./theme";
 import { createViewport } from "./viewport/viewport";
 
@@ -252,6 +252,10 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     events,
     panes: () => [...(view?.indicators.paneEntries() ?? []), ...extras.panes()],
     emitLayout,
+    emitCrosshair: (index) => {
+      const info = index === null ? null : infoAt(index);
+      listeners.crosshair.forEach((l) => l(info));
+    },
     onError,
   };
   const viewport = createViewport(host);
@@ -288,6 +292,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     drawings.sync();
     view.markers.sync();
     extras.sync();
+    viewport.axisRebuilt();
     emitLayout();
   };
 
@@ -581,7 +586,8 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       }),
     async snapshot(title) {
       if (!view) return null;
-      return withTitle(view.chart.getConvertPictureUrl(true, "png", PALETTES[theme].background), title, PALETTES[theme]);
+      const paneIds = host.panes().map(({ paneId }) => paneId);
+      return withTitle(chartPicture(view.chart, view.container, paneIds, PALETTES[theme]), title, PALETTES[theme]);
     },
 
     startDrawing: (tool, drawingOptions) => view?.drawings.start(tool, drawingOptions),

@@ -170,11 +170,11 @@ export function attachInput(container: HTMLElement, hooks: InputHooks): () => vo
     const at = locate(event);
     if (!at) return;
     const draft = hooks.draft();
-    if (draft) {
-      if (draft.needed === null && draft.placed() >= 2) complete();
-      return;
-    }
-    const hit = performance.now() - finishedAt < SETTLE_MS ? null : hooks.hit(at);
+    const settling = performance.now() - finishedAt < SETTLE_MS;
+    const hit = draft || settling ? null : hooks.hit(at);
+    // 標示這次雙擊已有用途：導覽層就不當成雙擊空白處
+    if (draft || settling || hit) event.preventDefault();
+    if (draft?.needed === null && draft.placed() >= 2) complete();
     if (hit) hooks.activate(hit.id);
   };
 
