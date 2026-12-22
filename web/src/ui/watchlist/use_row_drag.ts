@@ -31,7 +31,7 @@ export function useRowDrag(scroller: RefObject<HTMLElement | null>, enabled: boo
 
   const start = (event: PointerEvent, symbol: string) => {
     const root = scroller.current;
-    const grip = (event.target as HTMLElement).closest(".grip") !== null;
+    const grip = (event.target as HTMLElement).closest(".row-grip") !== null;
     if (!root || !enabled || event.button !== 0 || (event.pointerType !== "mouse" && !grip)) return;
     const from = event.clientY;
     let y = from;

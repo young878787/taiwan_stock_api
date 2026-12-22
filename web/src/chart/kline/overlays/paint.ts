@@ -54,7 +54,7 @@ function tracePath(ctx: CanvasRenderingContext2D, shape: PathShape, width: numbe
   if (shape.closed) ctx.closePath();
 }
 
-function paintText(ctx: CanvasRenderingContext2D, shape: TextShape): void {
+function paintText(ctx: CanvasRenderingContext2D, shape: TextShape, halo: string | undefined): void {
   const { x, y, width, height, size, lines, background, border } = shape;
   if (background || border) {
     ctx.beginPath();
@@ -74,13 +74,23 @@ function paintText(ctx: CanvasRenderingContext2D, shape: TextShape): void {
   ctx.textAlign = shape.center ? "center" : "left";
   const left = shape.center ? x + width / 2 : x + TEXT_PADDING.x;
   const top = y + (height - lines.length * size * LINE_HEIGHT) / 2;
-  lines.forEach((line, i) => ctx.fillText(line, left, top + size * LINE_HEIGHT * (i + 0.5)));
+  lines.forEach((line, i) => {
+    const middle = top + size * LINE_HEIGHT * (i + 0.5);
+    // 沒有底色的字直接壓在 K 棒上：描一圈底色才讀得出來
+    if (halo && !background) {
+      ctx.strokeStyle = halo;
+      ctx.lineWidth = 3;
+      ctx.lineJoin = "round";
+      ctx.strokeText(line, left, middle);
+    }
+    ctx.fillText(line, left, middle);
+  });
 }
 
-/** emphasis：滑過時線條加粗的像素。 */
-export function paintShape(ctx: CanvasRenderingContext2D, shape: Shape, emphasis = 0): void {
+/** emphasis：滑過時線條加粗的像素；halo：沒有底色的文字外圍描邊的顏色。 */
+export function paintShape(ctx: CanvasRenderingContext2D, shape: Shape, emphasis = 0, halo?: string): void {
   ctx.save();
-  if (shape.kind === "text") paintText(ctx, shape);
+  if (shape.kind === "text") paintText(ctx, shape, halo);
   else {
     const extra = shape.kind === "path" && shape.inert ? 0 : emphasis;
     if (shape.kind === "path") {
@@ -103,10 +113,10 @@ export function paintShape(ctx: CanvasRenderingContext2D, shape: Shape, emphasis
   ctx.restore();
 }
 
-/** 白底描邊的圓形把手（深色主題用該主題底色）。 */
-export function paintHandles(ctx: CanvasRenderingContext2D, handles: readonly Handle[], color: string, background: string): void {
+/** 白底描邊的圓形把手。 */
+export function paintHandles(ctx: CanvasRenderingContext2D, handles: readonly Handle[], color: string): void {
   ctx.save();
-  ctx.fillStyle = background;
+  ctx.fillStyle = "#ffffff";
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
   for (const { x, y } of handles) {

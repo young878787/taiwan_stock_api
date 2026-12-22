@@ -111,7 +111,7 @@ export function Row({ services, symbol, item, quote: raw, latest, asOf, section,
   const notes = [quote && `${quote.date} 收盤`, quote?.ex_dividend && "漲跌以除權息參考價計", quote?.provisional && "成交量為暫值"].filter(Boolean);
   return (
     <li data-symbol={symbol} data-drop={symbol} data-section={section ?? ""} class={dragging ? "dragging" : undefined} onPointerDown={onPointerDown}>
-      <span class="grip" aria-hidden="true">
+      <span class="row-grip" aria-hidden="true">
         <GripVertical {...SMALL} />
       </span>
       <button type="button" class="row-main" aria-current={current} title={notes.join("；")} onClick={() => services.openSymbol(symbol)}>

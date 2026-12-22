@@ -114,12 +114,12 @@ test("情境 6：自選股新增、刪除、排序，重整後保留", async ({ 
   await waitForChart(page, "2330");
 
   await page.getByRole("button", { name: "清單選單" }).click();
-  await page.getByRole("menuitemradio", { name: "新增清單" }).click();
+  await page.getByRole("menuitem", { name: "新增清單" }).click();
   await page.getByRole("textbox", { name: "清單名稱" }).fill("觀察");
   await page.getByRole("button", { name: "確定" }).click();
   await expect(page.getByText("尚無自選股")).toBeVisible();
   await page.getByRole("button", { name: "清單選單" }).click();
-  await page.getByRole("menuitemradio", { name: "刪除清單" }).click();
+  await page.getByRole("menuitem", { name: "刪除清單" }).click();
   await page.getByRole("button", { name: "確認刪除「觀察」" }).click();
   await expect(rows).toHaveCount(2);
   await expect.poll(() => mock.watchlists.size).toBe(1);
@@ -212,9 +212,7 @@ test("部位規劃：標明未含成本，另列依成本表的估算", async ({
   const mock = await mockShell(page);
   await openShell(page);
   await page.getByRole("button", { name: "多單規劃", exact: true }).click();
-  await clickAt(page, 0.6, 0.5);
-  await clickAt(page, 0.7, 0.2);
-  await clickAt(page, 0.8, 0.7);
+  await clickAt(page, 0.6, 0.5); // 點一下就放好，停利停損帶預設值
   await styleBar(page).getByRole("button", { name: "設定" }).click();
   const position = page.getByLabel("部位試算");
   await expect(position).toContainText("未含成本");

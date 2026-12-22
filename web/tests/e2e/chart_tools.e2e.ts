@@ -1,28 +1,7 @@
 /** 九種繪圖工具：建立、存檔符合契約、選取與刪除、部位試算。 */
-import { spawnSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 
-import type { DrawingSet } from "../../src/data";
-import { bars, clickChart, mockApi, openChart, REPO, synthetic, views, waitForSave } from "./chart_mock";
-
-/** 以 jsonschema（repo 的 dev 依賴）驗證存檔本體，含格式檢查。 */
-function schemaErrors(body: DrawingSet): string {
-  const script = [
-    "import json, sys",
-    "from jsonschema import Draft202012Validator, FormatChecker",
-    "schema = json.load(open('contracts/drawing.schema.json'))",
-    "validator = Draft202012Validator(schema, format_checker=FormatChecker())",
-    "print('\\n'.join(e.json_path + ' ' + e.message for e in validator.iter_errors(json.load(sys.stdin))), end='')",
-  ].join("\n");
-  const run = spawnSync("uv", ["run", "python", "-c", script], {
-    cwd: REPO,
-    input: JSON.stringify(body),
-    encoding: "utf-8",
-    timeout: 30_000,
-  });
-  if (run.status !== 0) throw new Error(`契約驗證沒有執行成功：${run.stderr}`);
-  return run.stdout;
-}
+import { bars, clickChart, mockApi, openChart, schemaErrors, synthetic, views, waitForSave } from "./chart_mock";
 
 const TOOLS: { label: string; tool: string; points: [number, number][] }[] = [
   { label: "趨勢線", tool: "trend_line", points: [[200, 90], [320, 130]] },

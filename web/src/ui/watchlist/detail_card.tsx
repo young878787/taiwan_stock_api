@@ -54,7 +54,9 @@ function Flows({ title, table, quoteDate, balance, state }: { title: string; tab
 }
 
 function MarketCap({ services, symbol, version, asOf }: { services: Services; symbol: string; version: string; asOf: string | null }) {
-  const cap = useMarketCap(services.marketCap, version, capDate(asOf));
+  const latest = useMarketCap(services.marketCap, version, capDate(asOf));
+  // 重播日之後的快照一律不顯示
+  const cap = latest && asOf !== null && latest.as_of > asOf ? null : latest;
   const item = cap?.items.find((i) => i.symbol === symbol);
   return (
     <div>

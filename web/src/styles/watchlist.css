@@ -270,7 +270,7 @@
 .row-remove:focus-visible {
   opacity: 1;
 }
-.grip {
+.row-grip {
   display: none;
 }
 .section-head {
@@ -473,7 +473,7 @@
 
 /* 觸控：沒有滑過狀態，刪除與把手一直看得到 */
 @media (pointer: coarse) {
-  .grip {
+  .row-grip {
     position: absolute;
     left: 0;
     top: 0;

@@ -358,7 +358,7 @@ test.describe("操作", () => {
     await control(page, "顯示原有線條").click();
     await expect(drawingRows(page)).toHaveCount(2);
     // 原有線條是唯讀副本：在重播中刪掉也不影響存檔
-    await drawingRows(page).first().getByRole("button").click();
+    await drawingRows(page).last().getByRole("button").first().click(); // 清單上層在前，原有的在最後
     await page.keyboard.press("Delete");
     await expect(drawingRows(page)).toHaveCount(1);
 

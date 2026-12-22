@@ -17,6 +17,7 @@ ADR 只記「為什麼」。**現行規則看 `docs/guides/coding-style.md`、`d
 | [0007](0007-wp0-contracts.md) | WP0 契約定案：參考實作獨立、API 以 Schema 為規格、v1 只做多 | 採用 | 架構 | — | `rule:contract-tools-not-imported`、`test:tests/contracts/` |
 | [0008](0008-official-history-sources.md) | 歷史回補改以官方全市場表為主，FinMind 降為校驗與補洞 | 採用 | 資料 | 修改 0004 第 1 條、補充第 9 條 | `test:tests/contracts/test_contract_schemas.py` |
 | [0009](0009-market-cap-universe.md) | 研究宇宙改為市值前 100 名企業（逐時點） | 採用 | 評估 | 取代 `AGENTS.md` 的「代碼前 100 檔」口徑 | — |
+| [0010](0010-terminal-ui-upgrade.md) | 看盤前端改版：版面參考範圍、線條逐條同步、K 棒重播、字型與圖示依賴 | 採用 | 前端 | 改寫設計文件 §0 的介面外觀限制 | `test:web/tests/unit/chart/replay/replay_no_lookahead.test.ts` |
 
 ## 引用寫法
 

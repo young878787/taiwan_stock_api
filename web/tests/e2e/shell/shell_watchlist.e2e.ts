@@ -66,7 +66,7 @@ test("分組：新增、拖入、收合、改名、刪除後標的保留，重�
   const id = seed(mock);
   await openShell(page);
   await page.getByRole("button", { name: "清單選單" }).click();
-  await page.getByRole("menuitemradio", { name: "新增分組" }).click();
+  await page.getByRole("menuitem", { name: "新增分組" }).click();
   await page.getByRole("textbox", { name: "分組名稱" }).fill("半導體");
   await page.getByRole("button", { name: "確定" }).click();
   const head = page.locator(".section-head");
@@ -89,12 +89,12 @@ test("分組：新增、拖入、收合、改名、刪除後標的保留，重�
 
   await head.hover();
   await page.getByRole("button", { name: "分組「半導體」選單" }).click();
-  await page.getByRole("menuitemradio", { name: "分組改名" }).click();
+  await page.getByRole("menuitem", { name: "分組改名" }).click();
   await page.getByRole("textbox", { name: "分組名稱" }).fill("晶圓");
   await page.keyboard.press("Enter");
   await expect(head).toContainText("晶圓");
   await page.getByRole("button", { name: "分組「晶圓」選單" }).click();
-  await page.getByRole("menuitemradio", { name: "刪除分組" }).click();
+  await page.getByRole("menuitem", { name: "刪除分組" }).click();
   await expect.poll(() => mock.watchlists.get(id)).not.toHaveProperty("sections");
   expect(mock.watchlists.get(id)?.symbols).toEqual(["2317", "2303", "2330"]);
   expect(mock.pageErrors).toEqual([]);
@@ -105,11 +105,11 @@ test("清單選單：改名、複製、切換；Esc 取消拖曳", async ({ page
   seed(mock, { sections: [section(1, "半導體", ["2330"])] });
   await openShell(page);
   await page.getByRole("button", { name: "清單選單" }).click();
-  await page.getByRole("menuitemradio", { name: "複製清單" }).click();
+  await page.getByRole("menuitem", { name: "複製清單" }).click();
   await expect(page.getByRole("button", { name: "切換清單" })).toHaveText("核心持股 複本");
   await expect.poll(() => mock.watchlists.size).toBe(2);
   await page.getByRole("button", { name: "清單選單" }).click();
-  await page.getByRole("menuitemradio", { name: "改名" }).click();
+  await page.getByRole("menuitem", { name: "改名" }).click();
   await page.getByRole("textbox", { name: "清單名稱" }).fill("短線");
   await page.keyboard.press("Enter");
   await expect.poll(() => [...mock.watchlists.values()].map((w) => w.name)).toEqual(["核心持股", "短線"]);
@@ -248,7 +248,7 @@ test.describe("手機", () => {
     await row(page, "2317").getByRole("button").first().tap();
     await waitForChart(page, "2317");
 
-    const from = await row(page, "2303").locator(".grip").boundingBox();
+    const from = await row(page, "2303").locator(".row-grip").boundingBox();
     const to = await row(page, "2330").boundingBox();
     if (!from || !to) throw new Error("找不到列");
     const touch = await page.context().newCDPSession(page);

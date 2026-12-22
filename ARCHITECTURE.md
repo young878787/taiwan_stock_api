@@ -33,7 +33,7 @@ daemon 排程呼叫上面兩步；狀態寫 run/ops.sqlite3，server 與 ops 讀
 | `src/kstock/universe/` | 市值排名（`market_cap`：快照日收盤 × 同日發行股數，API 與 qlab 共用）、上市全市場清單、每週更新 |
 | `src/kstock/serving/` | 由正本重建服務層：復權因子、KBR1 分塊、標的目錄與 meta；由服務層彙整多檔最後交易日行情（`quotes.py`） |
 | `src/kstock/indicators/` | 指標正式實作（與前端 `web/src/indicators/` 共用黃金樣本）；不取代 `features/` |
-| `src/kstock/userstate/` | 使用者狀態與回測紀錄（`app.sqlite3`） |
+| `src/kstock/userstate/` | 使用者狀態與回測紀錄（`app.sqlite3`）；線條逐條存、有版本號 |
 | `src/kstock/server/` | API v2（`python -m kstock.server`），規格 `contracts/openapi.v2.json`；v1 在 `src/kstock/api/`，互不相干 |
 | `src/kstock/daemon/` | 常駐排程（`python -m kstock.daemon`）：依 `contracts/jobs.json` 觸發、重試、補跑 |
 | `src/kstock/ops/` | 維運 CLI：`status`、`jobs`、`logs`、`payload`、`rerun`、`alerts` |
@@ -44,7 +44,7 @@ daemon 排程呼叫上面兩步；狀態寫 run/ops.sqlite3，server 與 ops 讀
 | `src/qlab/agent/` | RD-Agent 整合：`rdagent_runner`（環境組裝與啟動）、`rdagent_instructor`（結構化輸出 backend）、`short_factor_proposal`、`rdatest`。其中 `BACKEND`、`QLIB_FACTOR_HYPOTHESIS_GEN` 以點分字串交給 RD-Agent 動態匯入，搬動模組時須同步（有測試守住） |
 | `src/qlab/dataset/` | 資料集匯出與校驗：`export`（Qlib bin）、`export_h5`（daily_pv.h5）、`data_check` |
 | `contracts/` | 跨語言契約：Schema、工作排程、指標定義、黃金樣本、OpenAPI（索引見 `contracts/README.md`） |
-| `web/` | 前端（Preact + KLineChart）：`data/`（分塊解碼、快取、同步）、`indicators/`、`chart/`、`ui/`、`backtest/`；只走 HTTP 契約 |
+| `web/` | 前端（Preact + KLineChart）：`data/`（分塊解碼、快取、線條同步）、`indicators/`、`chart/`（繪圖、重播）、`ui/`、`backtest/`；只走 HTTP 契約 |
 | `deploy/` | systemd unit、Caddyfile、環境變數範本與部署演練 |
 | `data/` | raw／normalized／features／serve／run／logs，由程式產生，不入版控 |
 
