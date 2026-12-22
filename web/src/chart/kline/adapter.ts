@@ -32,6 +32,7 @@ import type {
 } from "../port";
 import { createDrawingLayer } from "./drawing_layer";
 import { createExtras } from "./extras/extras";
+import { firstVisible, PERCENT_AXIS } from "./extras/percent_axis";
 import { CANDLE, type ChartHost } from "./host";
 import { createIndicatorLayer } from "./indicator_layer";
 import { createMarkerLayer } from "./marker_layer";
@@ -109,7 +110,7 @@ const noLegend: DeepPartial<Styles> = {
   indicator: { tooltip: { showRule: "none" } },
 };
 
-const Y_AXES = { linear: "normal", log: "logarithm", percent: "percentage" } as const;
+const Y_AXES = { linear: "normal", log: "logarithm", percent: PERCENT_AXIS } as const;
 /** 最後一根右側留白的像素。 */
 const RIGHT_MARGIN = 56;
 const BAR_SPACE = { min: 1, max: 100 };
@@ -187,6 +188,13 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     error: new Set(),
   };
   const emitLayout = () => listeners.layout.forEach((l) => l());
+  /** 十字線在圖上的位置；不在圖上時為 undefined。 */
+  let crosshairX: number | undefined;
+  const emitValues = () => {
+    emitLayout();
+    const info = view && crosshairAt(view.chart, crosshairX);
+    if (info) listeners.crosshair.forEach((l) => l(info));
+  };
   const onError = (error: ChartError) => listeners.error.forEach((l) => l(error));
 
   const events = () => replay?.events ?? meta?.adjust_events ?? [];
@@ -252,6 +260,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     events,
     panes: () => [...(view?.indicators.paneEntries() ?? []), ...extras.panes()],
     emitLayout,
+    emitValues,
     onError,
   };
   const viewport = createViewport(host);
@@ -367,8 +376,9 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       emitLayout();
     },
     getRows(scope) {
-      const range = view?.chart.getVisibleRange();
-      const [from, to] = scope === "visible" && range ? [Math.max(0, range.from), Math.min(bars.length, range.to)] : [0, bars.length];
+      const chart = view?.chart;
+      // 函式庫的可視範圍含左緣外的一根：匯出的第一列要是畫面上看得到的
+      const [from, to] = scope === "visible" && chart ? [firstVisible(chart), Math.min(bars.length, chart.getVisibleRange().to)] : [0, bars.length];
       return Array.from({ length: Math.max(0, to - from) }, (_, i) => infoAt(from + i)).filter((row) => row !== null);
     },
 
@@ -405,7 +415,10 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
         onContextMenu: (target) => listeners.menu.forEach((l) => l(target)),
         onError,
       });
-      const onLeave = () => listeners.crosshair.forEach((l) => l(null));
+      const onLeave = () => {
+        crosshairX = undefined;
+        listeners.crosshair.forEach((l) => l(null));
+      };
       const { background } = container.style;
       // 字型是用到才下載：載入前畫的文字用的是備用字型，到齊後重畫
       const onFonts = () => {
@@ -431,7 +444,8 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       container.addEventListener("mouseleave", onLeave);
       chart.subscribeAction("onCrosshairChange", (data) => {
         if (listeners.crosshair.size === 0) return;
-        const info = crosshairAt(chart, (data as Crosshair | undefined)?.x);
+        crosshairX = (data as Crosshair | undefined)?.x;
+        const info = crosshairAt(chart, crosshairX);
         listeners.crosshair.forEach((l) => l(info));
       });
       chart.subscribeAction("onPaneDrag", emitLayout);
@@ -519,6 +533,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     setIndicators(next) {
       indicators = next;
       view?.indicators.set(next);
+      extras.indicatorsChanged();
       if (view) syncPanes();
       emitLayout();
     },

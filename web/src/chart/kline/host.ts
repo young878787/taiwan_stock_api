@@ -34,5 +34,7 @@ export interface ChartHost {
   panes(): PaneEntry[];
   /** 圖例的值或位置變了。 */
   emitLayout(): void;
+  /** 只有圖例的值變了：十字線在圖上時重送那一根，否則是最後一根。 */
+  emitValues(): void;
   onError(error: ChartError): void;
 }

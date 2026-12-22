@@ -219,6 +219,8 @@ export interface CrosshairInfo extends BarChange {
     values: Partial<Record<ChipsSeries, number | null>>;
     /** 週、月 K 桶內沒有值的日數。 */
     missingDays: number;
+    /** 只在最後一根、且所選序列還沒公布到最後交易日時：最後一個有值的日期。 */
+    through?: string;
   }[];
   /** 比較標的在這根的漲跌幅（%，以畫面最左一根為 0）；沒有比較時省略。 */
   compare?: {
