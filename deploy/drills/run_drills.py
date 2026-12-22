@@ -1,0 +1,214 @@
+"""R-G 演練（可重複執行）：
+
+    .venv/bin/python deploy/drills/run_drills.py --workdir <空資料夾> [kill watchdog catchup schema dead]
+
+需要使用者層級的 systemd；不需要 sudo、不連外網、不讀寫真實資料。全部約 12 分鐘。
+每一步的時間戳附加在 `<workdir>/drills.log`；結束（含失敗）時移除所有 kstock-drill-* unit。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import signal
+import time
+from datetime import datetime
+from pathlib import Path
+
+import drill_harness as harness
+import polars as pl
+from drill_harness import API, COLLECTOR, Drill, journal, show, wait_until
+
+
+def _pid(unit: str = COLLECTOR) -> int:
+    return int(show(unit, "MainPID")["MainPID"])
+
+
+def _seccomp(drill: Drill, unit: str = COLLECTOR) -> None:
+    status = Path(f"/proc/{_pid(unit)}/status").read_text(encoding="utf-8")
+    picked = [line.replace("\t", " ") for line in status.splitlines() if line.startswith(("NoNewPrivs", "Seccomp:"))]
+    drill.log(f"{unit} 行程：{picked}；{show(unit, 'MemoryMax', 'WatchdogUSec', 'Restart', 'NotifyAccess')}")
+
+
+def _new_daemon(drill: Drill, old: int, since_events: int, timeout: float) -> int:
+    """等到新行程送出 READY 並寫下 daemon_started。"""
+    wait_until(lambda: _pid() not in (0, old), timeout, 0.2, "systemd 拉起新行程")
+    wait_until(lambda: len(drill.events("daemon_started")) > since_events, timeout, 0.2, "daemon_started")
+    return _pid()
+
+
+def kill(drill: Drill) -> None:
+    """kill -9 執行中的 collector：S7 要求 30 秒內拉起，中斷的工作要補跑。"""
+    (drill.flags / "slow-prices").write_text("120", encoding="utf-8")
+    drill.start(virtual_now="2026-12-21T14:29:50")
+    wait_until(lambda: [r for r in drill.runs() if r["job"] == "prices" and r["state"] == "running"], 60, 1, "prices 執行中")
+    _seccomp(drill)
+    (drill.flags / "slow-prices").unlink()
+    old, started = _pid(), len(drill.events("daemon_started"))
+    killed = time.time()
+    harness.systemctl("kill", "--signal=SIGKILL", "--kill-whom=main", COLLECTOR)
+    drill.log(f"kill -9 pid {old}（prices 執行中）")
+    new = _new_daemon(drill, old, started, 60)
+    drill.log(f"新行程 pid {new}，READY＋daemon_started 距 kill {time.time() - killed:.1f} 秒")
+    wait_until(drill.idle, 120, 1, "補跑完成")
+    drill.log(f"補跑完成距 kill {time.time() - killed:.1f} 秒")
+    for r in reversed(drill.runs()):
+        if r["job"] == "prices" and r["trade_date"] == "2026-12-21":
+            drill.log(f"  prices {r['run_id']} {r['trigger']} → {r['state']} {r['message'] or ''}")
+    drill.log("journal：\n" + journal(COLLECTOR, killed))
+    drill.stop()
+
+
+def watchdog(drill: Drill) -> None:
+    """主迴圈卡住：WatchdogSec=120（範本原值）到期後 systemd 砍掉重啟。"""
+    drill.start(virtual_now="2026-12-21T10:00:00")
+    wait_until(lambda: drill.events("daemon_started"), 60, 1, "啟動")
+    time.sleep(35)  # 至少送過一次週期心跳
+    old, started = _pid(), len(drill.events("daemon_started"))
+    blocked = time.time()
+    (drill.flags / "block-loop").touch()
+    drill.log(f"注入主迴圈阻塞（pid {old}）")
+    new = _new_daemon(drill, old, started, 200)
+    drill.log(f"新行程 pid {new}，距注入 {time.time() - blocked:.1f} 秒；{show(COLLECTOR, 'NRestarts')}")
+    log = journal(COLLECTOR, blocked)
+    kept = [line for line in log.splitlines() if any(k in line for k in ("Watchdog", "Fatal Python", "drill_entry", "Scheduled restart", "Started", "Failed"))]
+    drill.log("journal（節錄）：\n" + "\n".join(kept[:20]))
+    drill.stop()
+
+
+def catchup(drill: Drill) -> None:
+    """停機跨 12/21、12/22 兩個交易日，12/23 重啟後依日期補齊（沙箱開啟：只有資料目錄可寫）。"""
+    drill.seed(landlock=True)
+    restarted = time.time()
+    drill.start(virtual_now="2026-12-23T09:00:00", jobs="real", landlock=True)
+    wait_until(lambda: len(drill.events("daemon_started")) >= 2, 60, 1, "重啟")
+
+    def caught_up() -> bool:
+        done = [r for r in drill.runs() if r["job"] == "serving_rebuild" and r["trade_date"] == "2026-12-22"]
+        return bool(done) and drill.idle()
+
+    wait_until(caught_up, 300, 2, "補跑完成")
+    drill.log(f"補跑完成距重啟 {time.time() - restarted:.1f} 秒")
+    _seccomp(drill)
+    drill.log("\n".join(line for line in journal(COLLECTOR, restarted).splitlines() if "沙箱" in line))
+    for e in [e for e in drill.events("job_started") if e["ts"] >= "2026-12-23"]:
+        drill.log(f"  開始順序：{e['trade_date']} {e['job']}（{e['msg']}）")
+    for r in reversed(drill.runs()):
+        if r["trade_date"] >= "2026-12-21":
+            drill.log(f"  {r['trade_date']} {r['job']:<15} {r['trigger']:<8} {r['state']:<8} rows={r['rows']} {r['message'] or ''}")
+    for table in ("daily", "institutional", "margin"):
+        frame = pl.read_parquet(drill.data / "normalized" / table / "**" / "*.parquet", hive_partitioning=False)
+        counts = frame.group_by("date").len().sort("date").rows()
+        drill.log(f"  正本 {table} 各日列數：{[(str(d), n) for d, n in counts]}")
+    meta = json.loads((drill.data / "serve" / "meta" / "2330.json").read_text(encoding="utf-8"))
+    drill.log(f"  服務層 2330 meta last_date={meta.get('last_date')} 分塊數={len(meta['chunks'])}")
+    drill.stop()
+    drill.log("weekly_refresh 用正式工作表重跑（尚未實作的佔位）：\n" + drill.ops("rerun", "weekly_refresh", "--date", "2026-12-20", jobs="production"))
+
+
+def schema(drill: Drill) -> None:
+    """上游改欄名：跑真實 prices 工作，依 SOP 由燈號查到 payload，修好後重跑回到綠燈。"""
+    drill.seed()
+    drill.start(virtual_now="2026-12-21T14:29:30", jobs="real")
+    drill.start(API, jobs="real")
+    green = wait_until(lambda: (s := drill.status()) and s["overall"] == "green" and s, 60, 1, "綠燈")
+    drill.log(f"故障前燈號 green（{green['generated_at']}）")
+    (drill.flags / "rename-close").touch()
+    drill.log("上游改欄名生效（收盤價 → 收盤價(元)），等 14:30 的 prices")
+
+    def red():
+        s = drill.status()
+        return s if s and any(r["rule"] == "job_failed" for r in s["reasons"]) else None
+
+    status = wait_until(red, 120, 0.5, "紅燈")
+    seen = time.time()
+    failed = next(r for r in drill.runs() if r["job"] == "prices" and r["state"] == "failed")
+    virtual_seen = seen + drill.offset
+    from_trigger = virtual_seen - _epoch(f"{failed['trade_date']}T14:30:00")
+    from_failure = virtual_seen - _epoch(failed["finished_at"])
+    drill.log(f"紅燈（API）：觸發後 {from_trigger:.1f} 秒、工作失敗後 {from_failure:.1f} 秒")
+    drill.log(f"告警 webhook：{[(harness.stamp(t), text[:90]) for t, text in drill.sink.received]}")
+
+    drill.log("SOP 1 燈號（GET /api/v2/system/status）：" + json.dumps({k: status[k] for k in ("overall", "reasons", "open_alerts")}, ensure_ascii=False))
+    drill.log("SOP 2 ops status：\n" + drill.ops("status"))
+    drill.log("SOP 3 ops jobs --since 1d --state failed：\n" + drill.ops("jobs", "--since", "1d", "--state", "failed"))
+    run_id = failed["run_id"]
+    drill.log(f"SOP 4 ops logs --run {run_id}：\n" + drill.ops("logs", "--run", run_id))
+    drill.log(f"SOP 5 ops payload {run_id}：\n" + drill.ops("payload", run_id))
+    drill.log(f"SOP 完成距紅燈 {time.time() - seen:.1f} 秒")
+
+    (drill.flags / "rename-close").unlink()
+    drill.stop()  # 部署修正＝重啟 collector
+    drill.start(jobs="real")
+    drill.log("修正後 ops rerun prices --date 2026-12-21：\n" + drill.ops("rerun", "prices", "--date", "2026-12-21"))
+    fixed = wait_until(lambda: (s := drill.status()) and s["overall"] == "green" and s, 180, 2, "回到綠燈")
+    drill.log(f"回到 green（{fixed['generated_at']}，open_alerts={fixed['open_alerts']}）")
+    drill.log("ops alerts：\n" + drill.ops("alerts"))
+    drill.stop()
+    drill.stop(API)
+    drill.log("API 收 SIGTERM 的紀錄：\n" + journal(API, seen)[-600:])
+
+
+def _epoch(iso: str) -> float:
+    moment = datetime.fromisoformat(iso)
+    return (moment if moment.tzinfo else datetime.fromisoformat(f"{iso}+08:00")).timestamp()
+
+
+def dead(drill: Drill) -> None:
+    """collector 死掉且不重啟：API 燈號多久轉紅、有沒有人發告警。"""
+    drill.seed()
+    # 只有這個演練關掉重啟，模擬「死了起不來」
+    drill.start(virtual_now="2026-12-21T10:00:00", jobs="fake", overrides=("Restart=no",))
+    drill.start(API, jobs="fake")
+    wait_until(lambda: (s := drill.status()) and s["overall"] == "green", 60, 1, "綠燈")
+    time.sleep(35)
+    before = len(drill.sink.received)
+    killed = time.time()
+    harness.systemctl("kill", "--signal=SIGKILL", "--kill-whom=main", COLLECTOR)
+    drill.log("kill -9 collector（Restart=no）")
+    status = wait_until(lambda: (s := drill.status()) and s["overall"] == "red" and s, 420, 2, "紅燈")
+    drill.log(f"API 紅燈距 kill {time.time() - killed:.1f} 秒：{status['reasons']}")
+    time.sleep(60)
+    drill.log(
+        f"kill 之後收到的告警 webhook：{drill.sink.received[before:]}；open_alerts={drill.status()['open_alerts']}；"
+        f"{show(COLLECTOR, 'ActiveState', 'Result')}"
+    )
+    drill.stop(API)
+
+
+DRILLS = {"kill": kill, "watchdog": watchdog, "catchup": catchup, "schema": schema, "dead": dead}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="kstock 部署演練（R-G）")
+    parser.add_argument("--workdir", type=Path, required=True, help="演練資料與紀錄（會覆寫其中的子資料夾）")
+    parser.add_argument("drills", nargs="*", metavar="|".join(DRILLS), help="省略 = 全部")
+    args = parser.parse_args()
+    if unknown := [d for d in args.drills if d not in DRILLS]:
+        parser.error(f"未知的演練：{unknown}")
+    workdir = args.workdir.resolve()
+    if workdir.is_relative_to(harness.ROOT):
+        parser.error("--workdir 不得放在 repo 裡")
+    workdir.mkdir(parents=True, exist_ok=True)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)  # 被中止時也要清掉 unit
+    failed = []
+    for name in args.drills or DRILLS:
+        print(harness.cleanup())
+        drill = Drill(workdir, name)
+        drill.log(f"===== 開始 {name}：{DRILLS[name].__doc__.splitlines()[0]}")
+        try:
+            DRILLS[name](drill)
+            drill.log(f"===== 通過 {name}")
+        except Exception as exc:
+            failed.append(name)
+            drill.log(f"===== 失敗 {name}：{type(exc).__name__}: {exc}")
+            for unit in (COLLECTOR, API):
+                drill.log(journal(unit, drill.started)[-3000:])
+        finally:
+            drill.sink.close()
+            drill.log("清理後 systemctl --user list-units 'kstock-drill-*' --all：\n" + harness.cleanup())
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -50,7 +50,7 @@ RestrictNamespaces=yes
 RestrictRealtime=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
-MemoryDenyWriteExecute=yes
+# 不能開 MemoryDenyWriteExecute：polars 啟動時的 CPU 偵測要用可寫可執行記憶體，會直接起不來
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 
