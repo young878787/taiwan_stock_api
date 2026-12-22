@@ -3,7 +3,7 @@
 kstock 看盤終端的常駐行程怎麼裝、怎麼看、壞了怎麼辦。設計依據是
 [總體架構](../design/trading_terminal_architecture.md) 的 D9～D12。範本在 [`deploy/`](../../deploy/)。
 
-本文指令在 repo 根目錄執行。`sudo` 開頭的指令、`caddy` 指令與 `pnpm build` **撰寫時沒有執行過**（見各節註記）；
+本文指令在 repo 根目錄執行。`sudo` 開頭的指令**撰寫時沒有執行過**（見各節註記）；Caddyfile 以官方 2.11.9 二進位檔在本機實測過（§2.3）；
 `kstock.ops`、`deploy/mark_closed.py`、備份還原、API 查詢指令在演練資料上實際跑過。
 
 ## 1. 組成
@@ -83,7 +83,10 @@ sudo systemctl daemon-reload && sudo systemctl restart caddy
 - 區網用法：改 `kstock.env` 的三行，客戶端要信任自簽 CA
   （通常在 `/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt`，未驗證）。
 
-#### 驗證（**Caddyfile 未經任何 Caddy 實際載入**，第一次部署務必做）
+#### 驗證
+
+2026-12-22 以 Caddy 2.11.9（非 root、`localhost:8080`、真實服務層）實測過下列全部項目，另以瀏覽器走過登入、
+換股、重整還原與回測；區網三行只做過 `caddy validate`。`caddy.service` 的 drop-in 與檔案權限沒有實測，第一次部署仍請跑一遍：
 
 ```bash
 sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile --envfile /etc/caddy/kstock.env
