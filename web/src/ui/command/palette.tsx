@@ -112,7 +112,12 @@ export function CommandPalette({ services, onIndicators }: { services: Services;
         event.preventDefault();
         close();
       }}
-      onPointerDown={(event) => event.target === event.currentTarget && close()}
+      // mousedown 並取消預設行為：否則同一次點擊會把剛還原的焦點又移走
+      onMouseDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        close();
+      }}
       onKeyDown={onKeyDown}
     >
       <div class="cmd-field">

@@ -88,7 +88,7 @@ test("情境 6：自選股新增、刪除、排序，重整後保留", async ({ 
   const rows = page.getByRole("list", { name: "自選股" }).getByRole("listitem");
   const row = (symbol: string) => page.locator(`li[data-symbol="${symbol}"]`);
   await page.getByRole("button", { name: "加入標的" }).click();
-  await page.getByRole("button", { name: "加入 2330" }).click();
+  await page.getByRole("list", { name: "可加入的標的" }).getByRole("button", { name: "加入 2330" }).click();
   for (const symbol of ["2317", "2303"]) {
     await page.getByRole("textbox", { name: "要加入的標的" }).fill(symbol);
     await page.keyboard.press("Enter");

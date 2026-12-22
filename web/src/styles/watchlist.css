@@ -510,6 +510,7 @@
   .watch-rows li .row-remove {
     top: 2px;
     right: 0;
+    background: transparent;
   }
   .watch-rows .row-main,
   .watch .watch-columns {

@@ -41,7 +41,12 @@ export function Dialog({ title, onClose, children, footer, class: extra, clear }
         onClose();
       }}
       // 按在背景上（不是由內往外拖選文字）才關閉
-      onPointerDown={(event) => event.target === event.currentTarget && onClose()}
+      // mousedown 並取消預設行為：否則同一次點擊會把剛還原的焦點又移走
+      onMouseDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        onClose();
+      }}
       onKeyDown={(event) => event.stopPropagation()}
     >
       <header class="dialog-head">

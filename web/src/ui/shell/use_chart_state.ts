@@ -1,5 +1,5 @@
 /** 圖表狀態的兩個衍生值：給讀屏的文字摘要、十字線是否停在圖上。 */
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import type { CrosshairInfo } from "../../chart";
 import { INTERVALS } from "../format/labels";
@@ -15,15 +15,17 @@ export function summaryOf({ symbol, meta }: Pick<Shown, "symbol" | "meta">, inte
   return `${symbol} ${meta.name} ${INTERVALS.find(([id]) => id === interval)?.[1] ?? ""} K，${bar.date} 收 ${close}${change}`;
 }
 
-/** 只在換標的、換週期、進出重播時更新：每根都改會讓讀屏念個不停；進重播不更新則會念出未來的收盤。 */
+/** 只在換標的、換週期、進出重播或重播往回跳時更新：逐根前進不必更新，往回不更新則會念出未來的收盤。 */
 export function useSummary({ chart, layouts }: Services, ready: boolean): string {
   const shown = chart.shown.value;
   const interval = chart.interval.value;
-  const replaying = chart.replay.date.value !== null;
+  const date = chart.replay.date.value;
+  const earliest = useRef<string | null>(null);
+  earliest.current = date && earliest.current && earliest.current < date ? earliest.current : date;
   return useMemo(() => {
     const latest = ready ? chart.port.peek()?.getLatest() : null;
     return latest && shown ? summaryOf(shown, interval, latest, layouts.current.peek()?.adjust === "forward") : "圖表載入中";
-  }, [ready, shown?.symbol, interval, replaying]);
+  }, [ready, shown?.symbol, interval, earliest.current]);
 }
 
 /** 手機長按時圖例改成頂端一行，靠這個判斷。 */

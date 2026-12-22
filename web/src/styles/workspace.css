@@ -537,8 +537,8 @@ main {
 
   /* 點擊區至少 40×40 */
   .app :is(.icon-button, .text-button, .segmented > *, .ranges button, .menu-item, .row-remove, .section-toggle, .watch-columns button),
-  .app :is(.side, .overlay, .shell-tips, .popover-content, .replay-bar, .status-bar) button,
-  .app .popover-content :is(input:not([type="checkbox"]), select) {
+  .app :is(.side, .overlay, .shell-tips, .popover-content, .replay-bar, .status-bar, .dialog, .backtest, .system) button,
+  .app :is(.side, .popover-content, .dialog, .backtest, .system) :is(input:not([type="checkbox"], [type="radio"]), select) {
     min-width: 40px;
     min-height: 40px;
   }
@@ -556,7 +556,7 @@ main {
   .status-bar .notice:not(:empty) {
     position: fixed;
     z-index: 30;
-    inset: auto 12px 90px;
+    inset: auto 12px 104px;
     margin: 0;
     padding: 10px 14px;
     border: 1px solid var(--border);
@@ -567,5 +567,14 @@ main {
   }
   .status-bar {
     gap: 10px;
+  }
+  .status-bar a,
+  .system a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .app .system td {
+    vertical-align: middle;
   }
 }
