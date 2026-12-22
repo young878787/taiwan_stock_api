@@ -82,6 +82,23 @@ export interface DrawingView {
   anchors: AnchorView[];
 }
 
+/** K 線上的進出場標記（唯讀，不進線條存檔）。 */
+export interface ChartMarker {
+  /** 成交日。週、月 K 畫在所屬的那根。 */
+  date: string;
+  kind: "entry" | "exit";
+  /** 成交價（原始價；前復權檢視時由圖表換算）。 */
+  priceRaw: number;
+}
+
+/** 標記在畫面上的現況。 */
+export interface MarkerView extends ChartMarker {
+  barIndex: number;
+  displayPrice: number;
+  x: number | null;
+  y: number | null;
+}
+
 export type PositionSide = "long" | "short";
 
 /** 部位規劃的試算（價格一律原始價；不含手續費與證交稅）。 */
@@ -163,6 +180,11 @@ export interface ChartPort {
   getDrawingViews(): DrawingView[];
   /** 部位規劃線條的試算；不是部位工具時為 null。 */
   getPositionSummary(id: string): PositionSummary | null;
+
+  /** 整組取代進出場標記；換標的時清掉。超出目前序列範圍的標記不畫。 */
+  setMarkers(markers: readonly ChartMarker[]): void;
+  /** 目前畫出來的標記。 */
+  getMarkerViews(): MarkerView[];
 
   /** 使用者或本介面的呼叫改動線條（新增、拖動、修改、刪除）。 */
   onDrawingsChange(listener: (drawings: DrawingSet) => void): Unsubscribe;
