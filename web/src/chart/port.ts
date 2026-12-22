@@ -91,7 +91,7 @@ export interface ChartMarker {
   priceRaw: number;
 }
 
-/** 標記在畫面上的現況。 */
+/** 標記在畫面上的現況（displayPrice 為成交價；x、y 為圖示錨點：買點在最低價、賣點在最高價）。 */
 export interface MarkerView extends ChartMarker {
   barIndex: number;
   displayPrice: number;

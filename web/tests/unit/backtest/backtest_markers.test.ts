@@ -48,6 +48,11 @@ describe("placeMarkers", () => {
     expect(placed[0]?.value).not.toBe(100);
   });
 
+  it("買點畫在該根最低價、賣點畫在最高價，才不會和 K 棒疊在一起", () => {
+    const { bars, ctx } = context("forward");
+    expect(placeMarkers(markers, ctx, bars).map((p) => p.anchor)).toEqual([bars[0]?.low, bars[3]?.high]);
+  });
+
   it("週 K 落在所屬的那一週", () => {
     const { bars, ctx } = context("none", "1w");
     const [, exit] = placeMarkers(markers, ctx, bars);

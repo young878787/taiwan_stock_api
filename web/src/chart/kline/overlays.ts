@@ -44,7 +44,7 @@ export interface MarkerData {
 
 const points2 = { totalStep: 3, needDefaultPointFigure: true };
 
-/** 買點標在價位下方、賣點標在上方；不接收事件，才不會擋住繪圖。 */
+/** 買點標在錨點下方、賣點標在上方（實心底色標籤）；不接收事件，才不會擋住繪圖。 */
 const marker: OverlayTemplate<MarkerData> = {
   name: MARKER_OVERLAY,
   totalStep: 2,
@@ -65,7 +65,7 @@ const marker: OverlayTemplate<MarkerData> = {
       {
         type: "text",
         attrs: { x: at.x, y: at.y + 15 * side, text, align: "center", baseline: kind === "entry" ? "top" : "bottom" },
-        styles: { color, backgroundColor: "transparent" },
+        styles: { color: "#ffffff", backgroundColor: color, borderSize: 0, paddingLeft: 3, paddingRight: 3, paddingTop: 2 },
         ignoreEvent: true,
       },
     ];

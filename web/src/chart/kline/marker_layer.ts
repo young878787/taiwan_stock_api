@@ -30,7 +30,7 @@ export function createMarkerLayer(chart: Chart, hooks: MarkerLayerHooks) {
     const ctx = hooks.context();
     placed = ctx ? placeMarkers(markers, ctx, hooks.bars()) : [];
     const palette = PALETTES[hooks.theme()];
-    placed.forEach(({ marker, dataIndex, value }, i) => {
+    placed.forEach(({ marker, dataIndex, anchor }, i) => {
       const entry = marker.kind === "entry";
       // 台股慣例：買紅、賣綠
       const extendData: MarkerData = { kind: marker.kind, text: entry ? "買" : "賣", color: entry ? palette.up : palette.down };
@@ -38,7 +38,7 @@ export function createMarkerLayer(chart: Chart, hooks: MarkerLayerHooks) {
         name: MARKER_OVERLAY,
         id: `${GROUP}_${i}`,
         groupId: GROUP,
-        points: [{ dataIndex, value }],
+        points: [{ dataIndex, value: anchor }],
         lock: true,
         extendData,
       } as OverlayCreate);
@@ -52,8 +52,8 @@ export function createMarkerLayer(chart: Chart, hooks: MarkerLayerHooks) {
       sync();
     },
     views(): MarkerView[] {
-      return placed.map(({ marker, dataIndex, value }) => {
-        const pixel = chart.convertToPixel({ dataIndex, value }, { paneId: CANDLE, absolute: true }) as {
+      return placed.map(({ marker, dataIndex, value, anchor }) => {
+        const pixel = chart.convertToPixel({ dataIndex, value: anchor }, { paneId: CANDLE, absolute: true }) as {
           x?: number;
           y?: number;
         };

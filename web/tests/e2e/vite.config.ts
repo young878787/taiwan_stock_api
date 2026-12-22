@@ -10,7 +10,9 @@ export default defineConfig({
   plugins: [preact()],
   build: {
     outDir: "node_modules/.e2e-dist",
-    rolldownOptions: { input: fileURLToPath(new URL("../../chart-demo.html", import.meta.url)) },
+    rolldownOptions: {
+      input: ["chart-demo.html", "backtest-demo.html"].map((page) => fileURLToPath(new URL(`../../${page}`, import.meta.url))),
+    },
   },
   preview: { host: "127.0.0.1", port: PORT, strictPort: true },
 });
