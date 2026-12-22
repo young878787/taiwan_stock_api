@@ -44,7 +44,7 @@ daemon 排程呼叫上面兩步；狀態寫 run/ops.sqlite3，server 與 ops 讀
 | `src/qlab/agent/` | RD-Agent 整合：`rdagent_runner`（環境組裝與啟動）、`rdagent_instructor`（結構化輸出 backend）、`short_factor_proposal`、`rdatest`。其中 `BACKEND`、`QLIB_FACTOR_HYPOTHESIS_GEN` 以點分字串交給 RD-Agent 動態匯入，搬動模組時須同步（有測試守住） |
 | `src/qlab/dataset/` | 資料集匯出與校驗：`export`（Qlib bin）、`export_h5`（daily_pv.h5）、`data_check` |
 | `contracts/` | 跨語言契約：Schema、工作排程、指標定義、黃金樣本、OpenAPI（索引見 `contracts/README.md`） |
-| `web/` | 前端（Preact + KLineChart）：`data/`（分塊解碼、快取、線條同步）、`indicators/`、`chart/`（繪圖、重播）、`ui/`、`backtest/`；只走 HTTP 契約 |
+| `web/` | 前端（Preact + KLineChart）：`data/`（分塊解碼、快取、線條同步）、`indicators/`、`chart/`（繪圖、導覽、籌碼與比較疊圖、重播）、`ui/`、`backtest/`；只走 HTTP 契約 |
 | `deploy/` | systemd unit、Caddyfile、環境變數範本與部署演練 |
 | `data/` | raw／normalized／features／serve／run／logs，由程式產生，不入版控 |
 

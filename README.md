@@ -176,6 +176,18 @@ corepack enable pnpm && pnpm -C web install && pnpm -C web dev
 | `uv run python -m kstock.backfill --official --dry-run` | 官方全市場歷史回補的請求量與時間預估（見[回補指南](docs/guides/backfill.md)） |
 | `pnpm -C web lint && pnpm -C web test && pnpm -C web build` | 前端檢查；`pnpm -C web test:e2e` 跑 Playwright |
 
+操作習慣比照常見的圖表終端。在圖上按 `?` 看全部快捷鍵，常用的有：
+
+| 操作 | 按鍵 |
+|---|---|
+| 換標的、週期 | 直接打字（`2317`、`1w`），或 `Ctrl+K` |
+| 新增指標 | `/` |
+| 跳到日期、重設圖表 | `Alt+G`、`Alt+R` |
+| 趨勢線、水平線、垂直線 | `Alt+T`、`Alt+H`、`Alt+V` |
+| 復原、重做 | `Ctrl+Z`、`Ctrl+Y` |
+
+三大法人與融資融券在指標對話框的「籌碼」；比較、K 棒重播在頂欄。比較用收盤價計算，未含息。
+
 ### 市值前 100 名企業
 
 ```bash

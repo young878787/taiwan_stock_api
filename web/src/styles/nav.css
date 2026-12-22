@@ -37,13 +37,6 @@
 .nav-pane .icon-button:hover:not(:disabled) {
   color: var(--text);
 }
-/* 觸控沒有滑過：常駐 */
-@media (hover: none) {
-  .nav-pane {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
 .nav-fold {
   position: absolute;
   z-index: 4;

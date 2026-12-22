@@ -34,8 +34,8 @@ describe("內建樣版", () => {
     expect(BUILTIN_TEMPLATES.map(({ name }) => name)).toEqual(["均線組", "台股常用", "趨勢", "動能"]);
     expect(listed("均線組")).toEqual([["sma", 5], ["sma", 10], ["sma", 20], ["sma", 60], ["sma", 120], ["sma", 240], ["vol_ma", 5, 20]]);
     expect(listed("台股常用")).toEqual([["sma", 5], ["sma", 20], ["sma", 60], ["vol_ma", 5, 20], ["kd", 9, 3, 3], ["macd", 12, 26, 9]]);
-    expect(listed("趨勢")).toEqual([["ema", 20], ["ema", 60], ["boll", 20, 2], ["dmi", 14, 14]]);
-    expect(listed("動能")).toEqual([["sma", 20], ["rsi", 14], ["bias", 20], ["wr", 14]]);
+    expect(listed("趨勢")).toEqual([["ema", 20], ["ema", 60], ["boll", 20, 2], ["vol_ma", 5, 20], ["dmi", 14, 14]]);
+    expect(listed("動能")).toEqual([["sma", 20], ["vol_ma", 5, 20], ["rsi", 14], ["bias", 20], ["wr", 14]]);
   });
 
   it("參數都合法", () => {

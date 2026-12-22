@@ -10,6 +10,8 @@ import { bars, chartBox, mockApi, openChart, synthetic } from "./chart_mock";
 const ALL = ["sma", "ema", "boll", "vol_ma", "macd", "rsi", "kd"];
 /** 改參數「重算＋重繪」的預算（毫秒，一個 60 Hz 影格）。 */
 const BUDGET_MS = 16;
+/** 「均線組」樣版的天數。 */
+const MA_GROUP = [5, 10, 20, 60, 120, 240];
 /**
  * 量測前讓 CPU 忙這麼久，避免量到省電降頻（governor powersave 下閒置後量到的耗時可達約 4 倍）。
  * 預算斷言用暖機後的數字；閒置後的數字照樣印出來。
@@ -301,4 +303,68 @@ test("5,000 根＋畫面上 200 條線（24 種工具輪流）：拖動其中一
   }));
   await page.screenshot({ path: "test-results/perf-200-lines.png" });
   expect(await page.evaluate(() => window.__demo.errors)).toEqual([]);
+});
+
+test("5,000 根＋均線組 6 條：重算；再加 3 檔比較：拖曳", async ({ page }) => {
+  await open5000(page);
+  const times = await page.evaluate(
+    async ([days, warm]) => {
+      const frame = () => new Promise((resolve) => window.requestAnimationFrame(resolve));
+      const measured: number[] = [];
+      for (let round = 0; round < 30; round++) {
+        await frame();
+        await frame();
+        for (const until = performance.now() + warm; performance.now() < until; );
+        window.__perf.busy = 0;
+        const start = performance.now();
+        // 六條一起換天數：全部重算
+        window.__demo.port.setIndicators(days.map((n) => ({ id: "sma", params: { n: n + 1 + (round % 5) } })));
+        await new Promise((resolve) => setTimeout(resolve));
+        const [compute, inline] = [performance.now() - start, window.__perf.busy];
+        await frame();
+        await frame();
+        measured.push(compute + window.__perf.busy - inline);
+      }
+      return measured;
+    },
+    [MA_GROUP, WARMUP_MS] as const,
+  );
+  print(`[perf] 均線組 6 條同時改天數：中位數 ${ms(quantile(times, 0.5))}，p95 ${ms(quantile(times, 0.95))}，最長 ${ms(Math.max(...times))}`);
+
+  const lines = await page.evaluate(() => {
+    const { port } = window.__demo;
+    const source = port.getBars();
+    port.setCompare(
+      ["#4c6ef5", "#e8890c", "#0c8599"].map((color, k) => {
+        const close = Int32Array.from(source, (bar, i) => Math.round(bar.close * (1 + 0.2 * Math.sin(i / (30 + 20 * k))) * 100));
+        const columns = {
+          n: source.length,
+          priceScale: 100,
+          date: Int32Array.from(source, (bar) => Date.parse(`${bar.date}T00:00:00Z`) / 86_400_000),
+          open: close,
+          high: close,
+          low: close,
+          close,
+          volumeShares: new Float64Array(source.length),
+          turnoverTwd: new Float64Array(source.length),
+        };
+        return { symbol: `231${k}`, color, bars: columns, meta: { tick_rule: "stock", adjust_events: [], provisional_volume_date: null } as never };
+      }),
+    );
+    return port.getLatest()?.compare?.length;
+  });
+  expect(lines).toBe(3);
+  const box = await chartBox(page);
+  const result = await sample(page, async () => {
+    for (let round = 0; round < 3; round++) {
+      await page.mouse.move(box.x + 200, box.y + 150);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 1100, box.y + 150, { steps: 60 });
+      await page.mouse.up();
+    }
+  });
+  report("均線組＋3 檔比較，拖曳", result);
+  expect(await page.evaluate(() => window.__demo.errors.length)).toBe(0);
+  expect(quantile(times, 0.5)).toBeLessThanOrEqual(BUDGET_MS);
+  expect(result.busy / result.frames.length).toBeLessThanOrEqual(BUDGET_MS);
 });

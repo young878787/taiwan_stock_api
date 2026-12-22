@@ -16,6 +16,11 @@ body {
   font-synthesis-weight: none;
   overflow: hidden;
 }
+
+/* 量字寬用的離屏 canvas 繼承不到頁面的等寬數字；圖上的 canvas 要用同一套，標籤底框才會跟字一樣寬 */
+canvas {
+  font-variant-numeric: normal;
+}
 [hidden] {
   display: none !important;
 }

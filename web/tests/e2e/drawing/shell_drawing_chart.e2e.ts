@@ -180,3 +180,21 @@ for (const [group, tool, name, points] of PLACE) {
     expect(mock.pageErrors).toEqual([]);
   });
 }
+
+test("圖上畫的字與量到的字寬相同：標籤底框包得住文字", async ({ page }) => {
+  await mockShell(page);
+  await openShell(page);
+  const widths = await page.evaluate(() => {
+    const measure = (canvas: HTMLCanvasElement) => {
+      const context = canvas.getContext("2d") as CanvasRenderingContext2D;
+      context.save();
+      context.font = '12px "Inter Variable"';
+      const { width } = context.measureText("1,111,111.11");
+      context.restore();
+      return width;
+    };
+    return { drawn: [...document.querySelectorAll("canvas")].map(measure), ruler: measure(document.createElement("canvas")) };
+  });
+  expect(widths.drawn.length).toBeGreaterThan(0);
+  for (const width of widths.drawn) expect(width).toBeCloseTo(widths.ruler, 3);
+});

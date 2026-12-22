@@ -511,6 +511,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       view.drawings.sync();
       view.markers.sync();
       extras.sync();
+      emitValues(); // 圖例的顏色也跟著主題
     },
 
     setSeries(nextColumns, nextMeta) {

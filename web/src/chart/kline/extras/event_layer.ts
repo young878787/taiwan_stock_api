@@ -54,6 +54,7 @@ export function createEventLayer(chart: Chart, host: ChartHost, activate: MarkLi
     const compact = crowded(xs);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
+    ctx.setLineDash([]); // 函式庫畫完最新價的虛線不會還原
     ctx.font = `10px ${FONT_FAMILY}`;
     marks.forEach(({ mark, button }, i) => {
       const x = xs[i] as number;
@@ -61,6 +62,7 @@ export function createEventLayer(chart: Chart, host: ChartHost, activate: MarkLi
       if (button.hidden) return;
       const width = compact[i] ? 8 : Math.max(SIZE, mark.text.length * 10 + 8);
       const height = compact[i] ? 8 : SIZE;
+      button.classList.toggle("compact", compact[i] ?? false);
       button.style.width = `${width}px`;
       button.style.height = `${height}px`;
       button.style.transform = `translate(${x - width / 2}px, ${y - height / 2}px)`;

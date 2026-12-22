@@ -16,11 +16,12 @@ export const MAX_NAME = 20;
 const item = (id: string, params: Item["params"] = {}): Item => ({ id, params: { ...defaultParams(id), ...params } });
 const averages = (id: "sma" | "ema", ...days: number[]) => days.map((n) => item(id, { n }));
 
+/** 都帶均量：成交量柱附在它上面，少了它套用後量柱會不見。 */
 export const BUILTIN_TEMPLATES: readonly Template[] = [
   { name: "均線組", indicators: [...averages("sma", 5, 10, 20, 60, 120, 240), item("vol_ma")] },
   { name: "台股常用", indicators: [...averages("sma", 5, 20, 60), item("vol_ma"), item("kd"), item("macd")] },
-  { name: "趨勢", indicators: [...averages("ema", 20, 60), item("boll"), item("dmi")] },
-  { name: "動能", indicators: [...averages("sma", 20), item("rsi"), item("bias"), item("wr")] },
+  { name: "趨勢", indicators: [...averages("ema", 20, 60), item("boll"), item("vol_ma"), item("dmi")] },
+  { name: "動能", indicators: [...averages("sma", 20), item("vol_ma"), item("rsi"), item("bias"), item("wr")] },
 ];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);

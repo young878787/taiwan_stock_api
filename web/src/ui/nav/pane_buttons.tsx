@@ -23,15 +23,20 @@ export function PaneButtons({ services, pane, name }: { services: Services; pane
   useEffect(() => {
     const area = root.current?.parentElement;
     if (!area) return;
-    const onMove = (event: PointerEvent) => {
+    const update = (event: PointerEvent) => {
       const y = event.clientY - area.getBoundingClientRect().top;
       setNear(y >= top && y < top + height);
     };
-    const onLeave = () => setNear(false);
+    // 觸控沒有滑過：點到哪個副圖就顯示那一組，手指離開後留著
+    const onMove = (event: PointerEvent) => event.pointerType !== "touch" && update(event);
+    const onUp = (event: PointerEvent) => event.pointerType === "touch" && update(event);
+    const onLeave = (event: PointerEvent) => event.pointerType !== "touch" && setNear(false);
     area.addEventListener("pointermove", onMove);
+    area.addEventListener("pointerup", onUp);
     area.addEventListener("pointerleave", onLeave);
     return () => {
       area.removeEventListener("pointermove", onMove);
+      area.removeEventListener("pointerup", onUp);
       area.removeEventListener("pointerleave", onLeave);
     };
   }, [top, height, view === null]);

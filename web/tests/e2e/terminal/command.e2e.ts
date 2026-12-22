@@ -167,8 +167,12 @@ test.describe("指令面板", () => {
     await run("反轉", "取消反轉座標");
     await run("融資", "移除融資融券副圖");
     await expect.poll(() => layoutOf(mock)).toMatchObject({ invert_scale: false, chips: [] });
+    const legendColor = () => page.locator(".legend-row span[style]").first().evaluate((node) => getComputedStyle(node).color);
+    const light = await legendColor();
     await run("主題", "切換成深色主題");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    // 不必等滑鼠移動，圖例數值就換成深色主題的顏色
+    await expect.poll(legendColor).not.toBe(light);
     await run("快捷鍵", "快捷鍵說明");
     const help = page.getByRole("dialog", { name: "快捷鍵" });
     await expect(help).toContainText("直接打字換標的");
@@ -519,6 +523,28 @@ test.describe("手機 390×844", () => {
     for (let i = 1; i <= 6; i++) await touch("touchMove", [x - 40 - i * 6, y], [x + 40 + i * 6, y]);
     await touch("touchEnd");
     expect(await scroll()).toEqual(still);
+  });
+
+  test("副圖按鈕點到該副圖才出現；第一下不會誤觸", async ({ page }) => {
+    await mockShell(page);
+    await openShell(page);
+    await openTab(page, "指標");
+    await page.getByRole("button", { name: "新增指標" }).tap();
+    await page.getByRole("searchbox").fill("RSI");
+    await page.getByRole("list", { name: "可加入的指標" }).getByText("相對強弱").tap();
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: "指標" }).tap(); // 收起抽屜
+    const group = page.getByRole("group", { name: "RSI 14 副圖" });
+    await expect(group).toHaveCSS("opacity", "0");
+    const remove = await group.getByRole("button", { name: /^移除/ }).boundingBox();
+    if (!remove) throw new Error("找不到副圖");
+    const at = [remove.x + remove.width / 2, remove.y + remove.height / 2] as const;
+    await page.touchscreen.tap(...at);
+    await expect(group).toHaveCSS("opacity", "1");
+    await page.waitForTimeout(400);
+    await expect(group).toBeVisible();
+    await page.touchscreen.tap(at[0], at[1] - 200);
+    await expect(group).toHaveCSS("opacity", "0");
   });
 
   test("指令面板全螢幕，可用「取消」關閉", async ({ page }) => {
