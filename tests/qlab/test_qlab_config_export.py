@@ -23,6 +23,15 @@ def test_qlab_provider_dir_env_override(monkeypatch, tmp_path):
     assert s.provider_dir == tmp_path / "custom_provider"
 
 
+def test_injected_settings_keep_outputs_inside_injected_data_dir(monkeypatch, test_settings):
+    """輸出位置要跟著注入的 data_dir；否則測試會把假資料寫進真實的 data/qlab/qlib_data。"""
+    monkeypatch.delenv("QLAB_PROVIDER_DIR", raising=False)
+    monkeypatch.delenv("QLAB_EXPERIMENT_DIR", raising=False)
+    s = qlab_settings(test_settings)
+    assert s.provider_dir == test_settings.data_dir / "qlab" / "qlib_data"
+    assert s.experiment_dir == test_settings.data_dir / "qlab" / "experiments"
+
+
 def test_openrouter_key_inherits_and_runner_maps(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "or-test")
     monkeypatch.setenv("OPENROUTER_MODEL", "openai/gpt-4o-mini")
