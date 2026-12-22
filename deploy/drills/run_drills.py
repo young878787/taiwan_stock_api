@@ -18,6 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 import drill_harness as harness
+import httpx
 import polars as pl
 from drill_harness import API, COLLECTOR, Drill, journal, show, wait_until
 
@@ -105,7 +106,28 @@ def catchup(drill: Drill) -> None:
     meta = json.loads((drill.data / "serve" / "meta" / "2330.json").read_text(encoding="utf-8"))
     drill.log(f"  服務層 2330 meta last_date={meta.get('last_date')} 分塊數={len(meta['chunks'])}")
     drill.stop()
-    drill.log("weekly_refresh 用正式工作表重跑（尚未實作的佔位）：\n" + drill.ops("rerun", "weekly_refresh", "--date", "2026-12-20", jobs="production"))
+    _backtest(drill)
+
+
+def _backtest(drill: Drill) -> None:
+    """API 的回測在子行程（spawn）執行：確認在沙箱選項下起得來、算得完。"""
+    drill.start(API, jobs="real", landlock=True)
+    wait_until(drill.status, 60, 0.5, "API 啟動")
+    _seccomp(drill, API)
+    spec = {"schema_version": 1, "template": "ema_cross", "params": {"fast": 2, "slow": 3}, "symbol": "2330",
+            "start": "2026-12-18", "end": "2026-12-22"}
+    headers = {"Authorization": f"Bearer {drill.token}"}
+    with httpx.Client(base_url=f"http://127.0.0.1:{harness.PORT}", headers=headers, timeout=30) as client:
+        job = client.post("/api/v2/backtests", json=spec).raise_for_status().json()
+
+        def finished() -> dict | None:
+            state = client.get(f"/api/v2/backtests/{job['job_id']}").json()
+            return state if state["state"] in ("done", "failed") else None
+
+        state = wait_until(finished, 60, 0.5, "回測完成")
+    drill.log(f"回測子行程：state={state['state']} error={state.get('error')}")
+    assert state["state"] == "done", state
+    drill.stop(API)
 
 
 def schema(drill: Drill) -> None:

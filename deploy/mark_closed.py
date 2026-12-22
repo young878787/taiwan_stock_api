@@ -5,6 +5,7 @@
     sudo systemctl start kstock-collector
 
 `--open` 撤銷（改回交易日）。寫正本要拿 collector 鎖，collector 還在跑時直接拒絕。
+週日的 `weekly_refresh` 重抓日曆會蓋掉這裡的標記，之後要再標一次（docs/guides/operations.md §8.1）。
 """
 
 from __future__ import annotations

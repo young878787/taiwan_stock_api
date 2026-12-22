@@ -127,10 +127,24 @@ def api(drill: Drill) -> list[Path]:
     ):
         _call(drill, client, "GET", f"/api/v2/{path}")
     _call(drill, client, "GET", "/metrics")
+    _backtest(drill, client)
     client.close()
     code = process.stop()
     drill.log(f"API 收 SIGTERM：strace 回報結束碼 {code}")
     return [process.trace]
+
+
+def _backtest(drill: Drill, client: httpx.Client) -> None:
+    """回測在 spawn 子行程執行（multiprocessing 會用到 /dev/shm），一併稽核。"""
+    spec = {"schema_version": 1, "template": "ema_cross", "params": {"fast": 2, "slow": 3}, "symbol": "2330",
+            "start": "2026-12-18", "end": "2026-12-22"}
+    job = client.post("/api/v2/backtests", json=spec).raise_for_status().json()
+
+    def finished() -> dict | None:
+        state = client.get(f"/api/v2/backtests/{job['job_id']}").json()
+        return state if state["state"] in ("done", "failed") else None
+
+    drill.log(f"  回測子行程：state={wait_until(finished, 60, 0.5, '回測完成')['state']}")
 
 
 def _call(drill: Drill, client: httpx.Client, method: str, url: str, **kwargs) -> None:

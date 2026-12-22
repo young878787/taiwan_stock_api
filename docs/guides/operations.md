@@ -98,21 +98,22 @@ curl -s -o /dev/null -w '%{http_code}\n' -u "$U" $B/metrics               # 404
 
 ## 3. 首次啟動順序
 
-回補與 daemon 寫同一份正本，**回補時 collector 必須停著**。`kstock.backfill` 目前**不會拿 collector 鎖**，
-兩邊同時跑不會互相擋，只能靠操作順序。
+回補與 daemon 寫同一份正本，**回補時 collector 必須停著**。歷史回補用官方逐日表，步驟、分批方式、
+驗證清單與「對 qlab 研究宇宙的影響」見[官方全市場回補](backfill.md)，**開跑前先讀**。
 
 ```bash
 sudo systemctl stop kstock-collector 2>/dev/null || true
-.venv/bin/python -m kstock.backfill --start 2008-01-01 --dry-run   # 先看請求量
-.venv/bin/python -m kstock.backfill --start 2008-01-01             # 需連網（撰寫時未執行）；限流中止就重跑即續傳
-.venv/bin/python -m kstock.ops rerun serving_rebuild               # 先建一次服務層
+.venv/bin/python -m kstock.backfill --official --dry-run    # 不連網；列請求量與預估時間
+.venv/bin/python -m kstock.backfill --official              # 需連網（撰寫時未執行）；同一指令重下即續傳
+.venv/bin/python -m kstock.ops rerun serving_rebuild        # 先建一次服務層
 sudo systemctl enable --now kstock-collector kstock-api
 .venv/bin/python -m kstock.ops status
 ```
 
+- `--official` 會拿 collector 鎖（拿不到以 exit 4 結束）。**不帶 `--official` 的 FinMind 回補不拿鎖**，
+  同樣要先停 collector，只能靠操作順序。
 - collector 首次啟動時，補跑起點是 `daily` 的最後日期（沒有資料就是今天），最多回補 30 天；更早的缺口用 backfill。
 - 剛裝好、表還是空的時候會先發三則「沒有任何資料」告警，資料進來後自動解除。
-- 已知：`weekly_refresh` 尚未實作，每週日（以及補跑含週日時）會失敗並讓燈號**持續紅**，見 §8.7。
 
 ## 4. 升級
 
@@ -208,7 +209,8 @@ zcat data/logs/payloads/<run_id>/<檔名>.json.gz | python3 -m json.tool | head 
 | `rate_limited` | 黃 | 同一工作 1 小時內被限流 3 次以上 | §8.3 |
 
 告警（`KSTOCK_ALERT_WEBHOOK`）同一事件只送一次，解除時送「恢復」；解除最多比工作成功晚約 60 秒。
-送達失敗只記日誌、不重送。**告警由 collector 發出，collector 自己死掉時不會有任何通知**（§8.6）。
+送達失敗只記日誌、不重送。12 月的 `cost_schedule_review` 黃色告警是成本表期限的年度提醒，
+不影響燈號、不會自動解除。**告警由 collector 發出，collector 自己死掉時不會有任何通知**（§8.6）。
 
 ### 各 `error_type` 的處置
 
@@ -244,7 +246,9 @@ sudo systemctl start kstock-collector
 .venv/bin/python -m kstock.ops rerun prices_final --date 2026-12-21   # 停市當天要 17:46 之後跑
 ```
 
-交易日曆只在缺某年度時抓取，標記不會被例行工作蓋掉。
+**限制**：週日 10:00 的 `weekly_refresh` 會重抓今年與明年的日曆，把標記蓋回交易日。已記成 `skipped_holiday`
+的工作紀錄不受影響，但若該停市日之後還沒有新資料（例如週五停市），週日會出現 `freshness_lag` 紅燈；
+週日 10:00 後把近期的停市日**再標一次**。
 
 ### 8.2 上游改版（欄名、格式）
 
@@ -274,7 +278,7 @@ df -h data; du -sh data/* | sort -h
 ```
 
 可刪：`data/logs/payloads/` 的舊資料夾（本來就只留 90 天）、`data/serve/`（停 collector 後刪，再重建）、
-`data/quarantine_resolved/`、`data/before-restore-*`、舊備份。**不可刪** `normalized/` 與兩個 SQLite。清出空間後 `ops rerun` 失敗的工作。
+`data/quarantine_resolved/`、`data/before-restore-*`、舊備份、驗證完的 `data/backups/`（回補前備份）。**不可刪** `normalized/` 與兩個 SQLite。清出空間後 `ops rerun` 失敗的工作。
 
 ### 8.5 隔離批次
 
@@ -295,8 +299,11 @@ mkdir -p data/quarantine_resolved/<表>
 mv data/quarantine/<表>/<run_id>.parquet data/quarantine_resolved/<表>/
 ```
 
-**目前沒有「確認資料正確、強制入庫」的指令。** 若判定是閘門誤擋（當日檔數真的少了超過 5%），重跑一樣會被擋：
-不要手改正本，回報開發處理。移走批次只解除 `quarantine_open`，該日仍然缺資料。
+**每日工作的批次目前沒有「確認資料正確、強制入庫」的指令。** 若判定是閘門誤擋（當日檔數真的少了超過 5%），
+重跑一樣會被擋：不要手改正本，回報開發處理。移走批次只解除 `quarantine_open`，該日仍然缺資料。
+
+**回補產生的批次**有放行指令 `--accept-quarantine`，見[放行隔離批次](backfill.md#放行隔離批次)。
+放行後批次檔仍留在 `data/quarantine/`，要照上面的 `mv` 移走，燈號才會轉綠。
 
 ### 8.6 collector 死掉
 
@@ -306,11 +313,6 @@ mv data/quarantine/<表>/<run_id>.parquet data/quarantine_resolved/<表>/
 ```bash
 */10 * * * * cd /path/to/taiwan_stock_api && .venv/bin/python -m kstock.ops status --json | python3 -c 'import json, sys; sys.exit(json.load(sys.stdin)["overall"] == "red")' || curl -fsS -H 'Content-Type: application/json' -d '{"text":"kstock 紅燈","content":"kstock 紅燈"}' '<webhook 網址>'
 ```
-
-### 8.7 `weekly_refresh` 失敗
-
-該工作尚未實作（`NotImplementedError`），週日 10:00 後失敗，`job_failed` 紅燈會一直在，`rerun` 也無法解除。
-在實作前：看 `reasons` 確認紅燈只有這一項即可。其他工作不受影響。
 
 ## 9. 演練紀錄（2026-12-22）
 
@@ -331,6 +333,7 @@ mv data/quarantine/<表>/<run_id>.parquet data/quarantine_resolved/<表>/
 | collector 死掉且不重啟 | API 293.8 秒後紅燈（`heartbeat_stale`）；**沒有任何告警** |
 | 颱風停市 | 16:00 紅燈；`mark_closed.py` ＋ `rerun` → `skipped_holiday`、綠燈 |
 | 閘門隔離 | 紅燈；上游恢復後重跑成功、移走批次 → 綠燈 |
+| API 沙箱下跑回測（spawn 子行程） | 完成（`state=done`） |
 | 停止服務（SIGTERM） | collector 0.1 秒、API 0.2 秒，systemd 都視為正常停止 |
 
 記憶體（正本唯讀副本；`serving_rebuild` 單一行程、多執行緒）：
@@ -341,7 +344,8 @@ mv data/quarantine/<表>/<run_id>.parquet data/quarantine_resolved/<表>/
 | 合成全市場（7,560,282 列、2,664 檔） | 77～81 秒 | 2,497～2,901 MiB |
 
 collector `MemoryMax=4G`（3G 對全市場峰值只剩約 6% 餘量）；全市場重建期間心跳最大間隔 33.7 秒。
-API 在全市場服務層上 1,200 個請求、32 併發，峰值 452 MiB，`MemoryMax=2G`。
+API 在全市場服務層上 1,200 個請求、32 併發，峰值 452 MiB；逐檔回測 5 檔（2008～2026）時 cgroup 峰值 230 MiB；
+`MemoryMax=2G`。`weekly_refresh` 的覆蓋率統計在合成全市場資料上 maxrss 1.0 GiB。
 
 沙箱限制：**使用者** unit 會忽略 `ProtectSystem`、`ReadWritePaths` 等掛載類選項，演練改用 Landlock 模擬寫入限制，
 另以 `strace` 稽核（`deploy/drills/audit_sandbox.py`）：collector 與 API 只寫資料目錄，API 不寫正本與 `serve/`。
