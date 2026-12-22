@@ -10,7 +10,8 @@
     "lint": "tsc --noEmit && eslint . && node scripts/gen-types.mjs --check",
     "gen:types": "node scripts/gen-types.mjs",
     "gen:types:check": "node scripts/gen-types.mjs --check",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts"
   },
   "dependencies": {
     "@preact/signals": "^2.12.0",
