@@ -10,7 +10,9 @@ import { isoToDays, type BarColumns, type PriceColumns } from "./columns";
 import { MISSING_PRICE } from "./kbr1";
 import type { SymbolMeta } from "./types/market";
 
-export type AdjustEvent = Pick<SymbolMeta["adjust_events"][number], "ex_date" | "prev_close" | "ref_price">;
+type MetaEvent = SymbolMeta["adjust_events"][number];
+/** 復權只用日期與價格；kind 供標記顯示。 */
+export type AdjustEvent = Pick<MetaEvent, "ex_date" | "prev_close" | "ref_price"> & Partial<Pick<MetaEvent, "kind">>;
 export type AdjustMode = "forward" | "backward";
 
 export interface AdjustedColumns extends PriceColumns {

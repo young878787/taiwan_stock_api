@@ -20,6 +20,7 @@ import { MenuItem, Popover } from "../common/popover";
 import { Segmented } from "../common/segmented";
 import { INTERVALS } from "../format/labels";
 import type { Services } from "../services";
+import { eventsMissing } from "../state/status";
 import { ReplayButton } from "../replay/replay_bar";
 import { ExportMenu, MoreMenu } from "../shell/export_menu";
 import { newLayout } from "../state/defaults";
@@ -63,12 +64,6 @@ function LayoutMenu({ services }: { services: Services }) {
   );
 }
 
-/** 除權息事件表還沒入庫：圖上沒有標記不代表這檔沒有除權息。 */
-function eventsMissing(services: Services): boolean {
-  const state = services.status.value;
-  return state.kind === "ok" && !state.status.tables.some(({ table, last_date }) => table === "adj_event" && last_date);
-}
-
 function ChartControls({ services, onIndicators }: { services: Services; onIndicators: () => void }) {
   const { chart, layouts } = services;
   const layout = layouts.current.value;
@@ -86,16 +81,16 @@ function ChartControls({ services, onIndicators }: { services: Services; onIndic
           </MenuItem>
         ))}
         <hr />
-        <MenuItem checked={marks} onSelect={() => patch({ marks: { ...layout?.marks, ex_dividend: !marks } })}>
+        <MenuItem checked={marks} onSelect={() => services.extras.setMarks(!marks)}>
           顯示除權息標記
         </MenuItem>
-        {eventsMissing(services) && <p class="shell-menu-note">除權息資料尚未入庫</p>}
+        {eventsMissing(services.status.value) && <p class="shell-menu-note">除權息資料尚未入庫</p>}
       </Popover>
       <button type="button" class="text-button" aria-label="新增指標" title="指標（/）" onClick={onIndicators}>
         <SlidersHorizontal {...ICON} />
         指標
       </button>
-      <button type="button" class="text-button desktop" title="和其他標的比較漲跌幅" onClick={() => (services.dialog.value = { kind: "compare" })}>
+      <button type="button" class="text-button desktop" title="和其他標的比較漲跌幅" aria-pressed={(layout?.compare?.length ?? 0) > 0} onClick={() => (services.dialog.value = { kind: "compare" })}>
         <GitCompareArrows {...ICON} />
         比較
       </button>

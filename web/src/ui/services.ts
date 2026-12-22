@@ -117,6 +117,7 @@ export function createServices() {
     api,
     createLoader: () => createBarsLoader({ api, cache }),
     layout: () => layouts.current.value,
+    updateLayout: layouts.update,
     port: chart.port,
     symbol: computed(() => chart.shown.value?.symbol ?? null),
     notify,
@@ -178,6 +179,7 @@ export function createServices() {
         }
         void chart.flush();
         quotes.refresh();
+        extras.refresh();
         if (symbolsFailed.peek()) void loadSymbols();
         if (chart.load.peek().kind === "error") openSymbol(chart.requested.peek());
       }
@@ -185,6 +187,7 @@ export function createServices() {
       quotes.sync(version);
       if (dataVersion !== null && version !== null && version !== dataVersion) {
         void loadSymbols();
+        extras.refresh();
         if (chart.load.peek().kind === "ready") void chart.open(chart.requested.peek());
       }
       dataVersion = version ?? dataVersion;

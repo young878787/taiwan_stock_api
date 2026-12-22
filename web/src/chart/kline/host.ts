@@ -36,5 +36,7 @@ export interface ChartHost {
   emitLayout(): void;
   /** 十字線不是由滑鼠移動、而是由程式改變時通知（函式庫此時不發事件）；null＝不在圖上。 */
   emitCrosshair(index: number | null): void;
+  /** 只有圖例的值變了：十字線在圖上時重送那一根，否則是最後一根。 */
+  emitValues(): void;
   onError(error: ChartError): void;
 }

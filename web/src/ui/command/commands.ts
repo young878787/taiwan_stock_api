@@ -1,6 +1,5 @@
 /** 指令面板的指令清單：每一項只呼叫既有的服務方法。 */
 import type { ChipsKind } from "../../chart";
-import type { Layout } from "../../data";
 import { keyText } from "../drawing/shortcuts";
 import { ADJUSTS, CHIPS_NAMES } from "../format/labels";
 import { BUILTIN_TEMPLATES, readTemplates } from "../indicators/templates";
@@ -12,10 +11,7 @@ import type { Command } from "./parse";
 /** 沒有輸入時列出的指令。 */
 export const COMMON = ["indicators", "template:均線組", "compare", "goto", "reset", "csv:visible", "replay", "help"] as const;
 
-const CHIPS: readonly NonNullable<Layout["chips"]>[number][] = [
-  { kind: "institutional", series: "total", visible: true },
-  { kind: "margin", series: "margin_balance", visible: true },
-];
+const CHIPS = ["institutional", "margin"] as const;
 const CHIPS_WORDS: Record<ChipsKind, string> = { institutional: "籌碼 外資 投信 自營商 買賣超", margin: "籌碼 融資 融券 券資比 信用" };
 
 interface Options {
@@ -45,15 +41,12 @@ export function commandsOf(services: Services, { openIndicators, narrow }: Optio
         services.notify(`已套用「${name}」，取代原本的指標`);
       },
     })),
-    ...CHIPS.map((item) => {
-      const shown = chips.some(({ kind }) => kind === item.kind);
-      return {
-        id: `chips:${item.kind}`,
-        name: `${shown ? "移除" : "加入"}${CHIPS_NAMES[item.kind]}副圖`,
-        keywords: CHIPS_WORDS[item.kind],
-        run: () => patchLayout({ chips: shown ? chips.filter(({ kind }) => kind !== item.kind) : [...chips, item] }),
-      };
-    }),
+    ...CHIPS.map((kind) => ({
+      id: `chips:${kind}`,
+      name: `${chips.some((item) => item.kind === kind) ? "移除" : "加入"}${CHIPS_NAMES[kind]}副圖`,
+      keywords: CHIPS_WORDS[kind],
+      run: () => services.extras.toggleChips(kind),
+    })),
     { id: "compare", name: "比較標的", keywords: "疊圖 相對強弱 compare", run: () => (dialog.value = { kind: "compare" }) },
     { id: "goto", name: "跳到日期", keywords: "區間 go to date", keys: keyText("Alt+G"), run: () => (dialog.value = { kind: "goto" }) },
     { id: "reset", name: "重設圖表", keywords: "縮放 還原 reset", keys: keyText("Alt+R"), run: () => chart.port.peek()?.resetView() },

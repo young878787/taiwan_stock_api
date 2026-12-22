@@ -1,6 +1,9 @@
-/** 籌碼副圖、比較、除權息標記（第二期 W3）。 */
-import type { ChartPort, CrosshairInfo } from "../../port";
+/** 籌碼副圖、比較、除權息標記：三個圖層的進出口。掛載前先收著設定。 */
+import type { ChartPort, ChipsPane, CompareSeries, CrosshairInfo } from "../../port";
 import type { ChartHost, PaneEntry } from "../host";
+import { createChipsLayer } from "./chips_layer";
+import { createCompareLayer } from "./compare_layer";
+import { createEventLayer, type MarkListener } from "./event_layer";
 
 export type ExtrasPort = Pick<ChartPort, "setChips" | "setCompare" | "setMarks" | "onMarkActivate">;
 
@@ -12,19 +15,88 @@ export interface ExtrasLayer {
   sync(): void;
   /** 重播往前走，K 棒只在尾端增加。 */
   advance(): void;
+  /** 指標清單改變：成交量的座標軸可能剛建立。 */
+  indicatorsChanged(): void;
   /** 目前的籌碼副圖，由上到下。 */
   panes(): PaneEntry[];
   /** 第 index 根的值，併進 CrosshairInfo。 */
   valuesAt(index: number): Pick<CrosshairInfo, "chips" | "compare">;
 }
 
-export const createExtras: (host: ChartHost) => ExtrasLayer = () => {
+export const createExtras = (host: ChartHost): ExtrasLayer => {
+  let chips: readonly ChipsPane[] = [];
+  let compare: readonly CompareSeries[] = [];
+  let exDividend = false;
+  const listeners = new Set<MarkListener>();
+  let layers: {
+    chips: ReturnType<typeof createChipsLayer>;
+    compare: ReturnType<typeof createCompareLayer>;
+    events: ReturnType<typeof createEventLayer>;
+  } | null = null;
+
   return {
-    port: { setChips: () => {}, setCompare: () => {}, setMarks: () => {}, onMarkActivate: () => () => {} },
-    attach: () => () => {},
-    sync: () => {},
-    advance: () => {},
-    panes: () => [],
-    valuesAt: () => ({}),
+    port: {
+      setChips(next) {
+        chips = next;
+        layers?.chips.set(next);
+      },
+      setCompare(next) {
+        compare = next;
+        layers?.compare.set(next);
+        host.emitValues();
+      },
+      setMarks(options) {
+        if (options.exDividend === exDividend) return;
+        exDividend = options.exDividend;
+        layers?.events.set(exDividend);
+      },
+      onMarkActivate(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    },
+    attach() {
+      const { chart } = host.view() ?? {};
+      if (!chart) return () => {};
+      // 圖例的漲跌幅跟著基準日重取；每個影格最多一次
+      let frame = 0;
+      const onBase = () => {
+        frame ||= requestAnimationFrame(() => {
+          frame = 0;
+          host.emitValues();
+        });
+      };
+      const created = {
+        chips: createChipsLayer(chart, host),
+        compare: createCompareLayer(chart, host, onBase),
+        events: createEventLayer(chart, host, (events, at) => listeners.forEach((l) => l(events, at))),
+      };
+      layers = created;
+      created.chips.set(chips);
+      created.compare.set(compare);
+      created.events.set(exDividend);
+      return () => {
+        cancelAnimationFrame(frame);
+        created.events.dispose();
+        layers = null;
+      };
+    },
+    sync() {
+      layers?.chips.sync();
+      layers?.compare.sync();
+      layers?.events.update();
+    },
+    advance() {
+      layers?.chips.advance();
+      layers?.compare.advance();
+      layers?.events.update();
+    },
+    indicatorsChanged: () => layers?.events.liftVolume(),
+    panes: () => layers?.chips.entries() ?? [],
+    valuesAt(index) {
+      if (!layers) return {};
+      const [shown, compared] = [layers.chips.valuesAt(index), layers.compare.valuesAt(index)];
+      return { ...(shown.length > 0 && { chips: shown }), ...(compared.length > 0 && { compare: compared }) };
+    },
   };
 };

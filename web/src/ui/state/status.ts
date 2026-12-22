@@ -70,3 +70,7 @@ export function createStatusPoller({
     },
   };
 }
+
+/** 除權息事件表還沒入庫：圖上沒有標記不代表這檔沒有除權息。狀態讀不到時不下判斷。 */
+export const eventsMissing = (state: StatusState): boolean =>
+  state.kind === "ok" && !state.status.tables.some(({ table, last_date }) => table === "adj_event" && last_date !== null);
