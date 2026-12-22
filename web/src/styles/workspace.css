@@ -465,6 +465,15 @@ main {
   .legend {
     max-width: calc(100% - 70px);
   }
+  /* 指標橫排：少蓋住幾根 K 棒 */
+  .legend:has(.legend-main) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+  }
+  .legend-main {
+    width: 100%;
+  }
   /* 手指點不準小圖示：隱藏、設定、移除改在「指標」分頁 */
   .legend-actions {
     display: none;

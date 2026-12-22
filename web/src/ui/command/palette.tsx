@@ -7,12 +7,12 @@ import { Search } from "lucide-preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { ICON } from "../common/icon_button";
+import { isNarrow } from "../common/narrow";
 import { SymbolLine } from "../common/symbol_line";
 import type { Services } from "../services";
 import { COMMON, commandsOf } from "./commands";
 import { findEntries, type Entry, type Section } from "./parse";
 
-const NARROW = "(max-width: 760px)";
 const optionId = (index: number) => `cmd-option-${index}`;
 
 function EntryLine({ entry }: { entry: Entry }) {
@@ -60,7 +60,7 @@ export function CommandPalette({ services, onIndicators }: { services: Services;
   const recents = services.recents.list.value;
   // 指令的名稱與開關狀態以打開當時為準
   const commands = useMemo(
-    () => (mode ? commandsOf(services, { openIndicators: onIndicators, narrow: window.matchMedia(NARROW).matches }) : []),
+    () => (mode ? commandsOf(services, { openIndicators: onIndicators, narrow: isNarrow() }) : []),
     [mode],
   );
   let sections: Section[] = [];

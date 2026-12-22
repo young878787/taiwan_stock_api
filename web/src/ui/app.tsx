@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { BacktestPane } from "./backtest_pane";
 import { commandKey } from "./command/keys";
+import { isNarrow } from "./common/narrow";
 import { DataWindow } from "./data_window/data_window";
 import { Dialogs } from "./dialogs";
 import { openIndicators } from "./indicators/entry";
@@ -22,11 +23,8 @@ import { ChartArea } from "./workspace/chart_area";
 import { IndicatorPanel } from "./workspace/indicator_panel";
 import { RangeBar } from "./workspace/range_bar";
 
-/** 手機寬度（同 workspace.css）：側欄是蓋住圖表的抽屜，預設收合。 */
-const NARROW = "(max-width: 760px)";
-
 export function App({ services }: { services: Services }) {
-  const [tab, setTab] = useState<Tab | null>(() => (window.matchMedia(NARROW).matches ? null : "watchlist"));
+  const [tab, setTab] = useState<Tab | null>(() => (isNarrow() ? null : "watchlist"));
   const { chart, drawing, route } = services;
   const page = route.value.page;
   const covered = page !== "chart";
@@ -64,13 +62,13 @@ export function App({ services }: { services: Services }) {
       }
       if (action === "escape") {
         if (covered) location.hash = "#/";
-        else if (!drawing.escape() && !chart.escape() && !navEscape(services) && window.matchMedia(NARROW).matches) setTab(null);
+        else if (!drawing.escape() && !chart.escape() && !navEscape(services) && isNarrow()) setTab(null);
       } else if (!covered) {
         if (action === "delete") chart.removeSelected();
         else if (action === "undo") chart.undo();
         else if (action === "redo") chart.redo();
         // 窄螢幕只看不畫
-        else if (window.matchMedia(NARROW).matches || !drawing.key(action)) return;
+        else if (isNarrow() || !drawing.key(action)) return;
         if (action !== "delete") event.preventDefault();
       }
     };

@@ -119,7 +119,7 @@ test("設定：預覽不存檔，取消、Esc、點外面都還原，確定只�
   const mock = await mockShell(page);
   await openShell(page);
   await expect.poll(() => puts(mock)).toBeGreaterThan(0);
-  const value = legend(page).locator(".legend-row", { hasText: "SMA" }).locator("span").nth(1);
+  const value = legend(page).locator(".legend-row", { hasText: "SMA" }).locator(":scope > span").first();
   // 合成資料固定，直接比數值：圖上重算完成前會短暫顯示「—」
   await expect(value).toHaveText("58.92");
   const before = puts(mock);

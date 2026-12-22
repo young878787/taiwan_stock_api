@@ -494,5 +494,5 @@ test("圖例：雙擊名稱開設定；主圖指標超過 6 列時收起其餘",
   await button(page, "SMA 20").click();
   await expect(page.getByRole("tabpanel", { name: "自選" })).toBeVisible();
   await button(page, "SMA 20").dblclick();
-  await expect(page.getByRole("tabpanel", { name: "指標" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("spinbutton", { name: "天數" })).toHaveValue("20");
 });

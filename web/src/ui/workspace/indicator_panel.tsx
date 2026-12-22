@@ -4,7 +4,8 @@ import { useState } from "preact/hooks";
 
 import { catalog } from "../../indicators/catalog";
 import { ICON, IconButton } from "../common/icon_button";
-import { indicatorName } from "../format/labels";
+import { SeriesSelect } from "../extras/chips_legend";
+import { CHIPS_NAMES, indicatorName } from "../format/labels";
 import { moveIndicator, type Item } from "../indicators/edit";
 import { openIndicators, openIndicatorSettings } from "../indicators/entry";
 import type { Services } from "../services";
@@ -79,6 +80,36 @@ function Row({ services, item, index, color, drop, ...drag }: RowProps) {
   );
 }
 
+/** 籌碼副圖：手機的圖例沒有按鈕，要在這裡換序列、隱藏與移除。 */
+function ChipsRows({ services }: { services: Services }) {
+  const { extras, layouts } = services;
+  const chips = layouts.current.value?.chips ?? [];
+  if (chips.length === 0) return null;
+  return (
+    <ul aria-label="籌碼副圖">
+      {chips.map((item) => {
+        const visible = item.visible ?? true;
+        const name = CHIPS_NAMES[item.kind];
+        return (
+          <li key={item.kind} class={visible ? "" : "off"}>
+            <span class="ind-item">
+              <span class="ind-dot" style={{ background: "var(--border-strong)" }} />
+              <span class="ind-item-name">{name}</span>
+              <SeriesSelect services={services} item={item} />
+            </span>
+            <IconButton label={`${visible ? "隱藏" : "顯示"} ${name}`} onClick={() => extras.patchChips(item.kind, { visible: !visible })}>
+              {visible ? <Eye {...SMALL} /> : <EyeOff {...SMALL} />}
+            </IconButton>
+            <IconButton label={`移除 ${name}`} onClick={() => extras.toggleChips(item.kind)}>
+              <Trash2 {...SMALL} />
+            </IconButton>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function IndicatorPanel({ services }: { services: Services }) {
   const { layouts, chart } = services;
   const items = layouts.current.value?.indicators ?? [];
@@ -126,6 +157,7 @@ export function IndicatorPanel({ services }: { services: Services }) {
           />
         ))}
       </ul>
+      <ChipsRows services={services} />
       {items.length === 0 && <EmptyIndicators services={services} onAdd={() => openIndicators(services)} />}
     </div>
   );

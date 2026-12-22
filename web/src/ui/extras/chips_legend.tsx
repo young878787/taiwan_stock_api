@@ -5,9 +5,11 @@ import type { FunctionComponent } from "preact";
 import type { ChipsKind, ChipsSeries, CrosshairInfo, PaneView } from "../../chart";
 import { CHIPS_SERIES } from "../../chart/model/extras/chips";
 import { IconButton } from "../common/icon_button";
+import { isNarrow } from "../common/narrow";
 import { CHIPS_NAMES } from "../format/labels";
 import { directionOf, formatNumber, MISSING } from "../format/quote";
 import type { Services } from "../services";
+import type { ChipsItem } from "./edits";
 
 const SMALL = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
 /** 收合後放不下說明文字。 */
@@ -38,6 +40,23 @@ export function chipsNote(kind: ChipsKind, state: string | undefined, symbol: st
   return state === "error" ? "載入失敗" : null;
 }
 
+/** 選副圖畫哪個序列；圖例與側欄共用。 */
+export function SeriesSelect({ services, item }: { services: Services; item: ChipsItem }) {
+  return (
+    <select
+      aria-label={`${CHIPS_NAMES[item.kind]}的序列`}
+      value={item.series}
+      onChange={(event) => services.extras.patchChips(item.kind, { series: event.currentTarget.value as ChipsSeries })}
+    >
+      {CHIPS_SERIES[item.kind].map((series) => (
+        <option key={series} value={series}>
+          {SERIES_NAMES[series]}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export const ChipsLegend: FunctionComponent<{ services: Services; pane: PaneView; info: CrosshairInfo | null }> = ({ services, pane, info }) => {
   const { extras, chart, layouts } = services;
   if (pane.key.kind !== "chips") return null;
@@ -51,29 +70,21 @@ export const ChipsLegend: FunctionComponent<{ services: Services; pane: PaneView
   const note = chipsNote(kind, state, chart.shown.value?.symbol ?? "");
   const signed = kind === "institutional";
   const value = row?.values[item.series] ?? null;
+  const narrow = isNarrow();
+  const shown: readonly ChipsSeries[] = narrow ? [item.series] : CHIPS_SERIES[kind];
   return (
     <>
       <div class="legend" style={{ top: `${pane.top + 4}px` }}>
         <div class={visible ? "legend-row ext-chips" : "legend-row ext-chips off"} data-testid={`chips-${kind}`}>
           <span class="legend-name">{name}</span>
-          <select
-            aria-label={`${name}的序列`}
-            value={item.series}
-            onChange={(event) => extras.patchChips(kind, { series: event.currentTarget.value as ChipsSeries })}
-          >
-            {CHIPS_SERIES[kind].map((series) => (
-              <option key={series} value={series}>
-                {SERIES_NAMES[series]}
-              </option>
-            ))}
-          </select>
+          {!narrow && <SeriesSelect services={services} item={item} />}
           {visible && state === "ready" && row && (
             <>
-              {CHIPS_SERIES[kind].map((series) => (
+              {shown.map((series) => (
                 <span key={series} class="ext-value">
                   <span class="muted">{SERIES_NAMES[series]}</span>{" "}
                   <span class={signed ? directionOf(row.values[series] ?? null) : undefined}>{chipsText(series, row.values[series], signed)}</span>
-                  {series !== "short_ratio" && series === CHIPS_SERIES[kind].filter((s) => s !== "short_ratio").at(-1) && " 張"}
+                  {series !== "short_ratio" && series === shown.filter((s) => s !== "short_ratio").at(-1) && " 張"}
                 </span>
               ))}
               {signed && value !== null && row.missingDays > 0 && <span class="badge warn">缺 {row.missingDays} 日</span>}

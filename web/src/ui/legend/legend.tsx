@@ -10,6 +10,7 @@ import type { CrosshairInfo } from "../../chart";
 import type { Layout } from "../../data";
 import { catalog, inShares } from "../../indicators/catalog";
 import { IconButton } from "../common/icon_button";
+import { isNarrow } from "../common/narrow";
 import { ADJUSTS, CHIPS_NAMES, indicatorName, INTERVALS, MARKETS } from "../format/labels";
 import { directionOf, formatNumber, formatPercent, formatPrice, formatSigned, formatVolume } from "../format/quote";
 import { ChipsLegend } from "../extras/chips_legend";
@@ -101,9 +102,13 @@ function IndicatorRow(props: { services: Services; item: Item; values: Crosshair
   return (
     <div class={visible ? "legend-row" : "legend-row off"}>
       {/* 單擊只選取（焦點停在這一列，操作鈕就留著），雙擊才開設定 */}
-      <button type="button" class="legend-name nav-legend-name" title={`${name}（雙擊開啟設定）`} onClick={(e) => e.currentTarget.focus()} onDblClick={props.onSettings}>
-        {name}
-      </button>
+      {isNarrow() ? (
+        <span class="legend-name">{name}</span>
+      ) : (
+        <button type="button" class="legend-name nav-legend-name" title={`${name}（雙擊開啟設定）`} onClick={(e) => e.currentTarget.focus()} onDblClick={props.onSettings}>
+          {name}
+        </button>
+      )}
       {visible &&
         values &&
         spec?.outputs.map(({ name: output }) => (

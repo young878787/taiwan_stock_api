@@ -86,7 +86,7 @@ function ChartControls({ services, onIndicators }: { services: Services; onIndic
         </MenuItem>
         {eventsMissing(services.status.value) && <p class="shell-menu-note">除權息資料尚未入庫</p>}
       </Popover>
-      <button type="button" class="text-button" aria-label="新增指標" title="指標（/）" onClick={onIndicators}>
+      <button type="button" class="text-button" title="指標（/）" onClick={onIndicators}>
         <SlidersHorizontal {...ICON} />
         指標
       </button>
