@@ -13,7 +13,7 @@ import threading
 import time
 from collections import Counter, deque
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
 import httpx
@@ -34,6 +34,7 @@ from kstock.backfill_units import (
     DEFAULT_START,
     HOSTS,
     MARKETS,
+    MONTHLY_SNAPSHOT,
     QUIET_END,
     QUIET_START,
     TABLES,
@@ -52,6 +53,7 @@ from kstock.backfill_units import (
 from kstock.config.settings import Settings
 from kstock.config.settings import settings as default_settings
 from kstock.ingest.audit import write_audited
+from kstock.ingest.chips import check_shares, shares_count_problems
 from kstock.ingest.corporate import fetch_events
 from kstock.ingest.gate import check_frame, count_problems
 from kstock.ingest.job import IngestState, save_payload
@@ -283,6 +285,9 @@ class _Runner:
     # ---------------------------------------------------------------- 閘門與寫入
 
     def _no_data(self, unit: Unit) -> None:
+        if unit.table == MONTHLY_SNAPSHOT:  # 記 holiday 會讓整個月靜默缺漏
+            self._fail(unit, f"{unit.start} 查無發行股數（該月最後一個已知交易日）")
+            return
         if unit.table in DAILY_TABLES:
             trading = unit.start in self.known
         else:
@@ -293,9 +298,11 @@ class _Runner:
             self._record(unit, "holiday" if unit.complete else "partial", message="官方查無資料")
 
     def _problems(self, unit: Unit, table: str, frame: pl.DataFrame) -> list[str]:
-        problems = []
-        for (day,), part in frame.partition_by("date", as_dict=True).items():
-            problems += check_frame(table, part, day)
+        problems = _value_problems(table, frame)
+        if unit.table == MONTHLY_SNAPSHOT:
+            floors = self.floors if self.floors is not None else era_floors(unit.start)
+            baseline = self.baselines.before(table, unit.market, unit.start)
+            problems += shares_count_problems(unit.market, frame.height, baseline, floors)
         if unit.table == "index" and unit.market == "TSE":
             if absent := sorted({"TAIEX", "TAIEX_TRI"} - set(frame["index_id"])):
                 problems.append(f"同月缺少 {'、'.join(absent)}")
@@ -330,6 +337,7 @@ class _Runner:
         if unit.table in DAILY_TABLES:
             self.known.add(unit.start)
             self._revive_holidays(unit.start)
+        if unit.table in (*DAILY_TABLES, MONTHLY_SNAPSHOT):
             self.baselines.add(table, unit.market, unit.start, frame.height)
         key = (table, unit.market)
         if (buffer := self.buffers.get(key)) and f"{buffer[0][0].start:%Y-%m}" != f"{unit.start:%Y-%m}":
@@ -377,9 +385,18 @@ class _Runner:
             and self.statuses.get(("daily", unit.market, unit.period)) == "holiday"
         )
 
+    def _snap_month(self, unit: Unit) -> Unit:
+        """月單位的請求日改成該月（不晚於原定日）最後一個已知交易日；本次行情回補新認得的日子也算。"""
+        first = unit.start.replace(day=1)
+        known = [d for d in self.known if first <= d <= unit.end]
+        day = max(known, default=unit.start)
+        return unit if day == unit.start else replace(unit, start=day, end=day)
+
     def _step(self, name: str) -> None:
         """對佇列首的單位發一個請求；抓齊就解析、過閘門、入緩衝。"""
         queue = self.queues[name]
+        if queue[0].table == MONTHLY_SNAPSHOT:
+            queue[0] = self._snap_month(queue[0])
         unit = queue[0]
         if unit.table == "adj_event":
             events = fetch_events(self.client, unit.start, unit.end)
@@ -531,6 +548,14 @@ class _Runner:
         return EXIT_PENDING if stop or remaining or bad else EXIT_OK
 
 
+def _value_problems(table: str, frame: pl.DataFrame) -> list[str]:
+    """逐日的欄值檢查（回補與人工放行共用）。"""
+    problems = []
+    for (day,), part in frame.partition_by("date", as_dict=True).items():
+        problems += check_shares(part, day) if table == MONTHLY_SNAPSHOT else check_frame(table, part, day)
+    return problems
+
+
 def run_official(
     options: Options,
     *,
@@ -580,10 +605,7 @@ def accept_quarantine(
         store, code = ParquetStore(settings_=settings), EXIT_OK
         for (table, market, period), row in chosen.items():
             target, frame = data_table(table), pl.read_parquet(row.quarantine)
-            problems = []
-            for (day,), part in frame.partition_by("date", as_dict=True).items():
-                problems += check_frame(target, part, day)
-            if problems:
+            if problems := _value_problems(target, frame):
                 out(f"不放行 {table} {market} {period}，欄值檢查不過：{'；'.join(problems)}")
                 code = EXIT_ERROR
                 continue
@@ -644,6 +666,7 @@ def plan_lines(options: Options, settings: Settings, now: datetime) -> list[str]
     by_year, by_host = request_counts(queues, known, settings.twse_base_url)
 
     columns = sorted({(t, m) for t, m, _ in by_year}, key=lambda c: (TABLES.index(c[0]), c[1]))
+    monthly = sum(n for (t, _, _), n in by_year.items() if t == MONTHLY_SNAPSHOT)
     lines = [
         f"[dry-run] 官方回補 {options.start} ～ {end}（不連網、不寫任何檔案；已完成的單位不計）",
         "交易日集合：正本 daily 既有日期 ∪ 日曆交易日 ∪ 日曆未標休市的平日。"
@@ -670,7 +693,8 @@ def plan_lines(options: Options, settings: Settings, now: datetime) -> list[str]
         f"現在起不中斷執行（每天扣掉 14:00–19:30，即每天最多 18.5 小時）：約 {done_at:%Y-%m-%d %H:%M} 完成"
         f"（{(done_at - now).total_seconds() / 86400:.1f} 個日曆天；未計限流退避與下載時間）",
         "對照 ADR 0008 的估算（上市約 4,700 交易日 × 4 表、約 31 小時）：除權息改為一年一次查詢（不是每日一張表）；"
-        f"2012-05-02 前上市法人要三張分表（本次多 {split:,} 次）；指數按月查（上市每月 2 次）。",
+        f"2012-05-02 前上市法人要三張分表（本次多 {split:,} 次）；指數按月查（上市每月 2 次）；"
+        f"發行股數每市場每月 1 次（本次 {monthly:,} 次，已含在上列合計）。",
     ]
     if "institutional" in options.tables and "OTC" in options.markets:
         symbols = finmind_symbols(settings)

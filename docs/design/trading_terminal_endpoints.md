@@ -262,3 +262,19 @@ ETF 第六碼：A（主動式股票）、B（債券）、C（債券外幣）、D
 | `T86`、`insti/dailyTrade` 版本差異 | 交易日 12-22、12-23、12-24 各於 16:30、18:00、21:00、次日 08:00 | **待補** |
 
 在監測完成前，[端點清單](../../.claude/skills/twse-api/references/endpoints.md)第四節的發布時點仍只是第三方觀測值。§8 的外資差異顯示 T86 在初版之後會補入鉅額交易；`contracts/jobs.json` 的 `institutional`（16:30 觸發、19:00 截止）是否足夠，要看監測結果。
+
+## 11. 發行股數 → `issued_shares`
+
+端點：上市 `RWD/fund/MI_QFIIS?date=YYYYMMDD&selectType=ALLBUT0999`；上櫃沿用 §2 的 `TPEX/afterTrading/dailyQuotes`（同一份回應已含發行股數）。樣本：`twse/mi_qfiis/`、`tpex/daily_quotes/`。
+
+| schema 欄位 | MI_QFIIS 欄名 | dailyQuotes 欄名 | 單位 |
+|---|---|---|---|
+| `symbol` | 證券代號 | 代號 | 只收入庫宇宙（§7） |
+| `date` | 頂層 `date` | 頂層 `date` | |
+| `shares_issued` | 發行股數 | 發行股數 | **股**（不換算） |
+| `market`／`source` | `TSE`／`twse` | `OTC`／`tpex` | |
+
+- 歷史深度：上市 2008-01-02 可查（2008 年 11 欄、2011-01-31 起的樣本 12 欄，依欄名解析）；上櫃自 §2 的 2007-04-23 起。
+- 休市日：`stat="OK"` 加空 `data`（2026-01-01）。尚未公布：`stat="查詢日期大於可查詢最大日期，請重新查詢!"`（2026-12-22 當天 20:33 仍未公布當日資料），歸類 `upstream_not_ready`；因此每日工作在次一交易日 08:20 抓前一交易日。
+- 股數 ≤ 0、非整數或缺值的列剔除並記數（`issued_shares_dropped`）。
+- 存的是**當日**股數：市值一律用同一天的股價與股數，分割、減資前後不可混用。

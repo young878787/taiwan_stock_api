@@ -27,7 +27,7 @@ const GROUPS = {
     "api/indicator_compute_request", "api/indicator_compute_response", "indicators"],
   user: ["api/layout", "api/layout_list", "api/watchlist", "api/watchlist_list", "drawing"],
   system: ["api/alerts", "api/job_runs", "api/logs", "api/system_status", "log_event"],
-  research: ["api/backtest_job", "api/backtest_result", "api/strategies", "api/research_reports", "api/research_report", "strategy_spec"],
+  research: ["api/backtest_job", "api/backtest_result", "api/strategies", "api/research_reports", "api/research_report", "strategy_spec", "api/market_cap"],
 };
 
 /** 預設型別名＝檔名轉 PascalCase；這裡只列例外。 */
@@ -39,6 +39,7 @@ const ROOT_NAMES = {
   "api/job_runs": "JobRunsResponse",
   "api/layout_list": "LayoutListResponse",
   "api/logs": "LogsResponse",
+  "api/market_cap": "MarketCapResponse",
   "api/research_report": "ResearchReport",
   "api/research_reports": "ResearchReportsResponse",
   "api/strategies": "StrategiesResponse",
@@ -70,7 +71,7 @@ const OPENAPI_SOURCES = {
 const OPENAPI_COMPARED = [
   "AlertsResponse", "BacktestJob", "BacktestResult", "BarsResponse", "ChipsResponse", "DrawingItem", "DrawingPoint", "DrawingSet", "DrawingStyle",
   "ErrorBody", "Indicator", "IndicatorCatalog", "IndicatorComputeRequest", "IndicatorComputeResponse",
-  "JobRunsResponse", "Layout", "LayoutListResponse", "LogEvent", "LogsResponse", "Param", "ResearchReport",
+  "JobRunsResponse", "Layout", "LayoutListResponse", "LogEvent", "LogsResponse", "MarketCapResponse", "Param", "ResearchReport",
   "ResearchReportsResponse", "StrategiesResponse", "StrategySpec", "SymbolListResponse", "SymbolMeta", "SystemStatus",
   "Watchlist", "WatchlistListResponse",
 ];

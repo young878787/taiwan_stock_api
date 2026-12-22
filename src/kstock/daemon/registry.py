@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from kstock.config.settings import Settings
-from kstock.ingest.chips import institutional, margin
+from kstock.ingest.chips import institutional, issued_shares, margin
 from kstock.ingest.corporate import corporate
 from kstock.ingest.daily_prices import prices, prices_final
 from kstock.ingest.job import IngestState, JobContext, JobFunction, JobResult
@@ -67,6 +67,7 @@ def default_registry(settings: Settings) -> dict[str, JobFunction]:
         "margin": margin,
         "corporate": corporate,
         "cross_check": cross_check,
+        "issued_shares": issued_shares,
         "serving_rebuild": serving_rebuild,
         "maintenance": maintenance,
     }

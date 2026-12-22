@@ -386,6 +386,31 @@ export interface components {
             short_cover: (number | null)[];
             short_sell: (number | null)[];
         };
+        MarketCapItem: {
+            close: number;
+            industry: string | null;
+            /** @enum {string} */
+            market: "TSE" | "OTC";
+            market_cap_twd: number;
+            name: string;
+            /** Format: date */
+            price_date: string;
+            rank: number;
+            shares_issued: number;
+            symbol: string;
+        };
+        MarketCapResponse: {
+            /** Format: date */
+            as_of: string;
+            data_version: string;
+            eligible_count: number;
+            items: components["schemas"]["MarketCapItem"][];
+            /** @enum {string} */
+            market: "all" | "TSE" | "OTC";
+            requested_date: string | null;
+            /** @constant */
+            schema_version: 1;
+        };
         PerformanceMetrics: {
             annual_return: number;
             exposure?: number | null;

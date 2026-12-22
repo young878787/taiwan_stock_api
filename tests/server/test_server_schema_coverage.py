@@ -17,6 +17,7 @@ from server_support import (
     layout_doc,
     make_client,
     make_settings,
+    seed_market_cap,
     settings,  # noqa: F401
     watchlist_doc,
 )
@@ -58,6 +59,7 @@ _LAYOUT = "/api/v2/user/layouts/{layout_id}"
 _DRAWINGS = "/api/v2/user/drawings/{symbol}"
 _SYSTEM = "/api/v2/system"
 _SERVE = "/serve/bars/daily/{name}"
+_MARKET_CAP = "/api/v2/universe/market-cap"
 
 _WL = f"/api/v2/user/watchlists/{WATCHLIST_ID}"
 _LO = f"/api/v2/user/layouts/{LAYOUT_ID}"
@@ -87,6 +89,10 @@ CASES = [
     _case("GET", _CHIPS, 200, "api/chips_json", path="/api/v2/chips/2330?kind=margin"),
     _case("GET", _CHIPS, 404, path="/api/v2/chips/9999?kind=margin"),
     _case("GET", _CHIPS, 422, path="/api/v2/chips/2330?kind=broker"),
+    _case("GET", _MARKET_CAP, 200, "api/market_cap"),
+    _case("GET", _MARKET_CAP, 404, path=f"{_MARKET_CAP}?date=2026-01-02"),
+    _case("GET", _MARKET_CAP, 422, path=f"{_MARKET_CAP}?limit=501"),
+    _case("GET", _MARKET_CAP, 503, path=f"{_MARKET_CAP}?market=TSE"),  # 尚無發行股數
     _case("GET", _CATALOG, 200, "indicators"),
     _case("POST", _COMPUTE, 200, "api/indicator_compute_response", body=_REQUEST),
     _case("POST", _COMPUTE, 404, body={**_REQUEST, "symbol": "9999"}),
@@ -160,6 +166,8 @@ ROUTES = sorted(_routes())
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: f"{c.method} {c.path} {c.status}")
 def test_response_matches_contract(client, case):  # noqa: F811
+    if case.route == _MARKET_CAP and case.status != 503:
+        seed_market_cap(client.app.state.settings)
     if _JOB_ID in case.path:
         client.app.state.user_store.create_backtest_run(_SPEC, spec_hash="0" * 64, job_id=_JOB_ID)
     path = chunk_url(client) if case.path == "{chunk}" else case.path

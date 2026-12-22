@@ -22,6 +22,7 @@ from kstock.adapters.official import (
     parse_number,
 )
 from kstock.adapters.symbols import is_listed_universe, lot_shares
+from kstock.adapters.twse import issued_shares_frame
 from kstock.models.schema import TABLE_DTYPES
 from kstock.obs import UpstreamSchemaChanged
 
@@ -86,6 +87,18 @@ def parse_daily_quotes(payload: dict, day: date) -> pl.DataFrame | None:
     """上櫃行情（17／19 欄版式皆依欄名解析）；回應含權證，只留宇宙內代碼。"""
     tables = _tables(payload, day, "dailyQuotes", "代號")
     return daily_frame(tables, _QUOTE_COLUMNS, day, "OTC", "tpex") if tables else None
+
+
+def parse_issued_shares(payload: dict, day: date) -> pl.DataFrame | None:
+    """上櫃行情表附帶的「發行股數」欄（2007-04-23 起都有）。"""
+    tables = _tables(payload, day, "dailyQuotes", "代號")
+    if not tables:
+        return None
+    pairs = []
+    for fields, rows in tables:
+        code, shares = (field_index(fields, n, "tpex 行情表") for n in ("代號", "發行股數"))
+        pairs += [(str(row[code]).strip(), row[shares]) for row in rows]
+    return issued_shares_frame(pairs, day, "OTC", "tpex")
 
 
 def parse_index_history(payload: dict, day: date) -> pl.DataFrame:

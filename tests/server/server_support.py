@@ -117,6 +117,23 @@ def seed_parquet(settings: Settings) -> ParquetStore:
     return store
 
 
+SHARES_DATE = DATES_2026[5]
+
+
+def seed_market_cap(settings: Settings) -> None:
+    """發行股數快照（兩市場同日）＋一檔上櫃日K；收盤三檔相同，市值依股數排序。"""
+    store = ParquetStore(settings_=settings)
+    otc = daily_frame("6488").with_columns(pl.lit("OTC").alias("market"), pl.lit("tpex").alias("source"))
+    store.write_normalized("daily", otc)
+    rows = [("2330", "TSE", 25_932_000_000, "twse"), ("2317", "TSE", 13_900_000_000, "twse"),
+            ("6488", "OTC", 478_000_000, "tpex")]
+    frame = pl.DataFrame(
+        [{"symbol": s, "market": m, "date": SHARES_DATE, "shares_issued": n, "source": src} for s, m, n, src in rows],
+        schema=TABLE_DTYPES["issued_shares"],
+    )
+    store.write_normalized("issued_shares", frame)
+
+
 def seed_research(settings: Settings) -> Path:
     folder = settings.data_dir / "qlab"
     folder.mkdir(parents=True, exist_ok=True)

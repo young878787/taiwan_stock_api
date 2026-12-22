@@ -25,6 +25,7 @@ from kstock.userstate.models import Layout, Watchlist
 Adjust = Literal["none", "forward"]
 ChipsKind = Literal["institutional", "margin"]
 Market = Literal["TSE", "OTC", "EMG"]
+MarketScope = Literal["all", "TSE", "OTC"]
 Category = Literal["stock", "etf", "etn", "bond_etf"]
 Light = Literal["green", "yellow", "red"]
 JobState = Literal["scheduled", "running", "success", "skipped_holiday", "retry_wait", "failed", "quarantined"]
@@ -107,6 +108,31 @@ class SymbolMeta(ContractModel):
     data_version: DataVersion
     chunks: Annotated[list[ChunkInfo], Field(max_length=2)]
     adjust_events: list[AdjustEvent]
+
+
+# ── 研究宇宙 ──
+
+
+class MarketCapItem(ContractModel):
+    rank: Annotated[JsonInt, Field(ge=1)]
+    symbol: Symbol
+    name: str
+    market: Literal["TSE", "OTC"]
+    industry: str | None
+    close: Annotated[float, Field(gt=0)]
+    price_date: IsoDate
+    shares_issued: Annotated[JsonInt, Field(ge=1)]
+    market_cap_twd: Annotated[float, Field(gt=0)]
+
+
+class MarketCapResponse(ContractModel):
+    schema_version: SchemaVersion
+    data_version: DataVersion
+    requested_date: IsoDate | None
+    as_of: IsoDate
+    market: MarketScope
+    eligible_count: Annotated[JsonInt, Field(ge=0)]
+    items: Annotated[list[MarketCapItem], Field(max_length=500)]
 
 
 class BarsColumns(ContractModel):

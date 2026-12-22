@@ -35,6 +35,7 @@ _TEMPLATES = {
     "TWT43U": "twse/twt43u/20080102.json",
     "dailyTrade": "tpex/insti_daily/20261221.json",
     "MI_MARGN": "twse/mi_margn/20261221.json",
+    "MI_QFIIS": "twse/mi_qfiis/20261221.json",
     "balance": "tpex/margin_balance/20261221.json",
 }
 _EVENTS = {

@@ -1,6 +1,6 @@
 # 官方全市場回補操作說明
 
-`python -m kstock.backfill --official` 用證交所／櫃買中心的逐日表回補 2008 年起的行情、法人、融資券、指數與除權息事件（[ADR 0008](../decisions/0008-official-history-sources.md)）。官方列覆寫同鍵的 FinMind 列；官方沒列出的 FinMind 列原樣保留。
+`python -m kstock.backfill --official` 用證交所／櫃買中心的逐日表回補 2008 年起的行情、法人、融資券、指數、除權息事件與發行股數（[ADR 0008](../decisions/0008-official-history-sources.md)）。官方列覆寫同鍵的 FinMind 列；官方沒列出的 FinMind 列原樣保留。
 
 ## 執行前檢查
 
@@ -15,7 +15,7 @@
 uv run python -m kstock.backfill --official --dry-run
 ```
 
-2026-12-22 以現有正本實測：上市 16,961 次請求（約 28.3 小時）、上櫃 12,880 次（約 21.5 小時）。兩主機交錯並行，每主機 6 秒一次，所以總時間看上市；扣掉每天 14:00–19:30，不中斷執行約 1.5 個日曆天（未計限流退避）。
+2026-12-22 以現有正本實測：上市 17,189 次請求（約 28.6 小時）、上櫃 13,108 次（約 21.8 小時），其中發行股數兩市場各 228 次。兩主機交錯並行，每主機 6 秒一次，所以總時間看上市；扣掉每天 14:00–19:30，不中斷執行約 1.5 個日曆天（未計限流退避）。
 
 ## 執行
 
@@ -29,7 +29,20 @@ tail -f data/logs/backfill.out
 - 第一次寫入前自動備份 `data/normalized/` 到 `data/backups/normalized-<時間>/`，附 `SHA256SUMS`。續跑沿用同一份。
 - 台北 **14:00–19:30 不發任何請求**：自動寫出資料、放掉 collector 鎖，19:30 取回鎖繼續。期間 daemon 若被啟動並拿走鎖，回補以 exit 4 結束。
 - 只回補今天以前的資料；不改 `data/run/ingest_state.json`。
-- 可縮小範圍：`--start`、`--end`、`--tables daily,institutional,margin,index,adj_event`、`--markets TSE,OTC`、`--max-requests N`、`--until HH:MM`。
+- 可縮小範圍：`--start`、`--end`、`--tables daily,institutional,margin,index,adj_event,issued_shares`、`--markets TSE,OTC`、`--max-requests N`、`--until HH:MM`。
+
+### 發行股數（`issued_shares`）
+
+市值排名（`GET /api/v2/universe/market-cap`）的股數來源。每市場每月只取一天＝該月**最後一個已知交易日**（上市 `MI_QFIIS`、上櫃 `dailyQuotes`），2008 起合計 456 次請求，只回補這張表約 0.4 小時：
+
+```bash
+uv run python -m kstock.backfill --official --tables issued_shares
+```
+
+- 「已知交易日」來自庫內行情與指數；行情還沒回補的年份以週一至週五推定。建議在行情回補完成後執行（預設 `--tables` 的順序即如此）。
+- 未走完的當月用今天以前最後一個交易日，記 `partial`，下次執行會再抓。
+- 該日查無資料一律記 `failed`（不當成休市），不會靜默跳過整個月。
+- 排名另需快照日的行情：任一市場有行情的普通股不到 95%，該快照不用。
 
 ### 分批建議
 

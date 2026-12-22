@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, datetime
 
 import httpx
@@ -28,7 +29,9 @@ from kstock.adapters.symbols import is_listed_universe, lot_shares
 from kstock.config.settings import settings
 from kstock.models.schema import TABLE_DTYPES, empty_dataframe
 from kstock.normalizers.volume import volume_to_shares
-from kstock.obs import UpstreamSchemaChanged
+from kstock.obs import UpstreamSchemaChanged, get_logger, log_event
+
+_log = get_logger("ingest", "official")
 
 _FIELDS_EXPECTED = ("日期", "成交股數", "成交金額", "開盤價", "最高價", "最低價", "收盤價", "漲跌價差", "成交筆數")
 
@@ -205,6 +208,7 @@ _RWD_PATHS = {
     "BFIAUU": "block/BFIAUU",
     "MI_5MINS_HIST": "TAIEX/MI_5MINS_HIST",
     "MFI94U": "TAIEX/MFI94U",
+    "MI_QFIIS": "fund/MI_QFIIS",
     "holidaySchedule": "holidaySchedule/holidaySchedule",
 }
 T86_START = date(2012, 5, 2)  # 之前要用 TWT38U／44U／43U 三張分表
@@ -407,3 +411,42 @@ def parse_mi_margn(payload: dict, day: date) -> pl.DataFrame | None:
             "short_cover": v[8] * lot, "source": "twse",
         })
     return pl.DataFrame(records, schema=TABLE_DTYPES["margin"], strict=False)
+
+
+# ---------------------------------------------------------------- 發行股數
+
+
+def issued_shares_frame(rows: Iterable[tuple[str, object]], day: date, market: str, source: str) -> pl.DataFrame:
+    """(代號, 官方發行股數) → `issued_shares` schema（上櫃 adapter 共用）。
+
+    只留入庫宇宙；股數 ≤ 0 或不是整數的列剔除並記一筆警告。
+    """
+    records, dropped = [], []
+    for symbol, value in rows:
+        if not is_listed_universe(symbol, market=market):
+            continue
+        text = str(value).replace(",", "").strip()
+        if not text.isdecimal() or int(text) == 0:
+            dropped.append(symbol)
+            continue
+        records.append(
+            {"symbol": symbol, "market": market, "date": day, "shares_issued": int(text), "source": source}
+        )
+    if dropped:
+        log_event(_log, "WARNING", "issued_shares_dropped",
+                  f"{source} {day} 發行股數剔除 {len(dropped)} 列（≤ 0 或非整數）：{dropped[:10]}",
+                  source=source, trade_date=day, rows=len(dropped))
+    return pl.DataFrame(records, schema=TABLE_DTYPES["issued_shares"])
+
+
+def parse_mi_qfiis(payload: dict, day: date) -> pl.DataFrame | None:
+    """MI_QFIIS（外資持股統計）的發行股數；依欄名解析（2008 年與 2012 年起欄數不同）。
+
+    休市日回 `stat=OK` 但沒有列，尚未公布回「查詢日期大於可查詢最大日期」：兩者都回 None。
+    """
+    table = _one_table(payload, day, "MI_QFIIS", "證券代號")
+    if table is None:
+        return None
+    fields, rows = table
+    shares = field_index(fields, "發行股數", "MI_QFIIS")
+    return issued_shares_frame(((str(row[0]).strip(), row[shares]) for row in rows), day, "TSE", "twse")
