@@ -222,6 +222,8 @@ def test_missing_adjust_events_are_never_silent(tmp_path):
     settings = seed(tmp_path, events=False)
     result = run_strategy(spec_of("breakout", UPDOWN, DAYS), settings)
     assert limitation(result, "無復權事件資料，報酬未含息／未處理減資分割")
+    # 沒有任何事件資料時，不得同時宣稱價格已依事件表復權
+    assert not any("價格依 adj_event 表復權" in item for item in result["limitations"])
 
 
 def test_partial_adjust_event_coverage_is_disclosed(tmp_path):

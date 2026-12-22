@@ -36,7 +36,6 @@ _FIXED_LIMITATIONS = (
     "單一標的回測：標的由使用者事後挑選，含倖存者偏差與選股偏差，不能推論到其他股票。",
     "參數由使用者指定、未做樣本外驗證；反覆調參後挑最好的一組會高估績效。",
     "指標暖機與模板持倉狀態沿用起始日以前的資料；起始日狀態為持有時，以起始日收盤價進場。",
-    "價格依 adj_event 表復權；未列入的分割、面額變更仍會造成價格跳動。",
 )
 
 
@@ -78,7 +77,7 @@ def _adjustment_notes(market: MarketData, dates: list[date]) -> list[str]:
     if market.event_coverage is None:
         return ["無復權事件資料，報酬未含息／未處理減資分割。"]
     first, last = market.event_coverage
-    notes = []
+    notes = ["價格依 adj_event 表復權；未列入的分割、面額變更仍會造成價格跳動。"]
     if first > dates[0] + _COVERAGE_SLACK:
         notes.append(f"復權事件資料僅自 {first.isoformat()} 起：之前的除權息、減資未反映（該段報酬未含息）。")
     if last < dates[-1] - _COVERAGE_SLACK:
