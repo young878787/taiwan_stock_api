@@ -450,10 +450,17 @@ export function createDrawingStore({ api, outbox, clientId = uuid(), debounceMs 
  */
 export function bindDrawingStore(port: ChartPort, store: DrawingStore) {
   let current: string | null = null;
+  /** 重播中：圖上是暫時的線，不存檔；別處的改動照收進 store，但先不畫。 */
+  let held = false;
+  const show = (drawings: DrawingSet) => {
+    if (!held && drawings.symbol === current) port.setDrawings(drawings);
+  };
   const unsubscribe = [
-    port.onDrawingsChange((drawings) => store.save(drawings)),
+    port.onDrawingsChange((drawings) => {
+      if (!held) store.save(drawings);
+    }),
     store.subscribe((event) => {
-      if (event.type === "changed" && event.drawings.symbol === current) port.setDrawings(event.drawings);
+      if (event.type === "changed") show(event.drawings);
     }),
   ];
   return {
@@ -462,17 +469,28 @@ export function bindDrawingStore(port: ChartPort, store: DrawingStore) {
       // 不等舊標的存完：伺服器慢時不能卡住新標的的載入
       const flushed = store.flush();
       const cached = store.current(symbol);
-      if (cached) port.setDrawings(cached);
+      if (cached) show(cached);
       try {
-        const drawings = await store.load(symbol);
-        if (current === symbol) port.setDrawings(drawings);
+        show(await store.load(symbol));
       } catch {
         // store 已發出 error 事件
       }
       await flushed;
+    },
+    /** 圖表與存檔脫鉤，直到 release。 */
+    hold() {
+      held = true;
+    },
+    /** 重新接上，並把圖表換回存檔的最新內容。 */
+    release() {
+      held = false;
+      const latest = current === null ? null : store.current(current);
+      if (latest) show(latest);
     },
     dispose() {
       unsubscribe.forEach((off) => off());
     },
   };
 }
+
+export type DrawingBinding = ReturnType<typeof bindDrawingStore>;
