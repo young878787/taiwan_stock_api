@@ -16,7 +16,7 @@ export interface PendingLayout {
   at: string;
 }
 
-type Source = () => Pick<Storage, "getItem" | "setItem" | "removeItem">;
+export type StorageSource = () => Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const POINTERS = "kstock.session";
 const PENDING = "kstock.pending-layout";
@@ -24,23 +24,31 @@ const SYMBOL = /^[0-9]{4}[0-9A-Z]{0,2}$/;
 
 export const isSymbol = (value: unknown): value is string => typeof value === "string" && SYMBOL.test(value);
 
-export function createSession(source: Source = () => window.localStorage) {
-  const read = (key: string): Record<string, unknown> | null => {
-    try {
-      const value: unknown = JSON.parse(source().getItem(key) ?? "null");
-      return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
-    } catch {
-      return null;
-    }
+/** 讀寫一筆 JSON；讀不到、壞掉一律是 null，寫不進去就不記（下次用預設值）。 */
+export function createJsonStore(source: StorageSource = () => window.localStorage) {
+  return {
+    read(key: string): Record<string, unknown> | null {
+      try {
+        const value: unknown = JSON.parse(source().getItem(key) ?? "null");
+        return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
+      } catch {
+        return null;
+      }
+    },
+    write(key: string, value: unknown): void {
+      try {
+        if (value === null) source().removeItem(key);
+        else source().setItem(key, JSON.stringify(value));
+      } catch {
+        // 私密模式或空間不足
+      }
+    },
   };
-  const write = (key: string, value: unknown): void => {
-    try {
-      if (value === null) source().removeItem(key);
-      else source().setItem(key, JSON.stringify(value));
-    } catch {
-      // 寫不進去就不記：下次用預設值
-    }
-  };
+}
+export type JsonStore = ReturnType<typeof createJsonStore>;
+
+export function createSession(source?: StorageSource) {
+  const { read, write } = createJsonStore(source);
 
   const load = (): Pointers => {
     const { symbol, layoutId, watchlistId, theme } = read(POINTERS) ?? {};

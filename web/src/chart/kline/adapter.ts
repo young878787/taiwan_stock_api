@@ -479,6 +479,13 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       else parked = [...set.items];
     },
 
+    replaceDrawings(next) {
+      if (!meta) return;
+      if (view) view.drawings.setItems(next);
+      else parked = [...next];
+      emitChange();
+    },
+
     getDrawingViews(): DrawingView[] {
       if (!view) return [];
       const { chart, drawings } = view;

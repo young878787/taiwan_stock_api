@@ -2,6 +2,8 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { focusMenu, onMenuKeyDown } from "./menu_keys";
+
 interface Props {
   label: string;
   hint?: string;
@@ -29,7 +31,10 @@ export function Popover({ label, hint, trigger, triggerClass = "icon-button", di
     if (from && size) {
       // 固定定位：外層工具列會捲動、裁切，不能用相對定位
       const left = align === "side" ? from.right + 6 : align === "end" ? from.right - size.width : from.left;
-      const top = align === "side" ? from.top : from.bottom + 6;
+      const above = from.top - size.height - 6;
+      // 下方放不下就往上開
+      const below = from.bottom + 6 + size.height <= window.innerHeight - 8 || above < 8 ? from.bottom + 6 : above;
+      const top = align === "side" ? from.top : below;
       setAt({
         left: Math.max(8, Math.min(left, window.innerWidth - size.width - 8)),
         top: Math.max(8, Math.min(top, window.innerHeight - size.height - 8)),
@@ -41,6 +46,11 @@ export function Popover({ label, hint, trigger, triggerClass = "icon-button", di
     document.addEventListener("pointerdown", onPointer, true);
     return () => document.removeEventListener("pointerdown", onPointer, true);
   }, [open, align]);
+
+  // 定位後才看得到，看得到才能取得焦點
+  useEffect(() => {
+    if (at && !keepOpen && content.current) focusMenu(content.current);
+  }, [at, keepOpen]);
 
   return (
     <div
@@ -73,7 +83,16 @@ export function Popover({ label, hint, trigger, triggerClass = "icon-button", di
           role={keepOpen ? "group" : "menu"}
           aria-label={label}
           style={at ? { left: `${at.left}px`, top: `${at.top}px` } : { visibility: "hidden" }}
-          onClick={keepOpen ? undefined : () => setOpen(false)}
+          onKeyDown={keepOpen ? undefined : (event) => onMenuKeyDown(event, event.currentTarget)}
+          onClick={
+            keepOpen
+              ? undefined
+              : (event) => {
+                  setOpen(false);
+                  // 用鍵盤選的把焦點還給按鈕；用滑鼠選的留給圖表快捷鍵
+                  if (event.detail === 0) button.current?.focus();
+                }
+          }
         >
           {children}
         </div>
@@ -82,12 +101,24 @@ export function Popover({ label, hint, trigger, triggerClass = "icon-button", di
   );
 }
 
-export function MenuItem(props: { checked?: boolean; disabled?: boolean; onSelect: () => void; icon?: ComponentChildren; hint?: string; children: ComponentChildren }) {
+interface MenuItemProps {
+  /** 有給才是單選項目，沒給是一般動作。 */
+  checked?: boolean;
+  disabled?: boolean;
+  danger?: boolean;
+  onSelect: () => void;
+  icon?: ComponentChildren;
+  hint?: string;
+  children: ComponentChildren;
+}
+
+export function MenuItem({ checked, disabled, danger, onSelect, icon, hint, children }: MenuItemProps) {
+  const role = checked === undefined ? { role: "menuitem" as const } : { role: "menuitemradio" as const, "aria-checked": checked };
   return (
-    <button type="button" role="menuitemradio" class="menu-item" aria-checked={props.checked ?? false} disabled={props.disabled} onClick={props.onSelect}>
-      {props.icon}
-      <span>{props.children}</span>
-      {props.hint && <kbd>{props.hint}</kbd>}
+    <button type="button" {...role} class={danger ? "menu-item danger" : "menu-item"} disabled={disabled} onClick={onSelect}>
+      {icon}
+      <span>{children}</span>
+      {hint && <kbd aria-hidden="true">{hint}</kbd>}
     </button>
   );
 }

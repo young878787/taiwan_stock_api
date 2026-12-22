@@ -13,11 +13,12 @@ import {
   type Layout,
   type Watchlist,
 } from "../data";
+import { createDrawingUi } from "./drawing/state";
 import { ADJUSTS, INTERVALS } from "./format/labels";
 import { createCollection } from "./state/collection";
 import { DEFAULT_SYMBOL, newLayout } from "./state/defaults";
 import { rangeStart, type Range } from "./state/ranges";
-import { createSession, isSymbol } from "./state/session";
+import { createJsonStore, createSession, isSymbol } from "./state/session";
 import { createStatusPoller, type StatusState } from "./state/status";
 import type { SymbolItem } from "./state/symbol_search";
 import { createChartController } from "./workspace/controller";
@@ -80,6 +81,14 @@ export function createServices() {
     layout: () => layouts.current.value,
     theme: () => theme.peek(),
     notify,
+  });
+  const drawing = createDrawingUi({
+    chart,
+    store: createJsonStore(),
+    adjust: () => layouts.current.peek()?.adjust ?? "none",
+    notify,
+    // 非 https 的區網網址沒有 navigator.clipboard
+    writeClipboard: async (text) => navigator.clipboard.writeText(text),
   });
   const openSymbol = (symbol: string) => {
     if (!isSymbol(symbol)) return;
@@ -209,6 +218,7 @@ export function createServices() {
     saveSnapshot,
     watchlists,
     chart,
+    drawing,
     /** 回測頁專用：載入器只保留最後一次載入，和主圖共用會互相取消。 */
     backtestLoader: createBarsLoader({ api, cache }),
     openSymbol,

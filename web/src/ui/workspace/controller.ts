@@ -4,7 +4,7 @@
  */
 import { effect, signal } from "@preact/signals";
 
-import type { ChartPort, CrosshairInfo, DrawingConflict, DrawingPatch, DrawingStore, DrawingTool, PaneView, SyncStatus, ThemeName } from "../../chart";
+import type { ChartPort, CrosshairInfo, DrawingConflict, DrawingOptions, DrawingPatch, DrawingStore, DrawingTool, PaneView, SyncStatus, ThemeName } from "../../chart";
 import {
   ApiError,
   type ApiClient,
@@ -236,11 +236,11 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     },
 
     setTheme: (next: ThemeName) => port.value?.setTheme(next),
-    toggleTool(next: DrawingTool): void {
+    toggleTool(next: DrawingTool, options?: DrawingOptions): void {
       const chart = port.value;
       if (!chart || load.value.kind !== "ready") return;
       if (tool.value === next) chart.cancelDrawing();
-      else chart.startDrawing(next);
+      else chart.startDrawing(next, options);
     },
     select: (id: string | null) => port.value?.selectDrawing(id),
     patch: (id: string, patch: DrawingPatch) => port.value?.updateDrawing(id, patch),

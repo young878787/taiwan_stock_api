@@ -62,13 +62,36 @@ const TOOL_NAMES: Record<DrawingTool, string> = {
 };
 export const toolName = (tool: DrawingTool): string => TOOL_NAMES[tool] ?? tool;
 
-/** 工具列的分組，依序由上而下。 */
-export const TOOL_GROUPS: readonly { name: string; tools: readonly DrawingTool[] }[] = [
-  { name: "線條", tools: ["trend_line", "ray", "horizontal_line"] },
-  { name: "通道與費波", tools: ["parallel_channel", "fib_retracement"] },
-  { name: "圖形", tools: ["rectangle"] },
-  { name: "部位", tools: ["long_position", "short_position"] },
-  { name: "註記", tools: ["text"] },
+export interface ToolGroup {
+  name: string;
+  sections: readonly { name: string; tools: readonly DrawingTool[] }[];
+}
+/** 工具列的分組，依序由上而下；第一個工具是這一組的預設。 */
+export const TOOL_GROUPS: readonly ToolGroup[] = [
+  {
+    name: "線條",
+    sections: [
+      { name: "趨勢", tools: ["trend_line", "ray", "arrow"] },
+      { name: "水平與垂直", tools: ["horizontal_line", "horizontal_ray", "vertical_line", "cross_line"] },
+    ],
+  },
+  {
+    name: "通道與費波",
+    sections: [
+      { name: "通道", tools: ["parallel_channel"] },
+      { name: "費波", tools: ["fib_retracement", "fib_extension", "fib_channel"] },
+    ],
+  },
+  { name: "圖形", sections: [{ name: "圖形", tools: ["rectangle", "ellipse", "triangle", "polyline"] }] },
+  { name: "手繪", sections: [{ name: "手繪", tools: ["brush", "highlighter"] }] },
+  {
+    name: "部位與量測",
+    sections: [
+      { name: "部位", tools: ["long_position", "short_position"] },
+      { name: "量測", tools: ["measure", "limit_price"] },
+    ],
+  },
+  { name: "文字與標註", sections: [{ name: "文字與標註", tools: ["text", "callout", "price_label"] }] },
 ];
 
 const INDICATOR_NAMES: Record<string, string> = { sma: "SMA", ema: "EMA", boll: "布林", macd: "MACD", rsi: "RSI", kd: "KD", vol_ma: "均量" };

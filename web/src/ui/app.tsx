@@ -6,6 +6,7 @@ import type { Services } from "./services";
 import { keyAction } from "./state/keyboard";
 import { StatusBar } from "./system/status_bar";
 import { SystemPane } from "./system_pane";
+import { DrawingOverlay } from "./drawing/drawing_overlay";
 import { DrawingPanel } from "./drawing/drawing_panel";
 import { SideRail, TABS, type Tab } from "./rail/side_rail";
 import { ToolRail } from "./rail/tool_rail";
@@ -21,7 +22,7 @@ const NARROW = "(max-width: 760px)";
 
 export function App({ services }: { services: Services }) {
   const [tab, setTab] = useState<Tab | null>(() => (window.matchMedia(NARROW).matches ? null : "watchlist"));
-  const { chart, route } = services;
+  const { chart, drawing, route } = services;
   const page = route.value.page;
   const covered = page !== "chart";
 
@@ -31,6 +32,7 @@ export function App({ services }: { services: Services }) {
     const onKey = (event: KeyboardEvent) => {
       const action = keyAction({
         key: event.key,
+        code: event.code,
         ctrlKey: event.ctrlKey,
         metaKey: event.metaKey,
         altKey: event.altKey,
@@ -45,17 +47,19 @@ export function App({ services }: { services: Services }) {
         requestAnimationFrame(() => document.getElementById(SEARCH_ID)?.focus());
       } else if (action === "escape") {
         if (covered) location.hash = "#/";
-        else if (!chart.escape() && window.matchMedia(NARROW).matches) setTab(null);
+        else if (!drawing.escape() && !chart.escape() && window.matchMedia(NARROW).matches) setTab(null);
       } else if (!covered) {
-        if (action !== "delete") event.preventDefault();
-        if (action === "undo") chart.undo();
+        if (action === "delete") chart.removeSelected();
+        else if (action === "undo") chart.undo();
         else if (action === "redo") chart.redo();
-        else chart.removeSelected();
+        // 窄螢幕只看不畫
+        else if (window.matchMedia(NARROW).matches || !drawing.key(action)) return;
+        if (action !== "delete") event.preventDefault();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [chart, covered]);
+  }, [chart, drawing, covered]);
 
   const name = TABS.find(([id]) => id === tab)?.[1];
   return (
@@ -65,6 +69,7 @@ export function App({ services }: { services: Services }) {
         <div class={tab ? "workspace" : "workspace collapsed"} hidden={covered}>
           <ToolRail services={services} />
           <ChartArea services={services} onIndicators={() => setTab("indicators")} />
+          <DrawingOverlay services={services} onIndicators={() => setTab("indicators")} />
           <RangeBar services={services} />
           {tab && (
             <section class="side" role="tabpanel" aria-label={name}>

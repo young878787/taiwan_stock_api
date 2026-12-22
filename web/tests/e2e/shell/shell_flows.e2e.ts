@@ -1,7 +1,7 @@
 /** 設計文件 §2.1 情境 1、2、6，以及鍵盤與多分頁合併。 */
 import { expect, test } from "@playwright/test";
 
-import { area, clickAt, drawingRows, drawTrendLine, mockShell, openLayouts, openShell, switchTo, openTab, waitForChart } from "./shell_mock";
+import { area, clickAt, drawingMain, drawingRows, drawTrendLine, mockShell, openLayouts, openShell, styleBar, switchTo, openTab, waitForChart } from "./shell_mock";
 
 test("第一次開啟：預設 2330、日K、SMA＋成交量，版面建立在伺服器", async ({ page }) => {
   const mock = await mockShell(page);
@@ -185,7 +185,7 @@ test("鍵盤：/ 聚焦搜尋、Esc 取消繪圖、Delete 刪除選取線條，�
   await expect(tool).toHaveAttribute("aria-pressed", "false");
 
   await drawTrendLine(page);
-  await expect(drawingRows(page).getByRole("button")).toHaveAttribute("aria-pressed", "true");
+  await expect(drawingMain(page)).toHaveAttribute("aria-pressed", "true");
   await search.focus();
   await page.keyboard.press("Delete");
   await expect(drawingRows(page)).toHaveCount(1);
@@ -204,7 +204,7 @@ test("部位規劃：標明未含成本，另列依成本表的估算", async ({
   await clickAt(page, 0.6, 0.5);
   await clickAt(page, 0.7, 0.2);
   await clickAt(page, 0.8, 0.7);
-  await openTab(page, "物件");
+  await styleBar(page).getByRole("button", { name: "設定" }).click();
   const position = page.getByLabel("部位試算");
   await expect(position).toContainText("未含成本");
   await expect(position).toContainText("含手續費、證交稅（估算）");
