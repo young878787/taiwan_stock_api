@@ -433,7 +433,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--start", default=None, help=f"回填起點 YYYY-MM-DD（預設 {DEFAULT_START}；--official 為 {OFFICIAL_START}）"
     )
-    parser.add_argument("--end", default=None, help="回填終點 YYYY-MM-DD（預設為既有資料起點前一天）")
+    parser.add_argument("--end", default=None, help="回填終點 YYYY-MM-DD（預設今天；--official 為昨天）")
     parser.add_argument(
         "--symbols", default=None, help="逗號分隔代碼（預設讀 data/universe/top_liquidity_300.txt）"
     )
