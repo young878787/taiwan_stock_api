@@ -1,0 +1,242 @@
+"""演練共用：把 `deploy/*.service` 範本轉成暫時性使用者 unit、啟停、查詢、計時、清理。
+
+unit 放在 `$XDG_RUNTIME_DIR/systemd/user/`（重開機即消失），名稱一律 `kstock-drill-` 開頭。
+範本原樣使用，只改使用者 systemd 做不到或演練必須不同的行（見 `render`）。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from collections.abc import Callable
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import httpx
+
+ROOT = Path(__file__).resolve().parents[2]
+DEPLOY = ROOT / "deploy"
+ENTRY = DEPLOY / "drills" / "drill_entry.py"
+PYTHON = ROOT / ".venv" / "bin" / "python"
+UNIT_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "systemd" / "user"
+COLLECTOR, API = "kstock-drill-collector.service", "kstock-drill-api.service"
+PORT = 18010
+# 停止後 unit 會被回收、`systemctl show` 只剩預設值，改由 ExecStopPost 把結束狀態印進 journal
+_REPORT_EXIT = 'ExecStopPost=/bin/sh -c \'echo "drill-exit result=$SERVICE_RESULT code=$EXIT_CODE status=$EXIT_STATUS"\''
+# 使用者 systemd 沒有權限做這些（啟動會以 218/CAPABILITIES 失敗）
+_USER_UNSUPPORTED = ("PrivateDevices=", "ProtectKernelModules=", "ProtectKernelLogs=", "ProtectClock=")
+
+
+def stamp(moment: float | None = None) -> str:
+    return datetime.fromtimestamp(moment or time.time()).astimezone().isoformat(timespec="milliseconds")
+
+
+def run(*command: str, check: bool = True, timeout: float = 120, **kwargs) -> subprocess.CompletedProcess:
+    done = subprocess.run(command, capture_output=True, text=True, timeout=timeout, **kwargs)
+    if check and done.returncode != 0:
+        raise RuntimeError(f"{' '.join(command)} 失敗（{done.returncode}）：{done.stderr or done.stdout}")
+    return done
+
+
+def systemctl(*args: str, check: bool = True) -> str:
+    return run("systemctl", "--user", *args, check=check).stdout
+
+
+def show(unit: str, *names: str) -> dict[str, str]:
+    text = systemctl("show", unit, *(f"--property={n}" for n in names))
+    return dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+
+
+def journal(unit: str, since: float) -> str:
+    return run("journalctl", "--user", "-u", unit, f"--since=@{since:.3f}", "--no-pager", "-o", "short-precise").stdout
+
+
+def wait_until(predicate: Callable[[], object], timeout: float, interval: float = 0.5, what: str = ""):
+    deadline = time.monotonic() + timeout
+    while True:
+        value = predicate()
+        if value:
+            return value
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"等了 {timeout:.0f} 秒仍未發生：{what}")
+        time.sleep(interval)
+
+
+class WebhookSink:
+    """本機的告警接收端：記下每則通知與收到時間。"""
+
+    def __init__(self) -> None:
+        received = self.received = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+                received.append((time.time(), json.loads(body)["text"]))
+                self.send_response(204)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_address[1]}/hook"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class Drill:
+    """一次演練的資料目錄、旗標、紀錄檔與暫時 unit。"""
+
+    def __init__(self, workdir: Path, name: str) -> None:
+        self.dir = (workdir / name).resolve()
+        if self.dir.exists():
+            shutil.rmtree(self.dir)
+        self.data = self.dir / "data"
+        self.flags = self.dir / "flags"
+        for folder in (self.data, self.flags, UNIT_DIR):
+            folder.mkdir(parents=True, exist_ok=True)
+        self.name = name
+        self.started = time.time()
+        self.token = secrets.token_urlsafe(24)
+        self.sink = WebhookSink()
+        self.offset = 0.0
+        self.log_file = workdir / "drills.log"
+
+    def log(self, message: str) -> None:
+        line = f"{stamp()} [{self.name}] {message}"
+        print(line, flush=True)
+        with self.log_file.open("a", encoding="utf-8") as out:
+            out.write(line + "\n")
+
+    # ---------------------------------------------------------------- unit
+
+    def environment(self, virtual_now: str | None, jobs: str, landlock: bool) -> dict[str, str]:
+        """`virtual_now`（台北時間 ISO）省略時沿用目前的時鐘偏移。"""
+        if virtual_now:
+            self.offset = datetime.fromisoformat(f"{virtual_now}+08:00").timestamp() - time.time()
+        writable = f"{self.data}:/tmp:/dev/null:/dev/shm" if landlock else ""
+        return {
+            "KSTOCK_DATA_DIR": str(self.data),
+            "KSTOCK_API_TOKEN": self.token,
+            "KSTOCK_ALERT_WEBHOOK": self.sink.url,
+            "FINMIND_TOKEN": "",
+            "KSTOCK_DRILL_WORKDIR": str(self.dir),
+            "KSTOCK_DRILL_OFFSET_S": f"{self.offset:.3f}",
+            "KSTOCK_DRILL_JOBS": jobs,
+            "KSTOCK_DRILL_FLAGS": str(self.flags),
+            "KSTOCK_DRILL_PORT": str(PORT),
+            "KSTOCK_DRILL_LANDLOCK": writable,
+        }
+
+    def render(self, unit: str, env: dict[str, str], overrides: tuple[str, ...] = ()) -> str:
+        role = "api" if unit == API else "collector"
+        template = (DEPLOY / f"kstock-{role}.service").read_text(encoding="utf-8")
+        env_file = self.dir / f"{role}.env"
+        env_file.write_text("".join(f"{k}={v}\n" for k, v in env.items()), encoding="utf-8")
+        env_file.chmod(0o600)
+        lines = []
+        for line in template.replace("@KSTOCK_ROOT@", str(ROOT)).replace("@KSTOCK_DATA_DIR@", str(self.data)).splitlines():
+            if line.startswith(("User=", *_USER_UNSUPPORTED)):
+                continue
+            if line.startswith("EnvironmentFile="):
+                line = f"EnvironmentFile={env_file}"
+            elif line.startswith("ExecStart="):
+                line = f"ExecStart={PYTHON} {ENTRY} {role}"
+            elif line.startswith("SystemCallFilter=") and env["KSTOCK_DRILL_LANDLOCK"]:
+                line += "\nSystemCallFilter=@sandbox"  # 演練的 Landlock 呼叫需要
+            elif line == "[Install]":
+                lines += (_REPORT_EXIT, *overrides)  # 放在 [Service] 最後：後寫的設定才算數
+            lines.append(line)
+        return "\n".join(lines) + "\n"
+
+    def start(
+        self,
+        unit: str = COLLECTOR,
+        *,
+        virtual_now: str | None = None,
+        jobs: str = "fake",
+        landlock: bool = False,
+        overrides: tuple[str, ...] = (),
+    ) -> None:
+        env = self.environment(virtual_now, jobs, landlock)
+        (UNIT_DIR / unit).write_text(self.render(unit, env, overrides), encoding="utf-8")
+        systemctl("daemon-reload")
+        systemctl("start", unit)
+        state = show(unit, "ActiveState", "MainPID")
+        self.log(f"啟動 {unit}（{state}，虛擬時間 {virtual_now or '沿用'}）")
+
+    def stop(self, unit: str = COLLECTOR) -> None:
+        began = time.time()
+        systemctl("stop", unit)
+        took = time.time() - began
+        report = wait_until(
+            lambda: [line for line in journal(unit, began).splitlines() if "drill-exit" in line], 10, what="結束狀態"
+        )
+        self.log(f"停止 {unit}（SIGTERM）：{took:.1f} 秒，{report[-1].split(': ', 1)[1]}")
+
+    # ---------------------------------------------------------------- 查詢
+
+    def ops(self, *args: str, jobs: str = "real") -> str:
+        """以目前的虛擬時鐘執行 `kstock.ops`（等同 `python -m kstock.ops …`）。"""
+        env = {**os.environ, **self.environment(None, jobs, False), "PYTHONPATH": str(ROOT / "src")}
+        done = run(str(PYTHON), str(ENTRY), "ops", *args, env=env, check=False, timeout=300)
+        return done.stdout + done.stderr
+
+    def runs(self) -> list[dict]:
+        return json.loads(self.ops("jobs", "--since", "60d", "--limit", "500", "--json"))["runs"]
+
+    def idle(self) -> bool:
+        """有執行紀錄且沒有等待或執行中的工作。"""
+        runs = self.runs()
+        return bool(runs) and all(r["state"] not in ("scheduled", "running", "retry_wait") for r in runs)
+
+    def status(self) -> dict | None:
+        try:
+            response = httpx.get(
+                f"http://127.0.0.1:{PORT}/api/v2/system/status",
+                headers={"Authorization": f"Bearer {self.token}"},
+                timeout=5,
+            )
+        except httpx.TransportError:
+            return None
+        response.raise_for_status()
+        return response.json()
+
+    def events(self, event: str) -> list[dict]:
+        found = []
+        for path in sorted((self.data / "logs" / "scheduler").glob("*.jsonl")):
+            found += [e for e in map(json.loads, path.read_text(encoding="utf-8").splitlines()) if e["event"] == event]
+        return found
+
+    def seed(self, *, landlock: bool = False) -> None:
+        """讓 collector 在虛擬的 12/18（五）深夜跑完當天全部工作後停止：之後的演練由此接手。"""
+        self.start(virtual_now="2026-12-18T23:50:00", jobs="real", landlock=landlock)
+        wait_until(self.idle, 180, 2, "初始資料的工作跑完")
+        states = sorted({(r["job"], r["state"]) for r in self.runs()})
+        self.log(f"初始資料完成：{states}")
+        self.stop()
+
+
+def cleanup() -> str:
+    """停掉並移除所有演練 unit；回傳清理後的清單。"""
+    for unit in (API, COLLECTOR):
+        systemctl("stop", unit, check=False)
+        (UNIT_DIR / unit).unlink(missing_ok=True)
+    systemctl("daemon-reload")
+    systemctl("reset-failed", "kstock-drill-*", check=False)
+    return systemctl("list-units", "kstock-drill-*", "--all", "--no-pager")
+
+
+if __name__ == "__main__":
+    print(cleanup())
+    sys.exit(0)

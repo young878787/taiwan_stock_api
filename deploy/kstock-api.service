@@ -1,0 +1,51 @@
+# kstock API v2（設計文件 D9）。只綁本機；對外與認證交給 Caddy（deploy/Caddyfile）。
+# 佔位同 kstock-collector.service。
+[Unit]
+Description=kstock API v2
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+# uvicorn 不送 sd_notify，用 simple；收 SIGTERM 會收尾後以同一訊號結束，systemd 視為正常停止
+Type=simple
+User=@KSTOCK_USER@
+WorkingDirectory=@KSTOCK_ROOT@
+# .env 要有 KSTOCK_API_TOKEN（與 Caddy 注入的同一個值）
+EnvironmentFile=@KSTOCK_ROOT@/.env
+Environment=TZ=Asia/Taipei
+ExecStart=@KSTOCK_ROOT@/.venv/bin/python -m kstock.server --host 127.0.0.1 --port 8010
+
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+# 全市場服務層、32 併發、1,200 請求實測峰值 452 MiB
+MemoryMax=2G
+LimitCORE=0
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+# app.sqlite3、logs/ 要寫；讀 ops.sqlite3（WAL）也需要 run/ 可寫
+ReadWritePaths=@KSTOCK_DATA_DIR@
+# 正本與服務層只有 collector 能寫（單一寫入者）
+ReadOnlyPaths=-@KSTOCK_DATA_DIR@/normalized -@KSTOCK_DATA_DIR@/serve
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+# 不能開 MemoryDenyWriteExecute：polars 啟動時的 CPU 偵測要用可寫可執行記憶體，會直接起不來
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=multi-user.target

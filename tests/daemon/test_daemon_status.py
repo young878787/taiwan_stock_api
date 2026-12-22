@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from daemon_support import CONTRACTS, FRI, MON, SAT, SUN, THU, TUE, WED, Harness, at, make_settings, write_calendar, write_daily
@@ -17,7 +17,8 @@ from kstock.daemon.jobspec import load_jobs
 from kstock.daemon.registry import default_registry
 from kstock.daemon.status import build_snapshot
 from kstock.ingest.job import JobContext, JobResult
-from kstock.obs import HolidayError, run_context
+from kstock.obs import HolidayError, UpstreamNotReady, run_context
+from kstock.obs.alerts import AlertStore
 from kstock.obs.health import evaluate, load_freshness_rules
 from kstock.storage.parquet import ParquetStore
 
@@ -164,3 +165,29 @@ def test_missing_calendar_warns_once_per_process_even_across_snapshots(tmp_path,
         for _ in range(3):  # daemon 的健康檢查每次都建新的 CalendarView
             build_snapshot(settings, at(MON, "12:00"))
     assert [r.kstock_fields["event"] for r in caplog.records] == ["calendar_missing"]
+
+
+@pytest.mark.parametrize("confirmed_at", [(MON, "16:30"), (TUE, "15:00")], ids=["當天", "隔天已有新資料"])
+def test_rerun_confirmed_holiday_clears_the_failed_day(tmp_path, confirmed_at):
+    """臨時停市（颱風）：休市日清單沒有，工作等到截止失敗；改日曆後重跑得到休市，紅燈要能解除。"""
+    harness = Harness(tmp_path, at(MON, "09:00"))
+    write_daily(harness.settings, date(2026, 12, 18))
+
+    def closed_on_monday(ctx):
+        return UpstreamNotReady("尚未公布") if ctx.trade_date == MON else JobResult()
+
+    harness.jobs.script["prices"] = [closed_on_monday] * 40
+    harness.start()
+    harness.run_until(at(*confirmed_at))
+    assert (MON.isoformat(), "failed") in harness.states("prices")
+
+    harness.jobs.script["prices"] = [HolidayError("停市")]
+    runstore.RunStore.from_settings(harness.settings, clock=harness.clock).add_rerun_request("prices", MON)
+    harness.clock.advance(minutes=2)
+    harness.run_until(harness.clock() + timedelta(minutes=5), minutes=1)
+
+    assert harness.states("prices")[-1] == (MON.isoformat(), "skipped_holiday")
+    status = {j.job: j for j in runstore.job_statuses(harness.settings)}["prices"]
+    assert status.last_state != "failed"
+    alerts = AlertStore.from_settings(harness.settings, readonly=True).list(open_only=True)
+    assert ("job_failed", "prices") not in [(a["rule"], a["key"]) for a in alerts]

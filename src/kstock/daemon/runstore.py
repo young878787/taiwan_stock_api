@@ -62,6 +62,11 @@ _MIGRATIONS = [
 ]
 GAP_WINDOW = timedelta(days=30)  # 與補跑範圍相同：更早的缺口由覆蓋率報告負責
 PENDING_STATES = ("scheduled", "running", "retry_wait")
+# 失敗列之後同一工作、同一日期確認是休市（臨時停市改日曆後重跑），這筆失敗就不再算數
+_CONFIRMED_CLOSED = (
+    "EXISTS (SELECT 1 FROM job_run AS closed WHERE closed.job = job_run.job AND closed.trade_date = job_run.trade_date "
+    "AND closed.state = 'skipped_holiday' AND closed.finish_seq > job_run.finish_seq)"
+)
 DONE_STATES = ("success", "skipped_holiday", "failed", "quarantined")
 _NEXT_SEQ = "(SELECT coalesce(max(max(coalesce(start_seq, 0), coalesce(finish_seq, 0))), 0) + 1 FROM job_run)"
 
@@ -390,6 +395,7 @@ class RunStore:
 
         負責逐日資料的工作（`owns_dates`）另看每個交易日：某天失敗後，隔天成功不算補上，
         要到那一天重跑成功才解除，否則正本中間缺一天、燈號卻是綠的。
+        例外：那一天之後確認是休市（`skipped_holiday`），本來就不會有資料，失敗一併解除。
         """
         return [self._job_status(name, spec.owns_dates) for name, spec in jobs.items()]
 
@@ -399,7 +405,8 @@ class RunStore:
         gaps = self._runs(
             "job = ? AND trade_date >= ? AND state = 'failed' AND NOT EXISTS (SELECT 1 FROM job_run AS later "
             "WHERE later.job = job_run.job AND later.trade_date = job_run.trade_date "
-            "AND later.state IN ('success', 'failed') AND later.finish_seq > job_run.finish_seq)",
+            "AND later.state IN ('success', 'failed') AND later.finish_seq > job_run.finish_seq) "
+            f"AND NOT {_CONFIRMED_CLOSED}",
             (job, since),
             "trade_date LIMIT 1",
         )
@@ -409,7 +416,11 @@ class RunStore:
         latest = self._runs("job = ?", (job,), "id DESC LIMIT 1")
         if not latest:
             return JobStatus(job=job, last_state=None)
-        decisive = self._runs("job = ? AND state IN ('success', 'failed')", (job,), "finish_seq DESC LIMIT 1")
+        decisive = self._runs(
+            f"job = ? AND (state = 'success' OR (state = 'failed' AND NOT {_CONFIRMED_CLOSED}))",
+            (job,),
+            "finish_seq DESC LIMIT 1",
+        )
         shown = decisive[0] if decisive and decisive[0].state == "failed" else latest[0]
         if owns_dates and shown.state != "failed":
             shown = self._oldest_gap(job) or shown
