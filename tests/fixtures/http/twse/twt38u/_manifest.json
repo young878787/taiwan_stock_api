@@ -1,0 +1,20 @@
+{
+ "endpoint": "twse/twt38u",
+ "files": [
+  {
+   "file": "20080102.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/TWT38U?date=20080102&response=json",
+   "fetched_at": "2026-12-22T07:46:05+08:00",
+   "http_status": 200,
+   "original_rows": [
+    614
+   ],
+   "kept_rows": [
+    18
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  }
+ ]
+}

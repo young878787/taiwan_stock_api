@@ -1,0 +1,482 @@
+
+
+
+<html>
+<head>
+	<title>公開資訊觀測站</title>
+	
+	
+	<link href="css/css2.css" rel="stylesheet" type="text/css" Media="Screen"/> 
+	
+	<script type="text/javascript" src="js/mops2.js"></script>
+	
+	
+	
+</head>
+
+<body>
+
+
+<div id="div01" >
+<HTML>
+<script src='/nocopy.js'></script>
+<HEAD>
+<TITLE>公開資訊觀測站</TITLE></head> 
+<link rel='stylesheet' href='/ppp.css' type='text/css'><BODY><CENTER>
+<style>
+button {
+	color: #444444;
+	background: #F3F3F3;
+	border: 1px #DADADA solid;
+	padding: 5px 10px;
+	border-radius: 2px;
+	font-weight: bold;
+	font-size: 9pt;
+	outline: none;
+}
+button:hover {
+	border: 1px #C6C6C6 solid;
+	box-shadow: 1px 1px 1px #EAEAEA;
+	color: #333333;
+	background: #F7F7F7;
+}
+button:active {
+	box-shadow: inset 1px 1px 1px #DFDFDF;  
+}
+button.blue {
+	color: white;
+	background: #4C8FFB;
+	border: 1px #3079ED solid;
+	box-shadow: inset 0 1px 0 #80B0FB;
+	border-radius: 6px;
+button.blue:hover {
+	border: 1px #2F5BB7 solid;
+	box-shadow: 0 1px 1px #EAEAEA, inset 0 1px 0 #5A94F1;
+	background: #3F83F1;
+}
+button.blue:active {
+	box-shadow: inset 0 2px 5px #2370FE;   
+}
+body {
+	margin: 50px;
+}
+h1 {
+	font: 150%/150% 'Freckle Face', cursive;
+}
+</style>
+<script>
+var win;
+function popupWindow(){
+	if (win==null || win.closed){
+		win = window.open('/mops/web/ajax_t51sb10','popup','top=10,left=10,toolbar=0,location=0,directories=0,status=1,menubar=1,scrollbars=1,resizable=1,titlebar=0,width=600,height=600');
+	}
+}
+</script>
+<form action='/mops/web/ajax_t05st01'  method='post' onsubmit='return false;'  name='fm'>
+<input type='hidden' name='pagenum' value='1'>
+<input type='hidden' name='Stp' value='4'>
+<input type='hidden' name='r1' value='1'>
+<input type='hidden' name='KIND' value='L'>
+<input type='hidden' name='CODE' value=''>
+<input type='hidden' name='month1' value='12'>
+<input type='hidden' name='begin_day' value='21'>
+<input type='hidden' name='end_day' value='21'>
+<input type='hidden' name='keyWord' value=''>
+<input type='hidden' name='Condition2' value=''>
+<input type='hidden' name='keyWord2' value=''>
+<input type='hidden' name='Orderby' value=''>
+<input type='hidden' name='step' value='2'>
+<input type='hidden' name='colorchg' value='1'>
+<input type='hidden' name='co_id' value=''>
+<input type='hidden' name='TYPEK' value=''>
+<input type='hidden' name='off' value='1'>
+<input type='hidden' name='firstin' value='1'>
+<input type='hidden' name='i' value=''>
+<input type='hidden' name='year' value='2026'>
+<input type='hidden' name='month' value='12'>
+<input type='hidden' name='spoke_date' value=''>
+<input type='hidden' name='spoke_time' value=''>
+<input type='hidden' name='seq_no' value=''>
+<input type='hidden' name='b_date' value='21'>
+<input type='hidden' name='e_date' value='21'>
+顯示筆數：<select id='PCount' name='PCount'><option value='15'>15</option><option value='50'>50</option><option value='100'>100</option></select>
+<button id='PCountbtn' name='PCountbtn' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';ajax1(this.form,'table01');">Go</button>
+<TABLE id='myTable' class='hasBorder' align='center' style='width:800px;'>
+<thead style='position:relative;top:0px;'>
+<tr class='tblHead'>
+<th style='width:100px;'>代號</th>
+<th style='width:100px;'>簡稱</th>
+<th style='width:80px;'>日期</th>
+<th style='width:50px;'>序號</th>
+<th style='width:420px;'>主旨</th>
+<th style='width:50px;'>&nbsp;</th>
+</tr>
+</thead>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h00' value='聯華食'>
+<input type='hidden' name='h01' value='1231'>
+<input type='hidden' name='h02' value='20261221'>
+<input type='hidden' name='h04' value='公告本公司召開線上法說會'>
+<input type='hidden' name='h03' value='181744'>
+<input type='hidden' name='h05' value='1'>
+<input type='hidden' name='h06' value='sii'>
+<input type='hidden' name='h07' value='02'>
+<input type='hidden' name='h08' value='20261221'>
+<input type='hidden' name='h09' value='2'>
+<TR class='even'>
+<TD align='center'>1231&nbsp;</TD>
+<TD align='center'>聯華食&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>公告本公司召開線上法說會&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="181744";document.fm.spoke_date.value="20261221";document.fm.i.value="0";document.fm.co_id.value="1231";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h10' value='台聚'>
+<input type='hidden' name='h11' value='1304'>
+<input type='hidden' name='h12' value='20261221'>
+<input type='hidden' name='h14' value='代重要子公司恆凱環球有限公司公告財務主管異動'>
+<input type='hidden' name='h13' value='173836'>
+<input type='hidden' name='h15' value='1'>
+<input type='hidden' name='h16' value='sii'>
+<input type='hidden' name='h17' value='03'>
+<input type='hidden' name='h18' value='20261221'>
+<input type='hidden' name='h19' value='2'>
+<TR class='odd'>
+<TD align='center'>1304&nbsp;</TD>
+<TD align='center'>台聚&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>代重要子公司恆凱環球有限公司公告財務主管異動&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="173836";document.fm.spoke_date.value="20261221";document.fm.i.value="1";document.fm.co_id.value="1304";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h20' value='台聚'>
+<input type='hidden' name='h21' value='1304'>
+<input type='hidden' name='h22' value='20261221'>
+<input type='hidden' name='h24' value='代重要子公司旭騰投資有限公司公告財務主管異動'>
+<input type='hidden' name='h23' value='173855'>
+<input type='hidden' name='h25' value='2'>
+<input type='hidden' name='h26' value='sii'>
+<input type='hidden' name='h27' value='03'>
+<input type='hidden' name='h28' value='20261221'>
+<input type='hidden' name='h29' value='2'>
+<TR class='even'>
+<TD align='center'>1304&nbsp;</TD>
+<TD align='center'>台聚&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>2&nbsp;</TD>
+<TD align='left' style='width:420px;'>代重要子公司旭騰投資有限公司公告財務主管異動&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="2";document.fm.spoke_time.value="173855";document.fm.spoke_date.value="20261221";document.fm.i.value="2";document.fm.co_id.value="1304";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h30' value='台達化'>
+<input type='hidden' name='h31' value='1309'>
+<input type='hidden' name='h32' value='20261221'>
+<input type='hidden' name='h34' value='公告本公司薪資報酬委員會委員異動'>
+<input type='hidden' name='h33' value='171529'>
+<input type='hidden' name='h35' value='1'>
+<input type='hidden' name='h36' value='sii'>
+<input type='hidden' name='h37' value='03'>
+<input type='hidden' name='h38' value='20261221'>
+<input type='hidden' name='h39' value='2'>
+<TR class='odd'>
+<TD align='center'>1309&nbsp;</TD>
+<TD align='center'>台達化&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>公告本公司薪資報酬委員會委員異動&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="171529";document.fm.spoke_date.value="20261221";document.fm.i.value="3";document.fm.co_id.value="1309";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h40' value='國喬'>
+<input type='hidden' name='h41' value='1312'>
+<input type='hidden' name='h42' value='20261221'>
+<input type='hidden' name='h44' value='公告本公司受邀參加台新綜合證券舉辦之法人說明會'>
+<input type='hidden' name='h43' value='171924'>
+<input type='hidden' name='h45' value='1'>
+<input type='hidden' name='h46' value='sii'>
+<input type='hidden' name='h47' value='03'>
+<input type='hidden' name='h48' value='20261221'>
+<input type='hidden' name='h49' value='2'>
+<TR class='even'>
+<TD align='center'>1312&nbsp;</TD>
+<TD align='center'>國喬&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>公告本公司受邀參加台新綜合證券舉辦之法人說明會&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="171924";document.fm.spoke_date.value="20261221";document.fm.i.value="4";document.fm.co_id.value="1312";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h50' value='昭輝'>
+<input type='hidden' name='h51' value='1339'>
+<input type='hidden' name='h52' value='20261221'>
+<input type='hidden' name='h54' value='公告本公司對子公司賀得嘉生醫股份有限
+公司資金貸與達資金貸與及背書保證處
+理準則第22條第一項第三款'>
+<input type='hidden' name='h53' value='182757'>
+<input type='hidden' name='h55' value='1'>
+<input type='hidden' name='h56' value='sii'>
+<input type='hidden' name='h57' value='12'>
+<input type='hidden' name='h58' value='20261221'>
+<input type='hidden' name='h59' value='2'>
+<TR class='odd'>
+<TD align='center'>1339&nbsp;</TD>
+<TD align='center'>昭輝&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>公告本公司對子公司賀得嘉生醫股份有限
+公司資金貸與達資金貸與及背書保證處
+理準則第22條第一項第三款&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="182757";document.fm.spoke_date.value="20261221";document.fm.i.value="5";document.fm.co_id.value="1339";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h60' value='得力'>
+<input type='hidden' name='h61' value='1464'>
+<input type='hidden' name='h62' value='20261221'>
+<input type='hidden' name='h64' value='公告本公司召開法說會相關資訊'>
+<input type='hidden' name='h63' value='165149'>
+<input type='hidden' name='h65' value='1'>
+<input type='hidden' name='h66' value='sii'>
+<input type='hidden' name='h67' value='04'>
+<input type='hidden' name='h68' value='20261221'>
+<input type='hidden' name='h69' value='2'>
+<TR class='even'>
+<TD align='center'>1464&nbsp;</TD>
+<TD align='center'>得力&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>公告本公司召開法說會相關資訊&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="165149";document.fm.spoke_date.value="20261221";document.fm.i.value="6";document.fm.co_id.value="1464";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h70' value='得力'>
+<input type='hidden' name='h71' value='1464'>
+<input type='hidden' name='h72' value='20261221'>
+<input type='hidden' name='h74' value='代子公司百威登控股有限公司公告董事會
+決議不等比例減資退還股款事宜'>
+<input type='hidden' name='h73' value='172055'>
+<input type='hidden' name='h75' value='2'>
+<input type='hidden' name='h76' value='sii'>
+<input type='hidden' name='h77' value='04'>
+<input type='hidden' name='h78' value='20261221'>
+<input type='hidden' name='h79' value='2'>
+<TR class='odd'>
+<TD align='center'>1464&nbsp;</TD>
+<TD align='center'>得力&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>2&nbsp;</TD>
+<TD align='left' style='width:420px;'>代子公司百威登控股有限公司公告董事會
+決議不等比例減資退還股款事宜&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="2";document.fm.spoke_time.value="172055";document.fm.spoke_date.value="20261221";document.fm.i.value="7";document.fm.co_id.value="1464";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h80' value='伸興'>
+<input type='hidden' name='h81' value='1558'>
+<input type='hidden' name='h82' value='20261221'>
+<input type='hidden' name='h84' value='本公司受邀參加元大證券舉辦之線上法人說明會'>
+<input type='hidden' name='h83' value='164902'>
+<input type='hidden' name='h85' value='1'>
+<input type='hidden' name='h86' value='sii'>
+<input type='hidden' name='h87' value='05'>
+<input type='hidden' name='h88' value='20261221'>
+<input type='hidden' name='h89' value='2'>
+<TR class='even'>
+<TD align='center'>1558&nbsp;</TD>
+<TD align='center'>伸興&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>本公司受邀參加元大證券舉辦之線上法人說明會&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="164902";document.fm.spoke_date.value="20261221";document.fm.i.value="8";document.fm.co_id.value="1558";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h90' value='和益'>
+<input type='hidden' name='h91' value='1709'>
+<input type='hidden' name='h92' value='20261221'>
+<input type='hidden' name='h94' value='本公司受邀參加台新證券所舉辦之法人說明會'>
+<input type='hidden' name='h93' value='170948'>
+<input type='hidden' name='h95' value='1'>
+<input type='hidden' name='h96' value='sii'>
+<input type='hidden' name='h97' value='21'>
+<input type='hidden' name='h98' value='20261221'>
+<input type='hidden' name='h99' value='2'>
+<TR class='odd'>
+<TD align='center'>1709&nbsp;</TD>
+<TD align='center'>和益&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>本公司受邀參加台新證券所舉辦之法人說明會&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="170948";document.fm.spoke_date.value="20261221";document.fm.i.value="9";document.fm.co_id.value="1709";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h100' value='東聯'>
+<input type='hidden' name='h101' value='1710'>
+<input type='hidden' name='h102' value='20261221'>
+<input type='hidden' name='h104' value='本公司受邀參加凱基證券所舉辦之線上法人說明會'>
+<input type='hidden' name='h103' value='140205'>
+<input type='hidden' name='h105' value='1'>
+<input type='hidden' name='h106' value='sii'>
+<input type='hidden' name='h107' value='21'>
+<input type='hidden' name='h108' value='20261221'>
+<input type='hidden' name='h109' value='2'>
+<TR class='even'>
+<TD align='center'>1710&nbsp;</TD>
+<TD align='center'>東聯&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>本公司受邀參加凱基證券所舉辦之線上法人說明會&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="140205";document.fm.spoke_date.value="20261221";document.fm.i.value="10";document.fm.co_id.value="1710";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h110' value='日勝化'>
+<input type='hidden' name='h111' value='1735'>
+<input type='hidden' name='h112' value='20261221'>
+<input type='hidden' name='h114' value='本公司受邀參加凱基證券所舉辦之線上法人說明會'>
+<input type='hidden' name='h113' value='160305'>
+<input type='hidden' name='h115' value='1'>
+<input type='hidden' name='h116' value='sii'>
+<input type='hidden' name='h117' value='21'>
+<input type='hidden' name='h118' value='20261221'>
+<input type='hidden' name='h119' value='2'>
+<TR class='odd'>
+<TD align='center'>1735&nbsp;</TD>
+<TD align='center'>日勝化&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>本公司受邀參加凱基證券所舉辦之線上法人說明會&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="160305";document.fm.spoke_date.value="20261221";document.fm.i.value="11";document.fm.co_id.value="1735";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h120' value='士紙'>
+<input type='hidden' name='h121' value='1903'>
+<input type='hidden' name='h122' value='20261221'>
+<input type='hidden' name='h124' value='公告本公司召開法人說明會相關資訊'>
+<input type='hidden' name='h123' value='91018'>
+<input type='hidden' name='h125' value='1'>
+<input type='hidden' name='h126' value='sii'>
+<input type='hidden' name='h127' value='09'>
+<input type='hidden' name='h128' value='20261221'>
+<input type='hidden' name='h129' value='2'>
+<TR class='even'>
+<TD align='center'>1903&nbsp;</TD>
+<TD align='center'>士紙&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>公告本公司召開法人說明會相關資訊&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="91018";document.fm.spoke_date.value="20261221";document.fm.i.value="12";document.fm.co_id.value="1903";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h130' value='華紙'>
+<input type='hidden' name='h131' value='1905'>
+<input type='hidden' name='h132' value='20261221'>
+<input type='hidden' name='h134' value='公告本公司永續發展委員會委員異動'>
+<input type='hidden' name='h133' value='160847'>
+<input type='hidden' name='h135' value='1'>
+<input type='hidden' name='h136' value='sii'>
+<input type='hidden' name='h137' value='09'>
+<input type='hidden' name='h138' value='20261221'>
+<input type='hidden' name='h139' value='2'>
+<TR class='odd'>
+<TD align='center'>1905&nbsp;</TD>
+<TD align='center'>華紙&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>公告本公司永續發展委員會委員異動&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="160847";document.fm.spoke_date.value="20261221";document.fm.i.value="13";document.fm.co_id.value="1905";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+<input type='hidden' name='t51sb10' value='t51sb10'>
+<input type='hidden' name='h140' value='川湖'>
+<input type='hidden' name='h141' value='2059'>
+<input type='hidden' name='h142' value='20261221'>
+<input type='hidden' name='h144' value='公告本公司獨立董事逝世解任'>
+<input type='hidden' name='h143' value='143212'>
+<input type='hidden' name='h145' value='1'>
+<input type='hidden' name='h146' value='sii'>
+<input type='hidden' name='h147' value='28'>
+<input type='hidden' name='h148' value='20261221'>
+<input type='hidden' name='h149' value='2'>
+<TR class='even'>
+<TD align='center'>2059&nbsp;</TD>
+<TD align='center'>川湖&nbsp;</TD>
+<TD align='center'>115/12/21</TD>
+<TD align='center'>1&nbsp;</TD>
+<TD align='left' style='width:420px;'>公告本公司獨立董事逝世解任&nbsp;</TD>
+<TD align='center'><input type='button' value='詳細資料' onclick='document.fm.seq_no.value="1";document.fm.spoke_time.value="143212";document.fm.spoke_date.value="20261221";document.fm.i.value="14";document.fm.co_id.value="2059";document.fm.TYPEK.value="sii";openWindow(document.fm ,"");'></TD>
+</TR>
+</TABLE>
+<H3>第-1-頁</H3>
+<span><button id='button' name='jumpage' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value='1';ajax1(this.form,'table01');">1</button>&nbsp;<button id='button' name='jumpage' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value='-4';ajax1(this.form,'table01');">&lt;&lt;</button>&nbsp;&nbsp;&nbsp;&nbsp;<button id='button' name='jumpage' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value='0';ajax1(this.form,'table01');">&lt;</button>&nbsp;<button id='button' name='jumpage' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value='1';ajax1(this.form,'table01');" class='blue'>1</button>&nbsp;<button id='button' name='jumpage' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value='2';ajax1(this.form,'table01');" class='blue'>2</button>&nbsp;<button id='button' name='jumpage' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value='3';ajax1(this.form,'table01');" class='blue'>3</button>&nbsp;<button id='button' name='jumpage' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value='4';ajax1(this.form,'table01');" class='blue'>4</button>&nbsp;<button id='button' name='jumpage' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value='5';ajax1(this.form,'table01');" class='blue'>5</button>&nbsp;<button id='button' name='jumpage' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value='2';ajax1(this.form,'table01');">&gt;</button>&nbsp;&nbsp;&nbsp;&nbsp;<button id='button' name='jumpage' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value='6';ajax1(this.form,'table01');">&gt;&gt;</button>&nbsp;<button id='button' name='jumpage' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value='8';ajax1(this.form,'table01');">8</button>&nbsp;</span>
+<br><br>
+<div><input type='text' name='jumpage' id='jumpage' onClick="this.value='';" maxlength='3' onkeydown="if(event.keyCode==13){	document.getElementById('button').click();}">&nbsp;<button id='button' name='jumpbtn' class='blue' onClick="document.fm.action='/mops/web/ajax_t51sb10';document.fm.Stp.value='4';document.fm.co_id.value='';document.fm.pagenum.value=document.getElementById('jumpage').value;ajax1(this.form,'table01');">Go Page</button>&nbsp;&nbsp;</div>
+</form>
+
+</div>
+
+
+</body>
+
+
+
+<script>
+	try {
+		if(!document.querySelector('#table01')){
+			var table01 = document.createElement("div");
+			table01.id = "table01"; 
+			document.body.appendChild(table01);
+			if(document.querySelector("#div01")){
+				table01.appendChild(div01);
+			};
+		};
+
+		if (document.autoForm!=null && document.autoForm!=undefined && document.autoForm.run.value==''){
+			ajax1(document.autoForm,'div01');
+			document.querySelector('form[name=autoForm]').remove();
+		};
+
+		if (document.autoForm1!=null && document.autoForm1!=undefined && document.autoForm1.run.value==''){
+			ajax1(document.autoForm1,'div01');
+			document.querySelector('form[name=autoForm1]').remove();
+		};
+
+		if (document.autoRunScript!=null && document.autoRunScript!=undefined && document.autoRunScript.run!=null && document.autoRunScript.run.value!=''){
+			let s = document.autoRunScript.run.value;
+			let script = document.createElement("script");
+
+			script.innerText = s;
+			document.body.appendChild(script);
+			document.querySelector('form[name=autoRunScript] > input[name=run]').remove();
+		};
+
+		if (document.autoRunScript1!=null && document.autoRunScript1!=undefined){
+			if (document.autoRunScript1.count!=null && document.autoRunScript1.count!=undefined && document.autoRunScript1.count.value!=''){
+				var count = parseInt(document.autoRunScript1.count.value);
+				for (var i=0;i<count;i++){
+					var run = eval("document.autoRunScript1.run"+i);
+					if (run!=null && run!=undefined && run.value!=''){
+						var s = run.value;
+
+						var script = document.createElement("script");
+						script.textContent = s;
+						document.querySelector("body").appendChild(script);
+
+						run.remove();
+					};
+				};
+			}else if (document.autoRunScript1.run!=null && document.autoRunScript1.run!=undefined && document.autoRunScript1.run.value!=''){
+				var s = document.autoRunScript1.run.value;
+				s = htmlEncode(s);
+				var script = document.createElement("script");
+				script.textContent = s;
+				document.querySelector("body").appendChild(script);
+
+				document.querySelector('form[name=autoRunScript1] > input[name=run]').remove();
+			};
+		};
+	} catch (error) {
+		console.error("Script Error:", error);
+	};
+</script>
+
+
+
+</html>

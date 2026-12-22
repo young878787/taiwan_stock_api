@@ -1,0 +1,50 @@
+{
+ "endpoint": "twse/twtb8u",
+ "files": [
+  {
+   "file": "2008_2024.json",
+   "url": "https://www.twse.com.tw/rwd/zh/change/TWTB8U?startDate=20080101&endDate=20241231&response=json",
+   "fetched_at": "2026-12-22T07:55:01+08:00",
+   "http_status": 200,
+   "original_rows": [
+    4
+   ],
+   "kept_rows": [
+    4
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false
+  },
+  {
+   "file": "2025.json",
+   "url": "https://www.twse.com.tw/rwd/zh/change/TWTB8U?startDate=20250101&endDate=20251231&response=json",
+   "fetched_at": "2026-12-22T07:49:13+08:00",
+   "http_status": 200,
+   "original_rows": [
+    4
+   ],
+   "kept_rows": [
+    4
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false
+  },
+  {
+   "file": "2026.json",
+   "url": "https://www.twse.com.tw/rwd/zh/change/TWTB8U?startDate=20260101&endDate=20261231&response=json",
+   "fetched_at": "2026-12-22T07:50:51+08:00",
+   "http_status": 200,
+   "original_rows": [
+    2
+   ],
+   "kept_rows": [
+    2
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false
+  }
+ ]
+}

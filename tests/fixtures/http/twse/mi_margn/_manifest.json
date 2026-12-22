@@ -1,0 +1,85 @@
+{
+ "endpoint": "twse/mi_margn",
+ "files": [
+  {
+   "file": "20080102.json",
+   "url": "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20080102&selectType=ALL&response=json",
+   "fetched_at": "2026-12-22T07:46:39+08:00",
+   "http_status": 200,
+   "original_rows": [
+    3,
+    661
+   ],
+   "kept_rows": [
+    3,
+    24
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20260826.json",
+   "url": "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20260826&selectType=ALL&response=json",
+   "fetched_at": "2026-12-22T07:46:46+08:00",
+   "http_status": 200,
+   "original_rows": [
+    3,
+    1295
+   ],
+   "kept_rows": [
+    3,
+    53
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261218.json",
+   "url": "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20261218&selectType=ALL&response=json",
+   "fetched_at": "2026-12-22T07:43:47+08:00",
+   "http_status": 200,
+   "original_rows": [
+    3,
+    1321
+   ],
+   "kept_rows": [
+    3,
+    61
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261221.json",
+   "url": "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20261221&selectType=ALL&response=json",
+   "fetched_at": "2026-12-22T07:43:40+08:00",
+   "http_status": 200,
+   "original_rows": [
+    3,
+    1320
+   ],
+   "kept_rows": [
+    3,
+    60
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261222.json",
+   "url": "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20261222&selectType=ALL&response=json",
+   "fetched_at": "2026-12-22T08:04:20+08:00",
+   "http_status": 200,
+   "original_rows": [],
+   "kept_rows": [],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "交易日盤前：尚未公告（stat 訊息結尾沒有驚嘆號）"
+  }
+ ]
+}
