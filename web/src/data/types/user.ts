@@ -222,7 +222,7 @@ export interface LayoutListResponse {
 }
 /**
  * /api/v2/user/watchlists[/{id}]
- * 自選股；PUT 本體與 GET 單筆相同。
+ * 自選股；PUT 本體與 GET 單筆相同。symbols 是成員與順序的唯一依據；sections 只替成員分組，舊資料可以沒有。
  */
 export interface Watchlist {
   id: string;
@@ -231,6 +231,20 @@ export interface Watchlist {
    * @maxItems 500
    */
   symbols: StockSymbol[];
+  /**
+   * 可收合的分組，依陣列順序顯示在未分組的成員之後。組內順序依 symbols；列了但不在 symbols 裡的代碼忽略，同一代碼出現在多組時以第一組為準——只認得 symbols 的舊前端增刪、排序後仍一致。
+   *
+   * @maxItems 50
+   */
+  sections?: {
+    id: string;
+    name: string;
+    collapsed?: boolean;
+    /**
+     * @maxItems 500
+     */
+    symbols: StockSymbol[];
+  }[];
   updated_at: string;
 }
 /**

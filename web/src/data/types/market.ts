@@ -175,6 +175,59 @@ export interface IndicatorComputeResponse {
   }[];
 }
 /**
+ * GET /api/v2/quotes?symbols=2330,2317
+ * 多檔最後交易日行情（收盤口徑，非盤中報價）。symbols 以逗號分隔、最多 500 檔（同自選清單上限），重複者只算一次；quotes 依要求順序。計算規則見 contracts/tools/quotes_ref.py，樣本 contracts/fixtures/quotes/。
+ */
+export interface QuotesResponse {
+  schema_version: 1;
+  data_version: DataVersion;
+  /**
+   * @maxItems 500
+   */
+  quotes: {
+    symbol: StockSymbol;
+    date: IsoDate;
+    /**
+     * 原始價，元；當日無成交為 null
+     */
+    close: number | null;
+    /**
+     * 漲跌基準：前一個有成交的收盤；期間有除權息時為參考價；首日上市為 null
+     */
+    base: number | null;
+    /**
+     * close − base，元
+     */
+    change: number | null;
+    /**
+     * change ÷ base × 100，%
+     */
+    change_pct: number | null;
+    /**
+     * 股
+     */
+    volume_shares: number | null;
+    /**
+     * 該日之前 30 個交易日的平均成交量（不含當日），股；不足 30 日或有缺值為 null
+     */
+    avg_volume_30d_shares: number | null;
+    /**
+     * base 取自除權息參考價
+     */
+    ex_dividend: boolean;
+    /**
+     * 成交量仍是暫值
+     */
+    provisional: boolean;
+  }[];
+  /**
+   * 沒有行情的代碼（查無此檔，或服務層沒有可讀的日K）；不影響其他檔
+   *
+   * @maxItems 500
+   */
+  missing: StockSymbol[];
+}
+/**
  * GET /api/v2/symbols
  * 全部標的清單（含已下市，供搜尋與回測宇宙）。URL 固定，以 ETag 驗證是否更新（設計文件 §6.1）。
  */

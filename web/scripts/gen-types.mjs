@@ -23,7 +23,7 @@ const CONTRACTS = join(WEB, "..", "contracts");
 const OUT_DIR = join(WEB, "src", "data", "types");
 /** 產生檔依領域分組（單檔受 800 行上限）；新增契約檔時要在這裡指定分組。 */
 const GROUPS = {
-  market: ["api/common", "api/bars_json", "api/chips_json", "api/error", "api/symbol_list", "api/symbol_meta",
+  market: ["api/common", "api/bars_json", "api/chips_json", "api/error", "api/quotes", "api/symbol_list", "api/symbol_meta",
     "api/indicator_compute_request", "api/indicator_compute_response", "indicators"],
   user: ["api/drawing_event", "api/drawing_ops_request", "api/drawing_ops_response", "api/layout", "api/layout_list", "api/watchlist", "api/watchlist_list", "drawing"],
   system: ["api/alerts", "api/job_runs", "api/logs", "api/system_status", "log_event"],
@@ -40,6 +40,7 @@ const ROOT_NAMES = {
   "api/layout_list": "LayoutListResponse",
   "api/logs": "LogsResponse",
   "api/market_cap": "MarketCapResponse",
+  "api/quotes": "QuotesResponse",
   "api/research_report": "ResearchReport",
   "api/research_reports": "ResearchReportsResponse",
   "api/strategies": "StrategiesResponse",
@@ -74,7 +75,7 @@ const OPENAPI_COMPARED = [
   "AlertsResponse", "BacktestJob", "BacktestResult", "BarsResponse", "ChipsResponse", "DrawingItem",
   "DrawingOp", "DrawingOpResult", "DrawingOpsRequest", "DrawingOpsResponse", "DrawingPoint", "DrawingSet", "DrawingStyle",
   "ErrorBody", "Indicator", "IndicatorCatalog", "IndicatorComputeRequest", "IndicatorComputeResponse",
-  "JobRunsResponse", "Layout", "LayoutListResponse", "LogEvent", "LogsResponse", "MarketCapResponse", "Param", "ResearchReport",
+  "JobRunsResponse", "Layout", "LayoutListResponse", "LogEvent", "LogsResponse", "MarketCapResponse", "Param", "QuotesResponse", "ResearchReport",
   "ResearchReportsResponse", "StrategiesResponse", "StrategySpec", "SymbolListResponse", "SymbolMeta", "SystemStatus",
   "Watchlist", "WatchlistListResponse",
 ];

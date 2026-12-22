@@ -18,7 +18,8 @@
 | `fixtures/indicators/` | 指標黃金樣本：輸入 OHLCV＋每組參數的期望輸出 | WP-C、WP-F2 |
 | `fixtures/adjust/` | 復權樣本：前／向後復權因子、線條錨點換算 | WP-B、WP-F1、WP-F3 |
 | `fixtures/resample/` | 週／月重採樣樣本：分桶、無成交、先復權再重採樣、暫值標示 | WP-F2、WP-D |
-| `tools/` | 參考實作（`kbr1.py`、`indicators_ref.py`、`adjust_ref.py`、`resample_ref.py`）與樣本產生腳本 `gen_fixtures.py` | 只給樣本產生與 `tests/contracts/` 使用 |
+| `fixtures/quotes/` | 最後交易日行情樣本：漲跌基準（除權息、停牌、首日上市）、均量視窗、缺值與暫值 | `kstock.serving.quotes`、前端 `quoteOf` |
+| `tools/` | 參考實作（`kbr1.py`、`indicators_ref.py`、`adjust_ref.py`、`resample_ref.py`、`quotes_ref.py`）與樣本產生腳本 `gen_fixtures.py` | 只給樣本產生與 `tests/contracts/` 使用 |
 | `openapi.v2.json` | 由 WP-D 從程式產生（尚未產生） | 前端型別產生 |
 
 ## 使用規則

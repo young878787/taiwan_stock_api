@@ -33,6 +33,7 @@ _ETAG_URLS = (
     "/api/v2/bars/2330",
     "/api/v2/bars/2330?format=kbr",
     "/api/v2/chips/2330?kind=margin",
+    "/api/v2/quotes?symbols=2330,2317",
     "/api/v2/indicators",
     "/api/v2/research/reports",
     "/api/v2/research/reports/backtest_report.md",
@@ -206,3 +207,24 @@ def test_market_cap_errors(client):  # noqa: F811
     assert early.status_code == 404 and SHARES_DATE.isoformat() in early.json()["detail"]
     for query in ("limit=0", "limit=501", "market=EMG", "date=abc", "date=2026-02-30"):
         assert client.get(f"{_MARKET_CAP}?{query}").status_code == 422, query
+
+
+def test_quotes_batch(client):  # noqa: F811
+    response = client.get("/api/v2/quotes?symbols=2317,9999,2330,2317")
+    body = response.json()
+    assert_contract(response, "api/quotes")
+    assert body["data_version"] == client.get("/api/v2/symbols").json()["data_version"]
+    assert [q["symbol"] for q in body["quotes"]] == ["2317", "2330"] and body["missing"] == ["9999"]
+    columns = client.get("/api/v2/bars/2330").json()["columns"]
+    quote = body["quotes"][1]
+    assert (quote["date"], quote["close"], quote["base"]) == (columns["date"][-1], columns["close"][-1], columns["close"][-2])
+    assert quote["volume_shares"] == columns["volume_shares"][-1]
+
+
+def test_quotes_limits(client, settings):  # noqa: F811
+    codes = [f"{i:04d}" for i in range(501)]
+    assert client.get(f"/api/v2/quotes?symbols={','.join(codes[:500])}").status_code == 200
+    for query in ("", "symbols=", f"symbols={','.join(codes)}", "symbols=2330,", "symbols=2330 2317", "symbols=../2330"):
+        assert client.get(f"/api/v2/quotes?{query}").status_code == 422, query
+    shutil.rmtree(settings.serve_dir)
+    assert client.get("/api/v2/quotes?symbols=2330").status_code == 503

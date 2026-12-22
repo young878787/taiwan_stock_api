@@ -2646,6 +2646,153 @@
         "title": "PerformanceMetrics",
         "type": "object"
       },
+      "QuoteItem": {
+        "additionalProperties": false,
+        "properties": {
+          "avg_volume_30d_shares": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Volume 30D Shares"
+          },
+          "base": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
+          },
+          "change_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Pct"
+          },
+          "close": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "ex_dividend": {
+            "title": "Ex Dividend",
+            "type": "boolean"
+          },
+          "provisional": {
+            "title": "Provisional",
+            "type": "boolean"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "volume_shares": {
+            "anyOf": [
+              {
+                "ge": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume Shares"
+          }
+        },
+        "required": [
+          "symbol",
+          "date",
+          "close",
+          "base",
+          "change",
+          "change_pct",
+          "volume_shares",
+          "avg_volume_30d_shares",
+          "ex_dividend",
+          "provisional"
+        ],
+        "title": "QuoteItem",
+        "type": "object"
+      },
+      "QuotesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "missing": {
+            "items": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Missing",
+            "type": "array"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/QuoteItem"
+            },
+            "maxItems": 500,
+            "title": "Quotes",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "data_version",
+          "quotes",
+          "missing"
+        ],
+        "title": "QuotesResponse",
+        "type": "object"
+      },
       "ResearchReport": {
         "additionalProperties": false,
         "properties": {
@@ -3412,6 +3559,7 @@
       },
       "Watchlist": {
         "additionalProperties": false,
+        "description": "`symbols` 是成員與順序的唯一依據；`sections` 只分組，與它不一致時由讀取端忽略多出的代碼（見契約）。",
         "properties": {
           "id": {
             "format": "uuid",
@@ -3424,6 +3572,14 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/WatchlistSection"
+            },
+            "maxItems": 50,
+            "title": "Sections",
+            "type": "array"
           },
           "symbols": {
             "items": {
@@ -3465,6 +3621,45 @@
           "watchlists"
         ],
         "title": "WatchlistListResponse",
+        "type": "object"
+      },
+      "WatchlistSection": {
+        "additionalProperties": false,
+        "properties": {
+          "collapsed": {
+            "default": false,
+            "title": "Collapsed",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Symbols",
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "symbols"
+        ],
+        "title": "WatchlistSection",
         "type": "object"
       }
     }
@@ -4119,6 +4314,85 @@
         "summary": "Compute",
         "tags": [
           "indicators"
+        ]
+      }
+    },
+    "/api/v2/quotes": {
+      "get": {
+        "description": "多檔最後交易日的收盤行情；查無的代碼列在 `missing`，不影響其他檔。",
+        "operationId": "get_quotes_api_v2_quotes_get",
+        "parameters": [
+          {
+            "description": "逗號分隔的代碼，最多 500 檔",
+            "in": "query",
+            "name": "symbols",
+            "required": true,
+            "schema": {
+              "description": "逗號分隔的代碼，最多 500 檔",
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}(,[0-9]{4}[0-9A-Z]{0,2}){0,499}$",
+              "title": "Symbols",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置"
+          }
+        },
+        "summary": "Get Quotes",
+        "tags": [
+          "market"
         ]
       }
     },

@@ -32,10 +32,25 @@ def _unique(values: list[str]) -> list[str]:
     return values
 
 
-class Watchlist(ContractModel):
+WatchlistSymbols = Annotated[
+    list[Symbol], Field(max_length=500, json_schema_extra={"uniqueItems": True}), AfterValidator(_unique)
+]
+
+
+class WatchlistSection(ContractModel):
     id: UuidStr
     name: Name
-    symbols: Annotated[list[Symbol], Field(max_length=500, json_schema_extra={"uniqueItems": True}), AfterValidator(_unique)]
+    collapsed: bool = False
+    symbols: WatchlistSymbols
+
+
+class Watchlist(ContractModel):
+    """`symbols` 是成員與順序的唯一依據；`sections` 只分組，與它不一致時由讀取端忽略多出的代碼（見契約）。"""
+
+    id: UuidStr
+    name: Name
+    symbols: WatchlistSymbols
+    sections: Annotated[list[WatchlistSection], Field(max_length=50)] = None
     updated_at: DateTimeStr
 
 

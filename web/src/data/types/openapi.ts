@@ -474,6 +474,26 @@ export interface components {
             volatility: number;
             win_rate?: number | null;
         };
+        QuoteItem: {
+            avg_volume_30d_shares: number | null;
+            base: number | null;
+            change: number | null;
+            change_pct: number | null;
+            close: number | null;
+            /** Format: date */
+            date: string;
+            ex_dividend: boolean;
+            provisional: boolean;
+            symbol: string;
+            volume_shares: number | null;
+        };
+        QuotesResponse: {
+            data_version: string;
+            missing: string[];
+            quotes: components["schemas"]["QuoteItem"][];
+            /** @constant */
+            schema_version: 1;
+        };
         ResearchReport: {
             markdown: string;
             name: string;
@@ -621,12 +641,21 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            sections?: components["schemas"]["WatchlistSection"][];
             symbols: string[];
             /** Format: date-time */
             updated_at: string;
         };
         WatchlistListResponse: {
             watchlists: components["schemas"]["Watchlist"][];
+        };
+        WatchlistSection: {
+            /** @default false */
+            collapsed?: boolean;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            symbols: string[];
         };
     };
     responses: never;
