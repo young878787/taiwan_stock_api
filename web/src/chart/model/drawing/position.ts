@@ -1,7 +1,7 @@
 /**
  * 部位規劃試算。價格一律原始價（實際下單價）；不含手續費與證交稅（畫面上註明）。
  */
-import type { PositionSide, PositionSummary } from "../port";
+import type { PositionSide, PositionSummary } from "../../port";
 
 const SHARES_PER_LOT = 1000;
 

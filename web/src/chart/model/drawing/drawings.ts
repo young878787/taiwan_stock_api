@@ -2,10 +2,10 @@
  * 線條的資料模型（drawing.schema.json）。正本永遠是「原始價＋交易日」（D7）；
  * 畫面位置（第幾根、顯示價）每次由正本推得，只有使用者實際移動的點才換回正本。
  */
-import { forwardToRaw, rawToForward, type AdjustEvent, type DrawingItem, type DrawingPoint } from "../../data";
-import type { AdjustView, ChartInterval, DrawingOptions, DrawingPatch, DrawingTool } from "../port";
-import { snapToTick, type TickRule } from "./ticks";
-import type { Timeline } from "./timeline";
+import { forwardToRaw, rawToForward, type AdjustEvent, type DrawingItem, type DrawingPoint } from "../../../data";
+import type { AdjustView, ChartInterval, DrawingOptions, DrawingPatch, DrawingTool } from "../../port";
+import { snapToTick, type TickRule } from "../ticks";
+import type { Timeline } from "../timeline";
 
 export interface AnchorContext {
   timeline: Timeline;

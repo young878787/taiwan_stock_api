@@ -1,5 +1,5 @@
 /** 第一次使用時的預設值與新文件。 */
-import { uuid } from "../../chart/model/drawings";
+import { uuid } from "../../chart/model/drawing/drawings";
 import type { Layout, Watchlist } from "../../data";
 import { defaultParams } from "../../indicators/catalog";
 

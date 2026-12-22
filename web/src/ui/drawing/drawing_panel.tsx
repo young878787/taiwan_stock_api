@@ -1,7 +1,7 @@
 /** 線條清單與選取線條的屬性；部位規劃的試算。 */
 import type { PositionSummary } from "../../chart";
 import type { DrawingItem, SymbolMeta } from "../../data";
-import { thousands } from "../../chart/model/position";
+import { thousands } from "../../chart/model/drawing/position";
 import { estimateNet } from "../format/cost";
 import { toolName } from "../format/labels";
 import type { Services } from "../services";

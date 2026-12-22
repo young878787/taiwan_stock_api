@@ -4,7 +4,7 @@
  */
 import type { Chart, OverlayCreate } from "klinecharts";
 
-import type { AnchorContext } from "../model/drawings";
+import type { AnchorContext } from "../model/drawing/drawings";
 import { placeMarkers, type PlacedMarker } from "../model/markers";
 import type { ChartBar, ChartMarker, MarkerView, ThemeName } from "../port";
 import { MARKER_OVERLAY, registerOverlays, type MarkerData } from "./overlays";

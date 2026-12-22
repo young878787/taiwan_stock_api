@@ -4,6 +4,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
+import { PORT } from "../vite.config";
 import { synthetic } from "../chart_mock";
 import { mockShell, waitForChart } from "./shell_mock";
 
@@ -45,7 +46,7 @@ test("冷啟動、熱切換、冷切換", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
     await mockShell(page, data());
-    await page.goto("http://127.0.0.1:4317/");
+    await page.goto(`http://127.0.0.1:${PORT}/`);
     const mark = await page.waitForFunction(() => performance.getEntriesByName("kstock:chart")[0]?.startTime);
     cold.push((await mark.jsonValue()) as number);
     await waitForChart(page, "2330");

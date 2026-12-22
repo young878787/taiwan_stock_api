@@ -2,7 +2,7 @@
 import { effect, signal } from "@preact/signals";
 
 import type { ThemeName } from "../chart";
-import { uuid } from "../chart/model/drawings";
+import { uuid } from "../chart/model/drawing/drawings";
 import {
   createApiClient,
   createBarsLoader,

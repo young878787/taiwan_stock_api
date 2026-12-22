@@ -3,9 +3,9 @@ import { fileURLToPath } from "node:url";
 import preact from "@preact/preset-vite";
 import { defineConfig } from "vite";
 
-export const PORT = 4317;
+export const PORT = Number(process.env.KSTOCK_E2E_PORT ?? 4317);
 /** 真實後端（同步測試用）；其餘測試的 API 都被 page.route 攔下，不會走到這裡。 */
-export const API_PORT = 4318;
+export const API_PORT = PORT + 1;
 
 export default defineConfig({
   root: fileURLToPath(new URL("../..", import.meta.url)),

@@ -1,6 +1,6 @@
 /** 最新行情與顯示格式。價格小數依升降單位；量以張（不足 1 張顯示股）；缺值一律「—」。 */
 import { daysToIso, MISSING_PRICE, type BarColumns, type SymbolMeta } from "../../data";
-import { thousands } from "../../chart/model/position";
+import { thousands } from "../../chart/model/drawing/position";
 import { tickSize, type TickRule } from "../../chart/model/ticks";
 
 export const MISSING = "—";

@@ -55,6 +55,35 @@ export interface DrawingOptions {
   levels?: number[];
   /** long/short_position 的張數（1 張 = 1000 股）。 */
   qtyLots?: number;
+  /** 線與通道向左、向右延伸到畫面邊緣。 */
+  extendLeft?: boolean;
+  extendRight?: boolean;
+  /** 平行通道的中線。 */
+  middleLine?: boolean;
+}
+
+/** 磁吸：弱＝靠近時吸附，強＝一律吸附到最近的開高低收。 */
+export type MagnetMode = "off" | "weak" | "strong";
+/** 圖層順序：移到最上、最下，或移一層。 */
+export type LayerMove = "front" | "back" | "forward" | "backward";
+
+/** 圖表上的右鍵位置。x、y 為視窗座標（給選單定位）。 */
+export interface ContextTarget {
+  x: number;
+  y: number;
+  /** 游標下的線條；沒有時為 null。 */
+  drawingId: string | null;
+  /** 游標處的原始價與日期；不在主圖上時為 null。 */
+  priceRaw: number | null;
+  date: string | null;
+}
+
+/** 重播狀態；沒有在重播時整個為 null。 */
+export interface ReplayState {
+  /** 重播日 T：畫面只含 T（含）以前的資料。 */
+  date: string;
+  /** 已經走到最後一根。 */
+  atEnd: boolean;
 }
 
 export interface DrawingPatch {
@@ -64,6 +93,9 @@ export interface DrawingPatch {
   visible?: boolean;
   levels?: number[];
   qtyLots?: number;
+  extendLeft?: boolean;
+  extendRight?: boolean;
+  middleLine?: boolean;
 }
 
 /** 線條錨點在畫面上的現況。 */
@@ -214,8 +246,27 @@ export interface ChartPort {
   /** 載入存檔的線條（不觸發 onDrawingsChange）；代碼與目前序列不符時發出 error。 */
   setDrawings(drawings: DrawingSet): void;
   getDrawingViews(): DrawingView[];
+  /** 磁吸、連續繪圖（畫完不離開工具）、全部鎖定、全部隱藏：只影響操作與顯示，不改線條內容。 */
+  setMagnet(mode: MagnetMode): void;
+  setContinuousDrawing(on: boolean): void;
+  setDrawingsLocked(on: boolean): void;
+  setDrawingsHidden(on: boolean): void;
+  /** 以既有線條的內容新增一條（貼上、再製）：換新 id 並錯開位置；回傳新 id，達上限時為 null。 */
+  insertCopy(item: DrawingItem): string | null;
+  reorderDrawing(id: string, move: LayerMove): void;
   /** 部位規劃線條的試算；不是部位工具時為 null。 */
   getPositionSummary(id: string): PositionSummary | null;
+
+  /**
+   * 重播：date 之後的價量、除權息事件、標記一律不參與任何計算（null＝離開重播）。
+   * date 不是交易日時取其前最後一個交易日；超出資料範圍時夾到頭尾。
+   */
+  setReplay(date: string | null): void;
+  getReplay(): ReplayState | null;
+  /** 往後（正）或往前（負）走幾根目前週期的 K 棒；沒動時回傳 false。 */
+  stepReplay(bars: number): boolean;
+  /** 讓使用者在圖上點一根 K 棒（選重播起點）；回傳取消函式。 */
+  pickBar(listener: (date: string) => void): Unsubscribe;
 
   /** 整組取代進出場標記；換標的時清掉。超出目前序列範圍的標記不畫。 */
   setMarkers(markers: readonly ChartMarker[]): void;
@@ -226,6 +277,10 @@ export interface ChartPort {
   onDrawingsChange(listener: (drawings: DrawingSet) => void): Unsubscribe;
   onSelectionChange(listener: (id: string | null) => void): Unsubscribe;
   onToolChange(listener: (tool: DrawingTool | null) => void): Unsubscribe;
+  /** 雙擊線條：開啟設定或編輯文字。 */
+  onDrawingActivate(listener: (id: string) => void): Unsubscribe;
+  onContextMenu(listener: (target: ContextTarget) => void): Unsubscribe;
+  onReplayChange(listener: (state: ReplayState | null) => void): Unsubscribe;
   /** 十字線所在的 K 棒；移出圖表時為 null。 */
   onCrosshair(listener: (info: CrosshairInfo | null) => void): Unsubscribe;
   /** 序列、指標或副圖高度改變：圖例的值與位置要重取。 */

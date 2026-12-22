@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { summarizePosition } from "../../../src/chart/model/position";
+import { summarizePosition } from "../../../src/chart/model/drawing/position";
 import { estimateNet } from "../../../src/ui/format/cost";
 
 describe("部位規劃的含稅費估算（contracts/cost_schedule.json）", () => {

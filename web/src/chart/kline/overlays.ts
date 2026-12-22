@@ -5,7 +5,7 @@
 import { registerOverlay, utils, type OverlayFigure, type OverlayTemplate } from "klinecharts";
 
 import type { DrawingTool } from "../port";
-import type { DisplayPoint } from "../model/drawings";
+import type { DisplayPoint } from "../model/drawing/drawings";
 import { withAlpha } from "./theme";
 
 export const OVERLAY_NAMES: Partial<Record<DrawingTool, string>> = {

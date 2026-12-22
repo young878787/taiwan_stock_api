@@ -3,7 +3,7 @@ import { dispose, init, registerLocale, type Chart, type Crosshair, type DeepPar
 
 import type { BarColumns, DrawingSet } from "../../data";
 import { barChange } from "../model/change";
-import { thousands } from "../model/position";
+import { thousands } from "../model/drawing/position";
 import { barTimestamp, buildBars } from "../model/series";
 import { createTimeline, type Timeline } from "../model/timeline";
 import type {
@@ -467,6 +467,22 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
         };
       });
     },
+
+    // 以下由繪圖工作包（A1）實作
+    setMagnet: () => {},
+    setContinuousDrawing: () => {},
+    setDrawingsLocked: () => {},
+    setDrawingsHidden: () => {},
+    insertCopy: () => null,
+    reorderDrawing: () => {},
+    onDrawingActivate: () => () => {},
+    onContextMenu: () => () => {},
+    // 以下由重播工作包（C）實作
+    setReplay: () => {},
+    getReplay: () => null,
+    stepReplay: () => false,
+    pickBar: () => () => {},
+    onReplayChange: () => () => {},
 
     getPositionSummary: (id) => view?.drawings.summary(id) ?? null,
 

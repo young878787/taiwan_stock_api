@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createItem, fromDisplay, patchItem, pointCount, toDisplay, uuid, type AnchorContext } from "../../../src/chart/model/drawings";
+import { createItem, fromDisplay, patchItem, pointCount, toDisplay, uuid, type AnchorContext } from "../../../src/chart/model/drawing/drawings";
 import { createTimeline } from "../../../src/chart/model/timeline";
 import { adjustSample } from "./chart_support";
 

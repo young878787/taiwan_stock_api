@@ -4,11 +4,12 @@
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
+import { PORT } from "../vite.config";
 import { synthetic } from "../chart_mock";
 import { area, drawingRows, drawTrendLine, mockShell, switchTo, openTab, useRealDrawings, type ShellMock } from "./shell_mock";
 
 async function device(browser: Browser, symbol: string, context?: BrowserContext): Promise<{ page: Page; mock: ShellMock; context: BrowserContext }> {
-  const owner = context ?? (await browser.newContext({ baseURL: "http://127.0.0.1:4317", viewport: { width: 1280, height: 720 } }));
+  const owner = context ?? (await browser.newContext({ baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1280, height: 720 } }));
   const page = await owner.newPage();
   const mock = await mockShell(page, [...new Set(["2330", symbol])].map((s) => synthetic(s, 600, 250)));
   await useRealDrawings(page);

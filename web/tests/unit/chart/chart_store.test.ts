@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bindDrawingStore, createDrawingStore, sameItem, type DrawingConflict, type DrawingStoreEvent } from "../../../src/chart/model/store";
+import { bindDrawingStore, createDrawingStore, sameItem, type DrawingConflict, type DrawingStoreEvent } from "../../../src/chart/model/drawing/store";
 import type { ChartPort } from "../../../src/chart/port";
 import type { DrawingSet, QueuedOp } from "../../../src/data";
 import { FakeServer, fakeOutbox, gate, ids, item, priceOf, set } from "./chart_support_sync";

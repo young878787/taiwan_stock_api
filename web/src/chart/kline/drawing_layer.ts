@@ -20,8 +20,8 @@ import {
   uuid,
   type AnchorContext,
   type DisplayPoint,
-} from "../model/drawings";
-import { positionLabels, summarizePosition } from "../model/position";
+} from "../model/drawing/drawings";
+import { positionLabels, summarizePosition } from "../model/drawing/position";
 import type { ChartError, DrawingOptions, DrawingPatch, DrawingTool, PositionSummary, ThemeName } from "../port";
 import { OVERLAY_NAMES, registerOverlays, type PositionData } from "./overlays";
 import { overlayStyles, PALETTES } from "./theme";

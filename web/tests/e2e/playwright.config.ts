@@ -5,14 +5,17 @@
  */
 import { defineConfig } from "@playwright/test";
 
-const URL = "http://127.0.0.1:4317";
+import { API_PORT, PORT } from "./vite.config";
+
+/** 多個 worktree 同時跑時以 KSTOCK_E2E_PORT 錯開（後端用下一個埠），KSTOCK_E2E_WORKERS 限制並行數。 */
+const URL = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: ".",
   testMatch: "*.e2e.ts",
   outputDir: "../../test-results",
   fullyParallel: true,
-  workers: 4,
+  workers: Number(process.env.KSTOCK_E2E_WORKERS ?? 4),
   forbidOnly: true,
   reporter: [["list"]],
   timeout: 30_000,
@@ -32,10 +35,10 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: "rm -rf web/node_modules/.e2e-data && uv run python -m kstock.server --port 4318",
+      command: `rm -rf web/node_modules/.e2e-data && uv run python -m kstock.server --port ${API_PORT}`,
       cwd: "../../..",
       env: { KSTOCK_DATA_DIR: "web/node_modules/.e2e-data" },
-      url: "http://127.0.0.1:4318/api/v2/user/watchlists",
+      url: `http://127.0.0.1:${API_PORT}/api/v2/user/watchlists`,
       reuseExistingServer: false,
       timeout: 60_000,
     },

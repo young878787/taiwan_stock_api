@@ -7,6 +7,9 @@ import "@fontsource/huninn/400.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/workspace.css";
+import "./styles/drawing.css";
+import "./styles/watchlist.css";
+import "./styles/replay.css";
 import "./styles/system.css";
 
 const root = document.getElementById("app");

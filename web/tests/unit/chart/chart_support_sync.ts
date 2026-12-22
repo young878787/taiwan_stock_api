@@ -1,6 +1,6 @@
 /** 線條同步測試用的假伺服器：版本、衝突與重複送出的規則同後端（`kstock.userstate.drawing_ops`）。 */
 import { ApiError, type DrawingItem, type DrawingOpResult, type DrawingSet, type QueuedOp } from "../../../src/data";
-import type { DrawingApi } from "../../../src/chart/model/store";
+import type { DrawingApi } from "../../../src/chart/model/drawing/store";
 
 export const item = (id: string, price = 100): DrawingItem => ({
   id,

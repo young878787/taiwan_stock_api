@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { positionLabels, summarizePosition } from "../../../src/chart/model/position";
+import { positionLabels, summarizePosition } from "../../../src/chart/model/drawing/position";
 import { snapToTick, tickSize } from "../../../src/chart/model/ticks";
 
 describe("升降單位（tw-market-quant §3）", () => {
