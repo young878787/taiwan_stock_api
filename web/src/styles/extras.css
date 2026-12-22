@@ -1,1 +1,183 @@
 /* 籌碼、比較、除權息標記（第二期 W3） */
+
+/* ── 籌碼副圖 ── */
+.ext-chips {
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.ext-chips select {
+  min-height: 20px;
+  height: 20px;
+  padding: 0 2px;
+  border-color: var(--border);
+  font-size: 12px;
+}
+.ext-value {
+  white-space: nowrap;
+}
+.legend .badge {
+  padding: 0 6px;
+  font-size: 11px;
+}
+.ext-note {
+  position: absolute;
+  z-index: 4;
+  left: 0;
+  right: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.ext-note button {
+  pointer-events: auto;
+}
+
+/* ── 比較 ── */
+.ext-swatch,
+.ext-swatch:hover:not(:disabled) {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.ext-swatch > span,
+.ext-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.ext-name,
+.ext-add,
+.ext-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+}
+.ext-name:hover:not(:disabled),
+.ext-add:hover:not(:disabled),
+.ext-link:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+.ext-add {
+  color: var(--muted);
+}
+.ext-link {
+  color: inherit;
+  text-decoration: underline;
+}
+.ext-compare .dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: min(480px, 70dvh);
+  overflow: hidden;
+}
+.ext-compare p {
+  margin: 0;
+  font-size: 12px;
+}
+.ext-compare input {
+  height: 34px;
+}
+.ext-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ext-chosen li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 10px;
+  border-radius: 999px;
+  background: var(--hover);
+}
+.ext-chosen .icon-button {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+}
+
+/* ── 除權息標記：圖形畫在畫布上，按鈕只負責點擊與焦點 ── */
+.ext-mark,
+.ext-mark:hover:not(:disabled) {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+.ext-mark:hover {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.ext-card {
+  position: fixed;
+  z-index: 30;
+  min-width: 210px;
+  max-height: 60dvh;
+  overflow-y: auto;
+  padding: 10px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  outline: none;
+}
+.ext-card section + section {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.ext-card h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ext-card dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 16px;
+  margin: 0;
+}
+.ext-card dt {
+  color: var(--muted);
+}
+.ext-card dd {
+  margin: 0;
+  text-align: right;
+}
+.ext-marks-toggle {
+  justify-content: space-between;
+  margin-top: 6px;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.ext-marks-toggle small {
+  display: block;
+  font-size: 11px;
+}
+.ext-marks-toggle input {
+  pointer-events: none;
+}
