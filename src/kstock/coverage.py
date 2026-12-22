@@ -37,12 +37,21 @@ _UNLISTED = {
 }
 
 
-def _scan(store: ParquetStore, table: str, columns: list[str]) -> pl.LazyFrame | None:
-    files = store.normalized_files(table)
-    if not files:
-        return None
+def _lazy(files: list[Path], columns: list[str]) -> pl.LazyFrame:
     frames = [pl.scan_parquet(f, hive_partitioning=False).select(columns) for f in files]
     return pl.concat(frames, how="vertical_relaxed")
+
+
+def _scan(store: ParquetStore, table: str, columns: list[str]) -> pl.LazyFrame | None:
+    files = store.normalized_files(table)
+    return _lazy(files, columns) if files else None
+
+
+def _by_year(store: ParquetStore, table: str) -> dict[str, list[Path]]:
+    groups: dict[str, list[Path]] = {}
+    for path in store.normalized_files(table):
+        groups.setdefault(path.parent.name, []).append(path)
+    return groups
 
 
 def _kind() -> pl.Expr:
@@ -61,37 +70,37 @@ def _official_market() -> pl.Expr:
 
 
 def _daily_counts(store: ParquetStore, start: date, end: date) -> pl.DataFrame:
-    """(table, market, date, kind, rows)。非官方列的市場取自 daily（法人、融資券沒有 market 欄）。"""
+    """(table, market, date, kind, rows)。非官方列的市場取自 daily（法人、融資券沒有 market 欄）。
+
+    逐年分割彙總：一次 join 全部年份要吃掉數 GB 記憶體。
+    """
     within = pl.col("date").is_between(start, end)
-    daily = _scan(store, "daily", ["symbol", "market", "date", "source"])
-    frames = []
+    daily = _by_year(store, "daily")
+    schema = {"table": pl.Utf8, "market": pl.Utf8, "date": pl.Date, "kind": pl.Utf8, "rows": pl.UInt32}
+    results = [pl.DataFrame(schema=schema)]
+
+    def add(table: str, lazy: pl.LazyFrame) -> None:
+        results.append(lazy.with_columns(pl.lit(table).alias("table")).select(list(schema)).cast(schema).collect())
+
     for table in DAILY_TABLES:
-        lazy = daily if table == "daily" else _scan(store, table, ["symbol", "date", "source"])
-        if lazy is None:
-            continue
-        lazy = lazy.filter(within)
-        if table != "daily" and daily is not None:
-            lazy = lazy.join(daily.select("symbol", "date", "market"), on=["symbol", "date"], how="left")
-        elif table != "daily":
-            lazy = lazy.with_columns(pl.lit(None, pl.Utf8).alias("market"))
-        frames.append(
-            lazy.with_columns(pl.coalesce(_official_market(), pl.col("market"), pl.lit("未知")).alias("market"))
-            .group_by("market", "date", _kind().alias("kind"))
-            .len("rows")
-            .with_columns(pl.lit(table).alias("table"))
-        )
+        for year, files in _by_year(store, table).items():
+            market_files = daily.get(year)
+            if table == "daily":
+                lazy = _lazy(files, ["symbol", "market", "date", "source"]).filter(within)
+            else:
+                lazy = _lazy(files, ["symbol", "date", "source"]).filter(within)
+                if market_files:
+                    lookup = _lazy(market_files, ["symbol", "date", "market"])
+                    lazy = lazy.join(lookup, on=["symbol", "date"], how="left")
+                else:
+                    lazy = lazy.with_columns(pl.lit(None, pl.Utf8).alias("market"))
+            market = pl.coalesce(_official_market(), pl.col("market"), pl.lit("未知")).alias("market")
+            add(table, lazy.with_columns(market).group_by("market", "date", _kind().alias("kind")).len("rows"))
     index = _scan(store, "index_daily", ["index_id", "date", "source"])
     if index is not None:
-        frames.append(
-            index.filter(within)
-            .group_by(pl.col("index_id").alias("market"), "date", _kind().alias("kind"))
-            .len("rows")
-            .with_columns(pl.lit("index_daily").alias("table"))
-        )
-    schema = {"table": pl.Utf8, "market": pl.Utf8, "date": pl.Date, "kind": pl.Utf8, "rows": pl.UInt32}
-    if not frames:
-        return pl.DataFrame(schema=schema)
-    return pl.concat([f.select(list(schema)).cast(schema) for f in frames]).collect()
+        grouped = index.filter(within).group_by(pl.col("index_id").alias("market"), "date", _kind().alias("kind"))
+        add("index_daily", grouped.len("rows"))
+    return pl.concat(results)
 
 
 def _trading_days(store: ParquetStore, start: date, end: date) -> list[date]:
