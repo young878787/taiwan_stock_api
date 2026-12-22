@@ -3,7 +3,7 @@
  */
 import { expect, test, type Page } from "@playwright/test";
 
-import { clickAt, drawingMain, drawingRows, drawTrendLine, mockShell, openShell, openTab, styleBar, toolRail, type ShellMock } from "./shell_mock";
+import { clickAt, drawingMain, drawingRows, drawTrendLine, mockShell, openShell, openTab, styleBar, toolRail, type ShellMock } from "../shell/shell_mock";
 
 const items = (mock: ShellMock) => mock.drawings.get("2330")?.items ?? [];
 const settings = (page: Page) => page.getByRole("dialog", { name: /設定$/ });

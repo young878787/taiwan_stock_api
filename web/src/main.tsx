@@ -11,6 +11,10 @@ import "./styles/drawing.css";
 import "./styles/watchlist.css";
 import "./styles/replay.css";
 import "./styles/system.css";
+import "./styles/nav.css";
+import "./styles/indicators.css";
+import "./styles/extras.css";
+import "./styles/command.css";
 
 const root = document.getElementById("app");
 if (root) render(<App services={createServices()} />, root);

@@ -1,5 +1,5 @@
 /** 右側直軌：切換側欄內容，再按一次收合。窄螢幕改成底部一列，側欄變抽屜。 */
-import { List, Shapes, SlidersHorizontal } from "lucide-preact";
+import { List, Shapes, SlidersHorizontal, Table2 } from "lucide-preact";
 
 import { ICON } from "../common/icon_button";
 
@@ -7,6 +7,7 @@ export const TABS = [
   ["watchlist", "自選", List],
   ["indicators", "指標", SlidersHorizontal],
   ["drawings", "物件", Shapes],
+  ["data", "資料", Table2],
 ] as const;
 export type Tab = (typeof TABS)[number][0];
 

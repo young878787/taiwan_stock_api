@@ -2,7 +2,7 @@
  * 圖表模組的公開介面。UI 只認識本檔的型別；繪圖函式庫（klinecharts）的型別不得出現在這裡，
  * 函式庫只在 `./kline/` 內使用，日後可整個換掉（設計文件 D5）。
  */
-import type { BarColumns, DrawingItem, DrawingSet, DrawingStyle, SymbolMeta } from "../data";
+import type { AdjustEvent, BarColumns, ChipsResponse, DrawingItem, DrawingSet, DrawingStyle, Layout, SymbolMeta } from "../data";
 import type { IndicatorParams } from "../indicators";
 import type { BarChange } from "./model/change";
 
@@ -45,6 +45,49 @@ export interface ChartIndicator {
   visible?: boolean;
   /** 輸出欄名 → 顏色（#rrggbb 或 #rrggbbaa），同版面契約的 style。 */
   style?: Record<string, string>;
+  /** 輸出欄名 → 線的粗細（1～4）與線型。 */
+  line?: Record<string, { width?: number; dash?: "solid" | "dashed" | "dotted" }>;
+  /** 副圖的高度與收合；主圖上的指標不使用。 */
+  pane?: PaneSize;
+}
+
+export interface PaneSize {
+  /** 像素，60～600。 */
+  height?: number;
+  collapsed?: boolean;
+}
+
+/** 籌碼副圖。 */
+export type ChipsKind = ChipsResponse["kind"];
+export type ChipsSeries = NonNullable<Layout["chips"]>[number]["series"];
+export interface ChipsPane {
+  kind: ChipsKind;
+  series: ChipsSeries;
+  visible?: boolean;
+  pane?: PaneSize;
+  /** 全期間的原始欄位（日頻、單位股）；null＝還沒載入或沒有資料。 */
+  data: Extract<ChipsResponse, { kind: ChipsKind }>["columns"] | null;
+}
+
+/** 比較標的。復權與週期跟著主標的，由圖表換算。 */
+export interface CompareSeries {
+  symbol: string;
+  color: string;
+  visible?: boolean;
+  bars: BarColumns;
+  meta: SeriesMeta;
+}
+
+/** 圖上的一塊：主圖、第 index 個指標的副圖、籌碼副圖。 */
+export type PaneKey = { kind: "main" } | { kind: "indicator"; index: number } | { kind: "chips"; chips: ChipsKind };
+
+/** 畫面導覽的狀態。 */
+export interface ViewState {
+  /** 最後一根在畫面內。 */
+  atLatest: boolean;
+  /** 主圖價格軸是否自動縮放；函式庫無法可靠判斷時為 null。 */
+  autoScale: boolean | null;
+  maximized: PaneKey | null;
 }
 
 export interface DrawingOptions {
@@ -170,14 +213,31 @@ export interface CrosshairInfo extends BarChange {
     /** 輸出欄名 → 線的顏色。 */
     colors: Record<string, string>;
   }[];
+  /** 籌碼副圖在這根的全部序列；沒有籌碼副圖時省略。單位股，券資比為 %。 */
+  chips?: {
+    kind: ChipsKind;
+    values: Partial<Record<ChipsSeries, number | null>>;
+    /** 週、月 K 桶內沒有值的日數。 */
+    missingDays: number;
+  }[];
+  /** 比較標的在這根的漲跌幅（%，以畫面最左一根為 0）；沒有比較時省略。 */
+  compare?: {
+    symbol: string;
+    color: string;
+    changePct: number | null;
+    /** 收盤（與主標的相同的復權）。 */
+    close: number | null;
+    /** 上市較晚：由這一天起算。 */
+    since: string | null;
+  }[];
 }
 
-/** 副圖的位置（圖例要貼在各副圖左上角）。 */
+/** 副圖的位置（圖例與按鈕要貼在各副圖左上、右上角）。不含主圖。 */
 export interface PaneView {
-  /** 在 setIndicators 傳入清單中的位置。 */
-  index: number;
+  key: Exclude<PaneKey, { kind: "main" }>;
   /** 相對圖表容器上緣的像素。 */
   top: number;
+  height: number;
 }
 
 export interface ChartPortOptions {
@@ -221,6 +281,37 @@ export interface ChartPort {
   setPriceScale(scale: PriceScale): void;
   /** 調整縮放，讓 from（含）到最後一根剛好填滿畫面。 */
   showSince(from: string): void;
+
+  /** 平移幾根（正＝往新、負＝往舊）。 */
+  scrollBars(count: number): void;
+  /** 以畫面右緣那根為固定點縮放 K 棒寬。 */
+  zoomBy(factor: number): void;
+  scrollToLatest(animate: boolean): void;
+  scrollToEarliest(): void;
+  /** 該日置中、寬度不變；非交易日取其前一個交易日、超出範圍夾到頭尾。回傳實際落點。 */
+  goToDate(date: string): { date: string } | null;
+  /** 縮放到剛好容納該區間；以最小棒寬仍放不下時 fits 為 false（顯示迄日端）。 */
+  showBetween(from: string, to: string): { fits: boolean } | null;
+  /** 棒寬、位置、所有座標軸回預設；不動週期、指標、線條與副圖高度。 */
+  resetView(): void;
+  setAutoScale(on: true): void;
+  setInvertScale(on: boolean): void;
+  setPaneState(key: PaneKey, state: "normal" | "collapsed" | "maximized"): void;
+  getViewState(): ViewState;
+  onViewState(listener: () => void): Unsubscribe;
+  /** 使用者拖完分隔線。 */
+  onPaneResize(listener: (key: PaneKey, height: number) => void): Unsubscribe;
+  /** 雙擊空白處；collapse＝同時按著 Ctrl。 */
+  onPaneActivate(listener: (key: PaneKey, collapse: boolean) => void): Unsubscribe;
+
+  setChips(items: readonly ChipsPane[]): void;
+  setCompare(items: readonly CompareSeries[]): void;
+  setMarks(options: { exDividend: boolean }): void;
+  /** 點除權息標記；at 為視窗座標。 */
+  onMarkActivate(listener: (events: readonly AdjustEvent[], at: { x: number; y: number }) => void): Unsubscribe;
+  /** 畫面範圍或全部 K 棒的值（匯出、資料視窗用）；重播中只到重播日。 */
+  getRows(scope: "visible" | "all"): CrosshairInfo[];
+
   /** 整組取代；參數不合法的指標發出 error 事件並略過。 */
   setIndicators(indicators: readonly ChartIndicator[]): void;
   /** 畫面上的 K 棒。 */

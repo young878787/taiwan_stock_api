@@ -3,7 +3,8 @@ import { registerIndicator, type Chart, type Indicator, type IndicatorFigure, ty
 
 import { catalog, validateParams, type IndicatorParams } from "../../indicators";
 import { figuresOf, indicatorRows, type IndicatorRow, type RowBar } from "../model/indicator_rows";
-import type { ChartError, ChartIndicator, CrosshairInfo, PaneView, ThemeName } from "../port";
+import type { ChartError, ChartIndicator, CrosshairInfo, ThemeName } from "../port";
+import { CANDLE, type PaneEntry } from "./host";
 import { PALETTES, withAlpha } from "./theme";
 
 interface Extend {
@@ -19,7 +20,6 @@ interface Extend {
 type Instance = Indicator<IndicatorRow, unknown, Extend>;
 
 const NAMES: Record<string, string> = { sma: "SMA", ema: "EMA", boll: "BOLL", macd: "MACD", rsi: "RSI", kd: "KD", vol_ma: "成交量" };
-const CANDLE = "candle_pane";
 const PANE_HEIGHT = 100;
 /** 成交量疊在主圖下緣，用自己的座標軸，最高的量柱佔主圖約五分之一。 */
 const VOLUME_AXIS = "ks_volume";
@@ -195,11 +195,11 @@ export function createIndicatorLayer(
     /** 主題改變後重新取色。 */
     refresh: () => set(requested),
     reserveVolume: () => reserveVolume(true),
-    /** 副圖（不含主圖與疊在主圖上的）目前的上緣。 */
-    panes: (): PaneView[] =>
+    /** 副圖（不含主圖與疊在主圖上的）。 */
+    paneEntries: (): PaneEntry[] =>
       [...applied].flatMap(([key, { index }]) => {
-        const bounds = chart.getSize(`pane_${key}`);
-        return bounds ? [{ index, top: bounds.top }] : [];
+        const paneId = `pane_${key}`;
+        return chart.getSize(paneId) ? [{ key: { kind: "indicator", index }, paneId }] : [];
       }),
     /** 第 index 根上各指標的值。 */
     valuesAt(index: number): CrosshairInfo["indicators"] {

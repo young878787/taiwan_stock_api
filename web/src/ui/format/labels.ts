@@ -1,5 +1,5 @@
 /** 畫面文字。錯誤分類保留代碼（除錯 SOP 依代碼查處置）。 */
-import type { DrawingTool } from "../../chart";
+import type { ChipsKind, DrawingTool } from "../../chart";
 import type { SystemStatus } from "../../data";
 
 export type Light = SystemStatus["overall"];
@@ -33,6 +33,8 @@ export const ADJUSTS = [
   ["none", "原始價"],
   ["forward", "前復權"],
 ] as const;
+
+export const CHIPS_NAMES: Record<ChipsKind, string> = { institutional: "三大法人", margin: "融資融券" };
 
 const TOOL_NAMES: Record<DrawingTool, string> = {
   trend_line: "趨勢線",

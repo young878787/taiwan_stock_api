@@ -1,7 +1,7 @@
 /** 繪圖操作介面（計畫書 §1.3）：工具列、收藏列、樣式列、設定面板、物件清單、快捷鍵。 */
 import { expect, test, type Page } from "@playwright/test";
 
-import { clickAt, drawingMain, drawingRows, drawTrendLine, mockShell, openShell, openTab, pickDash, styleBar, toolRail, type ShellMock } from "./shell_mock";
+import { clickAt, drawingMain, drawingRows, drawTrendLine, mockShell, openShell, openTab, pickDash, styleBar, toolRail, type ShellMock } from "../shell/shell_mock";
 
 const items = (mock: ShellMock) => mock.drawings.get("2330")?.items ?? [];
 const favorites = (page: Page) => page.getByRole("toolbar", { name: "收藏工具" });

@@ -6,7 +6,7 @@ import { expect, test, type Browser, type BrowserContext, type Page } from "@pla
 
 import { PORT, REAL_HEADER } from "../vite.config";
 import { synthetic } from "../chart_mock";
-import { area, drawingMain, drawingRows, drawTrendLine, mockShell, pickDash, styleBar, switchTo, openTab, useRealDrawings, type ShellMock } from "./shell_mock";
+import { area, drawingMain, drawingRows, drawTrendLine, mockShell, pickDash, styleBar, switchTo, openTab, useRealDrawings, type ShellMock } from "../shell/shell_mock";
 
 async function device(browser: Browser, symbol: string, context?: BrowserContext): Promise<{ page: Page; mock: ShellMock; context: BrowserContext }> {
   const owner = context ?? (await browser.newContext({ baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1280, height: 720 } }));

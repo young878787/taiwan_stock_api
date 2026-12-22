@@ -163,6 +163,13 @@ export const chipsRange = (last: string, asOf: string | null): { start: string; 
 /** 市值快照日：重播時取當月 1 日（不晚於 asOf），同一個月只查一次。 */
 export const capDate = (asOf: string | null): string | null => (asOf === null ? null : `${asOf.slice(0, 7)}-01`);
 
+/** 快照每月一個，重播又取當月 1 日以前的那個：正常最多差兩個月多。更舊代表資料沒補齊，不能當成當時的市值。 */
+const CAP_MAX_AGE_DAYS = 75;
+
+/** 快照能不能代表 quoteDate 的市值；重播時也不得晚於 asOf。 */
+export const capUsable = (snapshot: string, quoteDate: string, asOf: string | null): boolean =>
+  (asOf === null || snapshot <= asOf) && isoToDays(asOf ?? quoteDate) - isoToDays(snapshot) <= CAP_MAX_AGE_DAYS;
+
 /** 元 → 「28.1 兆」「3,204 億」「8.7 億」。 */
 export function formatCap(twd: number): string {
   if (twd >= 1e12) return `${(twd / 1e12).toFixed(2)} 兆`;

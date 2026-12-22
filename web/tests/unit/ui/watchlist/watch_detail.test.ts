@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { daysToIso, isoToDays, type BarColumns, type SymbolMeta } from "../../../../src/data";
-import { capDate, chipsRange, detailOf, formatCap, institutionalFlows, marginFlows } from "../../../../src/ui/watchlist/detail";
+import { capDate, capUsable, chipsRange, detailOf, formatCap, institutionalFlows, marginFlows } from "../../../../src/ui/watchlist/detail";
 
 /** 每天一根（含週末，日期好算）：收盤 = 100 + i，高低各 ±1，量 1000 股。 */
 function bars(first: string, n: number): BarColumns {
@@ -101,4 +101,11 @@ it("查詢範圍：平常往前 30 天；重播一次取整年，市值取當月
 
 it("市值單位", () => {
   expect([28_134_000_000_000, 320_400_000_000, 870_000_000].map(formatCap)).toEqual(["28.13 兆", "3,204 億", "8.7 億"]);
+});
+
+it("市值快照：過舊（資料沒補齊）或晚於重播日都不能用", () => {
+  expect(capUsable("2010-03-31", "2026-12-17", null)).toBe(false);
+  expect(capUsable("2026-11-30", "2026-12-17", null)).toBe(true);
+  expect(capUsable("2020-01-31", "2026-12-17", "2020-03-31")).toBe(true);
+  expect(capUsable("2020-04-01", "2026-12-17", "2020-03-31")).toBe(false);
 });

@@ -108,15 +108,19 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     chart.setAdjust(next.adjust);
     chart.setChartType(next.chart_type ?? "candle");
     chart.setPriceScale(next.price_scale ?? "linear");
+    chart.setInvertScale(next.invert_scale ?? false);
+    chart.setMarks({ exDividend: next.marks?.ex_dividend ?? true });
     const key = JSON.stringify(next.indicators);
     if (key !== indicatorsKey) {
       indicatorsKey = key;
       chart.setIndicators(
-        next.indicators.map(({ id, params, visible, style }) => ({
+        next.indicators.map(({ id, params, visible, style, line, pane }) => ({
           id,
           params: params as IndicatorParams,
           ...(visible !== undefined && { visible }),
           ...(style && { style }),
+          ...(line && { line }),
+          ...(pane && { pane }),
         })),
       );
     }

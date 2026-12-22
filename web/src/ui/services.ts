@@ -1,5 +1,5 @@
 /** 整個終端的狀態與服務；畫面元件只讀這裡的 signal、呼叫這裡的方法。 */
-import { effect, signal } from "@preact/signals";
+import { computed, effect, signal } from "@preact/signals";
 
 import type { ThemeName } from "../chart";
 import { uuid } from "../chart/model/drawing/drawings";
@@ -13,7 +13,9 @@ import {
   type Layout,
   type Watchlist,
 } from "../data";
+import type { DialogState } from "./dialogs";
 import { createDrawingUi } from "./drawing/state";
+import { createExtrasFeed } from "./extras/feed";
 import { ADJUSTS, INTERVALS } from "./format/labels";
 import { createCollection } from "./state/collection";
 import { DEFAULT_SYMBOL, newLayout } from "./state/defaults";
@@ -83,13 +85,22 @@ export function createServices() {
   const marketCap = createMarketCap(api);
   const recents = createRecents();
 
+  /** 開著的對話框。 */
+  const dialog = signal<DialogState | null>(null);
+  /** 指標設定的預覽：圖表改用這份清單，但不存進版面；null＝沒有預覽。 */
+  const preview = signal<Layout["indicators"] | null>(null);
+  const shownLayout = () => {
+    const layout = layouts.current.value;
+    return layout && preview.value ? { ...layout, indicators: preview.value } : layout;
+  };
+
   const clientId = uuid();
   const chart = createChartController({
     api,
     clientId,
     outbox: createOutbox({ clientId, onError: () => notify("瀏覽器無法保存待送的線條：關閉分頁前請確認狀態列顯示「已儲存」") }),
     loader: createBarsLoader({ api, cache }),
-    layout: () => layouts.current.value,
+    layout: shownLayout,
     theme: () => theme.peek(),
     notify,
   });
@@ -100,6 +111,14 @@ export function createServices() {
     notify,
     // 非 https 的區網網址沒有 navigator.clipboard
     writeClipboard: async (text) => navigator.clipboard.writeText(text),
+  });
+  const extras = createExtrasFeed({
+    api,
+    createLoader: () => createBarsLoader({ api, cache }),
+    layout: () => layouts.current.value,
+    port: chart.port,
+    symbol: computed(() => chart.shown.value?.symbol ?? null),
+    notify,
   });
   const openSymbol = (symbol: string) => {
     if (!isSymbol(symbol)) return;
@@ -250,6 +269,9 @@ export function createServices() {
     watchlists,
     chart,
     drawing,
+    extras,
+    dialog,
+    preview,
     /** 回測頁專用：載入器只保留最後一次載入，和主圖共用會互相取消。 */
     backtestLoader: createBarsLoader({ api, cache }),
     openSymbol,

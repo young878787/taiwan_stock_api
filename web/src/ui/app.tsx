@@ -2,6 +2,11 @@
 import { useEffect, useState } from "preact/hooks";
 
 import { BacktestPane } from "./backtest_pane";
+import { commandKey } from "./command/keys";
+import { DataWindow } from "./data_window/data_window";
+import { Dialogs } from "./dialogs";
+import { openIndicators } from "./indicators/entry";
+import { navEscape, navKey } from "./nav/keys";
 import type { Services } from "./services";
 import { keyAction } from "./state/keyboard";
 import { StatusBar } from "./system/status_bar";
@@ -31,7 +36,9 @@ export function App({ services }: { services: Services }) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const action = keyAction({
+      // 對話框開著時快捷鍵都不作用（Esc 由對話框自己處理）
+      if (services.dialog.peek()) return;
+      const input = {
         key: event.key,
         code: event.code,
         ctrlKey: event.ctrlKey,
@@ -40,7 +47,13 @@ export function App({ services }: { services: Services }) {
         shiftKey: event.shiftKey,
         isComposing: event.isComposing,
         target: event.target as HTMLElement | null,
-      });
+      };
+      if (!covered) {
+        const command = commandKey(input, services);
+        if (command === "type") return;
+        if (command === "handled" || navKey(input, services)) return event.preventDefault();
+      }
+      const action = keyAction(input);
       if (action === null) {
         const quick = covered ? null : quickKey(event, (event.target as HTMLElement | null)?.closest?.(CONTROL) != null);
         // 不攔預設行為：同一次按鍵的字元會落進剛聚焦的搜尋框
@@ -57,7 +70,7 @@ export function App({ services }: { services: Services }) {
         requestAnimationFrame(() => document.getElementById(SEARCH_ID)?.focus());
       } else if (action === "escape") {
         if (covered) location.hash = "#/";
-        else if (!drawing.escape() && !chart.escape() && window.matchMedia(NARROW).matches) setTab(null);
+        else if (!drawing.escape() && !chart.escape() && !navEscape(services) && window.matchMedia(NARROW).matches) setTab(null);
       } else if (!covered) {
         if (action === "delete") chart.removeSelected();
         else if (action === "undo") chart.undo();
@@ -71,21 +84,23 @@ export function App({ services }: { services: Services }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [chart, drawing, covered, services]);
 
+  const onIndicators = () => openIndicators(services, () => setTab("indicators"));
   const name = TABS.find(([id]) => id === tab)?.[1];
   return (
     <div class="app">
-      <Topbar services={services} onIndicators={() => setTab("indicators")} />
+      <Topbar services={services} onIndicators={onIndicators} />
       <main>
         <div class={tab ? "workspace" : "workspace collapsed"} hidden={covered}>
           <ToolRail services={services} />
           <ChartArea services={services} onIndicators={() => setTab("indicators")} />
-          <DrawingOverlay services={services} onIndicators={() => setTab("indicators")} />
+          <DrawingOverlay services={services} onIndicators={onIndicators} />
           <RangeBar services={services} />
           {tab && (
             <section class="side" role="tabpanel" aria-label={name}>
               {tab === "watchlist" && <WatchlistPanel services={services} />}
               {tab === "indicators" && <IndicatorPanel services={services} />}
               {tab === "drawings" && <DrawingPanel services={services} />}
+              {tab === "data" && <DataWindow services={services} />}
             </section>
           )}
           <SideRail current={tab} onSelect={setTab} />
@@ -94,6 +109,7 @@ export function App({ services }: { services: Services }) {
         {page === "system" && <SystemPane services={services} />}
       </main>
       <StatusBar services={services} />
+      <Dialogs services={services} />
     </div>
   );
 }

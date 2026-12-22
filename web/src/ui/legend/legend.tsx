@@ -8,8 +8,12 @@ import type { CrosshairInfo } from "../../chart";
 import type { Layout } from "../../data";
 import { catalog } from "../../indicators/catalog";
 import { IconButton } from "../common/icon_button";
-import { ADJUSTS, indicatorName, INTERVALS, MARKETS } from "../format/labels";
+import { ADJUSTS, CHIPS_NAMES, indicatorName, INTERVALS, MARKETS } from "../format/labels";
 import { directionOf, formatNumber, formatPercent, formatPrice, formatSigned, formatVolume } from "../format/quote";
+import { ChipsLegend } from "../extras/chips_legend";
+import { CompareLegend } from "../extras/compare_legend";
+import { openIndicatorSettings } from "../indicators/entry";
+import { PaneButtons } from "../nav/pane_buttons";
 import type { Services } from "../services";
 import { replaceIndicator } from "../state/layout_edit";
 
@@ -114,7 +118,7 @@ function IndicatorRow(props: { services: Services; item: Item; values: Crosshair
   );
 }
 
-export function Legend({ services, onSettings }: { services: Services; onSettings: () => void }) {
+export function Legend({ services, onIndicators }: { services: Services; onIndicators: () => void }) {
   const { chart, layouts } = services;
   const { info, panes } = chart.legend.value;
   const items = layouts.current.value?.indicators ?? [];
@@ -124,10 +128,10 @@ export function Legend({ services, onSettings }: { services: Services; onSetting
       services={services}
       item={item}
       values={info?.indicators.find((i) => i.index === index)}
-      onSettings={onSettings}
+      onSettings={() => openIndicatorSettings(services, index, onIndicators)}
     />
   );
-  const inPane = new Map(panes.map(({ index, top }) => [index, top]));
+  const inPane = new Map(panes.flatMap((pane) => (pane.key.kind === "indicator" ? [[pane.key.index, pane] as const] : [])));
   const volume = info?.bar.volumeShares;
   return (
     <>
@@ -140,14 +144,21 @@ export function Legend({ services, onSettings }: { services: Services; onSetting
           </div>
         )}
         {items.map((item, index) => !inPane.has(index) && row(item, index))}
+        <CompareLegend services={services} info={info} />
       </div>
       {items.map((item, index) => {
-        const top = inPane.get(index);
-        return top === undefined ? null : (
-          <div key={`pane-${index}`} class="legend" style={{ top: `${top + 4}px` }}>
+        const pane = inPane.get(index);
+        return pane === undefined ? null : (
+          <div key={`pane-${index}`} class="legend" style={{ top: `${pane.top + 4}px` }}>
             {row(item, index)}
           </div>
         );
+      })}
+      {panes.map((pane) => pane.key.kind === "chips" && <ChipsLegend key={pane.key.chips} services={services} pane={pane} info={info} />)}
+      {panes.map((pane) => {
+        const item = pane.key.kind === "indicator" ? items[pane.key.index] : undefined;
+        const name = item ? indicatorName(item) : pane.key.kind === "chips" ? CHIPS_NAMES[pane.key.chips] : "";
+        return <PaneButtons key={JSON.stringify(pane.key)} services={services} pane={pane} name={name} />;
       })}
     </>
   );

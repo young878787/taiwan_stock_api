@@ -8,7 +8,7 @@ import { MARKETS } from "../format/labels";
 import { directionOf, formatNumber, formatPercent, formatPrice, formatSigned, formatVolume, MISSING } from "../format/quote";
 import type { Services } from "../services";
 import type { Shown } from "../workspace/controller";
-import { capDate, detailOf, formatCap, institutionalFlows, marginFlows, type Detail, type FlowTable } from "./detail";
+import { capDate, capUsable, detailOf, formatCap, institutionalFlows, marginFlows, type Detail, type FlowTable } from "./detail";
 import { MiniBars, RangeMeter } from "./meters";
 import { useChips, useMarketCap } from "./use_detail";
 
@@ -53,10 +53,9 @@ function Flows({ title, table, quoteDate, balance, state }: { title: string; tab
   );
 }
 
-function MarketCap({ services, symbol, version, asOf }: { services: Services; symbol: string; version: string; asOf: string | null }) {
+function MarketCap({ services, symbol, version, quoteDate, asOf }: { services: Services; symbol: string; version: string; quoteDate: string; asOf: string | null }) {
   const latest = useMarketCap(services.marketCap, version, capDate(asOf));
-  // 重播日之後的快照一律不顯示
-  const cap = latest && asOf !== null && latest.as_of > asOf ? null : latest;
+  const cap = latest && capUsable(latest.as_of, quoteDate, asOf) ? latest : null;
   const item = cap?.items.find((i) => i.symbol === symbol);
   return (
     <div>
@@ -70,7 +69,7 @@ function MarketCap({ services, symbol, version, asOf }: { services: Services; sy
           </span>
         </dd>
       ) : (
-        <dd title={cap ? `不在 ${cap.as_of} 市值前 ${cap.items.length} 名` : "沒有可用的發行股數資料"}>{MISSING}</dd>
+        <dd title={cap ? `不在 ${cap.as_of} 市值前 ${cap.items.length} 名` : latest ? `最近的市值快照是 ${asOf === null || latest.as_of <= asOf ? latest.as_of : "之後的日期"}，不能代表目前` : "沒有可用的發行股數資料"}>{MISSING}</dd>
       )}
     </div>
   );
@@ -115,7 +114,7 @@ function Body({ services, shown, detail, asOf }: { services: Services; shown: Sh
           <dt>量比（30 日均量）</dt>
           <dd>{detail.volumeRatio === null ? MISSING : `${detail.volumeRatio.toFixed(2)} 倍`}</dd>
         </div>
-        <MarketCap services={services} symbol={shown.symbol} version={meta.data_version} asOf={asOf} />
+        <MarketCap services={services} symbol={shown.symbol} version={meta.data_version} quoteDate={quote.date} asOf={asOf} />
       </dl>
       <RangeMeter label="當日區間" note="原始價" range={detail.day} format={price} />
       <RangeMeter

@@ -18,6 +18,7 @@ import type {
   ChartPort,
   ChartPortOptions,
   ChartType,
+  ChipsPane,
   ContextTarget,
   CrosshairInfo,
   DrawingTool,
@@ -30,14 +31,16 @@ import type {
   Unsubscribe,
 } from "../port";
 import { createDrawingLayer } from "./drawing_layer";
+import { createExtras } from "./extras/extras";
+import { CANDLE, type ChartHost } from "./host";
 import { createIndicatorLayer } from "./indicator_layer";
 import { createMarkerLayer } from "./marker_layer";
 import { useUtcParts } from "./replay/date_parts";
 import { listenPick } from "./replay/pick";
 import { withTitle } from "./snapshot";
 import { chartStyles, PALETTES } from "./theme";
+import { createViewport } from "./viewport/viewport";
 
-const CANDLE = "candle_pane";
 const PERIODS = { "1d": "day", "1w": "week", "1mo": "month" } as const;
 const LOCALE = "zh-TW";
 
@@ -141,6 +144,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
   let bars: readonly ChartBar[] = [];
   let timeline: Timeline = createTimeline([], interval);
   let indicators: readonly ChartIndicator[] = [];
+  let chips: readonly ChipsPane[] = [];
   let updatedAt: string | undefined;
   /** 尚未掛載時先收著的線條。 */
   let parked: DrawingSet["items"] = [];
@@ -234,6 +238,30 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     );
   };
 
+  const host: ChartHost = {
+    view: () => view,
+    bars: () => bars,
+    timeline: () => timeline,
+    interval: () => interval,
+    adjust: () => adjust,
+    scale: () => priceScale,
+    theme: () => theme,
+    meta: () => meta,
+    columns: () => columns,
+    replayDate: () => replay?.state.date ?? null,
+    events,
+    panes: () => [...(view?.indicators.paneEntries() ?? []), ...extras.panes()],
+    emitLayout,
+    onError,
+  };
+  const viewport = createViewport(host);
+  const extras = createExtras(host);
+  const syncPanes = () =>
+    viewport.syncPanes([
+      ...indicators.flatMap(({ pane }, index) => (pane ? [{ key: { kind: "indicator" as const, index }, size: pane }] : [])),
+      ...chips.flatMap(({ kind, pane }) => (pane ? [{ key: { kind: "chips" as const, chips: kind }, size: pane }] : [])),
+    ]);
+
   const xOf = (chart: Chart, dataIndex: number): number | null => {
     const point = chart.convertToPixel({ dataIndex }, { paneId: CANDLE }) as { x?: number };
     return point.x ?? null;
@@ -259,6 +287,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     }
     drawings.sync();
     view.markers.sync();
+    extras.sync();
     emitLayout();
   };
 
@@ -295,6 +324,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     if (!view || !pushBar) return;
     for (let i = from; i < bars.length; i++) pushBar(dataOf(bars[i] as ChartBar, i));
     view.drawings.advance();
+    extras.advance();
     if (markers.length > 0) view.markers.sync();
     // 指標在微任務中重算、算完會自己通知；這時就通知會讓圖例的指標值閃一下空白
     if (view.chart.getIndicators().length === 0) emitLayout();
@@ -319,7 +349,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
   const infoAt = (index: number): CrosshairInfo | null => {
     const bar = bars[index];
     if (!bar || !view) return null;
-    return { bar, ...barChange(bars, index, adjust, events()), indicators: view.indicators.valuesAt(index) };
+    return { bar, ...barChange(bars, index, adjust, events()), indicators: view.indicators.valuesAt(index), ...extras.valuesAt(index) };
   };
   const crosshairAt = (chart: Chart, x: number | undefined): CrosshairInfo | null => {
     if (x === undefined) return null;
@@ -328,6 +358,20 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
   };
 
   return {
+    ...viewport.port,
+    ...extras.port,
+    setChips(next) {
+      chips = next;
+      extras.port.setChips(next);
+      if (view) syncPanes();
+      emitLayout();
+    },
+    getRows(scope) {
+      const range = view?.chart.getVisibleRange();
+      const [from, to] = scope === "visible" && range ? [Math.max(0, range.from), Math.min(bars.length, range.to)] : [0, bars.length];
+      return Array.from({ length: Math.max(0, to - from) }, (_, i) => infoAt(from + i)).filter((row) => row !== null);
+    },
+
     mount(container) {
       if (view) return;
       registerZhTw();
@@ -406,6 +450,13 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       drawings.setHidden(drawingsHidden);
       drawings.setItems(parked);
       view.markers.set(markers);
+      const detach = [viewport.attach(), extras.attach()];
+      const { dispose: disposeView } = view;
+      view.dispose = () => {
+        detach.forEach((off) => off());
+        disposeView();
+      };
+      syncPanes();
     },
 
     unmount() {
@@ -431,6 +482,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       view.indicators.refresh();
       view.drawings.sync();
       view.markers.sync();
+      extras.sync();
     },
 
     setSeries(nextColumns, nextMeta) {
@@ -467,6 +519,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     setIndicators(next) {
       indicators = next;
       view?.indicators.set(next);
+      if (view) syncPanes();
       emitLayout();
     },
 
@@ -483,6 +536,8 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       if (!axis || axis.name === Y_AXES[next]) return;
       view.chart.overrideYAxis({ paneId: CANDLE, id: axis.id, name: Y_AXES[next] });
       view.indicators.reserveVolume();
+      viewport.axisRebuilt();
+      extras.sync();
     },
 
     showSince(from) {
@@ -510,7 +565,11 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     },
 
     getLatest: () => infoAt(bars.length - 1),
-    getPanes: () => view?.indicators.panes() ?? [],
+    getPanes: () =>
+      host.panes().flatMap(({ key, paneId }) => {
+        const bounds = view?.chart.getSize(paneId);
+        return bounds ? [{ key, top: bounds.top, height: bounds.height }] : [];
+      }),
     async snapshot(title) {
       if (!view) return null;
       return withTitle(view.chart.getConvertPictureUrl(true, "png", PALETTES[theme].background), title, PALETTES[theme]);

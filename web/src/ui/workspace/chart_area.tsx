@@ -1,7 +1,9 @@
 /** 圖表容器與載入／錯誤遮罩。容器上的 data-* 反映目前顯示的內容。 */
 import { useEffect, useRef } from "preact/hooks";
 
+import { EventCard } from "../extras/event_card";
 import { Legend } from "../legend/legend";
+import { NavButtons } from "../nav/nav_buttons";
 import { ReplayBar } from "../replay/replay_bar";
 import type { Services } from "../services";
 
@@ -28,7 +30,9 @@ export function ChartArea({ services, onIndicators }: { services: Services; onIn
       data-replay={chart.replay.date.value ?? undefined}
     >
       <div class="chart" ref={container} />
-      {ready && <Legend services={services} onSettings={onIndicators} />}
+      {ready && <Legend services={services} onIndicators={onIndicators} />}
+      {ready && <NavButtons services={services} />}
+      {ready && <EventCard services={services} />}
       {ready && <ReplayBar services={services} />}
       {!ready && (
         <div class={`overlay ${load.kind}`} role={load.kind === "error" ? "alert" : "status"}>
