@@ -26,7 +26,7 @@
 - **正式實作不得 import `tools/`**（HB-14，`rule:contract-tools-not-imported`）：參考實作是裁判，正式實作自己寫，再拿 `fixtures/` 比對。需要契約資料時以檔案讀取。
 - **指標比對**：`|actual − expected| ≤ 1e-9 × max(1, |expected|)`，null 必須對 null。輸入含缺值時要報錯，不得靜默處理。日K 的無成交列（價格 null）由呼叫端在計算前剔除，畫面或回應對應列填 null。
 - **KBR1**：格式見設計文件 §6.2。解碼器遇到違規樣本，要回報與 `manifest.json` 相同的錯誤代碼（`magic`／`unsupported`／`length`）。
-- **成本**：依「成交日」查 `cost_schedule.json`；`status: pending_legislation` 是保守假設，結果要列入 limitations。目前的假設是債券 ETF 2027-01-01 起按 0.1% 計（延長停徵案三讀未確認）、受益證券按股票稅率計（稅率待查證）。
+- **成本**：依「成交日」查 `cost_schedule.json`；`status: pending_legislation` 是保守假設，結果要列入 limitations。目前的假設是停徵／減半優惠期滿後恢復原稅率（債券 ETF 2037 起、當沖 2028 起）、受益證券按股票稅率計（稅率待查證）、主動式債券 ETF 按一般 ETF 計（2027 起實際停徵）。
 - **週／月重採樣**：週＝ISO 週、月＝曆月；桶的日期＝桶內最後交易日；無成交列（價格 null）不參與價格；**先復權再重採樣**。完整規則見 `tools/resample_ref.py` 開頭，結果須與 `fixtures/resample/` 一致（價格 ≤ 1e-9，量額相等）。
 - **API 回應**：WP-D 的路由測試以 `api/` 的 Schema 驗證回應；Schema 是規格，`openapi.v2.json` 是實作的產物。
 

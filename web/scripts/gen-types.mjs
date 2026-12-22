@@ -7,11 +7,16 @@
  * 契約的 $ref 使用 https://kstock.local/contracts/... 絕對 id（或相對於它的路徑），這裡依 $id
  * 在本機解析並改寫成單一 bundle 的內部指標；jsts 的 http／file 解析器關閉，任何漏網的外部
  * 參照會直接失敗，全程不連網。
+ *
+ * 另由 contracts/openapi.v2.json（API 實作產生）輸出 openapi.ts，並產生 openapi-compat.ts 讓 tsc
+ * 確認兩邊型別可互相指派。前端一律用 Schema 產生的型別：openapi.ts 只有匿名欄位型別，沒有
+ * StockSymbol、IsoDate 這些別名，也不含尚未實作的回測端點。
  */
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile } from "json-schema-to-typescript";
+import openapiTS, { astToString } from "openapi-typescript";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CONTRACTS = join(WEB, "..", "contracts");
@@ -54,6 +59,22 @@ const SCHEMA_MAPS = new Set(["properties", "patternProperties"]);
 /** 值是純資料、不含子 Schema 的關鍵字。 */
 const DATA_KEYS = new Set(["enum", "const", "default", "required", "examples"]);
 const DROPPED = new Set(["$schema", "$id", "$comment", "$defs", "title", "if", "then", "else"]);
+
+/** Schema 型別名 → 對應的 OpenAPI 元件（省略＝同名）。 */
+const OPENAPI_SOURCES = {
+  Indicator: "IndicatorDefinition",
+  Param: "IndicatorParam",
+  ChipsResponse: ["InstitutionalChips", "MarginChips"],
+};
+/** 與 Schema 型別比對的項目（左欄為 Schema 型別名）。 */
+const OPENAPI_COMPARED = [
+  "AlertsResponse", "BarsResponse", "ChipsResponse", "DrawingItem", "DrawingPoint", "DrawingSet", "DrawingStyle",
+  "ErrorBody", "Indicator", "IndicatorCatalog", "IndicatorComputeRequest", "IndicatorComputeResponse",
+  "JobRunsResponse", "Layout", "LayoutListResponse", "LogEvent", "LogsResponse", "Param", "ResearchReport",
+  "ResearchReportsResponse", "SymbolListResponse", "SymbolMeta", "SystemStatus", "Watchlist", "WatchlistListResponse",
+];
+/** 端點尚未實作（回測），OpenAPI 沒有對應元件。 */
+const OPENAPI_MISSING = new Set(["api/backtest_job", "api/backtest_result", "api/strategies", "strategy_spec", "api/common"]);
 
 const pascal = (s) => s.split(/[_\-/]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
 
@@ -167,7 +188,68 @@ async function generate() {
     }
     outputs[`${group}.ts`] = await compileGroup(defs, imports);
   }
+  Object.assign(outputs, await generateOpenapi(schemas, names));
   return outputs;
+}
+
+/** 移除說明文字：型別比對用不到，留著會讓產生檔超過單檔行數上限。 */
+function stripDocs(node) {
+  if (Array.isArray(node)) return node.map(stripDocs);
+  if (node === null || typeof node !== "object") return node;
+  const entries = Object.entries(node).filter(([k, v]) => !((k === "description" || k === "title") && typeof v === "string"));
+  return Object.fromEntries(entries.map(([k, v]) => [k, stripDocs(v)]));
+}
+
+async function generateOpenapi(schemas, names) {
+  const doc = JSON.parse(readFileSync(join(CONTRACTS, "openapi.v2.json"), "utf-8"));
+  const components = doc.components.schemas;
+  // 只產元件：paths 展開後超過單檔行數上限，且本體型別都是元件
+  const ast = await openapiTS(
+    { openapi: doc.openapi, info: doc.info, paths: {}, components: { schemas: stripDocs(components) } },
+    { defaultNonNullable: false },
+  );
+  for (const { key, id } of schemas.filter((s) => !OPENAPI_MISSING.has(s.key))) {
+    const name = names.get(id).name;
+    if (!OPENAPI_COMPARED.includes(name)) throw new Error(`契約 ${key} 尚未列入 OPENAPI_COMPARED`);
+  }
+  const groupOf = new Map([...names.values()].map(({ name, group }) => [name, group]));
+  const imports = [];
+  const checks = [];
+  const covered = new Set();
+  for (const name of OPENAPI_COMPARED) {
+    const group = groupOf.get(name);
+    const sources = [OPENAPI_SOURCES[name] ?? name].flat();
+    for (const source of sources) {
+      if (!(source in components)) throw new Error(`openapi.v2.json 缺元件 ${source}`);
+      covered.add(source);
+    }
+    imports.push([group, name]);
+    checks.push(`  Assert<Same<${name}, ${sources.map((source) => `Api["${source}"]`).join(" | ")}>>,\n`);
+  }
+  const bodies = JSON.stringify(Object.values(doc.paths)).matchAll(/#\/components\/schemas\/(\w+)/g);
+  const unchecked = [...new Set([...bodies].map((m) => m[1]))].filter((name) => !covered.has(name));
+  if (unchecked.length > 0) throw new Error(`端點本體型別未比對：${unchecked.join(", ")}`);
+
+  const banner = "// 由 web/scripts/gen-types.mjs 從 contracts/openapi.v2.json 產生，勿手改；重產：pnpm -C web gen:types\n";
+  const byGroup = Map.groupBy(imports, ([group]) => group);
+  const importLines = [...byGroup.keys()].sort().map((group) => {
+    const list = byGroup.get(group).map(([, name]) => name).join(",\n  ");
+    return `import type {\n  ${list},\n} from "./${group}";\n`;
+  });
+  const compat = `${banner}// tsc 型別檢查即測試：任一行不成立，代表 API 實作與手寫 Schema 的型別分歧。
+${importLines.join("")}import type { components } from "./openapi";
+
+type Api = components["schemas"];
+/** 連同所有巢狀欄位改為必填：抓出「一邊少了選填欄位」這種單靠可指派性看不出的差異。 */
+type Deep<T> = T extends object ? { [K in keyof T]-?: Deep<T[K]> } : T;
+type Mutual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Same<A, B> = Mutual<A, B> extends true ? Mutual<Deep<A>, Deep<B>> : false;
+type Assert<T extends true> = T;
+
+export type OpenapiCompat = [
+${checks.join("")}];
+`;
+  return { "openapi.ts": `${banner}${astToString(ast)}`, "openapi-compat.ts": compat };
 }
 
 async function compileGroup(defs, imports) {

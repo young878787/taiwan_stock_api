@@ -1,0 +1,411 @@
+// 由 web/scripts/gen-types.mjs 從 contracts/openapi.v2.json 產生，勿手改；重產：pnpm -C web gen:types
+export type paths = Record<string, never>;
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        AdjustEvent: {
+            /** Format: date */
+            ex_date: string;
+            /** @enum {string} */
+            kind: "cash_dividend" | "stock_dividend" | "cash_and_stock" | "capital_reduction" | "split" | "other";
+            prev_close: number;
+            ref_price: number;
+        };
+        Alert: {
+            /** Format: date-time */
+            first_at: string;
+            id: number;
+            key: string;
+            /** Format: date-time */
+            last_at: string;
+            /** @enum {string} */
+            light: "yellow" | "red";
+            message: string;
+            resolved_at: string | null;
+            rule: string;
+            run_id?: string | null;
+            /** @enum {string} */
+            state: "open" | "resolved";
+        };
+        AlertsResponse: {
+            alerts: components["schemas"]["Alert"][];
+        };
+        BarsColumns: {
+            close: (number | null)[];
+            date: string[];
+            high: (number | null)[];
+            low: (number | null)[];
+            open: (number | null)[];
+            turnover_twd: (number | null)[];
+            volume_shares: (number | null)[];
+        };
+        BarsResponse: {
+            /** @enum {string} */
+            adjust: "none" | "forward";
+            columns: components["schemas"]["BarsColumns"];
+            data_version: string;
+            /** @constant */
+            interval: "1d";
+            /** @constant */
+            schema_version: 1;
+            symbol: string;
+        };
+        ChunkInfo: {
+            bytes: number;
+            first_date: string | null;
+            last_date: string | null;
+            /** @enum {string} */
+            part: "tail" | "hist";
+            rows: number;
+            sha256: string;
+            url: string;
+        };
+        DrawingItem: {
+            /** Format: date-time */
+            created_at: string;
+            /** @enum {string} */
+            created_mode: "raw" | "forward";
+            /** Format: uuid */
+            id: string;
+            /** @default false */
+            locked?: boolean;
+            params?: components["schemas"]["DrawingParams"];
+            points: components["schemas"]["DrawingPoint"][];
+            style?: components["schemas"]["DrawingStyle"];
+            text?: string;
+            /** @enum {string} */
+            tool: "trend_line" | "horizontal_line" | "ray" | "parallel_channel" | "fib_retracement" | "rectangle" | "text" | "long_position" | "short_position";
+            /** Format: date-time */
+            updated_at?: string;
+            /** @default true */
+            visible?: boolean;
+        };
+        DrawingParams: {
+            levels?: number[];
+            qty_lots?: number;
+        };
+        DrawingPoint: {
+            price_raw: number;
+            /** Format: date */
+            time: string;
+        };
+        DrawingSet: {
+            /** @constant */
+            interval: "1d";
+            items: components["schemas"]["DrawingItem"][];
+            /** @constant */
+            schema_version: 1;
+            symbol: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        DrawingStyle: {
+            color?: string;
+            /** @enum {string} */
+            dash?: "solid" | "dashed" | "dotted";
+            fill?: string;
+            width?: number;
+        };
+        ErrorBody: {
+            detail: string | unknown[];
+            request_id?: string;
+        };
+        HealthReason: {
+            detail: string;
+            /** @enum {string} */
+            light: "yellow" | "red";
+            rule: string;
+        };
+        IndicatorCatalog: {
+            conventions: string[];
+            indicators: components["schemas"]["IndicatorDefinition"][];
+            /** @constant */
+            schema_version: 1;
+            tolerance: components["schemas"]["IndicatorTolerance"];
+        };
+        IndicatorComputeRequest: {
+            /**
+             * @default none
+             * @enum {string}
+             */
+            adjust?: "none" | "forward";
+            /** Format: date */
+            end?: string;
+            indicators: components["schemas"]["IndicatorSpec"][];
+            /** Format: date */
+            start?: string;
+            symbol: string;
+        };
+        IndicatorComputeResponse: {
+            /** @enum {string} */
+            adjust: "none" | "forward";
+            data_version: string;
+            date: string[];
+            results: components["schemas"]["IndicatorResult"][];
+            /** @constant */
+            schema_version: 1;
+            symbol: string;
+        };
+        IndicatorDefinition: {
+            constraints?: string[];
+            formula: string;
+            id: string;
+            inputs: ("source" | "open" | "high" | "low" | "close" | "volume_shares")[];
+            name: string;
+            outputs: components["schemas"]["IndicatorOutput"][];
+            /** @enum {string} */
+            pane: "main" | "sub" | "volume";
+            params: components["schemas"]["IndicatorParam"][];
+            warmup: {
+                [key: string]: string;
+            };
+        };
+        IndicatorOutput: {
+            name: string;
+        };
+        IndicatorParam: {
+            default: number | string;
+            max?: number;
+            min?: number;
+            name: string;
+            /** @enum {string} */
+            type: "integer" | "number" | "enum";
+            values?: string[];
+        };
+        IndicatorResult: {
+            id: string;
+            outputs: {
+                [key: string]: (number | null)[];
+            };
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        IndicatorSpec: {
+            id: string;
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        IndicatorTolerance: {
+            abs_or_rel: number;
+            rule: string;
+        };
+        InstitutionalChips: {
+            columns: components["schemas"]["InstitutionalColumns"];
+            data_version: string;
+            /** @constant */
+            kind: "institutional";
+            /** @constant */
+            schema_version: 1;
+            symbol: string;
+        };
+        InstitutionalColumns: {
+            date: string[];
+            dealer_buy: (number | null)[];
+            dealer_sell: (number | null)[];
+            foreign_buy: (number | null)[];
+            foreign_sell: (number | null)[];
+            investment_trust_buy: (number | null)[];
+            investment_trust_sell: (number | null)[];
+        };
+        JobRun: {
+            attempt: number;
+            error_type: ("network" | "rate_limited" | "upstream_not_ready" | "holiday" | "upstream_schema_changed" | "quality_gate" | "data_conflict" | "bug") | null;
+            finished_at: string | null;
+            job: string;
+            message?: string | null;
+            rows?: number | null;
+            run_id: string;
+            started_at: string | null;
+            /** @enum {string} */
+            state: "scheduled" | "running" | "success" | "skipped_holiday" | "retry_wait" | "failed" | "quarantined";
+            trade_date: string | null;
+            /** @enum {string} */
+            trigger?: "schedule" | "catch_up" | "chained" | "manual";
+        };
+        JobRunsResponse: {
+            runs: components["schemas"]["JobRun"][];
+        };
+        JobSummary: {
+            job: string;
+            last_failure_at: string | null;
+            last_run_id: string | null;
+            last_state: ("scheduled" | "running" | "success" | "skipped_holiday" | "retry_wait" | "failed" | "quarantined") | null;
+            last_success_at: string | null;
+        };
+        Layout: {
+            /** @enum {string} */
+            adjust: "none" | "forward";
+            /** Format: uuid */
+            id: string;
+            indicators: components["schemas"]["LayoutIndicator"][];
+            /** @enum {string} */
+            interval: "1d" | "1w" | "1mo";
+            name: string;
+            /** @constant */
+            schema_version: 1;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        LayoutIndicator: {
+            id: string;
+            params: {
+                [key: string]: unknown;
+            };
+            style?: {
+                [key: string]: string;
+            };
+            /** @default true */
+            visible?: boolean;
+        };
+        LayoutListResponse: {
+            layouts: components["schemas"]["Layout"][];
+        };
+        LogEvent: {
+            /** @enum {string} */
+            category: "scheduler" | "ingest" | "quality" | "serving" | "api" | "backtest" | "shioaji" | "audit" | "alert";
+            duration_ms?: number | null;
+            error_type?: ("network" | "rate_limited" | "upstream_not_ready" | "holiday" | "upstream_schema_changed" | "quality_gate" | "data_conflict" | "bug") | null;
+            event: string;
+            exc?: string | null;
+            extra?: {
+                [key: string]: unknown;
+            };
+            job?: string | null;
+            /** @enum {string} */
+            level: "DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL";
+            logger: string;
+            msg: string;
+            payload_path?: string | null;
+            request_id?: string | null;
+            rows?: number | null;
+            run_id?: string | null;
+            /**
+             * @default 1
+             * @constant
+             */
+            schema_version?: 1;
+            source?: ("twse" | "tpex" | "finmind" | "shioaji" | "yfinance" | "internal") | null;
+            symbol?: string | null;
+            trade_date?: string | null;
+            ts: string;
+        };
+        LogsResponse: {
+            events: components["schemas"]["LogEvent"][];
+            truncated: boolean;
+        };
+        MarginChips: {
+            columns: components["schemas"]["MarginColumns"];
+            data_version: string;
+            /** @constant */
+            kind: "margin";
+            /** @constant */
+            schema_version: 1;
+            symbol: string;
+        };
+        MarginColumns: {
+            date: string[];
+            margin_balance: (number | null)[];
+            margin_buy: (number | null)[];
+            margin_sell: (number | null)[];
+            short_balance: (number | null)[];
+            short_cover: (number | null)[];
+            short_sell: (number | null)[];
+        };
+        ResearchReport: {
+            markdown: string;
+            name: string;
+            trades: string[];
+        };
+        ResearchReportSummary: {
+            /** @enum {string} */
+            kind: "factor_report" | "backtest_report" | "exec_timing_report" | "oos_report" | "other";
+            name: string;
+            title: string;
+            trades?: string[];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ResearchReportsResponse: {
+            reports: components["schemas"]["ResearchReportSummary"][];
+        };
+        SymbolListResponse: {
+            data_version: string;
+            /** @constant */
+            schema_version: 1;
+            symbols: components["schemas"]["SymbolListing"][];
+        };
+        SymbolListing: {
+            /** @enum {string} */
+            category: "stock" | "etf" | "etn" | "bond_etf";
+            delist_date: string | null;
+            industry: string | null;
+            list_date: string | null;
+            /** @enum {string} */
+            market: "TSE" | "OTC" | "EMG";
+            name: string;
+            /** @enum {string} */
+            status: "active" | "delisted" | "suspended";
+            symbol: string;
+        };
+        SymbolMeta: {
+            adjust_events: components["schemas"]["AdjustEvent"][];
+            /** @enum {string} */
+            category: "stock" | "etf" | "etn" | "bond_etf";
+            chunks: components["schemas"]["ChunkInfo"][];
+            data_version: string;
+            delist_date?: string | null;
+            industry?: string | null;
+            last_date: string | null;
+            list_date?: string | null;
+            /** @enum {string} */
+            market: "TSE" | "OTC" | "EMG";
+            name: string;
+            provisional_volume_date: string | null;
+            /** @constant */
+            schema_version: 1;
+            symbol: string;
+            /** @enum {string} */
+            tick_rule: "stock" | "etf";
+        };
+        SystemStatus: {
+            data_version: string | null;
+            disk_free_gb: number | null;
+            /** Format: date-time */
+            generated_at: string;
+            heartbeat_age_s: number | null;
+            jobs: components["schemas"]["JobSummary"][];
+            open_alerts: number;
+            /** @enum {string} */
+            overall: "green" | "yellow" | "red";
+            reasons: components["schemas"]["HealthReason"][];
+            tables: components["schemas"]["TableStatus"][];
+        };
+        TableStatus: {
+            lag_trading_days: number | null;
+            last_date: string | null;
+            /** @enum {string} */
+            light: "green" | "yellow" | "red";
+            table: string;
+        };
+        Watchlist: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            symbols: string[];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        WatchlistListResponse: {
+            watchlists: components["schemas"]["Watchlist"][];
+        };
+    };
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export type operations = Record<string, never>;
