@@ -109,8 +109,15 @@ export async function drawTrendLine(page: Page, y = 0.2): Promise<void> {
   await page.getByRole("button", { name: "趨勢線", exact: true }).click();
   await clickAt(page, 0.55, y);
   await clickAt(page, 0.8, y + 0.15);
+  await openTab(page, "物件");
   await expect(page.getByRole("list", { name: "線條清單" }).getByRole("listitem")).not.toHaveCount(0);
 }
 
-export const tab = (page: Page, name: "自選" | "指標" | "線條") => page.getByRole("tab", { name });
+/** 打開側欄的某一頁；已經開著就不動（再點一次會收合）。 */
+export async function openTab(page: Page, name: "自選" | "指標" | "物件"): Promise<void> {
+  const tab = page.getByRole("tab", { name });
+  if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
+}
+/** 展開頂欄的版面選單。 */
+export const openLayouts = (page: Page) => page.getByRole("button", { name: "版面", exact: true }).click();
 export const drawingRows = (page: Page) => page.getByRole("list", { name: "線條清單" }).getByRole("listitem");

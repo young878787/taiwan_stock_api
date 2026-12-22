@@ -58,6 +58,8 @@ class Layout(ContractModel):
     name: Name
     interval: Literal["1d", "1w", "1mo"]
     adjust: Literal["none", "forward"]
+    chart_type: Literal["candle", "hollow", "ohlc", "area"] = "candle"
+    price_scale: Literal["linear", "log", "percent"] = "linear"
     indicators: Annotated[list[LayoutIndicator], Field(max_length=20)]
     updated_at: DateTimeStr
 

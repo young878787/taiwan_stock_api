@@ -71,7 +71,7 @@ export function quoteOf(columns: BarColumns, meta: QuoteMeta): Quote | null {
     base,
     change,
     changePct: change === null || base === null ? null : (change / base) * 100,
-    direction: change === null || change === 0 ? "flat" : change > 0 ? "up" : "down",
+    direction: directionOf(change),
     exDividend,
   };
 }
@@ -104,6 +104,12 @@ export function formatSigned(value: number | null, rule: TickRule, date: string,
 
 export const formatPercent = (value: number | null): string =>
   value === null || !Number.isFinite(value) ? MISSING : `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
+
+/** 固定小數位（指標值、復權後的價差）。 */
+export const formatNumber = (value: number | null, digits: number, signed = false): string =>
+  value === null || !Number.isFinite(value) ? MISSING : `${signed && value > 0 ? "+" : ""}${grouped(value.toFixed(digits))}`;
+
+export const directionOf = (change: number | null): Direction => (change === null || change === 0 ? "flat" : change > 0 ? "up" : "down");
 
 export function formatVolume(shares: number | null): string {
   if (shares === null || !Number.isFinite(shares)) return MISSING;

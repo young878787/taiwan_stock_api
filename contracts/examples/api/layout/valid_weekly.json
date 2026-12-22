@@ -4,6 +4,8 @@
   "name": "預設",
   "interval": "1w",
   "adjust": "none",
+  "chart_type": "hollow",
+  "price_scale": "log",
   "indicators": [
     {
       "id": "ema",

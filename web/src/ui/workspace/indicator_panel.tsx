@@ -1,31 +1,9 @@
 /** 版面的指標組合：新增、移除、顯示切換、改參數（當下重算）。 */
-import type { Layout } from "../../data";
 import { catalog, defaultParams } from "../../indicators/catalog";
 import { IndicatorParamsForm } from "../../indicators/IndicatorParamsForm";
 import type { IndicatorParams } from "../../indicators";
 import type { Services } from "../services";
-
-type Item = Layout["indicators"][number];
-
-const MAX_INDICATORS = 20;
-
-/** 以內容比對目標（套到別的分頁改過的版本上時，索引可能已經移位）。 */
-const change =
-  (target: Item, next: Item | null) =>
-  (layout: Layout): Layout => {
-    const wanted = JSON.stringify(target);
-    const index = layout.indicators.findIndex((item) => JSON.stringify(item) === wanted);
-    if (index < 0) return layout;
-    const indicators = [...layout.indicators];
-    if (next) indicators[index] = next;
-    else indicators.splice(index, 1);
-    return { ...layout, indicators };
-  };
-
-const append =
-  (item: Item) =>
-  (layout: Layout): Layout =>
-    layout.indicators.length >= MAX_INDICATORS ? layout : { ...layout, indicators: [...layout.indicators, item] };
+import { appendIndicator, MAX_INDICATORS, replaceIndicator } from "../state/layout_edit";
 
 export function IndicatorPanel({ services }: { services: Services }) {
   const { layouts } = services;
@@ -39,7 +17,7 @@ export function IndicatorPanel({ services }: { services: Services }) {
         onChange={(e) => {
           const id = e.currentTarget.value;
           e.currentTarget.value = "";
-          if (id) layouts.update(append({ id, params: defaultParams(id) }));
+          if (id) layouts.update(appendIndicator({ id, params: defaultParams(id) }));
         }}
       >
         <option value="">新增指標…</option>
@@ -60,11 +38,11 @@ export function IndicatorPanel({ services }: { services: Services }) {
                   <input
                     type="checkbox"
                     checked={item.visible ?? true}
-                    onChange={(e) => layouts.update(change(item, { ...item, visible: e.currentTarget.checked }))}
+                    onChange={(e) => layouts.update(replaceIndicator(item, { ...item, visible: e.currentTarget.checked }))}
                   />
                   {name}
                 </label>
-                <button type="button" aria-label={`移除 ${name}`} onClick={() => layouts.update(change(item, null))}>
+                <button type="button" aria-label={`移除 ${name}`} onClick={() => layouts.update(replaceIndicator(item, null))}>
                   ×
                 </button>
               </div>
@@ -72,7 +50,7 @@ export function IndicatorPanel({ services }: { services: Services }) {
                 <IndicatorParamsForm
                   indicatorId={item.id}
                   params={item.params as IndicatorParams}
-                  onChange={(params) => layouts.update(change(item, { ...item, params }))}
+                  onChange={(params) => layouts.update(replaceIndicator(item, { ...item, params }))}
                 />
               )}
             </li>

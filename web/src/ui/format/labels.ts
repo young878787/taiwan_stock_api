@@ -34,20 +34,47 @@ export const ADJUSTS = [
   ["forward", "前復權"],
 ] as const;
 
-/** [工具, 名稱, 工具列短名] */
-export const TOOLS: readonly (readonly [DrawingTool, string, string])[] = [
-  ["trend_line", "趨勢線", "趨勢"],
-  ["horizontal_line", "水平線", "水平"],
-  ["ray", "射線", "射線"],
-  ["parallel_channel", "平行通道", "通道"],
-  ["fib_retracement", "費波那契回撤", "費波"],
-  ["rectangle", "矩形", "矩形"],
-  ["text", "文字", "文字"],
-  ["long_position", "多單規劃", "多單"],
-  ["short_position", "空單規劃", "空單"],
+const TOOL_NAMES: Record<DrawingTool, string> = {
+  trend_line: "趨勢線",
+  ray: "射線",
+  horizontal_line: "水平線",
+  horizontal_ray: "水平射線",
+  vertical_line: "垂直線",
+  cross_line: "十字線",
+  arrow: "箭頭",
+  parallel_channel: "平行通道",
+  rectangle: "矩形",
+  ellipse: "橢圓",
+  triangle: "三角形",
+  polyline: "折線",
+  brush: "畫筆",
+  highlighter: "螢光筆",
+  fib_retracement: "費波回撤",
+  fib_extension: "費波擴展",
+  fib_channel: "費波通道",
+  long_position: "多單規劃",
+  short_position: "空單規劃",
+  text: "文字",
+  callout: "標註框",
+  price_label: "價格標籤",
+  measure: "量尺",
+  limit_price: "漲跌停價線",
+};
+export const toolName = (tool: DrawingTool): string => TOOL_NAMES[tool] ?? tool;
+
+/** 工具列的分組，依序由上而下。 */
+export const TOOL_GROUPS: readonly { name: string; tools: readonly DrawingTool[] }[] = [
+  { name: "線條", tools: ["trend_line", "ray", "horizontal_line"] },
+  { name: "通道與費波", tools: ["parallel_channel", "fib_retracement"] },
+  { name: "圖形", tools: ["rectangle"] },
+  { name: "部位", tools: ["long_position", "short_position"] },
+  { name: "註記", tools: ["text"] },
 ];
 
-export const toolName = (tool: DrawingTool): string => TOOLS.find(([id]) => id === tool)?.[1] ?? tool;
+const INDICATOR_NAMES: Record<string, string> = { sma: "SMA", ema: "EMA", boll: "布林", macd: "MACD", rsi: "RSI", kd: "KD", vol_ma: "均量" };
+/** 圖例與清單用的短名：名稱＋數值參數，例如「MACD 12, 26, 9」。 */
+export const indicatorName = ({ id, params }: { id: string; params: Record<string, unknown> }): string =>
+  `${INDICATOR_NAMES[id] ?? id} ${Object.values(params).filter((v) => typeof v === "number").join(", ")}`.trim();
 
 /** 後端時間一律是台北時區的 ISO 字串：直接取到秒。 */
 export const timeText = (iso: string | null | undefined): string => (iso ? iso.slice(0, 19).replace("T", " ") : "—");

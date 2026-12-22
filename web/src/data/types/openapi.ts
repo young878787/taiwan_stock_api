@@ -353,12 +353,22 @@ export interface components {
         Layout: {
             /** @enum {string} */
             adjust: "none" | "forward";
+            /**
+             * @default candle
+             * @enum {string}
+             */
+            chart_type?: "candle" | "hollow" | "ohlc" | "area";
             /** Format: uuid */
             id: string;
             indicators: components["schemas"]["LayoutIndicator"][];
             /** @enum {string} */
             interval: "1d" | "1w" | "1mo";
             name: string;
+            /**
+             * @default linear
+             * @enum {string}
+             */
+            price_scale?: "linear" | "log" | "percent";
             /** @constant */
             schema_version: 1;
             /** Format: date-time */

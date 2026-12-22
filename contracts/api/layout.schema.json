@@ -34,6 +34,16 @@
         "forward"
       ]
     },
+    "chart_type": {
+      "enum": ["candle", "hollow", "ohlc", "area"],
+      "default": "candle",
+      "description": "圖型：實心 K 棒、上漲空心 K 棒、美國線、收盤面積圖"
+    },
+    "price_scale": {
+      "enum": ["linear", "log", "percent"],
+      "default": "linear",
+      "description": "主圖價格座標；percent 以畫面最左一根收盤為 0%"
+    },
     "indicators": {
       "type": "array",
       "maxItems": 20,

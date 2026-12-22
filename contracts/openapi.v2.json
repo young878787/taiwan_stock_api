@@ -1936,6 +1936,17 @@
             "title": "Adjust",
             "type": "string"
           },
+          "chart_type": {
+            "default": "candle",
+            "enum": [
+              "candle",
+              "hollow",
+              "ohlc",
+              "area"
+            ],
+            "title": "Chart Type",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
@@ -1963,6 +1974,16 @@
             "maxLength": 50,
             "minLength": 1,
             "title": "Name",
+            "type": "string"
+          },
+          "price_scale": {
+            "default": "linear",
+            "enum": [
+              "linear",
+              "log",
+              "percent"
+            ],
+            "title": "Price Scale",
             "type": "string"
           },
           "schema_version": {

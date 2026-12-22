@@ -1,6 +1,8 @@
 /** 標的搜尋：`/` 聚焦、↑↓ 選取、Enter 切換、Esc 收合。 */
+import { Search } from "lucide-preact";
 import { useState } from "preact/hooks";
 
+import { ICON } from "../common/icon_button";
 import { MARKETS } from "../format/labels";
 import type { Services } from "../services";
 import { searchSymbols } from "../state/symbol_search";
@@ -11,6 +13,8 @@ export function SearchBox({ services }: { services: Services }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const current = services.symbols.value.find((s) => s.symbol === services.chart.requested.value);
   const matches = open ? searchSymbols(services.symbols.value, query) : [];
   const index = Math.min(active, matches.length - 1);
 
@@ -41,6 +45,7 @@ export function SearchBox({ services }: { services: Services }) {
 
   return (
     <div class="search">
+      <Search {...ICON} size={15} />
       <input
         id={SEARCH_ID}
         type="text"
@@ -52,15 +57,22 @@ export function SearchBox({ services }: { services: Services }) {
         aria-autocomplete="list"
         autocomplete="off"
         spellcheck={false}
-        placeholder="代碼或名稱（按 / ）"
+        placeholder={focused || !current ? "代碼或名稱" : `${current.symbol} ${current.name}`}
+        title="搜尋標的（按 / ）"
         value={query}
         onInput={(e) => {
           setQuery(e.currentTarget.value);
           setActive(0);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onFocus={() => {
+          setOpen(true);
+          setFocused(true);
+        }}
+        onBlur={() => {
+          setOpen(false);
+          setFocused(false);
+        }}
         onKeyDown={onKeyDown}
       />
       {open && query.trim() !== "" && (

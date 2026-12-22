@@ -13,8 +13,10 @@ import {
   type Layout,
   type Watchlist,
 } from "../data";
+import { ADJUSTS, INTERVALS } from "./format/labels";
 import { createCollection } from "./state/collection";
 import { DEFAULT_SYMBOL, newLayout } from "./state/defaults";
+import { rangeStart, type Range } from "./state/ranges";
 import { createSession, isSymbol } from "./state/session";
 import { createStatusPoller, type StatusState } from "./state/status";
 import type { SymbolItem } from "./state/symbol_search";
@@ -83,6 +85,30 @@ export function createServices() {
     if (!isSymbol(symbol)) return;
     session.save({ symbol });
     void chart.open(symbol);
+  };
+
+  const patchLayout = (changes: Partial<Layout>) =>
+    layouts.update((doc) =>
+      Object.entries(changes).every(([key, value]) => doc[key as keyof Layout] === value) ? doc : { ...doc, ...changes },
+    );
+  const showRange = ({ interval, span }: Range) => {
+    patchLayout({ interval });
+    const last = chart.port.peek()?.getLatest()?.bar.date;
+    if (last) chart.port.peek()?.showSince(rangeStart(last, span));
+  };
+  const saveSnapshot = async () => {
+    const shown = chart.shown.peek();
+    const layout = layouts.current.peek();
+    const last = chart.port.peek()?.getLatest()?.bar.date;
+    if (!shown || !layout || !last) return;
+    const interval = INTERVALS.find(([id]) => id === layout.interval)?.[1] ?? "";
+    const adjust = ADJUSTS.find(([id]) => id === layout.adjust)?.[1] ?? "";
+    const picture = await chart.port.peek()?.snapshot(`${shown.symbol} ${shown.meta.name}  ${interval} K・${adjust}  資料至 ${last}`);
+    if (!picture) return;
+    const link = document.createElement("a");
+    link.href = picture;
+    link.download = `${shown.symbol}_${layout.interval}_${last}.png`;
+    link.click();
   };
 
   const symbols = signal<readonly SymbolItem[]>([]);
@@ -178,6 +204,9 @@ export function createServices() {
     route,
     layouts,
     layoutReady,
+    patchLayout,
+    showRange,
+    saveSnapshot,
     watchlists,
     chart,
     /** 回測頁專用：載入器只保留最後一次載入，和主圖共用會互相取消。 */

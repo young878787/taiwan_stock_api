@@ -2,6 +2,9 @@ import { render } from "preact";
 
 import { App } from "./ui/app";
 import { createServices } from "./ui/services";
+import "@fontsource-variable/inter/wght.css";
+import "@fontsource/huninn/400.css";
+import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/workspace.css";
 import "./styles/system.css";

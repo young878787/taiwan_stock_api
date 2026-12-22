@@ -4,12 +4,17 @@
  */
 import type { BarColumns, DrawingItem, DrawingSet, DrawingStyle, SymbolMeta } from "../data";
 import type { IndicatorParams } from "../indicators";
+import type { BarChange } from "./model/change";
 
 export type ChartInterval = "1d" | "1w" | "1mo";
 /** none＝原始價；forward＝前復權（最新價＝真實價）。 */
 export type AdjustView = "none" | "forward";
 export type ThemeName = "light" | "dark";
 export type DrawingTool = DrawingItem["tool"];
+/** 實心 K 棒、上漲空心 K 棒、美國線、收盤面積圖。 */
+export type ChartType = "candle" | "hollow" | "ohlc" | "area";
+/** percent 以畫面最左一根收盤為 0%。 */
+export type PriceScale = "linear" | "log" | "percent";
 
 /** setSeries 需要的標的資訊（SymbolMeta 的子集）。 */
 export type SeriesMeta = Pick<SymbolMeta, "symbol" | "tick_rule" | "adjust_events" | "provisional_volume_date">;
@@ -121,10 +126,32 @@ export interface PositionSummary {
   problem: string | null;
 }
 
-export interface CrosshairInfo {
+export interface CrosshairInfo extends BarChange {
   bar: ChartBar;
   /** 可見指標在這根的值；暖機期為 null。vol_ma 以股為單位。 */
-  indicators: { id: string; params: IndicatorParams; values: Record<string, number | null> }[];
+  indicators: {
+    /** 在 setIndicators 傳入清單中的位置。 */
+    index: number;
+    id: string;
+    params: IndicatorParams;
+    values: Record<string, number | null>;
+    /** 輸出欄名 → 線的顏色。 */
+    colors: Record<string, string>;
+  }[];
+}
+
+/** 副圖的位置（圖例要貼在各副圖左上角）。 */
+export interface PaneView {
+  /** 在 setIndicators 傳入清單中的位置。 */
+  index: number;
+  /** 相對圖表容器上緣的像素。 */
+  top: number;
+}
+
+export interface ChartPortOptions {
+  theme?: ThemeName;
+  /** false＝不畫函式庫內建的圖例，由外層以 HTML 呈現。 */
+  builtinLegend?: boolean;
 }
 
 export interface Viewport {
@@ -158,11 +185,20 @@ export interface ChartPort {
   setSeries(bars: BarColumns, meta: SeriesMeta): void;
   setInterval(interval: ChartInterval): void;
   setAdjust(adjust: AdjustView): void;
+  setChartType(type: ChartType): void;
+  setPriceScale(scale: PriceScale): void;
+  /** 調整縮放，讓 from（含）到最後一根剛好填滿畫面。 */
+  showSince(from: string): void;
   /** 整組取代；參數不合法的指標發出 error 事件並略過。 */
   setIndicators(indicators: readonly ChartIndicator[]): void;
   /** 畫面上的 K 棒。 */
   getBars(): readonly ChartBar[];
   getViewport(): Viewport | null;
+  /** 最後一根的行情與指標值；沒有 K 棒時為 null。 */
+  getLatest(): CrosshairInfo | null;
+  getPanes(): PaneView[];
+  /** 目前畫面（含線條）的 PNG data URL，上緣加一行標題；尚未掛載時為 null。 */
+  snapshot(title: string): Promise<string | null>;
 
   /** 進入繪圖模式：使用者點出錨點後線條成立。 */
   startDrawing(tool: DrawingTool, options?: DrawingOptions): void;
@@ -192,5 +228,7 @@ export interface ChartPort {
   onToolChange(listener: (tool: DrawingTool | null) => void): Unsubscribe;
   /** 十字線所在的 K 棒；移出圖表時為 null。 */
   onCrosshair(listener: (info: CrosshairInfo | null) => void): Unsubscribe;
+  /** 序列、指標或副圖高度改變：圖例的值與位置要重取。 */
+  onLayout(listener: () => void): Unsubscribe;
   onError(listener: (error: ChartError) => void): Unsubscribe;
 }

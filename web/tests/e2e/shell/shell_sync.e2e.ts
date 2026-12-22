@@ -5,7 +5,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 import { synthetic } from "../chart_mock";
-import { area, drawingRows, drawTrendLine, mockShell, switchTo, tab, useRealDrawings, type ShellMock } from "./shell_mock";
+import { area, drawingRows, drawTrendLine, mockShell, switchTo, openTab, useRealDrawings, type ShellMock } from "./shell_mock";
 
 async function device(browser: Browser, symbol: string, context?: BrowserContext): Promise<{ page: Page; mock: ShellMock; context: BrowserContext }> {
   const owner = context ?? (await browser.newContext({ baseURL: "http://127.0.0.1:4317", viewport: { width: 1280, height: 720 } }));
@@ -16,7 +16,7 @@ async function device(browser: Browser, symbol: string, context?: BrowserContext
   await page.goto("/"); // 同一瀏覽器的第二個分頁會接續上次的標的
   await expect(area(page)).toHaveAttribute("data-status", "ready");
   await switchTo(page, symbol, symbol);
-  await tab(page, "線條").click();
+  await openTab(page, "物件");
   return { page, mock, context: owner };
 }
 

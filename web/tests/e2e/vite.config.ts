@@ -11,6 +11,7 @@ export default defineConfig({
   root: fileURLToPath(new URL("../..", import.meta.url)),
   plugins: [preact()],
   build: {
+    assetsInlineLimit: 0,
     outDir: "node_modules/.e2e-dist",
     rolldownOptions: {
       input: ["chart-demo.html", "backtest-demo.html", "index.html"].map((page) =>

@@ -4,7 +4,7 @@
  */
 import { effect, signal } from "@preact/signals";
 
-import type { ChartPort, DrawingConflict, DrawingPatch, DrawingStore, DrawingTool, SyncStatus, ThemeName } from "../../chart";
+import type { ChartPort, CrosshairInfo, DrawingConflict, DrawingPatch, DrawingStore, DrawingTool, PaneView, SyncStatus, ThemeName } from "../../chart";
 import {
   ApiError,
   type ApiClient,
@@ -56,6 +56,8 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
   const drawings = signal<readonly DrawingItem[]>([]);
   const interval = signal<Layout["interval"]>("1d");
   const port = signal<ChartPort | null>(null);
+  /** 十字線所在（或最後一根）的值，與各副圖的位置。 */
+  const legend = signal<{ info: CrosshairInfo | null; panes: PaneView[] }>({ info: null, panes: [] });
   const sync = signal<SyncStatus>({ kind: "saved", pending: 0 });
   const history = signal({ undo: 0, redo: 0 });
   /** 同一條線在別處改過：畫面已採伺服器版本，等使用者決定要不要用自己的蓋過去。 */
@@ -81,6 +83,8 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     interval.value = next.interval;
     chart.setInterval(next.interval);
     chart.setAdjust(next.adjust);
+    chart.setChartType(next.chart_type ?? "candle");
+    chart.setPriceScale(next.price_scale ?? "linear");
     const key = JSON.stringify(next.indicators);
     if (key !== indicatorsKey) {
       indicatorsKey = key;
@@ -159,6 +163,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     drawings,
     interval,
     port,
+    legend,
     sync,
     history,
     conflicts,
@@ -171,7 +176,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
       void Promise.all([module, Promise.race([layoutReady, new Promise((r) => setTimeout(r, LAYOUT_WAIT_MS))])]).then(
         ([chartModule]) => {
           if (disposed) return;
-          const chart = chartModule.createChartPort({ theme: theme() });
+          const chart = chartModule.createChartPort({ theme: theme(), builtinLegend: false });
           const drawingStore = chartModule.createDrawingStore({ api, outbox, clientId });
           chart.mount(container);
           const binding = chartModule.bindDrawingStore(chart, drawingStore);
@@ -184,6 +189,8 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
             chart.onSelectionChange((next) => (selected.value = next)),
             chart.onDrawingsChange(refreshDrawings),
             chart.onError((error) => notify(error.message)),
+            chart.onLayout(() => (legend.value = { info: chart.getLatest(), panes: chart.getPanes() })),
+            chart.onCrosshair((info) => (legend.value = { ...legend.value, info: info ?? chart.getLatest() })),
             // 排在 binding 之後訂閱：新內容已套到圖上
             drawingStore.subscribe((event) => {
               if (event.type === "changed") {

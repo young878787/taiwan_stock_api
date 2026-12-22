@@ -1,9 +1,10 @@
 /** 圖表容器與載入／錯誤遮罩。容器上的 data-* 反映目前顯示的內容。 */
 import { useEffect, useRef } from "preact/hooks";
 
+import { Legend } from "../legend/legend";
 import type { Services } from "../services";
 
-export function ChartArea({ services }: { services: Services }) {
+export function ChartArea({ services, onIndicators }: { services: Services; onIndicators: () => void }) {
   const { chart, layouts } = services;
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => chart.attach(container.current as HTMLDivElement, services.layoutReady), [chart, services]);
@@ -21,9 +22,11 @@ export function ChartArea({ services }: { services: Services }) {
       data-symbol={chart.shown.value?.symbol}
       data-interval={layout?.interval}
       data-adjust={layout?.adjust}
+      data-scale={layout?.price_scale ?? "linear"}
       data-bars={chart.shown.value?.bars}
     >
       <div class="chart" ref={container} />
+      {ready && <Legend services={services} onSettings={onIndicators} />}
       {!ready && (
         <div class={`overlay ${load.kind}`} role={load.kind === "error" ? "alert" : "status"}>
           {load.kind === "error" ? (

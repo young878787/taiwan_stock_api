@@ -1,0 +1,52 @@
+/*
+ * 設計 token。台股慣例漲紅跌綠；文字色對底色的對比 ≥ 4.5:1，由 ui_tokens.test.ts 檢查。
+ * canvas 讀不到 CSS：漲跌、底色、字色、主色與 chart/kline/theme.ts 的 PALETTES 相同，同一個測試比對。
+ */
+:root {
+  --bg: #ffffff;
+  --panel: #f7f8fa;
+  --hover: #eef0f4;
+  --border: #e6e8ee;
+  --border-strong: #cfd3dd;
+  --text: #2b2f3a;
+  --muted: #666d80;
+  --accent: #4c6ef5;
+  --accent-text: #3b5bdb;
+  --accent-bg: #e9edfe;
+  --up: #cf3844;
+  --down: #157f5f;
+  --up-bg: #fdecee;
+  --down-bg: #e5f5ef;
+  --warn: #8a5300;
+  --warn-bg: #fff3d6;
+  --danger: #c22f3a;
+  --shadow: 0 1px 2px rgb(24 28 40 / 0.05), 0 8px 24px rgb(24 28 40 / 0.12);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #14161d;
+  --panel: #1b1e27;
+  --hover: #252936;
+  --border: #2a2e3b;
+  --border-strong: #3d4354;
+  --text: #e4e7ef;
+  --muted: #9aa2b6;
+  --accent: #6f8bff;
+  --accent-text: #9db1ff;
+  --accent-bg: #262f52;
+  --up: #ff7b82;
+  --down: #45c79a;
+  --up-bg: #3a2027;
+  --down-bg: #17332b;
+  --warn: #f0c36a;
+  --warn-bg: #3a2f14;
+  --danger: #ff7b82;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+:root {
+  --radius: 8px;
+  --radius-s: 6px;
+  /* 中文字型只有一種字重：不做合成粗體，層級靠字級與顏色 */
+  --font: "Inter Variable", "Huninn", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+}

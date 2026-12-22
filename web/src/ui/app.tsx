@@ -3,40 +3,29 @@ import { useEffect, useState } from "preact/hooks";
 
 import { BacktestPane } from "./backtest_pane";
 import type { Services } from "./services";
-import { isTyping, keyAction } from "./state/keyboard";
+import { keyAction } from "./state/keyboard";
 import { StatusBar } from "./system/status_bar";
-import { SystemPage } from "./system/system_page";
+import { SystemPane } from "./system_pane";
+import { DrawingPanel } from "./drawing/drawing_panel";
+import { SideRail, TABS, type Tab } from "./rail/side_rail";
+import { ToolRail } from "./rail/tool_rail";
+import { SEARCH_ID } from "./topbar/search_box";
+import { Topbar } from "./topbar/topbar";
+import { WatchlistPanel } from "./watchlist/watchlist_panel";
 import { ChartArea } from "./workspace/chart_area";
-import { ChartBar } from "./workspace/chart_bar";
-import { DrawingPanel } from "./workspace/drawing_panel";
 import { IndicatorPanel } from "./workspace/indicator_panel";
-import { QuoteHeader } from "./workspace/quote_header";
-import { SEARCH_ID, SearchBox } from "./workspace/search_box";
-import { ToolRail } from "./workspace/tool_rail";
-import { WatchlistPanel } from "./workspace/watchlist_panel";
+import { RangeBar } from "./workspace/range_bar";
 
-const TABS = [
-  ["watchlist", "自選"],
-  ["indicators", "指標"],
-  ["drawings", "線條"],
-] as const;
-type Tab = (typeof TABS)[number][0];
+/** 手機寬度（同 workspace.css）：側欄是蓋住圖表的抽屜，預設收合。 */
+const NARROW = "(max-width: 760px)";
 
 export function App({ services }: { services: Services }) {
-  const [tab, setTab] = useState<Tab>("watchlist");
-  /** 窄螢幕的側欄抽屜；寬螢幕一直顯示。 */
-  const [drawer, setDrawer] = useState(false);
+  const [tab, setTab] = useState<Tab | null>(() => (window.matchMedia(NARROW).matches ? null : "watchlist"));
   const { chart, route } = services;
   const page = route.value.page;
   const covered = page !== "chart";
 
   useEffect(() => services.start(), [services]);
-
-  // 在圖上點選線條時把屬性面板帶出來
-  const selected = chart.selected.value;
-  useEffect(() => {
-    if (selected !== null) setTab("drawings");
-  }, [selected]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -49,18 +38,14 @@ export function App({ services }: { services: Services }) {
         isComposing: event.isComposing,
         target: event.target as HTMLElement | null,
       });
-      // 勾選框之類的焦點上按 Esc 仍可關面板
-      if (action === null) {
-        if (event.key === "Escape" && !isTyping(event.target as HTMLElement | null)) setDrawer(false);
-        return;
-      }
+      if (action === null) return;
       if (action === "search") {
         event.preventDefault();
         if (covered) location.hash = "#/";
         requestAnimationFrame(() => document.getElementById(SEARCH_ID)?.focus());
       } else if (action === "escape") {
         if (covered) location.hash = "#/";
-        else if (!chart.escape()) setDrawer(false);
+        else if (!chart.escape() && window.matchMedia(NARROW).matches) setTab(null);
       } else if (!covered) {
         if (action !== "delete") event.preventDefault();
         if (action === "undo") chart.undo();
@@ -72,65 +57,26 @@ export function App({ services }: { services: Services }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [chart, covered]);
 
-  const openTab = (next: Tab) => {
-    setDrawer(!(drawer && tab === next));
-    setTab(next);
-  };
-
+  const name = TABS.find(([id]) => id === tab)?.[1];
   return (
     <div class="app">
-      <header class="top">
-        <a class="brand" href="#/">
-          kstock
-        </a>
-        <SearchBox services={services} />
-        <QuoteHeader services={services} />
-        <nav aria-label="頁面">
-          <a href="#/" aria-current={covered ? undefined : "page"}>
-            看盤
-          </a>
-          <a href="#/backtest" aria-current={page === "backtest" ? "page" : undefined}>
-            回測
-          </a>
-          <a href="#/system" aria-current={page === "system" ? "page" : undefined}>
-            系統
-          </a>
-          <button type="button" aria-label="切換深淺色主題" onClick={() => services.toggleTheme()}>
-            {services.theme.value === "dark" ? "淺色" : "深色"}
-          </button>
-        </nav>
-      </header>
+      <Topbar services={services} onIndicators={() => setTab("indicators")} />
       <main>
-        <div class="workspace" hidden={covered}>
-          <div class="chart-bar">
-            <ChartBar services={services} />
-            <div class="drawer-buttons">
-              {TABS.map(([id, text]) => (
-                <button key={id} type="button" aria-expanded={drawer && tab === id} onClick={() => openTab(id)}>
-                  {text}
-                </button>
-              ))}
-            </div>
-          </div>
+        <div class={tab ? "workspace" : "workspace collapsed"} hidden={covered}>
           <ToolRail services={services} />
-          <ChartArea services={services} />
-          <aside class={drawer ? "side open" : "side"} aria-label="側欄">
-            <div class="tabs" role="tablist">
-              {TABS.map(([id, text]) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-                  {text}
-                </button>
-              ))}
-            </div>
-            <div class="tab-body" role="tabpanel">
+          <ChartArea services={services} onIndicators={() => setTab("indicators")} />
+          <RangeBar services={services} />
+          {tab && (
+            <section class="side" role="tabpanel" aria-label={name}>
               {tab === "watchlist" && <WatchlistPanel services={services} />}
               {tab === "indicators" && <IndicatorPanel services={services} />}
               {tab === "drawings" && <DrawingPanel services={services} />}
-            </div>
-          </aside>
+            </section>
+          )}
+          <SideRail current={tab} onSelect={setTab} />
         </div>
         <BacktestPane services={services} active={page === "backtest"} />
-        {page === "system" && <SystemPage services={services} />}
+        {page === "system" && <SystemPane services={services} />}
       </main>
       <StatusBar services={services} />
     </div>

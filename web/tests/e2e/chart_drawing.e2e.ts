@@ -153,6 +153,9 @@ test("tail 先畫、hist 後補不跳動視窗", async ({ page }) => {
   const box = await chartBox(page);
   await page.mouse.move(box.x + 500, box.y + 200);
   await page.mouse.wheel(0, -200);
+  // 價格軸變窄會延後一段時間才生效（函式庫防抖動）；等它定下來再量，比的才是視窗位置
+  await page.waitForTimeout(500);
+  await page.evaluate(() => window.__demo.port.resize());
   await page.waitForTimeout(100);
   const before = await page.evaluate(() => window.__demo.port.getViewport());
 

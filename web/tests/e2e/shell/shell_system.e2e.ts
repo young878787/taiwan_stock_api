@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { HOSTILE, status } from "./shell_fixtures";
-import { area, mockShell, openShell, switchTo, tab, waitForChart } from "./shell_mock";
+import { area, mockShell, openShell, switchTo, openTab, waitForChart } from "./shell_mock";
 
 test("紅燈：狀態列與系統頁顯示；run_id 可點到日誌；內容一律當文字", async ({ page }) => {
   const mock = await mockShell(page);
@@ -97,12 +97,12 @@ test.describe("手機 390×844", () => {
     await expect(page.getByRole("toolbar", { name: "繪圖工具" })).toBeHidden();
     await expect(page.getByRole("button", { name: /^加入 / })).toBeHidden();
 
-    await page.getByRole("button", { name: "自選", exact: true }).click();
+    await page.getByRole("tab", { name: "自選" }).click();
     await expect(page.getByRole("button", { name: "加入 2330" })).toBeVisible();
-    await page.getByRole("button", { name: "指標", exact: true }).click();
+    await page.getByRole("tab", { name: "指標" }).click();
     await expect(page.getByRole("combobox", { name: "新增指標" })).toBeVisible();
     expect(await page.evaluate(overflow)).toBeLessThanOrEqual(0);
-    await page.getByRole("button", { name: "指標", exact: true }).click();
+    await page.getByRole("tab", { name: "指標" }).click();
     await expect(page.getByRole("combobox", { name: "新增指標" })).toBeHidden();
 
     const chart = await area(page).boundingBox();
@@ -118,7 +118,7 @@ test("1280 寬沒有水平捲動，深淺色主題可切換且保留", async ({ 
   await page.emulateMedia({ colorScheme: "light" });
   await mockShell(page);
   await openShell(page);
-  await tab(page, "指標").click();
+  await openTab(page, "指標");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
   await page.getByRole("button", { name: "切換深淺色主題" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

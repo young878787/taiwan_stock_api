@@ -2,6 +2,7 @@
 import { dispose, init, registerLocale, type Chart, type Crosshair, type DeepPartial, type KLineData, type Styles } from "klinecharts";
 
 import type { BarColumns, DrawingSet } from "../../data";
+import { barChange } from "../model/change";
 import { thousands } from "../model/position";
 import { barTimestamp, buildBars } from "../model/series";
 import { createTimeline, type Timeline } from "../model/timeline";
@@ -13,9 +14,12 @@ import type {
   ChartInterval,
   ChartMarker,
   ChartPort,
+  ChartPortOptions,
+  ChartType,
   CrosshairInfo,
   DrawingTool,
   DrawingView,
+  PriceScale,
   SeriesMeta,
   ThemeName,
   Unsubscribe,
@@ -23,6 +27,7 @@ import type {
 import { createDrawingLayer } from "./drawing_layer";
 import { createIndicatorLayer } from "./indicator_layer";
 import { createMarkerLayer } from "./marker_layer";
+import { withTitle } from "./snapshot";
 import { chartStyles, PALETTES } from "./theme";
 
 const CANDLE = "candle_pane";
@@ -66,8 +71,8 @@ const toData = (bar: ChartBar): Data => ({
   bar,
 });
 
-/** K 棒提示列：開高低收與張數。 */
-const tooltipStyles: DeepPartial<Styles> = {
+/** 內建圖例（回測頁與示範頁）：開高低收與張數。 */
+const builtinLegend: DeepPartial<Styles> = {
   candle: {
     tooltip: {
       legend: {
@@ -89,12 +94,22 @@ const tooltipStyles: DeepPartial<Styles> = {
     },
   },
 };
+const noLegend: DeepPartial<Styles> = {
+  candle: { tooltip: { showRule: "none" } },
+  indicator: { tooltip: { showRule: "none" } },
+};
+
+const Y_AXES = { linear: "normal", log: "logarithm", percent: "percentage" } as const;
+/** 最後一根右側留白的像素。 */
+const RIGHT_MARGIN = 56;
+const BAR_SPACE = { min: 1, max: 100 };
 
 interface Listeners {
   change: Set<(drawings: DrawingSet) => void>;
   select: Set<(id: string | null) => void>;
   tool: Set<(tool: DrawingTool | null) => void>;
   crosshair: Set<(info: CrosshairInfo | null) => void>;
+  layout: Set<() => void>;
   error: Set<(error: ChartError) => void>;
 }
 
@@ -103,10 +118,12 @@ const subscribe = <T>(set: Set<T>, listener: T): Unsubscribe => {
   return () => set.delete(listener);
 };
 
-export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort {
+export function createChartPort(options: ChartPortOptions = {}): ChartPort {
   let theme: ThemeName = options.theme ?? "light";
   let interval: ChartInterval = "1d";
   let adjust: AdjustView = "none";
+  let chartType: ChartType = "candle";
+  let priceScale: PriceScale = "linear";
   let columns: BarColumns | null = null;
   let meta: SeriesMeta | null = null;
   let bars: ChartBar[] = [];
@@ -123,12 +140,20 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
     drawings: ReturnType<typeof createDrawingLayer>;
     indicators: ReturnType<typeof createIndicatorLayer>;
     markers: ReturnType<typeof createMarkerLayer>;
-    onLeave: () => void;
+    dispose: () => void;
     /** 掛載前容器自己的底色，卸載時還原。 */
     background: string;
   } | null = null;
 
-  const listeners: Listeners = { change: new Set(), select: new Set(), tool: new Set(), crosshair: new Set(), error: new Set() };
+  const listeners: Listeners = {
+    change: new Set(),
+    select: new Set(),
+    tool: new Set(),
+    crosshair: new Set(),
+    layout: new Set(),
+    error: new Set(),
+  };
+  const emitLayout = () => listeners.layout.forEach((l) => l());
   const onError = (error: ChartError) => listeners.error.forEach((l) => l(error));
 
   const items = () => view?.drawings.items() ?? parked;
@@ -190,6 +215,22 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
     }
     drawings.sync();
     view.markers.sync();
+    emitLayout();
+  };
+
+  const applyStyles = () => {
+    if (!view) return;
+    view.container.style.backgroundColor = PALETTES[theme].background;
+    view.chart.setStyles(chartStyles(theme, chartType));
+    view.chart.setStyles({
+      candle: { priceMark: { last: { line: { color: lastPriceColor }, text: { backgroundColor: lastPriceColor } } } },
+    });
+  };
+  /** 最新價標籤依漲跌上色；除權息日以參考價為基準，和圖例一致。 */
+  const lastPriceColor = (): string => {
+    const { up, down, flat } = PALETTES[theme];
+    const { change: diff } = barChange(bars, bars.length - 1, adjust, meta?.adjust_events ?? []);
+    return !diff ? flat : diff > 0 ? up : down;
   };
 
   const change = (keep: boolean, mutate: () => void) => {
@@ -199,12 +240,15 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
     reload(keep, previous);
   };
 
+  const infoAt = (index: number): CrosshairInfo | null => {
+    const bar = bars[index];
+    if (!bar || !view) return null;
+    return { bar, ...barChange(bars, index, adjust, meta?.adjust_events ?? []), indicators: view.indicators.valuesAt(index) };
+  };
   const crosshairAt = (chart: Chart, x: number | undefined): CrosshairInfo | null => {
-    if (x === undefined || !view) return null;
+    if (x === undefined) return null;
     const [point] = chart.convertFromPixel([{ x }], { paneId: CANDLE }) as { dataIndex?: number }[];
-    const index = point?.dataIndex;
-    const bar = index === undefined ? undefined : bars[index];
-    return bar && index !== undefined ? { bar, indicators: view.indicators.valuesAt(index) } : null;
+    return point?.dataIndex === undefined ? null : infoAt(point.dataIndex);
   };
 
   return {
@@ -214,7 +258,8 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
       const chart = init(container, {
         locale: LOCALE,
         timezone: "UTC",
-        styles: chartStyles(theme),
+        styles: chartStyles(theme, chartType),
+        layout: { barSpaceLimit: BAR_SPACE },
         formatter: {
           formatDate: ({ timestamp, template }) => {
             const [year, month, day] = timeline.dateOfTimestamp(timestamp).split("-") as [string, string, string];
@@ -227,7 +272,7 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
         onError({ code: "mount", message: "圖表初始化失敗" });
         return;
       }
-      chart.setStyles(tooltipStyles);
+      chart.setStyles(options.builtinLegend === false ? noLegend : builtinLegend);
 
       const drawings = createDrawingLayer(chart, {
         context: anchorContext,
@@ -239,22 +284,30 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
       });
       const onLeave = () => listeners.crosshair.forEach((l) => l(null));
       const { background } = container.style;
-      container.style.backgroundColor = PALETTES[theme].background;
+      // 字型是用到才下載：載入前畫的文字用的是備用字型，到齊後重畫
+      const onFonts = () => applyStyles();
+      document.fonts.addEventListener("loadingdone", onFonts);
       view = {
         chart,
         container,
         drawings,
-        indicators: createIndicatorLayer(chart, () => theme, onError),
+        indicators: createIndicatorLayer(chart, () => theme, onError, emitLayout),
         markers: createMarkerLayer(chart, { context: anchorContext, bars: () => bars, theme: () => theme }),
-        onLeave,
+        dispose: () => {
+          container.removeEventListener("mouseleave", onLeave);
+          document.fonts.removeEventListener("loadingdone", onFonts);
+        },
         background,
       };
+      applyStyles();
+      if (priceScale !== "linear") this.setPriceScale(priceScale);
       container.addEventListener("mouseleave", onLeave);
       chart.subscribeAction("onCrosshairChange", (data) => {
         if (listeners.crosshair.size === 0) return;
         const info = crosshairAt(chart, (data as Crosshair | undefined)?.x);
         listeners.crosshair.forEach((l) => l(info));
       });
+      chart.subscribeAction("onPaneDrag", emitLayout);
 
       chart.setPeriod({ type: PERIODS[interval], span: 1 });
       if (meta) chart.setSymbol({ ticker: meta.symbol, pricePrecision: 2, volumePrecision: 0 });
@@ -270,19 +323,21 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
       if (!view) return;
       parked = [...view.drawings.items()];
       view.drawings.cancel();
-      view.container.removeEventListener("mouseleave", view.onLeave);
+      view.dispose();
       view.container.style.background = view.background;
       dispose(view.chart);
       view = null;
     },
 
-    resize: () => view?.chart.resize(),
+    resize() {
+      view?.chart.resize();
+      emitLayout();
+    },
 
     setTheme(next) {
       theme = next;
       if (!view) return;
-      view.container.style.backgroundColor = PALETTES[theme].background;
-      view.chart.setStyles(chartStyles(theme));
+      applyStyles();
       view.indicators.refresh();
       view.drawings.sync();
       view.markers.sync();
@@ -319,6 +374,33 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
     setIndicators(next) {
       indicators = next;
       view?.indicators.set(next);
+      emitLayout();
+    },
+
+    setChartType(next) {
+      if (next === chartType) return;
+      chartType = next;
+      applyStyles();
+    },
+
+    setPriceScale(next) {
+      priceScale = next;
+      if (!view) return;
+      const [axis] = view.chart.getYAxes({ paneId: CANDLE });
+      if (!axis || axis.name === Y_AXES[next]) return;
+      view.chart.overrideYAxis({ paneId: CANDLE, id: axis.id, name: Y_AXES[next] });
+      view.indicators.reserveVolume();
+    },
+
+    showSince(from) {
+      if (!view) return;
+      const { chart } = view;
+      const first = bars.findIndex((bar) => bar.date >= from);
+      const width = chart.getSize(CANDLE, "main")?.width ?? 0;
+      if (first < 0 || width <= RIGHT_MARGIN) return;
+      const space = (width - RIGHT_MARGIN) / (bars.length - first);
+      chart.setBarSpace(Math.min(BAR_SPACE.max, Math.max(BAR_SPACE.min, space)));
+      chart.setOffsetRightDistance(RIGHT_MARGIN);
     },
 
     getBars: () => bars,
@@ -332,6 +414,13 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
       const lastBarX = xOf(chart, bars.length - 1);
       if (!from || !to || lastBarX === null) return null;
       return { from: from.date, to: to.date, barWidth: chart.getBarSpace().bar, lastBarX };
+    },
+
+    getLatest: () => infoAt(bars.length - 1),
+    getPanes: () => view?.indicators.panes() ?? [],
+    async snapshot(title) {
+      if (!view) return null;
+      return withTitle(view.chart.getConvertPictureUrl(true, "png", PALETTES[theme].background), title, PALETTES[theme]);
     },
 
     startDrawing: (tool, drawingOptions) => view?.drawings.start(tool, drawingOptions),
@@ -391,6 +480,7 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
     onSelectionChange: (listener) => subscribe(listeners.select, listener),
     onToolChange: (listener) => subscribe(listeners.tool, listener),
     onCrosshair: (listener) => subscribe(listeners.crosshair, listener),
+    onLayout: (listener) => subscribe(listeners.layout, listener),
     onError: (listener) => subscribe(listeners.error, listener),
   };
 }

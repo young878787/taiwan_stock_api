@@ -152,7 +152,8 @@ test("月圖畫線、換主題、改尺寸、卸載再掛載，線條都留在�
 
   await page.getByRole("button", { name: "趨勢線" }).click();
   await clickChart(page, 1000, 150);
-  await clickChart(page, 1150, 250);
+  const view = await page.evaluate(() => window.__demo.port.getViewport());
+  await clickChart(page, (view?.lastBarX ?? 0) + (view?.barWidth ?? 0), 250);
   const saved = await waitForSave(mock, (s) => s.items.length === 1);
   // 第一點落在月 K（日期＝該月最後交易日）；第二點點在最後一根右側的未來月份＝該月最後平日
   const [first, second] = saved.items[0]?.points ?? [];
@@ -171,7 +172,7 @@ test("月圖畫線、換主題、改尺寸、卸載再掛載，線條都留在�
   await page.evaluate(() => window.__demo.port.setTheme("dark"));
   expect((await views(page))[0]?.anchors).toEqual(daily[0]?.anchors);
   // 畫布是透明的：底色要跟著主題，否則淺色文字落在白底上
-  await expect(page.locator(".chart")).toHaveCSS("background-color", "rgb(13, 17, 23)");
+  await expect(page.locator(".chart")).toHaveCSS("background-color", "rgb(20, 22, 29)");
   await page.screenshot({ path: "test-results/chart-dark.png" });
 
   const wide = await page.evaluate(() => window.__demo.port.getViewport());

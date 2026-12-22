@@ -1,7 +1,7 @@
 /** 自選股：多清單、加入目前標的、移除、排序。改動套在伺服器最新版本上（見 doc_store）。 */
 import type { Services } from "../services";
 import { addSymbol, moveSymbol, newWatchlist, removeSymbol } from "../state/defaults";
-import { NamedMenu } from "./named_menu";
+import { NamedMenu } from "../common/named_menu";
 
 export function WatchlistPanel({ services }: { services: Services }) {
   const { watchlists, chart } = services;

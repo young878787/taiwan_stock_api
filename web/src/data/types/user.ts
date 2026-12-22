@@ -191,6 +191,14 @@ export interface Layout {
   interval: "1d" | "1w" | "1mo";
   adjust: "none" | "forward";
   /**
+   * 圖型：實心 K 棒、上漲空心 K 棒、美國線、收盤面積圖
+   */
+  chart_type?: "candle" | "hollow" | "ohlc" | "area";
+  /**
+   * 主圖價格座標；percent 以畫面最左一根收盤為 0%
+   */
+  price_scale?: "linear" | "log" | "percent";
+  /**
    * @maxItems 20
    */
   indicators: {

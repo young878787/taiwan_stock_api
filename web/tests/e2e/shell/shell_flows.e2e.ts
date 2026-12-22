@@ -1,13 +1,12 @@
 /** 設計文件 §2.1 情境 1、2、6，以及鍵盤與多分頁合併。 */
 import { expect, test } from "@playwright/test";
 
-import { area, clickAt, drawingRows, drawTrendLine, mockShell, openShell, switchTo, tab, waitForChart } from "./shell_mock";
+import { area, clickAt, drawingRows, drawTrendLine, mockShell, openLayouts, openShell, switchTo, openTab, waitForChart } from "./shell_mock";
 
 test("第一次開啟：預設 2330、日K、SMA＋成交量，版面建立在伺服器", async ({ page }) => {
   const mock = await mockShell(page);
   await openShell(page);
   await expect(area(page)).toHaveAttribute("data-interval", "1d");
-  await expect(page.getByRole("combobox", { name: "版面" })).toHaveValue(/.+/);
   await expect.poll(() => [...mock.layouts.values()].map((l) => l.indicators.map((i) => i.id))).toEqual([["sma", "vol_ma"]]);
   await expect(page.getByTestId("status-light")).toHaveText("系統正常");
   await expect(page.getByRole("contentinfo")).toContainText("資料至 2026-12-18");
@@ -21,7 +20,7 @@ test("情境 1：重整後還原標的、版面與線條", async ({ page }) => {
   await switchTo(page, "鴻", "2317");
   await page.getByRole("button", { name: "週", exact: true }).click();
   await page.getByRole("button", { name: "前復權" }).click();
-  await tab(page, "指標").click();
+  await openTab(page, "指標");
   await page.getByRole("combobox", { name: "新增指標" }).selectOption("macd");
   await page.getByRole("list", { name: "已套用指標" }).getByRole("spinbutton", { name: "n" }).first().fill("34");
   await drawTrendLine(page);
@@ -33,11 +32,11 @@ test("情境 1：重整後還原標的、版面與線條", async ({ page }) => {
   await waitForChart(page, "2317");
   await expect(area(page)).toHaveAttribute("data-interval", "1w");
   await expect(area(page)).toHaveAttribute("data-adjust", "forward");
-  await tab(page, "指標").click();
+  await openTab(page, "指標");
   const applied = page.getByRole("list", { name: "已套用指標" });
   await expect(applied.getByRole("listitem")).toHaveCount(3);
   await expect(applied.getByRole("spinbutton", { name: "n" }).first()).toHaveValue("34");
-  await tab(page, "線條").click();
+  await openTab(page, "物件");
   await expect(drawingRows(page)).toHaveCount(1);
   await expect(drawingRows(page)).toContainText(saved?.items[0]?.points[0]?.time ?? "?");
   expect(mock.drawings.get("2317")).toEqual(saved);
@@ -76,7 +75,7 @@ test("情境 2：切換標的前的線條立即存檔，切回來還在", async 
   // 不等自動儲存的去抖時間就切走
   await switchTo(page, "2317", "2317");
   await expect.poll(() => mock.drawings.get("2330")?.items.length, { timeout: 500 }).toBe(1);
-  await tab(page, "線條").click();
+  await openTab(page, "物件");
   await expect(drawingRows(page)).toHaveCount(0);
   await switchTo(page, "2330", "2330");
   await expect(drawingRows(page)).toHaveCount(1);
@@ -121,12 +120,14 @@ test("情境 6：版面新增、切換、改名、刪除", async ({ page }) => {
   await openShell(page);
   const select = page.getByRole("combobox", { name: "版面" });
   await expect.poll(() => mock.layouts.size).toBe(1);
+  await openLayouts(page);
   await expect(page.getByRole("button", { name: "刪除版面" })).toBeDisabled();
 
   await page.getByRole("button", { name: "新增版面" }).click();
   await page.getByRole("textbox", { name: "版面名稱" }).fill("週線");
   await page.getByRole("button", { name: "確定" }).click();
   await page.getByRole("button", { name: "週", exact: true }).click();
+  await openLayouts(page);
   await expect.poll(() => [...mock.layouts.values()].map((l) => `${l.name}:${l.interval}`)).toEqual(["預設:1d", "週線:1w"]);
 
   await select.selectOption({ label: "預設" });
@@ -137,7 +138,8 @@ test("情境 6：版面新增、切換、改名、刪除", async ({ page }) => {
   await waitForChart(page, "2330");
   await expect(area(page)).toHaveAttribute("data-interval", "1w");
 
-  await page.getByRole("button", { name: "改名" }).first().click();
+  await openLayouts(page);
+  await page.getByRole("group", { name: "版面" }).getByRole("button", { name: "改名" }).click();
   await page.getByRole("textbox", { name: "版面名稱" }).fill("長線");
   await page.getByRole("button", { name: "確定" }).click();
   await expect.poll(() => [...mock.layouts.values()].map((l) => l.name)).toEqual(["預設", "長線"]);
@@ -176,7 +178,7 @@ test("鍵盤：/ 聚焦搜尋、Esc 取消繪圖、Delete 刪除選取線條，�
   await expect(page.getByRole("alert")).toContainText("查無 2454 的資料");
   await switchTo(page, "2330", "2330");
 
-  const tool = page.getByRole("button", { name: "趨勢線" });
+  const tool = page.getByRole("button", { name: "趨勢線", exact: true });
   await tool.click();
   await expect(tool).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
@@ -198,10 +200,11 @@ test("鍵盤：/ 聚焦搜尋、Esc 取消繪圖、Delete 刪除選取線條，�
 test("部位規劃：標明未含成本，另列依成本表的估算", async ({ page }) => {
   const mock = await mockShell(page);
   await openShell(page);
-  await page.getByRole("button", { name: "多單規劃" }).click();
+  await page.getByRole("button", { name: "多單規劃", exact: true }).click();
   await clickAt(page, 0.6, 0.5);
   await clickAt(page, 0.7, 0.2);
   await clickAt(page, 0.8, 0.7);
+  await openTab(page, "物件");
   const position = page.getByLabel("部位試算");
   await expect(position).toContainText("未含成本");
   await expect(position).toContainText("含手續費、證交稅（估算）");
