@@ -1,0 +1,105 @@
+/* 系統頁：資訊密度高的表格；寬表格在自己的區塊內捲動，頁面不水平捲動。 */
+.system {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 12px 24px;
+}
+.system h2 {
+  font-size: 14px;
+  margin: 14px 0 6px;
+}
+.system .summary,
+.system .filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0 0 6px;
+}
+.system .filters label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.system table {
+  border-collapse: collapse;
+}
+.system th,
+.system td {
+  border-bottom: 1px solid var(--border);
+  padding: 2px 10px 2px 0;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.system th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.system td.message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 240px;
+}
+.system .scroll,
+.system .tables {
+  overflow-x: auto;
+}
+.system .tables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  align-items: flex-start;
+}
+.reasons li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 0;
+}
+/* 窄螢幕的原因說明會折到下一行，用分隔線區分各項。 */
+@media (max-width: 760px) {
+  .reasons li {
+    row-gap: 0;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+.state.failed,
+.state.quarantined {
+  color: var(--danger);
+  font-weight: 600;
+}
+.state.retry_wait {
+  color: var(--warn);
+}
+.log-events li {
+  border-bottom: 1px solid var(--border);
+  padding: 3px 0;
+  overflow-wrap: anywhere;
+}
+.log-events li > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+}
+.log-events .message {
+  white-space: pre-wrap;
+}
+.log-events li.ERROR .level,
+.log-events li.CRITICAL .level {
+  color: var(--danger);
+  font-weight: 700;
+}
+.log-events li.WARNING .level {
+  color: var(--warn);
+  font-weight: 700;
+}
+.log-events pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 4px 0;
+  padding: 6px;
+  background: var(--panel);
+}

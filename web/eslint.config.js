@@ -8,11 +8,20 @@ const IDB_IMPORT = { group: ["idb-keyval", "idb-keyval/*"], message: DATA_ONLY }
 /** 繪圖函式庫只能在轉接層使用，日後才換得掉（設計文件 D5）。 */
 const CHART_IMPORT = { group: ["klinecharts", "klinecharts/*"], message: "klinecharts 只能在 web/src/chart/kline 使用；其他地方用 ChartPort" };
 
+/** 日誌、告警與上游內容一律以文字節點呈現，任何地方都不得把字串當 HTML 插入。 */
+const TEXT_ONLY = "不得把字串當 HTML 插入；一律用 JSX 文字節點";
+const HTML_SINKS = [
+  "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+  "Property[key.name='dangerouslySetInnerHTML']",
+  "MemberExpression[property.name=/^(innerHTML|outerHTML|insertAdjacentHTML)$/]",
+].map((selector) => ({ selector, message: TEXT_ONLY }));
+
 export default tseslint.config(
   { ignores: ["dist/", "node_modules/", "playwright-report/", "test-results/"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   { rules: { "no-console": "error" } },
+  { files: ["src/**/*.{ts,tsx}"], rules: { "no-restricted-syntax": ["error", ...HTML_SINKS] } },
   { files: ["scripts/**/*.mjs"], languageOptions: { globals: { process: "readonly", URL: "readonly" } } },
   {
     files: ["src/**/*.{ts,tsx}"],

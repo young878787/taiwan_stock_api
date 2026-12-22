@@ -36,6 +36,12 @@ export interface HttpRequest {
 
 export type Send = <T>(path: string, request: HttpRequest, read: (response: Response) => Promise<T>) => Promise<T>;
 
+/**
+ * 寫入與刪除帶 keepalive，重整或關閉分頁時不會被瀏覽器取消。
+ * 瀏覽器對進行中的 keepalive 本體有 64 KiB 的總量上限，超過會直接拒絕，故留一半餘裕。
+ */
+const KEEPALIVE_LIMIT_BYTES = 32_000;
+
 const isAbort = (error: unknown): boolean => error instanceof Error && error.name === "AbortError";
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -75,6 +81,10 @@ export function createHttp(options: HttpOptions): Send {
       init.body = JSON.stringify(request.body);
     }
     if (request.signal) init.signal = request.signal;
+    if (init.method === "PUT" || init.method === "DELETE") {
+      const size = typeof init.body === "string" ? new TextEncoder().encode(init.body).length : 0;
+      if (size <= KEEPALIVE_LIMIT_BYTES) init.keepalive = true;
+    }
 
     let response: Response;
     try {

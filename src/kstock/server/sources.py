@@ -36,6 +36,7 @@ class SystemSource(Protocol):
         self,
         *,
         run_id: str | None,
+        job: str | None,
         category: str | None,
         level: str | None,
         since: date | datetime | None,

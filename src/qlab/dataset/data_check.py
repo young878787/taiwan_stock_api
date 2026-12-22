@@ -25,15 +25,17 @@ import pandas as pd
 import polars as pl
 
 from kstock.config.settings import settings as kstock_settings
+from qlab.dataset.export_h5 import with_latest_market
 
 DEFAULT_H5 = kstock_settings.data_dir / "qlab" / "factor_source_data_tw" / "daily_pv.h5"
+_MARKET_PREFIX = r"^(?:TSE|OTC|EMG)"  # 標的鍵 {market}{symbol} 的市場別
 
 
 def _load_parquet_daily() -> pl.DataFrame:
     files = sorted((kstock_settings.normalized_dir / "daily").glob("year=*/*.parquet"))
     if not files:
         raise FileNotFoundError(f"找不到台股日K parquet：{kstock_settings.normalized_dir / 'daily'}")
-    return pl.read_parquet(files)
+    return with_latest_market(pl.read_parquet(files))
 
 
 def verify_daily_pv(h5_path: Path | None = None) -> str:
@@ -67,21 +69,26 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
     _add("日期範圍", True, f"{dt_min:%Y-%m-%d} ~ {dt_max:%Y-%m-%d}")
 
     # ── 2. 與 parquet 資料庫對帳 ──
+    # 以代碼對帳，不看市場別：舊 h5 的市場別可能與官方不同（FinMind 舊列一律標 TSE）
     daily = _load_parquet_daily()
-    daily_pd = daily.with_columns(
-        (pl.col("market") + pl.col("symbol")).alias("instrument")
-    ).to_pandas()
-    db = daily_pd[["instrument", "date", "close", "volume_shares"]].copy()
+    db = daily.select("symbol", "date", "close", "volume_shares").to_pandas()
     db["date"] = pd.to_datetime(db["date"])
 
-    h5_syms = set(idx.get_level_values("instrument"))
-    db_syms = set(db["instrument"])
+    keys = pd.Series(idx.get_level_values("instrument").unique())
+    symbols = keys.str.replace(_MARKET_PREFIX, "", regex=True)
+    split = sorted(set(symbols[symbols.duplicated()]))
+    _add("每個代碼只有一個標的鍵", not split, f"被切成多個標的 {len(split)} 檔" + (f"：{split[:5]}" if split else ""))
+
+    current = set((daily["market"] + daily["symbol"]).unique())
+    n_relabeled = int((~keys.isin(current)).sum())
+    h5_syms, db_syms = set(symbols), set(db["symbol"])
     missing_in_db = h5_syms - db_syms
     _add(
         "h5 標的 ⊆ parquet 資料庫（來源一致）",
         not missing_in_db,
         f"h5 {len(h5_syms)} 檔；資料庫 {len(db_syms)} 檔；缺失 {len(missing_in_db)}"
-        + (f"：{sorted(missing_in_db)[:5]}" if missing_in_db else ""),
+        + (f"：{sorted(missing_in_db)[:5]}" if missing_in_db else "")
+        + (f"；市場別與正本最新值不同 {n_relabeled} 檔（重新匯出後標的鍵會改變）" if n_relabeled else ""),
     )
 
     db_dates = set(db["date"].dt.normalize())
@@ -94,15 +101,21 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
         + (f"：{sorted(extra_dates)[:3]}" if extra_dates else ""),
     )
 
-    # 全量 (instrument, date) merge 比對數值
+    # 全量 (symbol, date) merge 比對數值
     pv_flat = pv.reset_index()
     pv_flat["date"] = pd.to_datetime(pv_flat["datetime"]).dt.normalize()
-    merged = pv_flat.merge(db, on=["instrument", "date"], how="left", validate="one_to_one")
-    n_unmatched = int(merged["close"].isna().sum())
-    _add("每列都能對應到 parquet 一列（不缺列）", n_unmatched == 0, f"未對應 {n_unmatched:,} 列")
+    pv_flat["symbol"] = pv_flat["instrument"].str.replace(_MARKET_PREFIX, "", regex=True)
+    merged = pv_flat.merge(db, on=["symbol", "date"], how="left", validate="one_to_one", indicator="_match")
+    # 正本 close 為 null ＝ 官方當日無成交：h5 同為缺值是合法列，h5 卻有價格則是不符
+    matched = merged["_match"] == "both"
+    blank = matched & merged["close"].isna() & merged["$close"].isna()
+    n_blank = int(blank.sum())
+    excluded = f"（排除無成交列 {n_blank:,} 列）" if n_blank else ""
+    n_unmatched = int((~matched).sum())
+    _add("每列都能對應到 parquet 一列（不缺列）", n_unmatched == 0, f"未對應 {n_unmatched:,} 列{excluded}")
 
     close_diff = (merged["$close"] - merged["close"]).abs()
-    close_ok = int((close_diff > 1e-9).sum())
+    close_ok = int(((close_diff > 1e-9) | (merged["close"].isna() & merged["$close"].notna())).sum())
     _add(
         f"$close ≡ parquet close（全量 {len(merged):,} 列）",
         close_ok == 0,
@@ -130,8 +143,8 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
             + ("來源 parquet 同位置亦為 0 → 上游停牌資料；回測端視為缺價防禦" if same_as_source else "⚠️ 僅 h5 有、parquet 無 → 轉檔異常")
             + "）",
         )
-    n_nan = int(merged["$close"].isna().sum())
-    _add("close 無 NaN/inf", n_nan == 0, f"NaN/inf 共 {n_nan} 列")
+    n_nan = int((merged["$close"].isna() & ~blank).sum())
+    _add("close 無 NaN/inf", n_nan == 0, f"NaN/inf 共 {n_nan} 列{excluded}")
     pv_sorted = pv.sort_index()
     # 孤立 1.0（真洞）：同標的前後日 factor 都明顯 <1，唯獨中間某日 =1.0。
     # 注意「除息後 factor 回 1.0」是正常現象（最新日期 Adj=Close），不可誤判。

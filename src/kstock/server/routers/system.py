@@ -30,6 +30,7 @@ from kstock.server.routers.common import AppSettings
 from kstock.server.sources import SystemSource
 
 router = APIRouter(tags=["system"])
+JobQuery = Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]*$")]
 
 JOBS_LIMIT = 1000
 ALERTS_LIMIT = 500
@@ -71,7 +72,7 @@ def get_jobs(
     source: Source,
     since: SinceQuery = None,
     state: JobState | None = None,
-    job: Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]*$")] = None,
+    job: JobQuery = None,
 ) -> Response:
     """工作執行紀錄，新到舊（最多 1000 筆）。"""
     return uncached({"runs": source.job_runs(since=_since(since), state=state, job=job, limit=JOBS_LIMIT)})
@@ -88,6 +89,7 @@ def get_alerts(settings: AppSettings, open: bool = False) -> Response:
 def get_logs(
     source: Source,
     run_id: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9._-]{1,128}$")] = None,
+    job: JobQuery = None,
     category: LogCategory | None = None,
     level: LogLevel | None = None,
     since: SinceQuery = None,
@@ -95,7 +97,7 @@ def get_logs(
 ) -> Response:
     """日誌事件由舊到新；超過 `limit` 保留最新的部分。"""
     events, truncated = source.log_events(
-        run_id=run_id, category=category, level=level, since=_since(since), limit=limit
+        run_id=run_id, job=job, category=category, level=level, since=_since(since), limit=limit
     )
     valid = []
     for event in events:

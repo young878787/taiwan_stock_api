@@ -1,0 +1,43 @@
+/** 圖表容器與載入／錯誤遮罩。容器上的 data-* 反映目前顯示的內容。 */
+import { useEffect, useRef } from "preact/hooks";
+
+import type { Services } from "../services";
+
+export function ChartArea({ services }: { services: Services }) {
+  const { chart, layouts } = services;
+  const container = useRef<HTMLDivElement>(null);
+  useEffect(() => chart.attach(container.current as HTMLDivElement, services.layoutReady), [chart, services]);
+
+  const load = chart.load.value;
+  const requested = chart.requested.value;
+  const layout = layouts.current.value;
+  const ready = load.kind === "ready" && chart.port.value !== null;
+
+  return (
+    <div
+      class="chart-area"
+      data-testid="chart-area"
+      data-status={ready ? "ready" : load.kind === "error" ? "error" : "loading"}
+      data-symbol={chart.shown.value?.symbol}
+      data-interval={layout?.interval}
+      data-adjust={layout?.adjust}
+      data-bars={chart.shown.value?.bars}
+    >
+      <div class="chart" ref={container} />
+      {!ready && (
+        <div class={`overlay ${load.kind}`} role={load.kind === "error" ? "alert" : "status"}>
+          {load.kind === "error" ? (
+            <>
+              <p>{load.message}</p>
+              <button type="button" onClick={() => services.openSymbol(requested)}>
+                重試
+              </button>
+            </>
+          ) : (
+            <p>載入中 {requested}…</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

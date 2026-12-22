@@ -432,7 +432,7 @@ uv run python -m kstock.ops alerts --open
 | GET | `/api/v2/system/status` | 燈號、各表最後日期、心跳、資料版本（D11） | no-store |
 | GET | `/api/v2/system/jobs?since&state&job` | 工作執行紀錄 | no-store |
 | GET | `/api/v2/system/alerts?open=true` | 告警 | no-store |
-| GET | `/api/v2/system/logs?run_id&category&level&since&limit` | 日誌查詢（系統頁點 `run_id` 用；只對內網） | no-store |
+| GET | `/api/v2/system/logs?run_id&job&category&level&since&limit` | 日誌查詢（系統頁點 `run_id` 用；只對內網） | no-store |
 | GET | `/metrics` | Prometheus 文字格式指標 | no-store |
 
 使用者資料端點：`PUT` 回 200 與存檔後的本體、`DELETE` 回 204、單筆不存在回 404；清單回應為 `{"watchlists": [...]}`、`{"layouts": [...]}`。
