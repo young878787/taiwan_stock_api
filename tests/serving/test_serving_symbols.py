@@ -101,3 +101,24 @@ def test_works_without_instrument_and_manifests(store, tmp_path):
     store.write_normalized("daily", bars("2330", RECENT))
     rows = listed(store, tmp_path / "serve")
     assert (rows["2330"]["name"], rows["2330"]["market"], rows["2330"]["status"]) == ("2330", "TSE", "active")
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "symbol,name,source\n2330,別的名字,twse_terminated\n",
+        "symbol,name,delist_date,source\n2330,別的名字,115/12/18,twse_terminated\n",
+        "symbol,name,delist_date,source\n2330,多,2026-12-18,一,欄\n",
+    ],
+    ids=["missing_column", "bad_date", "ragged_row"],
+)
+def test_broken_delisting_manifest_does_not_abort(store, tmp_path, caplog, content):
+    """清單只補名稱與下市日，壞掉時退回下一順位並留警告，不得讓整批建置中止。"""
+    folder = store.root / "universe" / "manifests"
+    folder.mkdir(parents=True)
+    (folder / "delisted_tw_20260913.csv").write_text(content, encoding="utf-8")
+    store.write_normalized("daily", bars("2330", RECENT))
+    with caplog.at_level(logging.WARNING, logger="kstock.serving"):
+        rows = listed(store, tmp_path / "serve")
+    assert (rows["2330"]["name"], rows["2330"]["status"]) == ("2330", "active")
+    assert "manifest_unreadable" in [r.kstock_fields["event"] for r in caplog.records]

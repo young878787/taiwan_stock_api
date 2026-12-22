@@ -44,13 +44,21 @@ class SymbolInfo:
         return {key: getattr(self, key) for key in keys}
 
 
-def _latest_manifest(folder: Path, pattern: str) -> list[dict]:
-    """檔名帶日期，取最後一份；欄位全部當字串讀。讀不了只記警告（名稱退回下一順位）。"""
+def _latest_manifest(folder: Path, pattern: str, date_column: str) -> list[dict]:
+    """檔名帶日期，取最後一份；`date_column` 轉成 date，其餘當字串讀。
+
+    這份清單只補名稱與下市日：讀不了、缺欄或日期格式不對時記警告並整份不採用，不中止建置。
+    """
     files = sorted(folder.glob(pattern))
     if not files:
         return []
     try:
-        return pl.read_csv(files[-1], infer_schema=False).to_dicts()
+        frame = pl.read_csv(files[-1], infer_schema=False)
+        return (
+            frame.select("symbol", "name", date_column, *(c for c in ("source",) if c in frame.columns))
+            .with_columns(pl.col(date_column).str.to_date("%Y-%m-%d"))
+            .to_dicts()
+        )
     except (OSError, pl.exceptions.PolarsError) as exc:
         log_event(_log, "WARNING", "manifest_unreadable", f"{files[-1].name}：{exc}", error_type="bug")
         return []
@@ -61,9 +69,9 @@ def load_catalog(store: ParquetStore, summary: pl.DataFrame) -> tuple[dict[str, 
     instruments = {row["symbol"]: row for row in store.read_normalized("instrument").to_dicts()}
     folder = store.root / "universe" / "manifests"
     delisted: dict[str, list[dict]] = {}
-    for row in _latest_manifest(folder, "delisted_tw_[0-9]*.csv"):
+    for row in _latest_manifest(folder, "delisted_tw_[0-9]*.csv", "delist_date"):
         delisted.setdefault(row["symbol"], []).append(row)
-    seen = sorted(_latest_manifest(folder, "tw_seen_[0-9]*.csv"), key=lambda r: r["last_seen"] or "")
+    seen = sorted(_latest_manifest(folder, "tw_seen_[0-9]*.csv", "last_seen"), key=lambda r: r["last_seen"] or date.min)
     seen_names = {row["symbol"]: row["name"] for row in seen}
 
     overall_last: date | None = summary["last_date"].max()
@@ -76,7 +84,7 @@ def load_catalog(store: ParquetStore, summary: pl.DataFrame) -> tuple[dict[str, 
             excluded.append(symbol)
             continue
         rows = delisted.get(symbol, [])
-        dates = [date.fromisoformat(r["delist_date"]) for r in rows if r.get("delist_date")]
+        dates = [r["delist_date"] for r in rows if r["delist_date"]]
         if inst.get("delist_date"):
             dates.append(inst["delist_date"])
         # 早於資料最後日的下市事件屬於同代碼的前一家公司（或轉板前），不採用

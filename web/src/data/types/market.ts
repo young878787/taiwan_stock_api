@@ -176,7 +176,7 @@ export interface IndicatorComputeResponse {
 }
 /**
  * GET /api/v2/symbols
- * 全部標的清單（含已下市，供搜尋與回測宇宙）。URL 帶內容雜湊、immutable 快取。
+ * 全部標的清單（含已下市，供搜尋與回測宇宙）。URL 固定，以 ETag 驗證是否更新（設計文件 §6.1）。
  */
 export interface SymbolListResponse {
   schema_version: 1;
