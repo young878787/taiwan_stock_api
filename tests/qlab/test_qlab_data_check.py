@@ -1,0 +1,57 @@
+"""`qlab verify-data`：正本 close 為 null 的列（官方無成交）是合法的，不算不符。"""
+
+from __future__ import annotations
+
+import pandas as pd
+import polars as pl
+import pytest
+
+from conftest import make_daily_bars
+from kstock.config.settings import Settings
+from kstock.storage.parquet import ParquetStore
+from qlab.dataset import data_check
+
+DATES = ["2024-01-02", "2024-01-03", "2024-01-04"]
+PRICES = ("open", "high", "low", "close")
+
+
+@pytest.fixture
+def settings(tmp_path, monkeypatch) -> Settings:
+    settings = Settings(data_dir=tmp_path / "data")
+    monkeypatch.setattr(data_check, "kstock_settings", settings)
+    bars = make_daily_bars("2330", DATES, [590.0, 598.0, 601.0])
+    blank = pl.when(pl.col("date") == pl.date(2024, 1, 3))
+    bars = bars.with_columns(blank.then(None).otherwise(pl.col(c)).alias(c) for c in PRICES)
+    ParquetStore(settings_=settings).write_normalized("daily", bars)
+    return settings
+
+
+def _h5(settings: Settings, close: list[float]) -> str:
+    index = pd.MultiIndex.from_arrays(
+        [pd.to_datetime(DATES), ["TSE2330"] * 3], names=["datetime", "instrument"]
+    )
+    frame = pd.DataFrame({"$close": close, "$volume": [1_000_000.0] * 3, "$factor": [1.0] * 3}, index=index)
+    path = settings.data_dir / "daily_pv.h5"
+    frame.to_hdf(path, key="data")
+    return path
+
+
+def _row(report: str, name: str) -> str:
+    return next(line for line in report.splitlines() if name in line)
+
+
+def test_null_close_in_both_is_excluded_and_counted(settings):
+    report = data_check.verify_daily_pv(_h5(settings, [590.0, float("nan"), 601.0]))
+    assert "結論：全部通過" in report
+    assert "排除無成交列 1 列" in _row(report, "每列都能對應")
+    assert "排除無成交列 1 列" in _row(report, "close 無 NaN/inf")
+
+
+def test_price_in_h5_where_source_has_none_is_a_mismatch(settings):
+    report = data_check.verify_daily_pv(_h5(settings, [590.0, 598.0, 601.0]))
+    assert "❌" in _row(report, "$close ≡ parquet close")
+
+
+def test_nan_in_h5_where_source_has_a_price_is_flagged(settings):
+    report = data_check.verify_daily_pv(_h5(settings, [float("nan"), float("nan"), 601.0]))
+    assert "❌" in _row(report, "close 無 NaN/inf")

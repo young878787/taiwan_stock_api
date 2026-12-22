@@ -16,6 +16,7 @@ from kstock.universe_history import (
     SampleFailure,
     build_seen_intervals,
     delisted_candidates,
+    fetch_terminated_list,
     main,
     merge_delisted_sources,
     monthly_sample_dates,
@@ -578,3 +579,10 @@ def test_cli_skip_terminated_runs_with_sampling_only(tmp_path):
     rc, delisted_path = _run_without_official(tmp_path, ["--skip-terminated"])
     assert rc == 0
     assert delisted_path.exists()
+
+
+def test_fetch_terminated_list_decodes_cp950_extension_characters():
+    """官方 CSV 含「碁」「恒」等 Big5 擴充字，要以 cp950 解碼。"""
+    body = '"終止上市日期","公司名稱","上市編號"\r\n"民國115年01月02日","宏碁恒通","2999"\r\n'.encode("cp950")
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(200, content=body)), timeout=5)
+    assert fetch_terminated_list(client=client)["name"].to_list() == ["宏碁恒通"]
