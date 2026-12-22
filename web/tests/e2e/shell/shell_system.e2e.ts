@@ -98,7 +98,9 @@ test.describe("手機 390×844", () => {
     await expect(page.getByRole("button", { name: /^加入 / })).toBeHidden();
 
     await page.getByRole("tab", { name: "自選" }).click();
+    await page.getByRole("button", { name: "加入標的" }).click();
     await expect(page.getByRole("button", { name: "加入 2330" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await page.getByRole("tab", { name: "指標" }).click();
     await expect(page.getByRole("combobox", { name: "新增指標" })).toBeVisible();
     expect(await page.evaluate(overflow)).toBeLessThanOrEqual(0);
