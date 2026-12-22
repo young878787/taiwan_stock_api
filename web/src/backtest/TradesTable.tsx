@@ -1,12 +1,17 @@
-/** 交易明細：成交價為原始價，報酬為復權含息口徑。 */
+/** 交易明細：成交價為原始價，報酬的價格口徑依結果的 `conventions.returns`。 */
 import type { BacktestResult } from "../data";
-import { percent, price } from "./format";
+import { percent, price, RETURN_BASIS } from "./format";
 
-export function TradesTable({ trades }: { trades: BacktestResult["trades"] }) {
+interface TradesTableProps {
+  trades: BacktestResult["trades"];
+  returns: BacktestResult["conventions"]["returns"];
+}
+
+export function TradesTable({ trades, returns }: TradesTableProps) {
   return (
     <section aria-label="交易明細">
       <h3>交易明細（{trades.length} 筆）</h3>
-      <p class="bt-note">成交價為原始價（訊號日收盤，盤後定價口徑）；報酬以復權含息價計，淨報酬已扣成本。</p>
+      <p class="bt-note">成交價為原始價（訊號日收盤，盤後定價口徑）；報酬以{RETURN_BASIS[returns]}計，淨報酬已扣成本。</p>
       {trades.length === 0 ? (
         <p>期間內沒有任何進場。</p>
       ) : (

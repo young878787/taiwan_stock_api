@@ -1,14 +1,23 @@
 /** 回測結果頁：淨績效為主，毛與基準為輔；限制事項固定顯示。 */
 import type { BacktestResult, StrategySpec } from "../data";
 import { EquityChart } from "./EquityChart";
-import { CATEGORY_LABELS, METRICS, percent, percentagePoints, rate, twd } from "./format";
+import {
+  CATEGORY_LABELS,
+  HELD_LABEL,
+  METRICS,
+  percent,
+  percentagePoints,
+  rate,
+  RETURN_BASIS,
+  twd,
+} from "./format";
 import { TradesTable } from "./TradesTable";
 
 const TRADING_DAYS = 252;
 const HEADLINE = ["total_return", "annual_return", "max_drawdown", "sharpe"];
 
 function Metrics({ result }: { result: BacktestResult }) {
-  const { net, gross, benchmark, excess_annual_return_net: excess } = result.metrics;
+  const { net, gross, buy_and_hold: held, benchmark, excess_annual_return_net: excess } = result.metrics;
   const short = result.period.bars < TRADING_DAYS;
   return (
     <section aria-label="績效">
@@ -41,6 +50,7 @@ function Metrics({ result }: { result: BacktestResult }) {
               <th>指標</th>
               <th>淨（含成本）</th>
               <th title="只回答訊號有沒有 alpha，不代表能不能賺">毛（免成本）</th>
+              {held && <th>{HELD_LABEL}</th>}
               <th>TAIEX 報酬指數（含息）</th>
             </tr>
           </thead>
@@ -52,12 +62,18 @@ function Metrics({ result }: { result: BacktestResult }) {
                 </th>
                 <td class="bt-primary">{m.format(net[m.key])}</td>
                 <td>{m.format(gross[m.key])}</td>
+                {held && <td>{m.format(held[m.key])}</td>}
                 <td>{benchmark ? m.format(benchmark[m.key]) : "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {held && (
+        <p class="bt-note">
+          {HELD_LABEL}：期間第一個交易日收盤買進、損益自次日起；價格、期間、成本表與策略相同（已扣買進手續費與滑價），期末不賣出、不計出場成本，與策略期末仍持倉時的處理一致。
+        </p>
+      )}
       <details class="bt-definitions">
         <summary>指標定義</summary>
         <dl>
@@ -74,7 +90,7 @@ function Metrics({ result }: { result: BacktestResult }) {
   );
 }
 
-function Costs({ costs }: { costs: BacktestResult["costs_applied"] }) {
+function Costs({ costs, returns }: { costs: BacktestResult["costs_applied"]; returns: BacktestResult["conventions"]["returns"] }) {
   return (
     <section aria-label="成本與口徑">
       <h3>套用的交易成本</h3>
@@ -105,7 +121,7 @@ function Costs({ costs }: { costs: BacktestResult["costs_applied"] }) {
         </table>
       </div>
       <p class="bt-note">
-        口徑：t 日收盤訊號、t 日收盤（盤後定價 14:30 撮合）成交、t+1 日起計損益；報酬以向後復權含息價計；只做多、全額進出。
+        口徑：t 日收盤訊號、t 日收盤（盤後定價 14:30 撮合）成交、t+1 日起計損益；報酬以{RETURN_BASIS[returns]}計；只做多、全額進出。
       </p>
     </section>
   );
@@ -139,8 +155,8 @@ export function ResultView({ result, spec }: { result: BacktestResult; spec: Str
         ；未計最低手續費與整張限制）。
       </p>
       <EquityChart equity={result.equity} />
-      <Costs costs={result.costs_applied} />
-      <TradesTable trades={result.trades} />
+      <Costs costs={result.costs_applied} returns={result.conventions.returns} />
+      <TradesTable trades={result.trades} returns={result.conventions.returns} />
     </div>
   );
 }

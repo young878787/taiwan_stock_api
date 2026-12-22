@@ -259,6 +259,8 @@ adapters / normalizers / models.schema / storage（既有）
   類別判定依 instrument 表 `industry`（`ETF`／`上櫃ETF`／`上櫃指數股票型基金(ETF)` → ETF，其中代碼尾碼 `B` → 債券 ETF；`ETN`／`指數投資證券(ETN)` → ETN），判定不出時以股票稅率計（保守）。只看尾碼會誤判：特別股 `2882B` 國泰金乙特也以 B 結尾；槓桿／反向債券 ETF 尾碼為 L／R，不適用停徵。受益證券（REITs）稅率待查證，暫以股票計。
   債券 ETF 停徵延長案於 2026-12-22 三讀通過，成本表依 ADR 0007 第 6 條改為 2027-01-01～2036-12-31 停徵（`enacted`；查證當日尚未見總統公布）。同案把**主動式債券 ETF**（尾碼 `D`）自 2027-01-01 起納入停徵，v1 未另立類別，仍以 0.1% 保守計；槓桿／反向債券 ETF 不適用。
 - 結果固定附：`data_version`（資料最後日期 + 正本雜湊）、spec hash、執行指令等效參數 → 可重現（S6）。
+- **同標的買進持有對照**（2026-12-22 使用者同意）：`metrics.buy_and_hold`、`equity.buy_and_hold` 以同一個引擎、部位恆為 1 計算——同期間、同價格序列、同成本表與滑價；第一個可交易日收盤買進、損益自次日起；期末不賣出、不計出場成本（與策略期末持倉的處理一致）。兩欄為選填，舊版結果沒有；主數字仍是策略淨績效。
+- 口徑不成立時明講：基準從缺時 `conventions.benchmark` 為 `unavailable`；正本沒有任何復權事件資料時 `conventions.returns` 為 `unadjusted_price_return`，畫面不得稱為復權含息。
 - 已知未建模，結果頁固定標註：漲跌停無法成交、手續費最低 20 元、零股與流動性衝擊。
 - 執行：程序內工作佇列（`ProcessPoolExecutor`，同時 1–2 個），狀態存 `app.sqlite3`；不引入 Celery/Redis。
 - qlab 因子投組回測 v1 只做**結果檢視**（讀既有報告與 trades CSV），不從前端觸發長時間 RD-Agent。

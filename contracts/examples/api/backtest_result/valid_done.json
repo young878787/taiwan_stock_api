@@ -46,6 +46,16 @@
       "win_rate": 0.52,
       "exposure": 0.61
     },
+    "buy_and_hold": {
+      "total_return": 3.1,
+      "annual_return": 0.141,
+      "sharpe": 0.83,
+      "max_drawdown": 0.45,
+      "volatility": 0.27,
+      "trade_count": 1,
+      "win_rate": 0.51,
+      "exposure": 1.0
+    },
     "benchmark": {
       "total_return": 2.1,
       "annual_return": 0.11,
@@ -67,6 +77,10 @@
     "gross": [
       1.0,
       1.0
+    ],
+    "buy_and_hold": [
+      1.0,
+      1.0035
     ],
     "benchmark": [
       1.0,

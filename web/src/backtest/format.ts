@@ -28,6 +28,14 @@ export const CATEGORY_LABELS: Record<BacktestResult["category"], string> = {
   bond_etf: "債券 ETF",
 };
 
+export const HELD_LABEL = "買進持有（同標的）";
+
+/** 報酬用的價格口徑；沒有任何復權事件資料時不得稱為含息。 */
+export const RETURN_BASIS: Record<BacktestResult["conventions"]["returns"], string> = {
+  backward_adjusted_total_return: "向後復權含息價",
+  unadjusted_price_return: "原始收盤價（無復權事件資料，未含息、未處理減資分割）",
+};
+
 type Performance = BacktestResult["metrics"]["net"];
 
 export interface MetricSpec {

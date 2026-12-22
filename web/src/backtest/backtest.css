@@ -11,6 +11,7 @@
   --bt-c-net: var(--bt-series-net, #257de0);
   --bt-c-benchmark: var(--bt-series-benchmark, #f47230);
   --bt-c-gross: var(--bt-series-gross, #00b894);
+  --bt-c-held: var(--bt-series-held, #a64d9e);
   box-sizing: border-box;
   padding: 8px;
   color: var(--bt-c-text);
@@ -29,6 +30,7 @@
   --bt-c-net: var(--bt-series-net, #338ced);
   --bt-c-benchmark: var(--bt-series-benchmark, #e76624);
   --bt-c-gross: var(--bt-series-gross, #00a888);
+  --bt-c-held: var(--bt-series-held, #a64d9e);
   color-scheme: dark;
 }
 .bt-tabs,
@@ -150,6 +152,10 @@
   border-color: var(--bt-c-gross);
   border-top-style: dashed;
 }
+.bt-key-buy_and_hold {
+  border-color: var(--bt-c-held);
+  border-top-style: dotted;
+}
 .bt-plot {
   position: relative;
 }
@@ -171,6 +177,11 @@
   stroke: var(--bt-c-gross);
   stroke-dasharray: 5 4;
 }
+.bt-line-buy_and_hold {
+  stroke: var(--bt-c-held);
+  stroke-dasharray: 1 4;
+  stroke-linecap: round;
+}
 .bt-grid {
   stroke: var(--bt-c-border);
 }
@@ -182,15 +193,25 @@
   fill: var(--bt-c-muted);
   font-size: 11px;
 }
-.bt-tooltip {
+.bt-tooltip-row {
   position: absolute;
   top: 8px;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  pointer-events: none;
+}
+.bt-tooltip-end {
+  flex-direction: row-reverse;
+}
+.bt-tooltip {
+  flex: none;
   padding: 4px 8px;
   border: 1px solid var(--bt-c-border);
   border-radius: 4px;
   background: var(--bt-c-bg);
   white-space: nowrap;
-  pointer-events: none;
 }
 .bt-kline {
   height: 360px;

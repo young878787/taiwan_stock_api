@@ -224,6 +224,8 @@ def test_missing_adjust_events_are_never_silent(tmp_path):
     assert limitation(result, "無復權事件資料，報酬未含息／未處理減資分割")
     # 沒有任何事件資料時，不得同時宣稱價格已依事件表復權
     assert not any("價格依 adj_event 表復權" in item for item in result["limitations"])
+    assert result["conventions"]["returns"] == "unadjusted_price_return"
+    assert schema_errors("api/backtest_result", result) == []
 
 
 def test_partial_adjust_event_coverage_is_disclosed(tmp_path):
@@ -293,7 +295,7 @@ def test_benchmark_is_null_rather_than_substituted(tmp_path, index_days, reason)
     assert result["metrics"]["benchmark"] is None
     assert result["metrics"]["excess_annual_return_net"] is None
     assert result["equity"]["benchmark"] == [None] * 300
-    assert result["conventions"]["benchmark"] == "taiex_total_return"
+    assert result["conventions"]["benchmark"] == "unavailable"
     assert limitation(result, reason)
     assert schema_errors("api/backtest_result", result) == []
 
