@@ -153,7 +153,7 @@ test("物件清單：選取、隱藏、鎖定、拖曳換圖層、全部刪除�
   const mock = await mockShell(page);
   await openShell(page);
   await openTab(page, "物件");
-  await expect(page.getByText("這檔還沒有線條")).toBeVisible();
+  await expect(page.getByText("還沒有線條")).toBeVisible();
   for (const y of [0.2, 0.35, 0.5]) await drawTrendLine(page, y);
   await expect(drawingRows(page)).toHaveCount(3);
   await expect.poll(() => items(mock).length).toBe(3);

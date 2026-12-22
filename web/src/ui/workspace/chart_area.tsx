@@ -1,4 +1,4 @@
-/** 圖表容器與載入／錯誤遮罩。容器上的 data-* 反映目前顯示的內容。 */
+/** 圖表容器與載入骨架、錯誤遮罩。容器上的 data-* 反映目前顯示的內容。 */
 import { useEffect, useRef } from "preact/hooks";
 
 import { EventCard } from "../extras/event_card";
@@ -6,6 +6,10 @@ import { Legend } from "../legend/legend";
 import { NavButtons } from "../nav/nav_buttons";
 import { ReplayBar } from "../replay/replay_bar";
 import type { Services } from "../services";
+import { FirstRun } from "../shell/first_run";
+import { LoadError } from "../shell/load_error";
+import { Skeleton } from "../shell/skeleton";
+import { useInspecting, useSummary } from "../shell/use_chart_state";
 
 export function ChartArea({ services, onIndicators }: { services: Services; onIndicators: () => void }) {
   const { chart, layouts } = services;
@@ -28,26 +32,15 @@ export function ChartArea({ services, onIndicators }: { services: Services; onIn
       data-scale={layout?.price_scale ?? "linear"}
       data-bars={chart.shown.value?.bars}
       data-replay={chart.replay.date.value ?? undefined}
+      data-inspecting={useInspecting(services) || undefined}
     >
-      <div class="chart" ref={container} />
+      <div class="chart" ref={container} role="img" aria-label={useSummary(services, ready)} />
       {ready && <Legend services={services} onIndicators={onIndicators} />}
       {ready && <NavButtons services={services} />}
       {ready && <EventCard services={services} />}
       {ready && <ReplayBar services={services} />}
-      {!ready && (
-        <div class={`overlay ${load.kind}`} role={load.kind === "error" ? "alert" : "status"}>
-          {load.kind === "error" ? (
-            <>
-              <p>{load.message}</p>
-              <button type="button" onClick={() => services.openSymbol(requested)}>
-                重試
-              </button>
-            </>
-          ) : (
-            <p>載入中 {requested}…</p>
-          )}
-        </div>
-      )}
+      {ready && <FirstRun />}
+      {!ready && (load.kind === "error" ? <LoadError services={services} error={load} /> : <Skeleton symbol={requested} />)}
     </div>
   );
 }

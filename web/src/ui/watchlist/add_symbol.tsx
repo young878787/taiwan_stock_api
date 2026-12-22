@@ -7,8 +7,8 @@ import { Popover } from "../common/popover";
 import { SymbolLine } from "../common/symbol_line";
 import { useSymbolPicker } from "../common/symbol_picker";
 import type { Services } from "../services";
-import { MAX_SYMBOLS, newWatchlist } from "../state/defaults";
-import { add } from "./edit";
+import { MAX_SYMBOLS } from "../state/defaults";
+import { addToWatchlist } from "./edit";
 
 function Picker({ services }: { services: Services }) {
   const { watchlists, chart, recents, symbols } = services;
@@ -19,8 +19,7 @@ function Picker({ services }: { services: Services }) {
   const suggested = [requested, ...recents.list.value.filter((code) => code !== requested)];
 
   const addOne = (symbol: string) => {
-    if (list) watchlists.update(add(symbol));
-    else watchlists.create(newWatchlist("自選", [symbol]));
+    addToWatchlist(watchlists, symbol);
     input.current?.focus();
     input.current?.select();
   };

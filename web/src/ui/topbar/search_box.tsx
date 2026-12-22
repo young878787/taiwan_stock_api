@@ -1,4 +1,4 @@
-/** 標的搜尋：`/` 或直接打代碼聚焦、↑↓ 選取、Enter 切換、Esc 收合；沒輸入時列最近看過的。 */
+/** 標的搜尋：點了聚焦（鍵盤用指令面板）、↑↓ 選取、Enter 切換、Esc 收合；沒輸入時列最近看過的。 */
 import { Search } from "lucide-preact";
 import { useRef, useState } from "preact/hooks";
 
@@ -6,11 +6,10 @@ import { ICON } from "../common/icon_button";
 import { Segmented } from "../common/segmented";
 import { SymbolLine } from "../common/symbol_line";
 import { useSymbolPicker } from "../common/symbol_picker";
+import { keyText } from "../drawing/shortcuts";
 import { MARKETS } from "../format/labels";
 import type { Services } from "../services";
 import type { SymbolItem } from "../state/symbol_search";
-
-export const SEARCH_ID = "symbol-search";
 
 type Scope = "all" | SymbolItem["market"];
 const SCOPES: readonly (readonly [Scope, string])[] = [["all", "全部"], ...(Object.entries(MARKETS) as [SymbolItem["market"], string][])];
@@ -42,7 +41,6 @@ export function SearchBox({ services }: { services: Services }) {
       <input
         {...picker.input}
         ref={input}
-        id={SEARCH_ID}
         type="text"
         role="combobox"
         aria-label="搜尋代碼或名稱"
@@ -50,7 +48,7 @@ export function SearchBox({ services }: { services: Services }) {
         aria-controls="search-results"
         aria-activedescendant={open && items[index] ? `search-${items[index].symbol}` : undefined}
         placeholder={open || !current ? "代碼或名稱" : `${current.symbol} ${current.name}`}
-        title="搜尋標的（直接打代碼，或按 / ）"
+        title={`搜尋標的（直接打字，或按 ${keyText("Ctrl+K")}）`}
         onFocus={() => setOpen(true)}
         onBlur={() => {
           setOpen(false);

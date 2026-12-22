@@ -16,7 +16,7 @@ import {
 import type { DialogState } from "./dialogs";
 import { createDrawingUi } from "./drawing/state";
 import { createExtrasFeed } from "./extras/feed";
-import { ADJUSTS, INTERVALS } from "./format/labels";
+import { createExporter } from "./shell/exporter";
 import { createCollection } from "./state/collection";
 import { DEFAULT_SYMBOL, newLayout } from "./state/defaults";
 import { rangeStart, type Range } from "./state/ranges";
@@ -50,12 +50,13 @@ export function createServices() {
   const session = createSession();
   const pointers = session.load();
 
-  const notice = signal("");
+  const notice = signal<{ text: string; alert: boolean }>({ text: "", alert: false });
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-  const notify = (message: string) => {
-    notice.value = message;
+  /** alert＝錯誤：讀屏會立刻念出來。 */
+  const notify = (message: string, alert = false) => {
+    notice.value = { text: message, alert };
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => (notice.value = ""), NOTICE_MS);
+    noticeTimer = setTimeout(() => (notice.value = { text: "", alert: false }), NOTICE_MS);
   };
 
   const preferred: ThemeName = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -98,7 +99,7 @@ export function createServices() {
   const chart = createChartController({
     api,
     clientId,
-    outbox: createOutbox({ clientId, onError: () => notify("瀏覽器無法保存待送的線條：關閉分頁前請確認狀態列顯示「已儲存」") }),
+    outbox: createOutbox({ clientId, onError: () => notify("瀏覽器無法保存待送的線條：關閉分頁前請確認狀態列顯示「已儲存」", true) }),
     loader: createBarsLoader({ api, cache }),
     layout: shownLayout,
     theme: () => theme.peek(),
@@ -147,22 +148,6 @@ export function createServices() {
     patchLayout({ interval });
     const last = chart.port.peek()?.getLatest()?.bar.date;
     if (last) chart.port.peek()?.showSince(rangeStart(last, span));
-  };
-  const saveSnapshot = async () => {
-    const shown = chart.shown.peek();
-    const layout = layouts.current.peek();
-    const last = chart.port.peek()?.getLatest()?.bar.date;
-    if (!shown || !layout || !last) return;
-    const interval = INTERVALS.find(([id]) => id === layout.interval)?.[1] ?? "";
-    const adjust = ADJUSTS.find(([id]) => id === layout.adjust)?.[1] ?? "";
-    const replaying = chart.replay.date.peek();
-    const title = `${shown.symbol} ${shown.meta.name}  ${interval} K・${adjust}  ${replaying ? `重播至 ${replaying}` : `資料至 ${last}`}`;
-    const picture = await chart.port.peek()?.snapshot(title);
-    if (!picture) return;
-    const link = document.createElement("a");
-    link.href = picture;
-    link.download = `${shown.symbol}_${layout.interval}_${replaying ? `replay_${replaying}` : last}.png`;
-    link.click();
   };
 
   const symbols = signal<readonly SymbolItem[]>([]);
@@ -265,7 +250,7 @@ export function createServices() {
     layoutReady,
     patchLayout,
     showRange,
-    saveSnapshot,
+    exporter: createExporter({ chart, layout: () => layouts.current.peek(), notify }),
     watchlists,
     chart,
     drawing,

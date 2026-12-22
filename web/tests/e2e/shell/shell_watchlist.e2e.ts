@@ -154,19 +154,17 @@ test("詳情卡：行情、區間、籌碼、市值與日期；可收合並記�
   expect(mock.pageErrors).toEqual([]);
 });
 
-test("直接打代碼開始搜尋；市場篩選、最近看過、點選結果", async ({ page }) => {
+test("搜尋框：市場篩選、最近看過、點選結果", async ({ page }) => {
   const mock = await mockShell(page);
   seed(mock);
   await openShell(page);
   const search = page.getByRole("combobox", { name: "搜尋代碼或名稱" });
-  await page.keyboard.type("2317");
-  await expect(search).toBeFocused();
-  await expect(search).toHaveValue("2317");
+  await search.fill("2317");
   await page.keyboard.press("Enter");
   await waitForChart(page, "2317");
   await expect(search).not.toBeFocused();
 
-  await page.keyboard.press("/");
+  await search.focus();
   await expect(page.getByText("最近看過")).toBeVisible();
   await expect(page.getByRole("option").first()).toContainText("2330");
   await search.fill("元大");

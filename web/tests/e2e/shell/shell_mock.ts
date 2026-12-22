@@ -22,7 +22,17 @@ export interface ShellMock extends Mock, ShellState {
 
 export const datasets = (): Dataset[] => ["2330", "2317", "2303"].map((symbol) => synthetic(symbol, 600, 250));
 
-export async function mockShell(page: Page, data: Dataset[] = datasets()): Promise<ShellMock> {
+/** firstRun：保留第一次開啟的提示卡（平常先標記為看過，免得擋住畫面與截圖）。 */
+export async function mockShell(page: Page, data: Dataset[] = datasets(), { firstRun = false } = {}): Promise<ShellMock> {
+  if (!firstRun) {
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem("kstock.first-run", '"done"');
+      } catch {
+        // 模擬私密模式的測試沒有 localStorage
+      }
+    });
+  }
   const base = await mockApi(page, data);
   const mock: ShellMock = Object.assign(base, {
     layouts: new Map<string, Layout>(),
@@ -131,7 +141,7 @@ export async function drawTrendLine(page: Page, y = 0.2): Promise<void> {
 }
 
 /** 打開側欄的某一頁；已經開著就不動（再點一次會收合）。 */
-export async function openTab(page: Page, name: "自選" | "指標" | "物件"): Promise<void> {
+export async function openTab(page: Page, name: "自選" | "指標" | "物件" | "資料"): Promise<void> {
   const tab = page.getByRole("tab", { name });
   if ((await tab.getAttribute("aria-selected")) !== "true") await tab.click();
 }

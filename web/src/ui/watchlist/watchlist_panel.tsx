@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef } from "preact/hooks";
 
 import type { Services } from "../services";
+import { EmptyWatchlist } from "../shell/empty";
 import { arrange, visibleQuote } from "./arrange";
 import { DetailCard } from "./detail_card";
 import { nudge, place } from "./edit";
@@ -59,7 +60,11 @@ function List({ services, asOf }: { services: Services; asOf: string | null }) {
   };
 
   if (!list || (list.symbols.length === 0 && !list.sections)) {
-    return <p class="muted watch-empty">尚無自選股，按上方「＋」加入</p>;
+    return (
+      <div class="watch-empty">
+        <EmptyWatchlist services={services} />
+      </div>
+    );
   }
   return (
     <div class="watch-list" ref={scroller} onKeyDown={onKeyDown}>

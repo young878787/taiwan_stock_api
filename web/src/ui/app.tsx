@@ -16,7 +16,6 @@ import { DrawingPanel } from "./drawing/drawing_panel";
 import { SideRail, TABS, type Tab } from "./rail/side_rail";
 import { ToolRail } from "./rail/tool_rail";
 import { CONTROL, quickKey } from "./topbar/quick_keys";
-import { SEARCH_ID } from "./topbar/search_box";
 import { Topbar } from "./topbar/topbar";
 import { WatchlistPanel } from "./watchlist/watchlist_panel";
 import { ChartArea } from "./workspace/chart_area";
@@ -49,26 +48,21 @@ export function App({ services }: { services: Services }) {
         target: event.target as HTMLElement | null,
       };
       if (!covered) {
-        const command = commandKey(input, services);
+        const command = commandKey(input, services, onIndicators);
+        // 不攔預設行為：同一次按鍵的字元會落進剛聚焦的輸入框
         if (command === "type") return;
         if (command === "handled" || navKey(input, services)) return event.preventDefault();
       }
       const action = keyAction(input);
       if (action === null) {
         const quick = covered ? null : quickKey(event, (event.target as HTMLElement | null)?.closest?.(CONTROL) != null);
-        // 不攔預設行為：同一次按鍵的字元會落進剛聚焦的搜尋框
-        if (quick === "type") document.getElementById(SEARCH_ID)?.focus();
-        else if (quick) {
+        if (quick) {
           event.preventDefault();
           services.stepSymbol(quick === "next" ? 1 : -1);
         }
         return;
       }
-      if (action === "search") {
-        event.preventDefault();
-        if (covered) location.hash = "#/";
-        requestAnimationFrame(() => document.getElementById(SEARCH_ID)?.focus());
-      } else if (action === "escape") {
+      if (action === "escape") {
         if (covered) location.hash = "#/";
         else if (!drawing.escape() && !chart.escape() && !navEscape(services) && window.matchMedia(NARROW).matches) setTab(null);
       } else if (!covered) {
@@ -109,7 +103,7 @@ export function App({ services }: { services: Services }) {
         {page === "system" && <SystemPane services={services} />}
       </main>
       <StatusBar services={services} />
-      <Dialogs services={services} />
+      <Dialogs services={services} onIndicators={onIndicators} />
     </div>
   );
 }

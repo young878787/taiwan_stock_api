@@ -14,8 +14,9 @@ const press = (key: string, patch: Partial<KeyInput> = {}): KeyInput => ({
 });
 
 describe("鍵盤快捷鍵", () => {
-  it("/ 聚焦搜尋、Esc、Delete", () => {
-    expect(keyAction(press("/"))).toBe("search");
+  it("Esc、Delete；/ 與 Ctrl+K 歸指令面板（command/keys.ts）", () => {
+    expect(keyAction(press("/"))).toBeNull();
+    expect(keyAction(press("k", { ctrlKey: true }))).toBeNull();
     expect(keyAction(press("Escape"))).toBe("escape");
     expect(keyAction(press("Delete"))).toBe("delete");
   });
@@ -30,13 +31,13 @@ describe("鍵盤快捷鍵", () => {
 
   it("輸入框、下拉選單與可編輯區中一律不觸發", () => {
     for (const target of [{ tagName: "INPUT" }, { tagName: "TEXTAREA" }, { tagName: "SELECT" }, { tagName: "DIV", isContentEditable: true }]) {
-      for (const key of ["/", "Delete", "Escape"]) expect(keyAction(press(key, { target }))).toBeNull();
+      for (const key of ["?", "Delete", "Escape"]) expect(keyAction(press(key, { target }))).toBeNull();
     }
   });
 
   it("組字中與帶修飾鍵不觸發", () => {
-    expect(keyAction(press("/", { isComposing: true }))).toBeNull();
-    for (const modifier of ["ctrlKey", "metaKey", "altKey"] as const) expect(keyAction(press("/", { [modifier]: true }))).toBeNull();
+    expect(keyAction(press("?", { isComposing: true }))).toBeNull();
+    for (const modifier of ["ctrlKey", "metaKey", "altKey"] as const) expect(keyAction(press("?", { [modifier]: true }))).toBeNull();
     expect(keyAction(press("a"))).toBeNull();
   });
 

@@ -3,6 +3,7 @@
  * 每個操作都回傳「套在最新版本上」的函式，沒有實際變化時回傳同一份（見 doc_store）。
  */
 import type { Watchlist } from "../../data";
+import type { Collection } from "../state/collection";
 import { MAX_SYMBOLS, newWatchlist } from "../state/defaults";
 
 export interface Group {
@@ -121,4 +122,10 @@ export const moveSection =
 export function copyOf(list: Watchlist, name: string, newId: () => string): Watchlist {
   const copy = write({ ...newWatchlist(name), symbols: [] }, groupsOf(list));
   return copy.sections ? { ...copy, sections: copy.sections.map((s) => ({ ...s, id: newId() })) } : copy;
+}
+
+/** 加進目前的清單；一份清單都沒有時先建立。 */
+export function addToWatchlist(watchlists: Pick<Collection<Watchlist>, "current" | "update" | "create">, symbol: string): void {
+  if (watchlists.current.peek()) watchlists.update(add(symbol));
+  else watchlists.create(newWatchlist("自選", [symbol]));
 }

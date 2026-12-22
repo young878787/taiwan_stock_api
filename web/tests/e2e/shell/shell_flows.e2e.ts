@@ -117,7 +117,7 @@ test("情境 6：自選股新增、刪除、排序，重整後保留", async ({ 
   await page.getByRole("menuitem", { name: "新增清單" }).click();
   await page.getByRole("textbox", { name: "清單名稱" }).fill("觀察");
   await page.getByRole("button", { name: "確定" }).click();
-  await expect(page.getByText("尚無自選股")).toBeVisible();
+  await expect(page.getByText("還沒有自選股")).toBeVisible();
   await page.getByRole("button", { name: "清單選單" }).click();
   await page.getByRole("menuitem", { name: "刪除清單" }).click();
   await page.getByRole("button", { name: "確認刪除「觀察」" }).click();
@@ -174,19 +174,17 @@ test("別的分頁改過版面：合併後通知，不整份覆蓋", async ({ pa
   expect(mock.layouts.get(id)).toMatchObject({ interval: "1w", adjust: "forward" });
 });
 
-test("鍵盤：/ 聚焦搜尋、Esc 取消繪圖、Delete 刪除選取線條，輸入框中不觸發", async ({ page }) => {
+test("鍵盤：找不到標的時可改搜、Esc 取消繪圖、Delete 刪除選取線條，輸入框中不觸發", async ({ page }) => {
   const mock = await mockShell(page);
   await openShell(page);
   const search = page.getByRole("combobox", { name: "搜尋代碼或名稱" });
-  await page.keyboard.press("/");
-  await expect(search).toBeFocused();
-  await expect(search).toHaveValue("");
+  await search.focus();
   await page.keyboard.type("聯");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await waitForChart(page, "2454").catch(() => {});
   await expect(area(page)).toHaveAttribute("data-status", "error");
-  await expect(page.getByRole("alert")).toContainText("查無 2454 的資料");
+  await expect(page.getByRole("alert")).toContainText("沒有 2454 的資料");
   await switchTo(page, "2330", "2330");
 
   const tool = page.getByRole("button", { name: "趨勢線", exact: true });
