@@ -1,0 +1,126 @@
+{
+ "endpoint": "tpex/insti_daily",
+ "files": [
+  {
+   "file": "20141128.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=2014/11/28&response=json",
+   "fetched_at": "2026-12-22T07:46:33+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0,
+    0
+   ],
+   "kept_rows": [
+    0,
+    0
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "早於歷史起點：空表"
+  },
+  {
+   "file": "20141201.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=2014/12/01&response=json",
+   "fetched_at": "2026-12-22T07:46:26+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0,
+    430
+   ],
+   "kept_rows": [
+    0,
+    13
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20180112.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=2018/01/12&response=json",
+   "fetched_at": "2026-12-22T07:52:24+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0,
+    484
+   ],
+   "kept_rows": [
+    0,
+    17
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20180115.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=2018/01/15&response=json",
+   "fetched_at": "2026-12-22T07:52:31+08:00",
+   "http_status": 200,
+   "original_rows": [
+    483,
+    0
+   ],
+   "kept_rows": [
+    16,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261218.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=2026/12/18&response=json",
+   "fetched_at": "2026-12-22T07:43:34+08:00",
+   "http_status": 200,
+   "original_rows": [
+    882,
+    0
+   ],
+   "kept_rows": [
+    33,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261221.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=2026/12/21&response=json",
+   "fetched_at": "2026-12-22T07:43:26+08:00",
+   "http_status": 200,
+   "original_rows": [
+    891,
+    0
+   ],
+   "kept_rows": [
+    36,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261222.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=2026/12/22&response=json",
+   "fetched_at": "2026-12-22T08:04:33+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0,
+    0
+   ],
+   "kept_rows": [
+    0,
+    0
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "交易日盤前：尚未公告"
+  }
+ ]
+}

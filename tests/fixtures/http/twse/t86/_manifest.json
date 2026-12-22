@@ -1,0 +1,164 @@
+{
+ "endpoint": "twse/t86",
+ "files": [
+  {
+   "file": "20120430.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20120430&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:45:39+08:00",
+   "http_status": 200,
+   "original_rows": [],
+   "kept_rows": [],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "早於歷史起點"
+  },
+  {
+   "file": "20120502.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20120502&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:45:32+08:00",
+   "http_status": 200,
+   "original_rows": [
+    803
+   ],
+   "kept_rows": [
+    29
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20141128.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20141128&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:51:55+08:00",
+   "http_status": 200,
+   "original_rows": [
+    810
+   ],
+   "kept_rows": [
+    29
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20141201.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20141201&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:52:03+08:00",
+   "http_status": 200,
+   "original_rows": [
+    860
+   ],
+   "kept_rows": [
+    33
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20171215.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20171215&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:52:10+08:00",
+   "http_status": 200,
+   "original_rows": [
+    895
+   ],
+   "kept_rows": [
+    43
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20171218.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20171218&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:52:17+08:00",
+   "http_status": 200,
+   "original_rows": [
+    908
+   ],
+   "kept_rows": [
+    43
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20260826.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20260826&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:45:52+08:00",
+   "http_status": 200,
+   "original_rows": [
+    1338
+   ],
+   "kept_rows": [
+    59
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261217.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20261217&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:45:46+08:00",
+   "http_status": 200,
+   "original_rows": [
+    1341
+   ],
+   "kept_rows": [
+    73
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261218.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20261218&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:43:19+08:00",
+   "http_status": 200,
+   "original_rows": [
+    1355
+   ],
+   "kept_rows": [
+    64
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261221.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20261221&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:43:13+08:00",
+   "http_status": 200,
+   "original_rows": [
+    1360
+   ],
+   "kept_rows": [
+    68
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261222.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/T86?date=20261222&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:45:59+08:00",
+   "http_status": 200,
+   "original_rows": [],
+   "kept_rows": [],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "交易日盤前：尚未公告"
+  }
+ ]
+}

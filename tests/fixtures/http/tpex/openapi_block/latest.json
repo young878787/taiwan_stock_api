@@ -1,0 +1,13 @@
+[
+{"Date":"1151221","TransactionType":"逐筆交易-單一型","SettlementPeriod":"T+2日交割","Code":"6762","Name":"達亞","TradePrice":"111.00","NumberOfSharesTraded":"550000","TradeValue":"61050000","TradingTime":"141500"},
+{"Date":"1151221","TransactionType":"配對交易-單一型","SettlementPeriod":"T+2日交割","Code":"3081","Name":"聯亞","TradePrice":"1580.00","NumberOfSharesTraded":"19000","TradeValue":"30020000","TradingTime":"133900"},
+{"Date":"1151221","TransactionType":"配對交易-單一型","SettlementPeriod":"T+2日交割","Code":"3081","Name":"聯亞","TradePrice":"1580.00","NumberOfSharesTraded":"28000","TradeValue":"44240000","TradingTime":"133100"},
+{"Date":"1151221","TransactionType":"配對交易-單一型","SettlementPeriod":"T+2日交割","Code":"3081","Name":"聯亞","TradePrice":"1580.00","NumberOfSharesTraded":"17000","TradeValue":"26860000","TradingTime":"133400"},
+{"Date":"1151221","TransactionType":"配對交易-單一型","SettlementPeriod":"T+2日交割","Code":"3081","Name":"聯亞","TradePrice":"1580.00","NumberOfSharesTraded":"33000","TradeValue":"52140000","TradingTime":"134400"},
+{"Date":"1151221","TransactionType":"配對交易-單一型","SettlementPeriod":"T+2日交割","Code":"3081","Name":"聯亞","TradePrice":"1580.00","NumberOfSharesTraded":"18000","TradeValue":"28440000","TradingTime":"140100"},
+{"Date":"1151221","TransactionType":"配對交易-單一型","SettlementPeriod":"T+2日交割","Code":"3374","Name":"精材","TradePrice":"272.50","NumberOfSharesTraded":"130000","TradeValue":"35425000","TradingTime":"080000"},
+{"Date":"1151221","TransactionType":"配對交易-單一型","SettlementPeriod":"T+2日交割","Code":"3529","Name":"力旺","TradePrice":"3815.00","NumberOfSharesTraded":"4000","TradeValue":"15260000","TradingTime":"090600"},
+{"Date":"1151221","TransactionType":"配對交易-單一型","SettlementPeriod":"T+2日交割","Code":"3529","Name":"力旺","TradePrice":"3470.00","NumberOfSharesTraded":"10627","TradeValue":"36875690","TradingTime":"082100"},
+{"Date":"1151221","TransactionType":"配對交易-單一型","SettlementPeriod":"T+2日交割","Code":"5904","Name":"寶雅*","TradePrice":"59.50","NumberOfSharesTraded":"500000","TradeValue":"29750000","TradingTime":"094100"},
+{"Date":"1151221","TransactionType":"配對交易-單一型","SettlementPeriod":"T+2日交割","Code":"6488","Name":"環球晶","TradePrice":"529.00","NumberOfSharesTraded":"60000","TradeValue":"31740000","TradingTime":"112400"},
+{"Date":"1151221","TransactionType":"配對交易-單一型","SettlementPeriod":"T+2日交割","Code":"8069","Name":"元太","TradePrice":"146.00","NumberOfSharesTraded":"5500000","TradeValue":"803000000","TradingTime":"134300"}]

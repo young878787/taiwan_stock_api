@@ -1,0 +1,35 @@
+{
+ "endpoint": "twse/mfi94u",
+ "files": [
+  {
+   "file": "200301.json",
+   "url": "https://www.twse.com.tw/rwd/zh/TAIEX/MFI94U?date=20030101&response=json",
+   "fetched_at": "2026-12-22T07:48:01+08:00",
+   "http_status": 200,
+   "original_rows": [
+    19
+   ],
+   "kept_rows": [
+    19
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false
+  },
+  {
+   "file": "202612.json",
+   "url": "https://www.twse.com.tw/rwd/zh/TAIEX/MFI94U?date=20261201&response=json",
+   "fetched_at": "2026-12-22T07:47:55+08:00",
+   "http_status": 200,
+   "original_rows": [
+    15
+   ],
+   "kept_rows": [
+    15
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false
+  }
+ ]
+}

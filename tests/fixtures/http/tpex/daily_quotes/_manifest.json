@@ -1,0 +1,143 @@
+{
+ "endpoint": "tpex/daily_quotes",
+ "files": [
+  {
+   "file": "20070423.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2007/04/23&response=json",
+   "fetched_at": "2026-12-22T07:45:04+08:00",
+   "http_status": 200,
+   "original_rows": [
+    704,
+    7
+   ],
+   "kept_rows": [
+    17,
+    2
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符",
+   "synthetic": false
+  },
+  {
+   "file": "20100104.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2010/01/04&response=json",
+   "fetched_at": "2026-12-22T07:45:11+08:00",
+   "http_status": 200,
+   "original_rows": [
+    1323,
+    6
+   ],
+   "kept_rows": [
+    16,
+    3
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符",
+   "synthetic": false
+  },
+  {
+   "file": "20141201.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2014/12/01&response=json",
+   "fetched_at": "2026-12-22T07:53:58+08:00",
+   "http_status": 200,
+   "original_rows": [
+    4074,
+    2
+   ],
+   "kept_rows": [
+    25,
+    2
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符",
+   "synthetic": false
+  },
+  {
+   "file": "20150601.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2015/06/01&response=json",
+   "fetched_at": "2026-12-22T07:59:45+08:00",
+   "http_status": 200,
+   "original_rows": [
+    4107,
+    2
+   ],
+   "kept_rows": [
+    23,
+    2
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符",
+   "synthetic": false
+  },
+  {
+   "file": "20260101.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2026/01/01&response=json",
+   "fetched_at": "2026-12-22T07:45:25+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0,
+    0
+   ],
+   "kept_rows": [
+    0,
+    0
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "休市日：stat=ok、空表"
+  },
+  {
+   "file": "20261218.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2026/12/18&response=json",
+   "fetched_at": "2026-12-22T07:43:06+08:00",
+   "http_status": 200,
+   "original_rows": [
+    13675,
+    0
+   ],
+   "kept_rows": [
+    49,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符；12-18 與 12-21 用同一組代號（兩日聯集；自動挑選只取兩日都有的代號）",
+   "synthetic": false
+  },
+  {
+   "file": "20261221.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2026/12/21&response=json",
+   "fetched_at": "2026-12-22T07:42:58+08:00",
+   "http_status": 200,
+   "original_rows": [
+    13694,
+    0
+   ],
+   "kept_rows": [
+    49,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符；12-18 與 12-21 用同一組代號（兩日聯集；自動挑選只取兩日都有的代號）",
+   "synthetic": false
+  },
+  {
+   "file": "20261222.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2026/12/22&response=json",
+   "fetched_at": "2026-12-22T07:45:18+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0,
+    0
+   ],
+   "kept_rows": [
+    0,
+    0
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "交易日盤前：尚未公告"
+  }
+ ]
+}
