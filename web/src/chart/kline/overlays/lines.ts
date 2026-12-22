@@ -62,7 +62,7 @@ export const parallelChannel: Builder = (input) => {
   const { at, stroke, fill, frame, points, item } = input;
   const [a, b] = at as [Pixel, Pixel];
   const offset = channelOffset(points, frame);
-  const [from, to] = extendLine(a, b, ...extension(input), frame);
+  const [from, to] = extendLine(a, b, ...extension(input), frame, Math.abs(offset));
   const shapes: Shape[] = [
     area([from, to, down(to, offset), down(from, offset)], fill),
     line(from, to, stroke),

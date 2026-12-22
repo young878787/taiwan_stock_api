@@ -81,8 +81,9 @@ export const fibChannel: Builder = (input) => {
   const { at, frame, points, stroke, item, fontSize } = input;
   const [a, b] = at as [Pixel, Pixel];
   const offset = channelOffset(points, frame);
-  const [from, to] = extendLine(a, b, item.params?.extend_left ?? false, item.params?.extend_right ?? false, frame);
   const levels = levelsOf(input);
+  const spread = Math.max(0, ...levels.map(({ ratio }) => Math.abs(ratio * offset)));
+  const [from, to] = extendLine(a, b, item.params?.extend_left ?? false, item.params?.extend_right ?? false, frame, spread);
   const shift = (p: Pixel, ratio: number): Pixel => ({ x: p.x, y: p.y + offset * ratio });
   const bands = levels.slice(1).map((level, i): Shape => {
     const before = (levels[i] as Level).ratio;
