@@ -407,6 +407,8 @@ uv run python -m kstock.ops alerts --open
 
 ## 6. 契約（WP0 產出，所有 WP 的共同依據）
 
+官方端點的欄位對照、版式差異、代碼篩選規則見[附錄：官方端點欄位對照](trading_terminal_endpoints.md)（WP-A0）。
+
 契約檔集中在 repo 根 `contracts/`（機器可讀，程式與測試直接引用；文件只放說明）。
 
 ### 6.1 API v2 端點（初版）
@@ -503,6 +505,7 @@ offset  型別         內容
 ## 8. 資料品質與驗證
 
 - **入庫閘門**（每日、阻擋式）：當日筆數 ≥ 前一交易日 × 0.95；`close > 0`；`low ≤ min(open, close) ≤ max(open, close) ≤ high`（open 依 AGENTS 已知異常允許例外清單）；量 ≥ 0；同鍵唯一。不通過 → 寫入 `data/quarantine/`、告警、正本不動。
+- **無成交與有量無價**（2026-12-22，WP-A0 實測）：官方價格欄為缺值符號或 `0.00` 時，開高低收一律寫 null、成交量照實保留（只有零股成交的證券會有量無價）。下游（指標、圖表、重採樣、回測）先剔除 null 價列再計算。停牌股不在官方價量表上，不補列。
 - **跨來源校驗**（每日、非阻擋）：先重抓前一交易日官方表，官方更正以新值覆寫並記 `audit`（D1）；再比 TWSE/TPEx vs FinMind vs Shioaji（M3）；收盤價與成交股數須**完全相同**，差異寫入 `data_quality` 報告並在 `/system/status` 顯示件數。
 - **覆蓋率報告**（每週）：各市場 × 各年 應有／實有檔數，對照 instrument 與下市 manifest（含代碼重用的存在區間切割，沿用 `universe_history`）。
 - **服務層一致性**：KBR1 分塊解碼後與 DuckDB 查詢逐列相同（WP-B 的驗收測試）。

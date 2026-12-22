@@ -103,7 +103,7 @@ export interface Layout {
 }
 /**
  * GET /api/v2/user/layouts
- * 清單回應；依 updated_at 新到舊。沒有資料時為空陣列。
+ * 清單回應；依建立先後。沒有資料時為空陣列。
  */
 export interface LayoutListResponse {
   layouts: Layout[];
@@ -123,7 +123,7 @@ export interface Watchlist {
 }
 /**
  * GET /api/v2/user/watchlists
- * 清單回應；依 updated_at 新到舊。沒有資料時為空陣列。
+ * 清單回應；依建立先後。沒有資料時為空陣列。
  */
 export interface WatchlistListResponse {
   watchlists: Watchlist[];
