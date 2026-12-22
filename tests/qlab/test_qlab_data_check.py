@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 import polars as pl
 import pytest
 
 from conftest import make_daily_bars
 from kstock.config.settings import Settings
+from kstock.models.schema import TABLE_DTYPES
 from kstock.storage.parquet import ParquetStore
 from qlab.dataset import data_check, export_h5
 
@@ -89,3 +92,35 @@ def test_symbol_split_into_two_instruments_is_flagged(settings):
     frame.index = pd.MultiIndex.from_arrays([pd.to_datetime(DATES), keys], names=["datetime", "instrument"])
     frame.to_hdf(path, key="data")
     assert "❌" in _row(data_check.verify_daily_pv(path), "每個代碼只有一個標的鍵")
+
+
+# ---- 官方事件復權（README 記載復權來源 official 的 h5） ----
+
+
+def _official_h5(settings, monkeypatch, tmp_path):
+    """1 拆 4 ＋ 之後除息：因子 1 → 4 → 4.x，超出舊口徑「≤1」的值域。"""
+    monkeypatch.setattr(export_h5, "kstock_settings", settings)
+    store = ParquetStore(settings_=settings)
+    store.write_normalized("daily", make_daily_bars("0050", DATES, [200.0, 51.0, 49.0]))
+    events = [
+        ("0050", date(2024, 1, 3), 200.0, 50.0, "split", "twse"),
+        ("0050", date(2024, 1, 4), 51.0, 50.0, "cash_dividend", "twse"),
+    ]
+    store.write_normalized("adj_event", pl.DataFrame(events, schema=TABLE_DTYPES["adj_event"], orient="row"))
+    full, _debug = export_h5.export_daily_pv(output_dir=tmp_path / "full", debug_dir=tmp_path / "debug")
+    return full.path
+
+
+def test_official_h5_is_checked_against_adj_event(settings, monkeypatch, tmp_path):
+    path = _official_h5(settings, monkeypatch, tmp_path)
+    report = data_check.verify_daily_pv(path)
+    assert "✅ 不一致 0 列" in _row(report, "$factor ≡ 正本 adj_event")
+    assert "孤立 1.0" not in report
+
+
+def test_official_h5_with_tampered_factor_fails(settings, monkeypatch, tmp_path):
+    path = _official_h5(settings, monkeypatch, tmp_path)
+    frame = pd.read_hdf(path, key="data")
+    frame.loc[(pd.Timestamp(DATES[2]), "TSE0050"), "$factor"] = 1.0
+    frame.to_hdf(path, key="data")
+    assert "❌ 不一致 1 列" in _row(data_check.verify_daily_pv(path), "$factor ≡ 正本 adj_event")

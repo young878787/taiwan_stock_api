@@ -116,11 +116,13 @@ def build_rdagent_env(
     tw_source = Path(st.data_dir) / "qlab" / "factor_source_data_tw"
     tw_debug = Path(st.data_dir) / "qlab" / "factor_source_data_tw_debug"
     tw100 = Path(st.data_dir) / "qlab" / "factor_source_data_tw100"
+    mcap100 = Path(st.data_dir) / "qlab" / "factor_source_data_mcap100"
     # 演化宇宙選擇（不依賴 LLM 供應商）：fin_factor 因子執行固定用
     # data_folder_debug（RD-Agent FIXME 行為），因此「演化宇宙」實際由 DEBUG
     # 目錄決定 → tw100 模式把 DEBUG 指到代碼前 100 檔。tw100 語意等同
     # UniverseSpec.code_first_n(100) 的別名（與回測 --top-symbols 100 口徑一致，
-    # 見 qlab.universe）。
+    # 見 qlab.universe）。tw100 是舊口徑；建議用 mcap100（市值前 100 的期間聯集，
+    # 只限定資料範圍，評估時仍須套逐日名單：backtest --mcap-top-n 100）。
     debug_dir = tw_debug
     if universe == "tw100":
         if not (tw100 / "daily_pv.h5").exists():
@@ -128,6 +130,12 @@ def build_rdagent_env(
                 f"找不到 {tw100 / 'daily_pv.h5'}；先跑 `uv run python -m qlab export-tw100`"
             )
         debug_dir = tw100
+    elif universe == "mcap100":
+        if not (mcap100 / "daily_pv.h5").exists():
+            raise FileNotFoundError(
+                f"找不到 {mcap100 / 'daily_pv.h5'}；先跑 `uv run python -m qlab export-mcap100`"
+            )
+        debug_dir = mcap100
     elif universe == "debug":
         debug_dir = tw_debug
     if (tw_source / "daily_pv.h5").exists() and (debug_dir / "daily_pv.h5").exists():
@@ -154,9 +162,9 @@ def run_rdagent(
 ) -> int:
     """執行 rdagent CLI，串流輸出（互動式應用需在同一終端觀察進度）。
 
-    ``universe``：full / tw100 / debug（因子演化資料宇宙，見 build_rdagent_env）。
-    其中 ``tw100`` 為 :class:`qlab.universe.UniverseSpec` 的
-    ``code_first_n(100)`` 別名（與回測 ``--top-symbols 100`` 口徑一致）。
+    ``universe``：full / mcap100 / tw100 / debug（因子演化資料宇宙，見 build_rdagent_env）。
+    ``mcap100`` 為市值前 100 的期間聯集（建議）；``tw100`` 為舊口徑
+    ``code_first_n(100)``（與回測 ``--top-symbols 100`` 一致）。
     ``guidance``：none / short（假設性引導，見 qlab.agent.short_factor_proposal）。
     ``timeout``：秒；``None``（預設）＝不設上限（演化迴圈常跑數小時，預設不中斷以免浪費 LLM 費用）。
     逾時只會終止 rdagent 主行程，其子行程是否一併結束取決於 rdagent 本身。

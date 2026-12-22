@@ -138,3 +138,114 @@ def test_pit_eligibility_mask_no_lookahead():
     # 互換已完全進入滾動視窗（第 131 日起，視窗全為互換後）→ B 佔優
     assert bool(mask["B"].iloc[131]) is True and bool(mask["A"].iloc[131]) is False
     assert bool(mask["B"].iloc[159]) is True and bool(mask["A"].iloc[159]) is False
+
+
+# ---- market_cap：逐時點市值前 N ----
+
+
+def _members(rows):
+    import polars as pl
+
+    return pl.DataFrame({"snapshot_date": [d for d, _ in rows], "symbol": [s for _, s in rows]})
+
+
+def test_market_cap_spec():
+    from qlab.universe import UniverseSpec
+
+    spec = UniverseSpec.market_cap()
+    assert spec.kind == "market_cap" and spec.n == 100
+    assert spec.describe().startswith("market_cap(top_n=100)")
+    assert "嚴格早於" in spec.describe()
+    with pytest.raises(NotImplementedError, match="eligibility"):
+        spec.slice_instruments(["TSE2330"])
+
+
+def test_market_cap_mask_uses_strictly_earlier_snapshot():
+    from datetime import date
+
+    import numpy as np
+
+    from qlab.universe import market_cap_eligibility_mask
+
+    dates = pd.to_datetime(["2024-01-30", "2024-01-31", "2024-02-01", "2024-02-02", "2024-02-05"])
+    # B 在 02-02 停牌（量 0）、C 02-05 起下市（缺值）
+    pdf = _pit_price_df(
+        {"OTC0050": [1.0] * 5, "TSE1101": [1.0] * 5, "TSE2330": [1.0] * 4 + [np.nan]},
+        {"OTC0050": [1, 1, 1, 0, 1], "TSE1101": [1] * 5, "TSE2330": [1] * 4 + [np.nan]},
+        dates,
+    )
+    members = _members(
+        [
+            (date(2024, 1, 30), "1101"),
+            (date(2024, 2, 1), "0050"),
+            (date(2024, 2, 1), "2330"),
+        ]
+    )
+    mask, size = market_cap_eligibility_mask(pdf, members)
+
+    # 第一個快照當日（含）之前沒有資格
+    assert not mask.loc["2024-01-30"].any()
+    # 快照日 02-01 的股數盤後才公布：當日仍用 01-30 那期
+    assert mask.loc["2024-01-31"].to_dict() == {"OTC0050": False, "TSE1101": True, "TSE2330": False}
+    assert mask.loc["2024-02-01"].to_dict() == {"OTC0050": False, "TSE1101": True, "TSE2330": False}
+    # 停牌當日退場（代碼對應不看市場別：快照標 TSE、h5 是最新市場別 OTC 也要對上）
+    assert mask.loc["2024-02-02"].to_dict() == {"OTC0050": False, "TSE1101": False, "TSE2330": True}
+    assert mask.loc["2024-02-05"].to_dict() == {"OTC0050": True, "TSE1101": False, "TSE2330": False}
+    assert size.tolist() == [0, 1, 1, 1, 1]
+
+
+def test_load_membership_calls_market_cap_module(monkeypatch, test_settings):
+    import sys
+    from datetime import date
+    from types import ModuleType
+
+    from qlab.universe import load_membership
+
+    calls = []
+    fake = ModuleType("kstock.universe.market_cap")
+
+    def membership(store, start, end, *, top_n=100):
+        calls.append((start, end, top_n))
+        return _members([(date(2024, 1, 2), "2330")]) if top_n == 100 else _members([]).clear()
+
+    fake.membership = membership
+    monkeypatch.setitem(sys.modules, "kstock.universe.market_cap", fake)
+
+    assert load_membership(date(2024, 2, 1), date(2024, 3, 1), 100).height == 1
+    # 起日往前一天：起日當天要用「嚴格早於」它的快照
+    assert calls == [(date(2024, 1, 31), date(2024, 3, 1), 100)]
+    with pytest.raises(ValueError, match="快照"):
+        load_membership(date(2024, 2, 1), date(2024, 3, 1), 7)
+
+
+def test_market_cap_shares_pit_filter_path(monkeypatch):
+    """market_cap 走同一個 `_apply_pit_mask`；報告字串要講清楚快照與缺價成分。"""
+    from datetime import date
+
+    from qlab import universe
+    from qlab.backtest.loading import _apply_pit_mask
+    from qlab.universe import UniverseSpec
+
+    dates = pd.bdate_range("2024-01-01", periods=4)
+    pdf = _pit_price_df({"TSE1101": [1.0] * 4, "TSE2330": [1.0] * 4}, {"TSE1101": [1] * 4, "TSE2330": [1] * 4}, dates)
+    members = _members([(date(2024, 1, 1), "2330"), (date(2024, 1, 1), "8888")])
+    monkeypatch.setattr(universe, "load_membership", lambda start, end, top_n: members)
+    factor = pd.DataFrame(1.0, index=dates, columns=["TSE1101", "TSE2330"])
+
+    masked, desc = _apply_pit_mask({"f": factor}, pdf, UniverseSpec.market_cap(2), rebalance_days=1)
+
+    assert masked["f"]["TSE1101"].isna().all()
+    assert masked["f"]["TSE2330"].tolist()[1:] == [1.0, 1.0, 1.0]
+    assert "市值快照 1 期" in desc and "2024-01-01" in desc
+    assert "缺價格資料 1 檔" in desc and "8888" in desc
+    assert "快照前 1 個交易日" in desc
+
+
+def test_code_first_n_is_labelled_legacy_and_warns_on_otc():
+    from qlab.backtest.loading import _survivorship_note
+    from qlab.universe import UniverseSpec, legacy_universe_warning
+
+    assert "舊口徑" in _survivorship_note(UniverseSpec.code_first_n(100))
+    assert "舊口徑" not in _survivorship_note(UniverseSpec.all())
+    assert legacy_universe_warning(["TSE2330", "TSE1101"]) is None
+    assert "非原 tw100" in legacy_universe_warning(["TSE2330", "OTC1234"])

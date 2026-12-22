@@ -8,7 +8,8 @@
 2. **排列正確**：MultiIndex 單調遞增、無重複 (datetime, instrument)、
    每標的日期與 parquet 完全對齊（不缺不重）。
 3. **數值正確**：全量比對 $close vs parquet `close`、$volume vs `volume_shares`；
-   復權價（$close × $factor）日變動幅度合理性檢查。
+   復權價（$close × $factor）日變動幅度合理性檢查。README 記載復權來源為 official 的 h5，
+   另以正本 ``adj_event`` 重算 $factor 全量比對（舊來源只能做「缺日洞」啟發式檢查）。
 4. **壞資料**：close ≤ 0、NaN/inf 統計。
 
 用法::
@@ -21,11 +22,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import polars as pl
 
 from kstock.config.settings import settings as kstock_settings
-from qlab.dataset.export_h5 import with_latest_market
+from kstock.storage.parquet import ParquetStore
+from qlab.dataset.export_h5 import official_factor_column, read_adjust_note, with_latest_market
 
 DEFAULT_H5 = kstock_settings.data_dir / "qlab" / "factor_source_data_tw" / "daily_pv.h5"
 _MARKET_PREFIX = r"^(?:TSE|OTC|EMG)"  # 標的鍵 {market}{symbol} 的市場別
@@ -41,6 +44,7 @@ def _load_parquet_daily() -> pl.DataFrame:
 def verify_daily_pv(h5_path: Path | None = None) -> str:
     """執行交叉驗證，回傳 Markdown 報告字串（✅/❌ 逐項）。"""
     h5_path = Path(h5_path or DEFAULT_H5)
+    official = (read_adjust_note(h5_path) or "").startswith("official")
     pv = pd.read_hdf(h5_path, key="data")
     idx = pv.index
     lines = [
@@ -146,18 +150,29 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
     n_nan = int((merged["$close"].isna() & ~blank).sum())
     _add("close 無 NaN/inf", n_nan == 0, f"NaN/inf 共 {n_nan} 列{excluded}")
     pv_sorted = pv.sort_index()
-    # 孤立 1.0（真洞）：同標的前後日 factor 都明顯 <1，唯獨中間某日 =1.0。
-    # 注意「除息後 factor 回 1.0」是正常現象（最新日期 Adj=Close），不可誤判。
-    grp = pv_sorted.groupby(level="instrument")["$factor"]
-    prev_f, next_f = grp.shift(1), grp.shift(-1)
-    isolated = int(
-        ((pv_sorted["$factor"] >= 0.99) & (prev_f < 0.9) & (next_f < 0.9)).sum()
-    )
-    _add(
-        "無 factor 缺日洞（孤立 1.0）",
-        isolated == 0,
-        f"{isolated} 列（前後日因子都 <0.9 卻單日 =1.0）——缺日 fallback 所致，會讓復權價單日假跳",
-    )
+    if official:
+        # 向後復權的 1.0 是「還沒有事件」，不能用缺日洞啟發式；直接以正本事件重算比對
+        events = ParquetStore(settings_=kstock_settings).read_normalized("adj_event")
+        expected = official_factor_column(pv_flat["symbol"], pv_flat["datetime"].dt.date, events)
+        n_bad = int((~np.isclose(pv_flat["$factor"], expected, rtol=1e-9, atol=0.0)).sum())
+        _add(
+            f"$factor ≡ 正本 adj_event 向後復權因子（全量 {len(pv_flat):,} 列）",
+            n_bad == 0,
+            f"不一致 {n_bad} 列" + ("（匯出後事件有更新請重跑 export-h5）" if n_bad else ""),
+        )
+    else:
+        # 孤立 1.0（真洞）：同標的前後日 factor 都明顯 <1，唯獨中間某日 =1.0。
+        # 注意「除息後 factor 回 1.0」是正常現象（最新日期 Adj=Close），不可誤判。
+        grp = pv_sorted.groupby(level="instrument")["$factor"]
+        prev_f, next_f = grp.shift(1), grp.shift(-1)
+        isolated = int(
+            ((pv_sorted["$factor"] >= 0.99) & (prev_f < 0.9) & (next_f < 0.9)).sum()
+        )
+        _add(
+            "無 factor 缺日洞（孤立 1.0）",
+            isolated == 0,
+            f"{isolated} 列（前後日因子都 <0.9 卻單日 =1.0）——缺日 fallback 所致，會讓復權價單日假跳",
+        )
 
     # 復權價日跳動：台股漲跌停 10%，>60% 必為異常。
     # 先排除「停牌 0 收盤」相鄰的跳動（上游停牌資料，見 close≤0 檢查項），
@@ -173,20 +188,31 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
     n_syms = int(big_mask.groupby(level="instrument").any().sum())
     n_zero_jumps = int(((adj_ret.abs() > 0.6) & zero_adjacent.reindex(adj_ret.index).fillna(True)).sum())
     status = "✅" if big == 0 else ("⚠️" if big < len(pv_sorted) * 0.002 else "❌")
+    residual = (
+        "官方復權後仍殘留者，多為官方查不到的期間（見 README 復權來源）"
+        if official
+        else "殘留者通常為減資/股票分割/面額變更（FinMind TaiwanStockCapitalReductionReferencePrice / ParValueChange 可再涵蓋）"
+    )
     results.append(
         (
             "復權價非停牌日跳動 >60%（除權息未回調等）",
             status,
-            f"{big} 次 / {n_syms} 檔（另有 {n_zero_jumps} 次停牌 0 收盤造成的跳動，歸上游資料）；"
-            "殘留者通常為減資/股票分割/面額變更（FinMind TaiwanStockCapitalReductionReferencePrice / ParValueChange 可再涵蓋）",
+            f"{big} 次 / {n_syms} 檔（另有 {n_zero_jumps} 次停牌 0 收盤造成的跳動，歸上游資料）；{residual}",
         )
     )
     f_min, f_max = float(pv["$factor"].min()), float(pv["$factor"].max())
-    _add(
-        "$factor 範圍合理",
-        0 < f_min and f_max < 50,
-        f"min={f_min:.4g}, max={f_max:.4g}（1.0=無除權息；跳變=復權調整）",
-    )
+    if official:
+        _add(
+            "$factor 為正且有限",
+            bool(np.isfinite(pv["$factor"]).all()) and f_min > 0,
+            f"min={f_min:.4g}, max={f_max:.4g}（向後復權：最早=1.0；減資會小於 1、分割可遠大於 1）",
+        )
+    else:
+        _add(
+            "$factor 範圍合理",
+            0 < f_min and f_max < 50,
+            f"min={f_min:.4g}, max={f_max:.4g}（1.0=無除權息；跳變=復權調整）",
+        )
     # 上游已知限制（h5 忠實反映來源）改標 ⚠️，不計入失敗
     for j, (name, status, detail) in enumerate(results):
         if name in results_warn_only and status == "❌" and "轉檔異常" not in detail:

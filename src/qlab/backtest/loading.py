@@ -13,12 +13,16 @@ import pandas as pd
 
 from kstock.config.settings import settings as kstock_settings
 
+from qlab.dataset.export_h5 import read_adjust_note
 from qlab.factor_report import (
-    _load_price_data,
+    _find_price_data,
     _normalize_factor_frame,
     collect_results,
 )
-from qlab.universe import UniverseSpec
+from qlab.universe import UniverseSpec, legacy_universe_warning
+
+# 逐日資格矩陣過濾（不做靜態切片）的宇宙
+_DAILY_MASK_KINDS = ("pit_liquidity", "market_cap")
 
 
 DEFAULT_FACTORS = ("ma_deviation_20d", "volume_change_5d")
@@ -46,22 +50,29 @@ def _apply_pit_mask(
     spec: UniverseSpec,
     rebalance_days: int,
 ) -> tuple[dict[str, pd.DataFrame], str | None]:
-    """PIT 宇宙（spec.kind == "pit_liquidity"）：以資格矩陣過濾因子橫截面。
+    """逐時點宇宙（pit_liquidity／market_cap）：以資格矩陣過濾因子橫截面。
 
     因子值在合格標的之外設為 NaN → build_signals 的橫截面排名自動排除；
     停牌/序列結束（下市）自動退場。其餘 spec 原樣回傳。
     回傳 (masked factor wides, 報告用「宇宙檔數」描述字串或 None)。
     """
-    if spec.kind != "pit_liquidity":
+    if spec.kind not in _DAILY_MASK_KINDS:
         return factor_wides, None
-    from qlab.universe import pit_eligibility_mask
+    from qlab import universe
 
-    mask_full, _size = pit_eligibility_mask(
-        price_df,
-        top_n=spec.n or 0,
-        lookback_days=spec.lookback_days,
-        min_listed_days=spec.min_listed_days,
-    )
+    coverage = ""
+    if spec.kind == "market_cap":
+        dates = price_df.index.get_level_values("datetime")
+        members = universe.load_membership(dates.min().date(), dates.max().date(), spec.n or 0)
+        coverage = "；" + universe.market_cap_coverage(price_df, members)
+        mask_full, _size = universe.market_cap_eligibility_mask(price_df, members)
+    else:
+        mask_full, _size = universe.pit_eligibility_mask(
+            price_df,
+            top_n=spec.n or 0,
+            lookback_days=spec.lookback_days,
+            min_listed_days=spec.min_listed_days,
+        )
     masked: dict[str, pd.DataFrame] = {}
     for name, fw in factor_wides.items():
         m = mask_full.reindex(index=fw.index, columns=fw.columns).fillna(False)
@@ -69,22 +80,52 @@ def _apply_pit_mask(
     sizes = mask_full.reindex(index=fw.index).sum(axis=1)
     sizes = sizes.iloc[::rebalance_days]  # 每個再平衡日的合格檔數
     uni_desc = (
-        f"再平衡日合格檔數 min {int(sizes.min())} / 中位 {int(sizes.median())} / max {int(sizes.max())}"
+        f"再平衡日合格檔數 min {int(sizes.min())} / 中位 {int(sizes.median())} / max {int(sizes.max())}{coverage}"
     )
     return masked, uni_desc
 
 
-def _survivorship_note(spec: UniverseSpec) -> str:
-    """報告固定的幸存者偏差標註（C4）。"""
+_STATIC_NOTE = (
+    "靜態宇宙：以資料集現存標的為準——若資料集未涵蓋期間內下市股，"
+    "長期回測績效會系統性高估（倖存者偏差）；本資料集已含下市股者，此標註僅為提醒"
+)
+
+
+def _survivorship_note(spec: UniverseSpec, warnings: tuple[str, ...] = ()) -> str:
+    """報告固定的幸存者偏差標註（C4）；``warnings`` 是資料集本身帶來的偏差。"""
+    return "；".join([_spec_bias_note(spec), *(f"⚠️ {w}" for w in warnings)])
+
+
+def _spec_bias_note(spec: UniverseSpec) -> str:
+    if spec.kind == "market_cap":
+        return (
+            "PIT 定義（市值前 N，每月快照）：日期 t 只用嚴格早於 t 的最近快照，名單含下市股"
+            "（能否成交取決於價格資料是否涵蓋，缺漏見「宇宙檔數」）；停牌/下市當日退場，"
+            "下市前最後價格出場的口徑偏樂觀"
+        )
+    if spec.kind == "code_first_n":
+        return f"舊口徑（代碼序前 {spec.n} 檔，僅供重現舊報告）：{_STATIC_NOTE}"
     if spec.kind == "pit_liquidity":
         return (
             "PIT 定義（滾動流動性前 N、上市滿 N 日、下市退場）：資格逐日以當時資料判定，"
             "含下市股、無未來資訊；下市前最後價格出場的口徑偏樂觀（長期停牌拍賣價更低）"
         )
-    return (
-        "靜態宇宙：以資料集現存標的為準——若資料集未涵蓋期間內下市股，"
-        "長期回測績效會系統性高估（倖存者偏差）；本資料集已含下市股者，此標註僅為提醒"
-    )
+    return _STATIC_NOTE
+
+
+def _dataset_warnings(data_path: Path, price_df: pd.DataFrame, spec: UniverseSpec) -> tuple[str, ...]:
+    """資料集與宇宙的組合會讓結果失真時的警告（同時印到 stderr、寫進報告標註）。"""
+    warnings = []
+    instruments = price_df.index.get_level_values("instrument").unique()
+    if spec.kind == "code_first_n" and (legacy := legacy_universe_warning(instruments)):
+        warnings.append(legacy)
+    if spec.kind != "market_cap" and (data_path.parent / "membership.csv").exists():
+        warnings.append(
+            "資料集是市值名單的期間聯集（含後來才入榜者），未套逐日名單即有前視偏差；請加 --mcap-top-n"
+        )
+    for warning in warnings:
+        print(f"⚠️ {warning}", file=sys.stderr)
+    return tuple(warnings)
 
 
 def _factor_python_bin() -> str:
@@ -192,12 +233,16 @@ def _prepare_universe(
     宇宙由 :class:`qlab.universe.UniverseSpec` 定義：顯式 ``universe_spec`` 優先，
     否則 ``top_symbols``（int）以 ``code_first_n`` 向後相容別名解析，兩者皆無則
     ``all``（資料集全部標的）。
+
+    價格長表的 ``attrs`` 帶 ``adjust_note``（資料集 README 記載的復權來源，舊版匯出為 None）
+    與 ``bias_warnings``（寫進報告的偏差標註）。
     """
     spec = _resolve_universe_spec(top_symbols, universe_spec)
     if data is not None or top_symbols is not None or universe_spec is not None:
         data_path = Path(data) if data is not None else DEFAULT_DATA_H5
         price_df = pd.read_hdf(data_path, key="data")
-        if spec.kind == "pit_liquidity":
+        warnings = _dataset_warnings(data_path, price_df, spec)
+        if spec.kind in _DAILY_MASK_KINDS:
             # PIT：不靜態切片（逐日資格矩陣於回測層過濾），因子在全資料集上計算
             desc = f"{data_path}｜宇宙：{spec.describe()}"
         else:
@@ -216,9 +261,13 @@ def _prepare_universe(
         factor_wides = rerun_factors_on_data(factor_names, sub_h5, wd, workspace=workspace)
     else:
         factor_wides = load_factor_wides(factor_names, workspace=workspace)
-        price_df = _load_price_data()
-        if price_df is None:
+        found = _find_price_data()
+        if found is None:
             raise FileNotFoundError("找不到 daily_pv.h5（factor_source_data_tw_debug / tw / 內建 A 股皆無）")
+        price_df, data_path = found
+        warnings = ()
         desc = "factor_report 候選（debug 20 檔優先）"
+    price_df.attrs["adjust_note"] = read_adjust_note(data_path)
+    price_df.attrs["bias_warnings"] = warnings
     close_wide, raw_close_wide = _price_wides(price_df)
     return factor_wides, price_df, close_wide, raw_close_wide, desc
