@@ -1,0 +1,30 @@
+/**
+ * 圖表 E2E（離線：API 以 page.route 攔截，見 chart_mock.ts）。`pnpm -C web test:e2e`。
+ * 效能量測（perf 專案）排在功能測試之後單獨跑，避免互相搶 CPU。
+ */
+import { defineConfig } from "@playwright/test";
+
+const URL = "http://127.0.0.1:4317";
+
+export default defineConfig({
+  testDir: ".",
+  testMatch: "*.e2e.ts",
+  outputDir: "../../test-results",
+  fullyParallel: true,
+  workers: 4,
+  forbidOnly: true,
+  reporter: [["list"]],
+  timeout: 30_000,
+  use: { baseURL: URL, viewport: { width: 1280, height: 720 } },
+  projects: [
+    { name: "functional", testIgnore: "chart_perf.e2e.ts" },
+    { name: "perf", testMatch: "chart_perf.e2e.ts", dependencies: ["functional"], fullyParallel: false },
+  ],
+  webServer: {
+    command: "pnpm exec vite build -c tests/e2e/vite.config.ts && pnpm exec vite preview -c tests/e2e/vite.config.ts",
+    cwd: "../..",
+    url: `${URL}/chart-demo.html`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+  },
+});

@@ -1,0 +1,174 @@
+/**
+ * 圖表模組的公開介面。UI 只認識本檔的型別；繪圖函式庫（klinecharts）的型別不得出現在這裡，
+ * 函式庫只在 `./kline/` 內使用，日後可整個換掉（設計文件 D5）。
+ */
+import type { BarColumns, DrawingItem, DrawingSet, DrawingStyle, SymbolMeta } from "../data";
+import type { IndicatorParams } from "../indicators";
+
+export type ChartInterval = "1d" | "1w" | "1mo";
+/** none＝原始價；forward＝前復權（最新價＝真實價）。 */
+export type AdjustView = "none" | "forward";
+export type ThemeName = "light" | "dark";
+export type DrawingTool = DrawingItem["tool"];
+
+/** setSeries 需要的標的資訊（SymbolMeta 的子集）。 */
+export type SeriesMeta = Pick<SymbolMeta, "symbol" | "tick_rule" | "adjust_events" | "provisional_volume_date">;
+
+/** 畫面上的一根 K 棒（已復權、已重採樣；沒有成交價的日期沒有 K 棒）。 */
+export interface ChartBar {
+  /** 日 K 為交易日；週、月 K 為桶內最後交易日。 */
+  date: string;
+  /** 桶內第一個交易日（日 K 與 date 相同）。 */
+  firstDate: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  /** 股；缺值 = NaN。 */
+  volumeShares: number;
+  /** 元；缺值 = NaN。 */
+  turnoverTwd: number;
+  /** 量、金額仍是暫值。 */
+  provisional: boolean;
+}
+
+export interface ChartIndicator {
+  /** `contracts/indicators.json` 的指標代號；同一代號可出現多次。 */
+  id: string;
+  /** 省略的參數用目錄預設值。 */
+  params?: IndicatorParams;
+  visible?: boolean;
+  /** 輸出欄名 → 顏色（#rrggbb 或 #rrggbbaa），同版面契約的 style。 */
+  style?: Record<string, string>;
+}
+
+export interface DrawingOptions {
+  style?: DrawingStyle;
+  /** text 工具的文字（省略時為「文字」）。 */
+  text?: string;
+  /** fib_retracement 的比例。 */
+  levels?: number[];
+  /** long/short_position 的張數（1 張 = 1000 股）。 */
+  qtyLots?: number;
+}
+
+export interface DrawingPatch {
+  style?: DrawingStyle;
+  text?: string;
+  locked?: boolean;
+  visible?: boolean;
+  levels?: number[];
+  qtyLots?: number;
+}
+
+/** 線條錨點在畫面上的現況。 */
+export interface AnchorView {
+  /** 儲存的交易日（不一定是畫面上那根 K 棒的日期）。 */
+  time: string;
+  priceRaw: number;
+  /** 實際畫出的價格（原始價檢視＝原始價；前復權檢視＝復權後）。 */
+  displayPrice: number;
+  /** 對應到第幾根（可超出現有 K 棒：未來或更早的位置）。 */
+  barIndex: number;
+  /** 相對於圖表容器左上角的像素座標；尚未掛載時為 null。 */
+  x: number | null;
+  y: number | null;
+}
+
+export interface DrawingView {
+  id: string;
+  tool: DrawingTool;
+  selected: boolean;
+  anchors: AnchorView[];
+}
+
+export type PositionSide = "long" | "short";
+
+/** 部位規劃的試算（價格一律原始價；不含手續費與證交稅）。 */
+export interface PositionSummary {
+  side: PositionSide;
+  entry: number;
+  target: number;
+  stop: number;
+  qtyLots: number;
+  shares: number;
+  /** 進場金額（元）。 */
+  amountTwd: number;
+  /** 停損時的虧損（元，正值）。 */
+  riskTwd: number;
+  /** 到目標時的獲利（元，正值）。 */
+  rewardTwd: number;
+  /** 報酬／風險；方向錯誤或停損等於進場時為 null。 */
+  riskReward: number | null;
+  /** 方向錯誤的說明；正確時為 null。 */
+  problem: string | null;
+}
+
+export interface CrosshairInfo {
+  bar: ChartBar;
+  /** 可見指標在這根的值；暖機期為 null。vol_ma 以股為單位。 */
+  indicators: { id: string; params: IndicatorParams; values: Record<string, number | null> }[];
+}
+
+export interface Viewport {
+  /** 可見範圍的第一根與最後一根 K 棒日期。 */
+  from: string;
+  to: string;
+  /** 每根 K 棒佔的像素寬。 */
+  barWidth: number;
+  /** 序列最後一根 K 棒中心的 x 座標（相對容器）。 */
+  lastBarX: number;
+}
+
+export interface ChartError {
+  code: "indicator" | "drawing" | "series" | "mount";
+  message: string;
+  cause?: unknown;
+}
+
+export type Unsubscribe = () => void;
+
+export interface ChartPort {
+  mount(container: HTMLElement): void;
+  unmount(): void;
+  resize(): void;
+  setTheme(theme: ThemeName): void;
+
+  /**
+   * 設定日 K 原始價序列。同一標的再次呼叫（例如 tail 之後補上 complete）保留視窗位置；
+   * 換標的時清掉線條並回到最新一根（呼叫端應先把舊標的的線條存檔）。
+   */
+  setSeries(bars: BarColumns, meta: SeriesMeta): void;
+  setInterval(interval: ChartInterval): void;
+  setAdjust(adjust: AdjustView): void;
+  /** 整組取代；參數不合法的指標發出 error 事件並略過。 */
+  setIndicators(indicators: readonly ChartIndicator[]): void;
+  /** 畫面上的 K 棒。 */
+  getBars(): readonly ChartBar[];
+  getViewport(): Viewport | null;
+
+  /** 進入繪圖模式：使用者點出錨點後線條成立。 */
+  startDrawing(tool: DrawingTool, options?: DrawingOptions): void;
+  cancelDrawing(): void;
+  /** 目前的繪圖工具；沒有在繪圖時為 null。 */
+  activeTool(): DrawingTool | null;
+  removeDrawing(id: string): boolean;
+  selectDrawing(id: string | null): void;
+  selectedDrawing(): string | null;
+  updateDrawing(id: string, patch: DrawingPatch): boolean;
+  /** 尚未 setSeries 時為 null。 */
+  getDrawings(): DrawingSet | null;
+  /** 載入存檔的線條（不觸發 onDrawingsChange）；代碼與目前序列不符時發出 error。 */
+  setDrawings(drawings: DrawingSet): void;
+  getDrawingViews(): DrawingView[];
+  /** 部位規劃線條的試算；不是部位工具時為 null。 */
+  getPositionSummary(id: string): PositionSummary | null;
+
+  /** 使用者或本介面的呼叫改動線條（新增、拖動、修改、刪除）。 */
+  onDrawingsChange(listener: (drawings: DrawingSet) => void): Unsubscribe;
+  onSelectionChange(listener: (id: string | null) => void): Unsubscribe;
+  onToolChange(listener: (tool: DrawingTool | null) => void): Unsubscribe;
+  /** 十字線所在的 K 棒；移出圖表時為 null。 */
+  onCrosshair(listener: (info: CrosshairInfo | null) => void): Unsubscribe;
+  onError(listener: (error: ChartError) => void): Unsubscribe;
+}
