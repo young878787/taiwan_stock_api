@@ -12,16 +12,23 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import date
 
 import httpx
+import polars as pl
 
+from kstock.adapters.symbols import is_listed_universe
+from kstock.models.schema import TABLE_DTYPES
 from kstock.obs import KstockError, NetworkError, RateLimited, UpstreamSchemaChanged
 
 MIN_INTERVAL_S = 6.0  # 每個主機 ≤ 10 次/分（計畫 §4 P4）
 _BLOCKED_STATUS = {402, 403, 428, 429}
+_BLANKS = {"", "--", "---", "----"}
+_DATE = re.compile(r"(\d{2,4})\D(\d{1,2})\D(\d{1,2})")
 
 
 @dataclass(frozen=True)
@@ -104,3 +111,88 @@ class OfficialClient:
             self._sleep(wait)
             now += wait
         self._next_at[host] = now + self._min_interval_s
+
+
+# ---------------------------------------------------------------- 回應解析共用（依欄名、缺值、日期）
+
+
+def parse_number(value: object) -> float | None:
+    """千分位字串或 JSON 數字 → float；缺值符號 → None；其他文字視為改版。"""
+    if value is None or isinstance(value, (int, float)):
+        return value
+    text = str(value).replace(",", "").strip()
+    if text in _BLANKS:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        raise UpstreamSchemaChanged(f"無法解析數值：{value!r}") from None
+
+
+def parse_int(value: object) -> int:
+    """股數、筆數等必填整數。"""
+    number = parse_number(value)
+    if number is None or number != int(number):
+        raise UpstreamSchemaChanged(f"應為整數：{value!r}")
+    return int(number)
+
+
+def parse_date(value: str) -> date:
+    """`115/12/21`、`115年12月21日`、`2026/12/21`、`2026-12-21` → date（3 碼以下視為民國年）。"""
+    match = _DATE.search(str(value))
+    if not match:
+        raise UpstreamSchemaChanged(f"無法解析日期：{value!r}")
+    year, month, day = (int(part) for part in match.groups())
+    return date(year + 1911 if year < 1911 else year, month, day)
+
+
+def matching_tables(payload: dict, first_field: str, where: str) -> list[tuple[list[str], list[list]]]:
+    """第一欄名為 `first_field` 的表（欄名已去空白）。
+
+    單表回應的 fields／data 在頂層，多表在 `tables[]`（可能夾空物件）。
+    整份回應沒有任何欄名 → 空清單（尚無資料）；有欄名卻對不上 → 改版。
+    """
+    tables = payload.get("tables") or [payload]
+    named = [([str(f).strip() for f in t["fields"]], t.get("data") or []) for t in tables if t.get("fields")]
+    found = [(fields, rows) for fields, rows in named if fields[0] == first_field]
+    if named and not found:
+        raise UpstreamSchemaChanged(f"{where} 找不到以「{first_field}」開頭的表")
+    return found
+
+
+def field_index(fields: list[str], name: str, where: str) -> int:
+    try:
+        return fields.index(name)
+    except ValueError:
+        raise UpstreamSchemaChanged(f"{where} 缺少欄位「{name}」") from None
+
+
+def check_payload_date(payload: dict, day: date, where: str) -> None:
+    """交易日取回應內的值；與請求不符代表端點忽略了參數。"""
+    if str(payload.get("date")) != f"{day:%Y%m%d}":
+        raise UpstreamSchemaChanged(f"{where} 回應日期 {payload.get('date')!r} 與請求 {day} 不符")
+
+
+def daily_frame(
+    tables: list[tuple[list[str], list[list]]], columns: tuple[str, ...], day: date, market: str, source: str
+) -> pl.DataFrame:
+    """官方價量表 → `daily` schema（只留宇宙內代碼）。
+
+    `columns` 依序為代號、開、高、低、收、成交股數、成交金額、成交筆數的官方欄名。
+    價格欄是缺值符號或 0 → null；量照實保留（只有零股成交的證券會有量無價）。
+    """
+    records = []
+    for fields, rows in tables:
+        code, *prices, volume, turnover, count = (field_index(fields, n, f"{source} 行情表") for n in columns)
+        for row in rows:
+            symbol = str(row[code]).strip()
+            if not is_listed_universe(symbol, market=market):
+                continue
+            open_, high, low, close = (parse_number(row[i]) or None for i in prices)
+            records.append({
+                "symbol": symbol, "market": market, "date": day,
+                "open": open_, "high": high, "low": low, "close": close,
+                "volume_shares": parse_int(row[volume]), "turnover_twd": parse_number(row[turnover]),
+                "trade_count": parse_int(row[count]), "source": source,
+            })
+    return pl.DataFrame(records, schema=TABLE_DTYPES["daily"])
