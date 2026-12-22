@@ -4,7 +4,7 @@
 
 ## 執行前檢查
 
-- [ ] **先決定 qlab 的研究宇宙怎麼固定**（見[已知影響](#已知影響qlab-的研究宇宙)）。
+- [ ] 回補完成前不要跑 `qlab export*`（見[已知影響](#已知影響qlab-的研究宇宙)）。
 - [ ] 停掉採集服務。回補全程要持有 collector 鎖，daemon 執行中會直接結束（exit 4）。
   - systemd 部署：`sudo systemctl stop kstock-collector`；前景執行就按 Ctrl-C。
 - [ ] 磁碟可用 ≥ 3 GB（備份要正本大小加 2 GB 餘裕，不足會拒絕執行）。
@@ -133,9 +133,19 @@ uv run python -m kstock.backfill --start 2008-01-01 --end 2014-11-30 \
 
 ## 已知影響：qlab 的研究宇宙
 
-**決定處理方式之前，不要重跑 `export-h5`、`export-tw100`、`export`。** 現有的 h5 檔不受回補與 daemon 影響，既有報告仍可重現。
+正式研究宇宙是市值前 100 名企業（逐時點，[ADR 0009](../decisions/0009-market-cap-universe.md)）。現有的 h5 檔不受回補與 daemon 影響；**重新匯出會覆蓋它們，而它們是舊報告唯一的重現依據，要先備份**。
 
-- qlab 匯出的是 `daily` 表的全部標的。回補（或 daemon 開始每日寫入全市場）之後，標的會從 444 檔變成兩千多檔。
-- 正式口徑 tw100＝`sorted(標的鍵)[:100]`，而 `OTC` 排在 `TSE` 之前。2026-12-22 以 instrument 表試算：現在是 `TSE0015`～`TSE2374`，全市場進庫後變成 `OTC00411A`～`OTC00873B`（上櫃 ETF），**重疊 0 檔**，而且匯出不會報錯。
+- 回補之後 `daily` 的標的會從 444 檔變成兩千多檔。舊口徑 tw100＝`sorted(標的鍵)[:100]`，`OTC` 排在 `TSE` 之前，所以從新資料切出的 tw100 與原名單重疊 0 檔（2026-12-22 以 instrument 表試算）；程式會警告，但不會擋。
 - 上櫃轉上市的股票：官方列的 `market` 是當時的市場，qlab 載入時統一成最新的市場別，所以一檔股票只有一個鍵（`export_h5.with_latest_market`）。
-- `verify-data` 以代碼對帳，不看市場別，所以回補前匯出的 h5 仍應全數通過；第 6 項會列出「市場別與正本最新值不同」的檔數（例如 2381、2396 上市轉上櫃），這些股票重新匯出後標的鍵會改變。
+- `$factor` 改由正本 `adj_event` 計算（含減資、分割、現金增資）。`adj_event` 涵蓋不足時 `export-h5` 直接報錯。舊報告的數字因此不會重現在新資料上。
+
+### 回補後重建 qlab 資料
+
+```bash
+cp -a data/qlab "data/qlab-before-mcap-$(date +%F)"     # 1. 備份舊 h5 與報告
+uv run python -m qlab export-h5                          # 2. 全市場，官方復權
+uv run python -m qlab verify-data                        # 3. 與正本對帳
+uv run python -m qlab export-mcap100                     # 4. 市值前 100 的聯集與名單
+uv run python -m qlab export                             # 5. Qlib bin 格式
+uv run python -m qlab backtest --mcap-top-n 100 --oos 0.7    # 6. 新口徑的樣本外結果
+```

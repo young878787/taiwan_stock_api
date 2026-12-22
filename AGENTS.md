@@ -61,7 +61,7 @@ pnpm -C web lint && pnpm -C web test && pnpm -C web build    # 動到 web/ 必�
 - **契約先行**：Schema、排程、指標、OpenAPI 改動先改 `contracts/`，前端型別由它產生，不手寫。
 - **認證**：由 Caddy 帳密統一負責並注入 API token；前端不保管 token。只公開 `serve/bars/daily/` 的分塊，`/metrics` 不對外。
 - 部署、備份、燈號與錯誤處置見 `docs/guides/operations.md`。
-- **研究宇宙**：正式口徑為市值前 100 名企業（見「評估規則」）。新宇宙的 h5 重新產生之前，不要重跑 `export-h5`／`export-tw100`／`export`：正本多了上櫃後，舊口徑會換成另一批股票。
+- **研究宇宙**：正式口徑為市值前 100 名企業（見「評估規則」）。全市場回補完成、舊 h5 備份之前，不要重跑任何 `qlab export*`；順序見 `docs/guides/backfill.md`「回補後重建 qlab 資料」。
 
 ## 設定與環境
 
@@ -74,12 +74,13 @@ pnpm -C web lint && pnpm -C web test && pnpm -C web build    # 動到 web/ 必�
 
 ```bash
 uv run python -m qlab export-h5                    # 台股日K → daily_pv.h5（debug 20 檔 / 正式版全市場）
-uv run python -m qlab export-tw100                 # 從正式版切前 N 檔子集（不重抓；固定代碼序 code_first_n）
+uv run python -m qlab export-mcap100               # 正式版切出「曾入選市值前 100」的聯集＋逐時點名單 membership.csv
+uv run python -m qlab export-tw100                 # 舊口徑（代碼序前 100），只供重現舊報告
 uv run python -m qlab export                       # daily parquet → Qlib bin 格式（calendars/instruments/features）
 uv run python -m qlab ic                           # Qlib 原生路徑：Alpha158 + LightGBM 因子 IC 分析
 uv run python -m qlab rdagent fin_factor           # LLM 因子演化迴圈（需金鑰；工作區 data/qlab/rdagent_workspace/）
 uv run python -m qlab factor-report --fwd-days 5   # 因子清單 + 截面 Rank IC → data/qlab/factor_report.md
-uv run python -m qlab backtest                     # 因子投組回測 → data/qlab/backtest_report.md
+uv run python -m qlab backtest --mcap-top-n 100    # 因子投組回測（正式宇宙）→ data/qlab/backtest_report.md
 uv run python -m qlab backtest --trades            # 額外輸出實際進出倉明細 CSV（trades_<因子>.csv）
 uv run python -m qlab exec-timing                  # 執行時點對照（t收盤/t+1開盤/t+1收盤）→ exec_timing_report.md
 uv run python -m qlab backtest --gross             # 免成本對照（僅訊號驗證用）
