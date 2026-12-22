@@ -11,7 +11,9 @@ export default defineConfig({
   build: {
     outDir: "node_modules/.e2e-dist",
     rolldownOptions: {
-      input: ["../../chart-demo.html", "../../index.html"].map((page) => fileURLToPath(new URL(page, import.meta.url))),
+      input: ["chart-demo.html", "backtest-demo.html", "index.html"].map((page) =>
+        fileURLToPath(new URL(`../../${page}`, import.meta.url)),
+      ),
     },
   },
   preview: { host: "127.0.0.1", port: PORT, strictPort: true },

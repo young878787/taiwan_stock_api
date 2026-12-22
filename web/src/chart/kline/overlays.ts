@@ -34,7 +34,43 @@ export interface PositionData {
   loss: string;
 }
 
+export const MARKER_OVERLAY = "ks_marker";
+
+export interface MarkerData {
+  kind: "entry" | "exit";
+  text: string;
+  color: string;
+}
+
 const points2 = { totalStep: 3, needDefaultPointFigure: true };
+
+/** 買點標在錨點下方、賣點標在上方（實心底色標籤）；不接收事件，才不會擋住繪圖。 */
+const marker: OverlayTemplate<MarkerData> = {
+  name: MARKER_OVERLAY,
+  totalStep: 2,
+  needDefaultPointFigure: false,
+  createPointFigures: ({ overlay, coordinates }) => {
+    const at = coordinates[0];
+    if (!at) return [];
+    const { kind, text, color } = overlay.extendData;
+    const side = kind === "entry" ? 1 : -1;
+    const tip = { x: at.x, y: at.y + 4 * side };
+    return [
+      {
+        type: "polygon",
+        attrs: { coordinates: [tip, { x: at.x - 5, y: at.y + 13 * side }, { x: at.x + 5, y: at.y + 13 * side }] },
+        styles: { style: "fill", color },
+        ignoreEvent: true,
+      },
+      {
+        type: "text",
+        attrs: { x: at.x, y: at.y + 15 * side, text, align: "center", baseline: kind === "entry" ? "top" : "bottom" },
+        styles: { color: "#ffffff", backgroundColor: color, borderSize: 0, paddingLeft: 3, paddingRight: 3, paddingTop: 2 },
+        ignoreEvent: true,
+      },
+    ];
+  },
+};
 
 const fib: OverlayTemplate<FibData> = {
   name: "ks_fib",
@@ -146,4 +182,5 @@ export function registerOverlays(): void {
   registerOverlay(rect);
   registerOverlay(text);
   registerOverlay(position);
+  registerOverlay(marker);
 }

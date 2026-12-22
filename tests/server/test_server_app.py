@@ -250,7 +250,7 @@ def test_startup_failure_is_logged(settings, monkeypatch):  # noqa: F811
 
 def test_unknown_path_and_method(settings):  # noqa: F811
     with make_client(settings) as client:
-        missing = client.get("/api/v2/strategies")
+        missing = client.get("/api/v2/no-such-route")
         wrong = client.post("/api/v2/symbols", json={})
         slash = client.get("/api/v2/symbols/", follow_redirects=False)
         docs = client.get("/docs")
