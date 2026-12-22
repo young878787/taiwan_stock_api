@@ -204,6 +204,8 @@ test("部位規劃：標明未含成本，另列依成本表的估算", async ({
   await clickAt(page, 0.6, 0.5);
   await clickAt(page, 0.7, 0.2);
   await clickAt(page, 0.8, 0.7);
+  await openTab(page, "物件");
+  await drawingMain(page).click();
   await styleBar(page).getByRole("button", { name: "設定" }).click();
   const position = page.getByLabel("部位試算");
   await expect(position).toContainText("未含成本");
