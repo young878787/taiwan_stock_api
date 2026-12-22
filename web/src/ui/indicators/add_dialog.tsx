@@ -70,7 +70,8 @@ function onArrows(event: TargetedKeyboardEvent<HTMLElement>, input: HTMLInputEle
     else if (at >= 0) (rows[at - 1] ?? input).focus();
   } else if (event.key === "Enter" && target === input) {
     event.preventDefault();
-    if (input.value.trim() !== "") rows[0]?.click();
+    // 第一筆停用時（已滿）什麼都不做，不要往下按到樣版
+    if (input.value.trim() !== "") event.currentTarget.querySelector<HTMLButtonElement>("[data-row]")?.click();
   } else if (target !== input && event.key.length === 1 && event.key !== " ") {
     // 不攔預設行為：同一次按鍵的字元會落進剛聚焦的搜尋框
     input.focus();

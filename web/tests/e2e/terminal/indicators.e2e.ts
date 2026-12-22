@@ -108,6 +108,10 @@ test("滿 20 個停用所有指標列", async ({ page }) => {
   await expect(addDialog(page)).toContainText("最多 20 個指標");
   await expect(page.getByRole("searchbox")).toBeFocused();
   await expect.poll(() => ids(mock)?.length).toBe(20);
+  // 已滿時按 Enter 不會按到後面的樣版
+  await page.getByRole("searchbox").fill("均線");
+  await page.keyboard.press("Enter");
+  await expect(addDialog(page)).not.toContainText("已套用");
   expect(mock.pageErrors).toEqual([]);
 });
 
@@ -116,8 +120,8 @@ test("設定：預覽不存檔，取消、Esc、點外面都還原，確定只�
   await openShell(page);
   await expect.poll(() => puts(mock)).toBeGreaterThan(0);
   const value = legend(page).locator(".legend-row", { hasText: "SMA" }).locator("span").nth(1);
-  await expect(value).toHaveText(/\d/);
-  const original = await value.textContent();
+  // 合成資料固定，直接比數值：圖上重算完成前會短暫顯示「—」
+  await expect(value).toHaveText("58.92");
   const before = puts(mock);
 
   const closings: [string, () => Promise<void>][] = [
@@ -132,11 +136,11 @@ test("設定：預覽不存檔，取消、Esc、點外面都還原，確定只�
     await expect(days).toBeFocused();
     await days.fill("5");
     await expect(legend(page), how).toContainText("SMA 5");
-    await expect(value, how).not.toHaveText(original ?? "");
+    await expect(value, how).toHaveText("60.84");
     await close();
     await expect(settings(page), how).toHaveCount(0);
     await expect(legend(page), how).toContainText("SMA 20");
-    await expect(value, how).toHaveText(original ?? "");
+    await expect(value, how).toHaveText("58.92");
   }
   // 存檔有 300ms 的合併時間：等過了仍沒有寫入
   await page.waitForTimeout(600);
