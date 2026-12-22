@@ -25,6 +25,7 @@ import pandas as pd
 import polars as pl
 
 from kstock.config.settings import settings as kstock_settings
+from qlab.dataset.export_h5 import with_latest_market
 
 DEFAULT_H5 = kstock_settings.data_dir / "qlab" / "factor_source_data_tw" / "daily_pv.h5"
 
@@ -33,7 +34,7 @@ def _load_parquet_daily() -> pl.DataFrame:
     files = sorted((kstock_settings.normalized_dir / "daily").glob("year=*/*.parquet"))
     if not files:
         raise FileNotFoundError(f"找不到台股日K parquet：{kstock_settings.normalized_dir / 'daily'}")
-    return pl.read_parquet(files)
+    return with_latest_market(pl.read_parquet(files))
 
 
 def verify_daily_pv(h5_path: Path | None = None) -> str:

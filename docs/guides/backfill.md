@@ -4,7 +4,7 @@
 
 ## 執行前檢查
 
-- [ ] **先決定 qlab 的標的鍵怎麼處理**（見[已知影響](#已知影響qlab-的標的鍵)）。
+- [ ] **先決定 qlab 的研究宇宙怎麼固定**（見[已知影響](#已知影響qlab-的研究宇宙)）。
 - [ ] 停掉採集服務。回補全程要持有 collector 鎖，daemon 執行中會直接結束（exit 4）。
   - systemd 部署：`sudo systemctl stop kstock-collector`；前景執行就按 Ctrl-C。
 - [ ] 磁碟可用 ≥ 3 GB（備份要正本大小加 2 GB 餘裕，不足會拒絕執行）。
@@ -118,12 +118,10 @@ uv run python -m kstock.backfill --start 2008-01-01 --end 2014-11-30 \
 - [ ] 啟動 daemon，重建服務層：`uv run python -m kstock.ops rerun serving_rebuild`，再看 `uv run python -m kstock.ops status`。
 - [ ] `uv run python -m qlab verify-data`（預期結果見下一節）。
 
-## 已知影響：qlab 的標的鍵
+## 已知影響：qlab 的研究宇宙
 
-qlab 的 h5 以 `{market}{symbol}` 當標的鍵（`TSE2330`）。回補前的 FinMind 列一律標 `TSE`，官方列則是當時真實的市場，所以**上櫃轉上市**的股票在上櫃時期會變成 `OTC`：
+**決定處理方式之前，不要重跑 `export-h5`、`export-tw100`、`export`。** 現有的 h5 檔不受回補與 daemon 影響，既有報告仍可重現。
 
-- 拿回補前匯出的 h5 跑 `verify-data`，第 7、8 項會對這些列報「未對應」（收盤值本身相同）。
-- 回補後重新 `export-h5`，同一檔股票會被切成 `OTC{代碼}` 與 `TSE{代碼}` 兩個標的。
-- 現有 444 檔中，只用 4 個樣本日就找到 33 檔有上櫃經歷（下限）。
-
-決定處理方式之前，不要重跑 `export-h5`。
+- qlab 匯出的是 `daily` 表的全部標的。回補（或 daemon 開始每日寫入全市場）之後，標的會從 444 檔變成兩千多檔。
+- 正式口徑 tw100＝`sorted(標的鍵)[:100]`，而 `OTC` 排在 `TSE` 之前。2026-12-22 以 instrument 表試算：現在是 `TSE0015`～`TSE2374`，全市場進庫後變成 `OTC00411A`～`OTC00873B`（上櫃 ETF），**重疊 0 檔**，而且匯出不會報錯。
+- 上櫃轉上市的股票：官方列的 `market` 是當時的市場，qlab 載入時統一成最新的市場別，所以一檔股票只有一個鍵（`export_h5.with_latest_market`）。

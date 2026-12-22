@@ -45,13 +45,21 @@ class ExportReport:
     n_adjusted: int = 0  # 成功取得 yfinance 復權因子的標的數
 
 
+def with_latest_market(df: pl.DataFrame) -> pl.DataFrame:
+    """每個代碼一律用最後一筆的市場別，讓一檔股票只有一個 ``{market}{symbol}`` 鍵。
+
+    官方資料的 ``market`` 是當時的市場；不統一的話，上櫃轉上市的股票會被切成兩個標的。
+    """
+    return df.with_columns(pl.col("market").sort_by("date").last().over("symbol"))
+
+
 def _load_daily() -> pl.DataFrame:
     """讀取 data/normalized/daily 全部年分 parquet。"""
     root = kstock_settings.normalized_dir / "daily"
     files = sorted(root.glob("year=*/*.parquet"))
     if not files:
         raise FileNotFoundError(f"找不到台股日K parquet：{root}")
-    return pl.read_parquet(files)
+    return with_latest_market(pl.read_parquet(files))
 
 
 def _fetch_adjust_factors(

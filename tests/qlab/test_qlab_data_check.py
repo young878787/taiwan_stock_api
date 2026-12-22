@@ -9,7 +9,7 @@ import pytest
 from conftest import make_daily_bars
 from kstock.config.settings import Settings
 from kstock.storage.parquet import ParquetStore
-from qlab.dataset import data_check
+from qlab.dataset import data_check, export_h5
 
 DATES = ["2024-01-02", "2024-01-03", "2024-01-04"]
 PRICES = ("open", "high", "low", "close")
@@ -55,3 +55,18 @@ def test_price_in_h5_where_source_has_none_is_a_mismatch(settings):
 def test_nan_in_h5_where_source_has_a_price_is_flagged(settings):
     report = data_check.verify_daily_pv(_h5(settings, [float("nan"), float("nan"), 601.0]))
     assert "❌" in _row(report, "close 無 NaN/inf")
+
+
+def test_transfer_from_otc_to_tse_stays_one_instrument(settings):
+    """官方列的 market 是當時市場：上櫃轉上市後，h5 與正本仍以最新市場別的單一鍵對應。"""
+    store = ParquetStore(settings_=settings)
+    early = make_daily_bars("2330", DATES[:1], [590.0]).with_columns(market=pl.lit("OTC"), source=pl.lit("tpex"))
+    store.write_normalized("daily", early)
+    assert store.read_normalized("daily")["market"].n_unique() == 2
+
+    daily = data_check._load_parquet_daily()
+    assert set(daily["market"]) == {"TSE"}
+    pv = export_h5.to_daily_pv(daily, adjust=False)
+    assert set(pv.index.get_level_values("instrument")) == {"TSE2330"}
+    report = data_check.verify_daily_pv(_h5(settings, [590.0, float("nan"), 601.0]))
+    assert "結論：全部通過" in report
