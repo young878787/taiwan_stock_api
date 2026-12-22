@@ -61,7 +61,7 @@ pnpm -C web lint && pnpm -C web test && pnpm -C web build    # 動到 web/ 必�
 - **契約先行**：Schema、排程、指標、OpenAPI 改動先改 `contracts/`，前端型別由它產生，不手寫。
 - **認證**：由 Caddy 帳密統一負責並注入 API token；前端不保管 token。只公開 `serve/bars/daily/` 的分塊，`/metrics` 不對外。
 - 部署、備份、燈號與錯誤處置見 `docs/guides/operations.md`。
-- **全市場回補後的研究宇宙**：正本多了上櫃與新標的後重跑 `qlab export-h5`，`code_first_n(100)` 會換成另一批股票且不報錯（2026-12-22 以副本實測：與原名單重疊 0 檔）。宇宙固定方式拍板前，不要重跑 `export-h5`／`export-tw100`／`export`。
+- **研究宇宙**：正式口徑為市值前 100 名企業（見「評估規則」）。新宇宙的 h5 重新產生之前，不要重跑 `export-h5`／`export-tw100`／`export`：正本多了上櫃後，舊口徑會換成另一批股票。
 
 ## 設定與環境
 
@@ -101,7 +101,8 @@ uv run python -m qlab rdatest                      # LLM 結構化輸出實測�
 - LLM 因子的 `result.h5` index 不可信（見過 3 層重複名稱如 `(instrument, datetime, instrument)`）——讀取一律經 `_normalize_factor_frame` 正規化，壞 index 靜默跳過。
 - 因子值與價格壞資料：`$factor` 跳變造成 `inf`（殘留案例多為減資/分割/面額變更）；close=0 為 FinMind 停牌日全零列，**已於 `FinMindAdapter.get_daily_bars` 源頭過濾**（2026-08 清理存量 112 筆），qlab 載入端仍保留非正值→缺價防禦；新增分析記得防禦 `inf`。
 - 目前因子跑在 20 檔 debug 子集 → 回測僅供**管線驗證**；正式結論須以全市場資料（`export-h5` 正式版）重跑因子。
-- **tw100 宇宙口徑 = 代碼前 100 檔**（正式口徑，勿改）。2026-08-31 對照實驗（`export-tw100 --order turnover`，成交金額前 100）：`volume_change_5d` 訊號在流動性前 100 失效（OOS IC -0.0178 t=-2.65 → +0.0002 t=0.03，2022 空年防禦也消失）——量能反轉 edge 綁定傳產/低覆蓋股，故維持代碼序宇宙。**`--order` 參數已移除**（2026-09-12 收斂），宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`（backtest `--top-symbols` = `code_first_n` 別名；rdagent `--universe tw100` 同義）。
+- **正式研究宇宙 = 市值前 100 名企業，逐時點（PIT）**（2026-12-22 使用者拍板，[ADR 0009](docs/decisions/0009-market-cap-universe.md)）：上市櫃普通股，市值＝快照日收盤 × 同日發行股數，日期 t 只用早於 t 的快照。不得拿今天的名單回測過去。
+- **舊口徑 tw100 = 代碼前 100 檔，只用來重現 2026-12-22 以前的報告**；其結論不能直接套到新宇宙。2026-08-31 對照實驗（`export-tw100 --order turnover`，成交金額前 100）：`volume_change_5d` 訊號在流動性前 100 失效（OOS IC -0.0178 t=-2.65 → +0.0002 t=0.03，2022 空年防禦也消失）——量能反轉 edge 綁定傳產/低覆蓋股，故維持代碼序宇宙。**`--order` 參數已移除**（2026-09-12 收斂），宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`（backtest `--top-symbols` = `code_first_n` 別名；rdagent `--universe tw100` 同義）。
 - **回測宇宙 ≠ 採集清單**（2026-09-12 分層收斂）：`data/universe/*.txt|csv` 是採集範圍 manifest（backfill 圈範圍用，如 top_liquidity_300.txt＝2026-08 近 5 日成交金額快照），**不是**回測宇宙；回測宇宙一律由 `UniverseSpec` 定義並記錄在報告 params 的「宇宙」鍵。設計全貌與幸存者偏差處理見 `docs/design/layering_and_universe_design.md`。
 - **PIT 宇宙（2026-09-13 起）**：`qlab backtest --pit-top-n N`（+`--pit-lookback/--pit-min-listed`）＝逐日以滾動流動性排名判定資格（無前視、下市退場、新上市股滿 min_listed 日入場）；靜態宇宙（`--top-symbols`）保留但報告固定標註倖存者偏差風險。2026-09-13 實測（444 檔、FinMind 除權息復權）：volume_change_5d（bottom，20 日再平衡）PIT 淨年化 +6.7% vs 靜態 +8.0%——**長期回測結論一律以 PIT（或 OOS）為準**，靜態宇宙數字僅供對照。
 - **下市清單/存在區間 manifest**：`data/universe/manifests/`（`kstock.universe_history` 產出）——官方「終止上市」清單（權威 delist_date）+ MI_INDEX 月抽樣存在區間；下市股回補用 `kstock.backfill --delisted-csv <manifest> --start 2008-01-01 --tables daily`（以 delist_date 裁切防代碼重用污染）。

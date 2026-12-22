@@ -16,6 +16,6 @@
 ## 不要碰
 
 - `data/`、`uv.lock`、`*.parquet`、`*.duckdb`、`.env` 不入版控。
-- tw100 宇宙口徑（代碼前 100 檔）為正式口徑，勿改。
+- 正式研究宇宙是市值前 100 名企業（逐時點，ADR 0009）；tw100（代碼前 100 檔）只用來重現舊報告，語意勿改。
 - `data/universe/*.txt|csv` 是採集範圍 manifest，不是回測宇宙。
 - 既有程式的 lint 違規基準見 [testing.md](testing.md)；不得為了過關放寬 lint 設定或規則。
