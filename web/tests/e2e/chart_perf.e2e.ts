@@ -162,3 +162,46 @@ test("5,000 根改指標參數：重算＋重繪", async ({ page }) => {
   }
   expect(quantile(single.times, 0.5)).toBeLessThanOrEqual(BUDGET_MS);
 });
+
+test("5,000 根重播：前進一根（7 個指標）", async ({ page }) => {
+  await open5000(page);
+  const result = await page.evaluate(
+    async ([warm, rounds]) => {
+      const { port } = window.__demo;
+      const frame = () => new Promise((resolve) => window.requestAnimationFrame(resolve));
+      const macrotask = () =>
+        new Promise<void>((resolve) => {
+          const channel = new MessageChannel();
+          channel.port1.onmessage = () => resolve();
+          channel.port2.postMessage(null);
+        });
+      const dates = port.getBars().map((b) => b.date);
+      port.setReplay(dates[dates.length - rounds - 5] ?? null);
+      const times: number[] = [];
+      const step: number[] = [];
+      for (let round = 0; round < rounds; round++) {
+        await frame();
+        await frame();
+        window.__perf.busy = 0;
+        for (const until = performance.now() + warm; performance.now() < until; );
+        const start = performance.now();
+        port.stepReplay(1);
+        step.push(performance.now() - start);
+        await macrotask();
+        const compute = performance.now() - start;
+        const inline = window.__perf.busy;
+        await frame();
+        await frame();
+        times.push(compute + window.__perf.busy - inline);
+      }
+      return { times, step, bars: port.getBars().length, date: port.getReplay()?.date, expected: dates[dates.length - 5] };
+    },
+    [WARMUP_MS, 40] as const,
+  );
+  expect(result.date).toBe(result.expected);
+  print(
+    `[perf] 重播前進一根（${result.bars} 根、7 個指標）：中位數 ${ms(quantile(result.times, 0.5))}，p95 ${ms(quantile(result.times, 0.95))}，` +
+      `最長 ${ms(Math.max(...result.times))}；其中 stepReplay 同步部分中位數 ${ms(quantile(result.step, 0.5))}`,
+  );
+  expect(quantile(result.times, 0.5)).toBeLessThanOrEqual(BUDGET_MS);
+});
