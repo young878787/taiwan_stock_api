@@ -121,7 +121,7 @@ def run_backtest_report(
         "緩衝帶": f"{buffer_n} 名（跌出才換）" if buffer_n else "無",
         "資料來源": data_desc,
         "宇宙": spec.describe(),
-        "偏差標註": _survivorship_note(spec),
+        "偏差標註": _survivorship_note(spec, price_df.attrs["bias_warnings"]),
         "基準": bench_label,
         "價格口徑": "復權收盤（$close × $factor，含股息）；交易明細成交價為原始價",
         "手續費（單邊）": f"{commission:.4%}",
@@ -133,6 +133,8 @@ def run_backtest_report(
     }
     if uni_desc:
         params["宇宙檔數（每期）"] = uni_desc
+    if note := price_df.attrs["adjust_note"]:
+        params["復權來源"] = note
     report = build_report(
         results,
         combined,
@@ -269,8 +271,10 @@ def run_oos_report(
         f"- 產出時間：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         f"- 資料：{data_desc}",
         f"- 宇宙：{spec.describe()}",
-        f"- 偏差標註：{_survivorship_note(spec)}",
-    ] + ([f"- 宇宙檔數（每期）：{uni_desc}"] if uni_desc else []) + [
+        f"- 偏差標註：{_survivorship_note(spec, price_df.attrs['bias_warnings'])}",
+    ] + ([f"- 宇宙檔數（每期）：{uni_desc}"] if uni_desc else []) + (
+        [f"- 復權來源：{price_df.attrs['adjust_note']}"] if price_df.attrs["adjust_note"] else []
+    ) + [
         f"- 切分：IS {is_dates.min().date()} ~ {is_dates.max().date()}（{len(is_dates)} 日，{is_ratio:.0%}）"
         f" / OOS {oos_dates.min().date()} ~ {oos_dates.max().date()}（{len(oos_dates)} 日）",
         "- 方向只由 IS 期間 IC 決定，OOS 期間固定方向執行；因子皆為 trailing 計算，無前視",
@@ -401,7 +405,7 @@ def run_execution_timing_report(
         "緩衝帶": f"{buffer_n} 名（跌出才換）" if buffer_n else "無",
         "資料來源": data_desc,
         "宇宙": spec.describe(),
-        "偏差標註": _survivorship_note(spec),
+        "偏差標註": _survivorship_note(spec, price_df.attrs["bias_warnings"]),
         "手續費（單邊）": f"{commission:.4%}",
         "證交稅（賣出）": f"{tax:.1%}",
         "滑價（單邊）": f"{slippage_rate:.4%}",
@@ -410,6 +414,8 @@ def run_execution_timing_report(
     }
     if uni_desc:
         params["宇宙檔數（每期）"] = uni_desc
+    if note := price_df.attrs["adjust_note"]:
+        params["復權來源"] = note
     lines = [
         "# 執行時點對照報告",
         "",

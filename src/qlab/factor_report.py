@@ -9,11 +9,15 @@
 
     uv run python -m qlab factor-report
     uv run python -m qlab factor-report --fwd-days 5   # 改前瞻天數
+    uv run python -m qlab factor-report --data data/qlab/factor_source_data_mcap100/daily_pv.h5
+
+``--data`` 指到的資料夾若有 ``membership.csv``（``export-mcap100`` 產出），截面 IC 只算
+當時名單內的標的。
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -26,6 +30,8 @@ except ImportError:  # pragma: no cover
     _HdfError = OSError  # type: ignore[assignment]
 
 from kstock.config.settings import settings as kstock_settings
+
+from qlab.universe import market_cap_coverage, market_cap_eligibility_mask, read_membership_csv
 
 WORKSPACE_DIRNAME = "RD-Agent_workspace"
 REPORT_FILENAME = "factor_report.md"
@@ -58,15 +64,40 @@ class FactorResult:
     wide: pd.DataFrame = field(default=None, repr=False, compare=False)  # type: ignore[assignment]
 
 
-def _load_price_data() -> pd.DataFrame | None:
-    """載入因子執行所依據的 daily_pv.h5（台股 debug → 台股正式 → 內建 A 股）。"""
+def _find_price_data() -> tuple[pd.DataFrame, Path] | None:
+    """因子執行所依據的 daily_pv.h5 與其路徑（台股 debug → 台股正式 → 內建 A 股）。"""
     for p in _DATA_DIRS:
         if p.exists():
             try:
-                return pd.read_hdf(p, key="data")
+                return pd.read_hdf(p, key="data"), p
             except (KeyError, ValueError):
                 continue
     return None
+
+
+def _load_price_data() -> pd.DataFrame | None:
+    found = _find_price_data()
+    return found[0] if found else None
+
+
+def _apply_membership(
+    results: list[FactorResult], price_df: pd.DataFrame, data: Path
+) -> tuple[list[FactorResult], str | None]:
+    """``data`` 是市值聯集資料集時，把名單外的因子值遮掉（與回測同一張資格矩陣）。"""
+    path = data.parent / "membership.csv"
+    if not path.exists():
+        return results, None
+    members = read_membership_csv(path)
+    mask, _size = market_cap_eligibility_mask(price_df, members)
+
+    def masked(wide: pd.DataFrame) -> pd.DataFrame:
+        return wide.where(mask.reindex(index=wide.index, columns=wide.columns, fill_value=False))
+
+    note = (
+        f"套用逐日名單（{path.name}：日期 t 只算嚴格早於 t 的最近快照成分）；"
+        + market_cap_coverage(price_df, members)
+    )
+    return [replace(r, wide=masked(r.wide)) if r.wide is not None else r for r in results], note
 
 
 def _normalize_factor_frame(df: pd.DataFrame) -> pd.DataFrame | None:
@@ -230,6 +261,7 @@ def build_report(
     n_total: int | None = None,
     ics: dict[str, dict[str, float]] | None = None,
     fwd_days: int = 5,
+    universe_note: str | None = None,
 ) -> str:
     """組裝 Markdown 報告。``n_total`` 為演化迴圈中的因子總數（可選）。"""
     lines = [
@@ -250,6 +282,9 @@ def build_report(
             f"| {r.start} ~ {r.end} | {r.stats['mean']:.4g} | {r.stats['std']:.4g} "
             f"| {r.stats['na_ratio']:.1%} |"
         )
+
+    if universe_note:
+        lines += ["", f"IC 宇宙：{universe_note}"]
 
     if ics:
         lines += [
@@ -301,12 +336,18 @@ def export_report(
     workspace: Path | None = None,
     output: Path | None = None,
     fwd_days: int = 5,
+    data: Path | None = None,
 ) -> Path:
-    """產出報告檔，回傳報告路徑。"""
+    """產出報告檔，回傳報告路徑。``data`` 指定 IC 用的價格資料集（未給則依候選順序）。"""
     results = collect_results(workspace)
-    price_df = _load_price_data()
-    ics = evaluate_ics(results, price_df, fwd_days=fwd_days)
-    report = build_report(results, ics=ics, fwd_days=fwd_days)
+    masked, universe_note = results, None
+    if data is None:
+        price_df = _load_price_data()
+    else:
+        price_df = pd.read_hdf(data, key="data")
+        masked, universe_note = _apply_membership(results, price_df, Path(data))
+    ics = evaluate_ics(masked, price_df, fwd_days=fwd_days)
+    report = build_report(results, ics=ics, fwd_days=fwd_days, universe_note=universe_note)
     output = output or kstock_settings.data_dir / "qlab" / REPORT_FILENAME
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(report, encoding="utf-8")

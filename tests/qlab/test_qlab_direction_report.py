@@ -159,3 +159,111 @@ def test_build_report_robustness_and_interpretation():
     )
     report_a = build_report(results_a, combined_a, bench_a, dirs_a, params)
     assert "in-sample" in report_a and "auto" in report_a
+
+
+def _mcap_case(tmp_path):
+    """前 6 檔在名單內、因子與未來報酬同序；後 6 檔不在名單、反序（混進來 IC 就不是 1）。"""
+    from datetime import date
+
+    idx = pd.date_range("2024-01-02", periods=30, freq="D")
+    cols = [f"TSE{1100 + i}" for i in range(12)]
+    growth = np.array([0.001 * (i + 1) for i in range(6)] * 2)
+    close = pd.DataFrame(100.0 * (1.0 + growth) ** np.arange(30)[:, None], index=idx, columns=cols)
+    long = close.stack().rename("$close").rename_axis(["datetime", "instrument"]).to_frame()
+    long["$volume"] = 1000.0
+    data = tmp_path / "mcap" / "daily_pv.h5"
+    data.parent.mkdir()
+    long.to_hdf(data, key="data")
+
+    factor = np.concatenate([np.arange(6.0), 100.0 - np.arange(6.0)])
+    values = pd.DataFrame(np.tile(factor, (30, 1)), index=idx, columns=cols)
+    # 偶數日名單內前兩檔互換（IC=33/35），避免 IC 恆為 1、標準差 0 而被略過
+    values.iloc[::2, [0, 1]] = [1.0, 0.0]
+    ws = tmp_path / "ws"
+    (ws / "abc").mkdir(parents=True)
+    frame = values.stack().rename("f").rename_axis(["datetime", "instrument"]).to_frame()
+    frame.to_hdf(ws / "abc" / "result.h5", key="data")
+
+    members = "snapshot_date,symbol\n" + "".join(f"{date(2024, 1, 1)},{c[3:]}\n" for c in cols[:6])
+    return ws, data, members
+
+
+def test_factor_report_applies_daily_membership(tmp_path):
+    from qlab.factor_report import export_report
+
+    ws, data, members = _mcap_case(tmp_path)
+    plain = export_report(workspace=ws, output=tmp_path / "plain.md", data=data).read_text(encoding="utf-8")
+    assert "逐日名單" not in plain and "| `f`" in plain
+    assert "mean=0.970" not in plain
+
+    (data.parent / "membership.csv").write_text(members, encoding="utf-8")
+    masked = export_report(workspace=ws, output=tmp_path / "masked.md", data=data).read_text(encoding="utf-8")
+    assert "逐日名單" in masked
+    assert "mean=0.9703" in masked
+
+
+def test_backtest_with_market_cap_universe(tmp_path, monkeypatch):
+    """--mcap-top-n 全流程：只買名單內標的，報告寫明宇宙、偏差標註與復權來源。"""
+    from datetime import date
+
+    import polars as pl
+
+    from qlab import universe
+    from qlab.backtest import benchmark
+    from qlab.backtest.runners import run_backtest_report, run_execution_timing_report, run_oos_report
+
+    idx = pd.date_range("2024-01-01", periods=200, freq="B")
+    cols = [f"TSE{1100 + i}" for i in range(8)]
+    close = pd.DataFrame(100.0 * (1.001 ** np.arange(200))[:, None].repeat(8, axis=1), index=idx, columns=cols)
+    long = close.stack().rename("$close").rename_axis(["datetime", "instrument"]).to_frame()
+    long["$open"], long["$volume"], long["$factor"] = long["$close"], 1000.0, 1.0
+    data = tmp_path / "d" / "daily_pv.h5"
+    data.parent.mkdir()
+    long.to_hdf(data, key="data")
+    (data.parent / "README.md").write_text("- 復權來源：official（測試來源）\n", encoding="utf-8")
+    ws = tmp_path / "ws"
+    (ws / "abc").mkdir(parents=True)
+    # 因子＝代碼序號：top 方向會買 1107、1106，名單只放 1100～1103
+    (ws / "abc" / "factor.py").write_text(
+        "import pandas as pd\n"
+        "df = pd.read_hdf('daily_pv.h5')\n"
+        "df['f'] = [float(i[3:]) for i in df.index.get_level_values('instrument')]\n"
+        "df[['f']].to_hdf('result.h5', key='data')\n",
+        encoding="utf-8",
+    )
+    long[["$close"]].rename(columns={"$close": "f"}).to_hdf(ws / "abc" / "result.h5", key="data")
+    members = pl.DataFrame({"snapshot_date": [date(2023, 12, 29)] * 4, "symbol": ["1100", "1101", "1102", "1103"]})
+    monkeypatch.setattr(universe, "load_membership", lambda start, end, top_n: members)
+    monkeypatch.setattr(benchmark, "load_taiex_daily_returns", lambda start, end: None)
+    common = dict(
+        factor_names=("f",), top_n=2, data=data, workspace=ws, workdir=tmp_path / "wd",
+        universe_spec=universe.UniverseSpec.market_cap(4),
+    )
+
+    out = run_backtest_report(direction="top", output=tmp_path / "bt.md", trades=True, **common)
+    report = out.read_text(encoding="utf-8")
+    assert "- 宇宙：market_cap(top_n=4)" in report
+    assert "含下市股" in report and "每月快照" in report
+    assert "- 復權來源：official（測試來源）" in report
+    assert "殘留減資/分割復權跳動為已知限制" not in report
+    trades = pd.read_csv(tmp_path / "trades_f.csv")
+    traded = {v for c in trades.columns for v in trades[c].astype(str) if v.startswith("TSE")}
+    assert traded == {"TSE1102", "TSE1103"}
+
+    timing = run_execution_timing_report(direction="top", output=tmp_path / "et.md", **common)
+    assert "- 復權來源：official（測試來源）" in timing.read_text(encoding="utf-8")
+
+    monkeypatch.setattr("qlab.backtest.runners._prepare_universe", _with_workspace(ws))
+    oos = run_oos_report(output=tmp_path / "oos.md", **{k: v for k, v in common.items() if k != "workspace"})
+    text = oos.read_text(encoding="utf-8")
+    assert "- 宇宙：market_cap(top_n=4)" in text and "- 復權來源：official（測試來源）" in text
+
+
+def _with_workspace(ws):
+    """run_oos_report 沒有 workspace 參數：測試時補給 `_prepare_universe`。"""
+    from qlab.backtest.loading import _prepare_universe
+
+    def prepare(*args, **kwargs):
+        return _prepare_universe(*args, workspace=ws, **kwargs)
+
+    return prepare

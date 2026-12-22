@@ -170,8 +170,24 @@ uv run python -m qlab export-h5 --debug-symbols 50
 
 輸出（不入版控）：`data/qlab/factor_source_data_tw{,_debug}/daily_pv.h5`。
 - index `(datetime, instrument)`，instrument 為 `{market}{symbol}`（如 `TSE2330`）
-- 欄位 `$open/$close/$high/$low/$volume/$factor`（$volume=股、$factor=1.0 未復權）
-- 只含台股日K（FinMind/TWSE，`data/normalized/daily`），2021/01 ~ 2026/08
+- 欄位 `$open/$close/$high/$low/$volume/$factor`（價格為未復權原始價、$volume=股、$factor=累積復權因子）
+- 只含台股日K（`data/normalized/daily`），期間與標的以正本為準
+
+**復權來源**（`--adjust-source`；實際使用的來源寫在資料夾 `README.md` 的「復權來源」行，回測報告會帶出）：
+
+| 值 | 內容 |
+|---|---|
+| `official`（預設） | 正本 `adj_event`：現金／股票股利、現金增資、減資、分割、面額變更；以 `kstock.serving.adjust` 向後復權（最早價＝真實價） |
+| `finmind` | FinMind `TaiwanStockDividend` 只有除權息；**不含減資、面額變更、分割**，會留下假報酬 |
+| `yfinance` | Adj Close / Close |
+
+- `official` 需要先有 `adj_event`：停 daemon 後跑 `uv run python -m kstock.backfill --official --tables adj_event`。
+  事件表是空的，或相對日K期間的起點、迄點、中間年度有缺，`export-h5` 直接報錯、不寫檔，也不會改用其他來源。
+- 官方端點查不到的期間（上市減資 2011 年以前、上櫃減資 2013 年以前、上櫃除權息 2008 年以前）視為無事件，
+  寫進 `README.md` 與回測報告。
+- 舊來源有標的抓取失敗時會列出清單，超過 1% 直接報錯。
+- `verify-data` 對 `official` 的 h5 會以正本 `adj_event` 重算 `$factor` 全量比對。
+- 重跑 `export-h5` 會**覆蓋**既有 h5；要重現舊報告請先備份 `data/qlab/factor_source_data_*`。
 
 產生後 `rdagent_runner` 會自動注入 `FACTOR_COSTEER_DATA_FOLDER`（台股版資料，
 RD-Agent 偵測到資料目錄已存在即**跳過 A 股下載**）：
@@ -180,17 +196,37 @@ RD-Agent 偵測到資料目錄已存在即**跳過 A 股下載**）：
 uv run python -m qlab rdagent fin_factor      # 現在跑的是台股因子演化
 ```
 
-> 注意：`daily_pv.h5` 未復權（$factor=1.0），跨除權息日算報酬會跳空；
-> 且 RD-Agent 首次資料下載後每個工作區是全新 run，先前用 A 股跑出的因子
+> 注意：算跨日報酬一律用 `$close × $factor`；RD-Agent 每個工作區是全新 run，先前用 A 股跑出的因子
 > （工作區 `RD-Agent_workspace`）不會混入台股 run。
 
 ### 7.5 回測宇宙與大盤基準
 
-- **回測宇宙**：`export-tw100` 從正式版 daily_pv.h5 切前 N 檔（不重抓、零誤差），
-  固定依**代碼序**（`UniverseSpec.code_first_n`，與 `backtest --top-symbols` 同口徑）。
-  舊 `--order turnover`（成交金額排名對照實驗）已於 2026-08-31 實測
-  `volume_change_5d` 訊號在流動性前 100 失效後**移除**（結論見 strategy README / AGENTS.md）。
-  宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`。
+- **回測宇宙（建議口徑）：逐時點市值前 100 名**。名單來自 `kstock.universe.market_cap`（約每月一期快照）。
+  日期 t 只用 `snapshot_date` **嚴格早於** t 的最近一期（快照日的股數盤後才公布）；停牌、下市當日退場；
+  第一期快照之前沒有資格。
+
+  ```bash
+  uv run python -m qlab export-h5                    # 正式版（全標的）
+  uv run python -m qlab export-mcap100               # 切出期間內曾入選的聯集（--top 可改名次）
+  uv run python -m qlab rdagent fin_factor --universe mcap100
+  H5=data/qlab/factor_source_data_mcap100/daily_pv.h5
+  uv run python -m qlab factor-report --data $H5     # 資料夾有 membership.csv → 截面 IC 只算當時名單內
+  uv run python -m qlab backtest --mcap-top-n 100 --data $H5 --oos 0.7
+  uv run python -m qlab exec-timing --mcap-top-n 100 --data $H5
+  ```
+
+  - `factor_source_data_mcap100/` 內有 `daily_pv.h5`、`membership.csv`、`README.md`。
+    **聯集只是資料範圍**：裡面有後來才入榜的股票，評估時沒套逐日名單就有前視偏差
+    （`backtest` 未加 `--mcap-top-n` 卻讀它時會警告並寫進報告）。RD-Agent 演化迴圈只拿到聯集資料，
+    **不會套逐日名單**，因子是否有效要以上面的 `factor-report`／`backtest` 為準。
+  - `--mcap-top-n` 與 `--top-symbols`、`--pit-top-n` 互斥。不給 `--data` 時用全市場正式版 h5；
+    若因子本身做跨標的運算（排名、標準化），全市場與聯集兩種資料算出的因子值會不同。
+  - 報告的「宇宙檔數」列會寫快照期數、名單中缺價格資料的代碼與快照缺口。缺價格＝買不到那些股票，
+    仍有倖存者偏差。
+  - CLI 預設值沒有改（`rdagent --universe` 預設仍是 `full`，`backtest` 不指定宇宙即資料集全部標的）。
+- **舊口徑**：`export-tw100`／`--top-symbols N`／`--universe tw100` 是代碼序前 N 檔（`code_first_n`），
+  只保留供重現舊報告。資料集含上櫃（`OTC`）標的時，代碼序 `OTC` 排在 `TSE` 之前，名單已非原 tw100，
+  會印警告並寫進報告標註。宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`。
 - **基準**：backtest / OOS 報告的基準為**臺灣大盤 TAIEX 報酬指數（含息）**
   （`qlab/backtest/benchmark.py` 經 FinMind `TaiwanStockTotalReturnIndex` 抓取，
   快取 `data/qlab/benchmark_taiex.parquet`，已涵蓋請求區間時離線重跑不再打 API；

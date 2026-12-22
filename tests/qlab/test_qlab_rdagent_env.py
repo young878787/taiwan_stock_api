@@ -60,6 +60,23 @@ def test_build_rdagent_env_guidance_and_universe(test_settings, tmp_path):
     assert (tw100.parent / "factor_source_data_tw100_exec" / "daily_pv.h5").exists()
 
 
+def test_build_rdagent_env_mcap100(test_settings):
+    """--universe mcap100：DEBUG 指到市值聯集資料集的執行副本；缺資料集時指名要先匯出。"""
+    from qlab.agent.rdagent_runner import build_rdagent_env
+
+    qlab_data = test_settings.data_dir / "qlab"
+    (qlab_data / "factor_source_data_tw").mkdir(parents=True)
+    (qlab_data / "factor_source_data_tw" / "daily_pv.h5").write_bytes(b"x")
+    with pytest.raises(FileNotFoundError, match="export-mcap100"):
+        build_rdagent_env(test_settings, universe="mcap100")
+
+    mcap = qlab_data / "factor_source_data_mcap100"
+    mcap.mkdir()
+    (mcap / "daily_pv.h5").write_bytes(b"x")
+    env = build_rdagent_env(test_settings, universe="mcap100")
+    assert env["FACTOR_COSTEER_DATA_FOLDER_DEBUG"].endswith("factor_source_data_mcap100_exec")
+
+
 def test_short_factor_proposal_guidance_injection():
     """做空引導應附加在 hypothesis_specification 與 RAG，並硬排 volume_change_5d 反向。"""
     from qlab.agent.short_factor_proposal import GuidedShortFactorHypothesisGen
