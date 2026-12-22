@@ -109,7 +109,7 @@
     grid-template-columns: 52px minmax(0, 1fr) 290px 52px;
   }
   .workspace:not(.collapsed):has(.watch.with-volume) {
-    grid-template-columns: 52px minmax(0, 1fr) 350px 52px;
+    grid-template-columns: 52px minmax(0, 1fr) 376px 52px;
   }
 }
 .watch {
