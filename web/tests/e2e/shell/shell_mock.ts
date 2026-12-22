@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 
 import type { Layout, SystemStatus, Watchlist } from "../../../src/data";
 import { mockApi, synthetic, type Dataset, type Mock } from "../chart_mock";
-import { alerts, jobRuns, logs, status, symbolList } from "./shell_fixtures";
+import { alerts, chips, jobRuns, logs, marketCap, quotes, status, symbolList } from "./shell_fixtures";
 
 export interface ShellState {
   layouts: Map<string, Layout>;
@@ -33,6 +33,17 @@ export async function mockShell(page: Page, data: Dataset[] = datasets()): Promi
   });
 
   await page.route("**/api/v2/symbols", (route) => route.fulfill({ json: symbolList() }));
+
+  await page.route("**/api/v2/quotes?*", (route) => {
+    const symbols = new URL(route.request().url()).searchParams.get("symbols")?.split(",") ?? [];
+    mock.calls.push(`quotes ${symbols.join(",")}`);
+    return route.fulfill({ json: quotes(symbols) });
+  });
+  await page.route("**/api/v2/chips/*", (route) => {
+    const url = new URL(route.request().url());
+    return route.fulfill({ json: chips(url.pathname.split("/").at(-1) ?? "", url.searchParams.get("kind") ?? "") });
+  });
+  await page.route("**/api/v2/universe/market-cap?*", (route) => route.fulfill({ json: marketCap() }));
 
   const collection = async <T extends { id: string }>(name: "layouts" | "watchlists", docs: Map<string, T>) => {
     await page.route(new RegExp(`/api/v2/user/${name}(/[^/?]+)?$`), async (route) => {

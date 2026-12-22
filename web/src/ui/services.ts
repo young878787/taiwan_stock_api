@@ -20,6 +20,11 @@ import { rangeStart, type Range } from "./state/ranges";
 import { createSession, isSymbol } from "./state/session";
 import { createStatusPoller, type StatusState } from "./state/status";
 import type { SymbolItem } from "./state/symbol_search";
+import { createRecents } from "./topbar/recents";
+import { arrange, neighbour } from "./watchlist/arrange";
+import { createPrefs } from "./watchlist/prefs";
+import { createQuotes } from "./watchlist/quotes";
+import { createMarketCap } from "./watchlist/use_detail";
 import { createChartController } from "./workspace/controller";
 
 export interface Route {
@@ -71,6 +76,12 @@ export function createServices() {
     onSelect: (watchlistId) => session.save({ watchlistId }),
   });
 
+  const quotes = createQuotes({ api });
+  // 手機的抽屜矮，詳情卡預設收合
+  const watchPrefs = createPrefs(!window.matchMedia("(max-width: 760px)").matches);
+  const marketCap = createMarketCap(api);
+  const recents = createRecents();
+
   const clientId = uuid();
   const chart = createChartController({
     api,
@@ -84,7 +95,14 @@ export function createServices() {
   const openSymbol = (symbol: string) => {
     if (!isSymbol(symbol)) return;
     session.save({ symbol });
+    recents.push(symbol);
     void chart.open(symbol);
+  };
+  /** 切到清單裡畫面上的上一檔／下一檔。 */
+  const stepSymbol = (delta: -1 | 1, asOf: string | null = null) => {
+    const list = watchlists.current.peek();
+    const next = list && neighbour(arrange(list, watchPrefs.value.peek().sort, quotes.items.peek(), asOf), chart.requested.peek(), delta);
+    if (next && next !== chart.requested.peek()) openSymbol(next);
   };
 
   const patchLayout = (changes: Partial<Layout>) =>
@@ -138,10 +156,12 @@ export function createServices() {
           else void collection.flush();
         }
         void chart.flush();
+        quotes.refresh();
         if (symbolsFailed.peek()) void loadSymbols();
         if (chart.load.peek().kind === "error") openSymbol(chart.requested.peek());
       }
       const version = next.status.data_version;
+      quotes.sync(version);
       if (dataVersion !== null && version !== null && version !== dataVersion) {
         void loadSymbols();
         if (chart.load.peek().kind === "ready") void chart.open(chart.requested.peek());
@@ -161,7 +181,10 @@ export function createServices() {
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") onHidden();
-      else void poller.refresh();
+      else {
+        void poller.refresh();
+        quotes.refresh();
+      }
     };
     const onOnline = () => void poller.refresh();
     window.addEventListener("hashchange", onHash);
@@ -212,6 +235,11 @@ export function createServices() {
     /** 回測頁專用：載入器只保留最後一次載入，和主圖共用會互相取消。 */
     backtestLoader: createBarsLoader({ api, cache }),
     openSymbol,
+    stepSymbol,
+    quotes,
+    watchPrefs,
+    marketCap,
+    recents,
     symbols,
     symbolsFailed,
     status,

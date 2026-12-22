@@ -1,107 +1,96 @@
-/** 標的搜尋：`/` 聚焦、↑↓ 選取、Enter 切換、Esc 收合。 */
+/** 標的搜尋：`/` 或直接打代碼聚焦、↑↓ 選取、Enter 切換、Esc 收合；沒輸入時列最近看過的。 */
 import { Search } from "lucide-preact";
-import { useState } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 
 import { ICON } from "../common/icon_button";
+import { Segmented } from "../common/segmented";
+import { SymbolLine } from "../common/symbol_line";
+import { useSymbolPicker } from "../common/symbol_picker";
 import { MARKETS } from "../format/labels";
 import type { Services } from "../services";
-import { searchSymbols } from "../state/symbol_search";
+import type { SymbolItem } from "../state/symbol_search";
 
 export const SEARCH_ID = "symbol-search";
 
+type Scope = "all" | SymbolItem["market"];
+const SCOPES: readonly (readonly [Scope, string])[] = [["all", "全部"], ...(Object.entries(MARKETS) as [SymbolItem["market"], string][])];
+
 export function SearchBox({ services }: { services: Services }) {
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
   const [open, setOpen] = useState(false);
-  const [focused, setFocused] = useState(false);
-  const current = services.symbols.value.find((s) => s.symbol === services.chart.requested.value);
-  const matches = open ? searchSymbols(services.symbols.value, query) : [];
-  const index = Math.min(active, matches.length - 1);
+  const [scope, setScope] = useState<Scope>("all");
+  const input = useRef<HTMLInputElement>(null);
+  const all = services.symbols.value;
+  const requested = services.chart.requested.value;
+  const current = all.find((s) => s.symbol === requested);
+  const symbols = !open || scope === "all" ? all : all.filter((s) => s.market === scope);
+  const recents = open ? services.recents.list.value.flatMap((code) => symbols.find((s) => s.symbol === code && code !== requested) ?? []) : [];
 
-  const pick = (symbol: string, input: HTMLInputElement | null) => {
-    services.openSymbol(symbol);
-    setQuery("");
-    setOpen(false);
-    input?.blur();
-  };
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    // 中文輸入法組字中的 Enter、方向鍵屬於輸入法
-    if (event.isComposing) return;
-    const input = event.currentTarget as HTMLInputElement;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      if (matches.length > 0) setActive((index + step + matches.length) % matches.length);
-    } else if (event.key === "Enter") {
-      const found = matches[index];
-      if (found) pick(found.symbol, input);
-    } else if (event.key === "Escape") {
-      setQuery("");
-      setOpen(false);
-      input.blur();
-    }
-  };
+  const picker = useSymbolPicker({
+    symbols: open ? symbols : [],
+    suggested: recents,
+    onPick: (symbol) => {
+      services.openSymbol(symbol);
+      input.current?.blur();
+    },
+  });
+  const { items, index } = picker;
+  const empty = picker.query.trim() === "";
 
   return (
     <div class="search">
       <Search {...ICON} size={15} />
       <input
+        {...picker.input}
+        ref={input}
         id={SEARCH_ID}
         type="text"
         role="combobox"
         aria-label="搜尋代碼或名稱"
-        aria-expanded={matches.length > 0}
+        aria-expanded={open && items.length > 0}
         aria-controls="search-results"
-        aria-activedescendant={matches[index] ? `search-${matches[index].symbol}` : undefined}
-        aria-autocomplete="list"
-        autocomplete="off"
-        spellcheck={false}
-        placeholder={focused || !current ? "代碼或名稱" : `${current.symbol} ${current.name}`}
-        title="搜尋標的（按 / ）"
-        value={query}
-        onInput={(e) => {
-          setQuery(e.currentTarget.value);
-          setActive(0);
-          setOpen(true);
-        }}
-        onFocus={() => {
-          setOpen(true);
-          setFocused(true);
-        }}
+        aria-activedescendant={open && items[index] ? `search-${items[index].symbol}` : undefined}
+        placeholder={open || !current ? "代碼或名稱" : `${current.symbol} ${current.name}`}
+        title="搜尋標的（直接打代碼，或按 / ）"
+        onFocus={() => setOpen(true)}
         onBlur={() => {
           setOpen(false);
-          setFocused(false);
+          picker.reset();
         }}
-        onKeyDown={onKeyDown}
+        onKeyDown={(event) => {
+          if (!picker.onKey(event) && event.key === "Escape") event.currentTarget.blur();
+        }}
       />
-      {open && query.trim() !== "" && (
-        <ul id="search-results" role="listbox" class="search-results">
-          {matches.map((item, i) => (
-            <li
-              key={item.symbol}
-              id={`search-${item.symbol}`}
-              role="option"
-              aria-selected={i === index}
-              // mousedown 先於輸入框的 blur
-              onMouseDown={(e) => {
-                e.preventDefault();
-                pick(item.symbol, document.getElementById(SEARCH_ID) as HTMLInputElement | null);
-              }}
-              onMouseEnter={() => setActive(i)}
-            >
-              <span class="code">{item.symbol}</span>
-              <span>{item.name}</span>
-              <span class="muted">
-                {MARKETS[item.market]}
-                {item.status === "delisted" && "・已下市"}
-              </span>
-            </li>
-          ))}
-          {matches.length === 0 && (
-            <li class="muted">{services.symbolsFailed.value ? "標的清單無法載入" : "找不到符合的標的"}</li>
+      {open && (
+        // 點面板內任何地方都不讓輸入框失焦
+        <div class="search-panel" onMouseDown={(event) => event.preventDefault()}>
+          <Segmented label="市場" options={SCOPES} value={scope} onChange={setScope} />
+          {empty && items.length > 0 && <p class="muted">最近看過</p>}
+          <ul id="search-results" role="listbox" aria-label="搜尋結果" class="symbol-options">
+            {items.map((item, i) => (
+              <li
+                key={item.symbol}
+                id={`search-${item.symbol}`}
+                role="option"
+                aria-selected={i === index}
+                ref={(node) => {
+                  if (i === index) node?.scrollIntoView({ block: "nearest" });
+                }}
+                onClick={() => {
+                  services.openSymbol(item.symbol);
+                  input.current?.blur();
+                }}
+                onMouseMove={() => i !== index && picker.setActive(i)}
+              >
+                <SymbolLine item={item} />
+              </li>
+            ))}
+          </ul>
+          {items.length === 0 && (
+            <p class="muted">
+              {services.symbolsFailed.value ? "標的清單無法載入" : empty ? "輸入代碼或名稱" : "找不到符合的標的"}
+            </p>
           )}
-        </ul>
+        </div>
       )}
     </div>
   );

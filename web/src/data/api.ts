@@ -7,10 +7,11 @@ import type {
   IndicatorComputeRequest,
   IndicatorComputeResponse,
   JobState,
+  QuotesResponse,
   SymbolListResponse,
   SymbolMeta,
 } from "./types/market";
-import type { BacktestJob, ResearchReport, ResearchReportsResponse, StrategiesResponse, StrategySpec } from "./types/research";
+import type { BacktestJob, MarketCapResponse, ResearchReport, ResearchReportsResponse, StrategiesResponse, StrategySpec } from "./types/research";
 import type { AlertsResponse, JobRunsResponse, LogsResponse, SystemStatus } from "./types/system";
 import type { DrawingOpsRequest, DrawingOpsResponse, DrawingSet, Layout, LayoutListResponse, Watchlist, WatchlistListResponse } from "./types/user";
 
@@ -90,6 +91,12 @@ export function createApiClient(options: HttpOptions = {}) {
       send(barsPath(symbol), { query: barsQuery(query, "kbr"), signal }, binary),
     getChips: <K extends ChipsResponse["kind"]>(symbol: string, kind: K, range: DateRange = {}, signal?: AbortSignal) =>
       get<Extract<ChipsResponse, { kind: K }>>(`/api/v2/chips/${id(symbol)}`, { kind, ...range }, signal),
+    /** 多檔最後交易日行情，一次最多 500 檔。 */
+    getQuotes: (symbols: readonly string[], signal?: AbortSignal) =>
+      get<QuotesResponse>("/api/v2/quotes", { symbols: symbols.join(",") }, signal),
+    /** date 不給時為最新快照。 */
+    getMarketCap: (query: { date?: string; limit?: number } = {}, signal?: AbortSignal) =>
+      get<MarketCapResponse>("/api/v2/universe/market-cap", query, signal),
 
     getIndicatorCatalog: (signal?: AbortSignal) => get<IndicatorCatalog>("/api/v2/indicators", undefined, signal),
     computeIndicators: (request: IndicatorComputeRequest, signal?: AbortSignal) =>

@@ -86,14 +86,23 @@ test("情境 6：自選股新增、刪除、排序，重整後保留", async ({ 
   const mock = await mockShell(page);
   await openShell(page);
   const rows = page.getByRole("list", { name: "自選股" }).getByRole("listitem");
+  const row = (symbol: string) => page.locator(`li[data-symbol="${symbol}"]`);
+  await page.getByRole("button", { name: "加入標的" }).click();
   await page.getByRole("button", { name: "加入 2330" }).click();
-  await switchTo(page, "2317", "2317");
-  await page.getByRole("button", { name: "加入 2317" }).click();
-  await switchTo(page, "2303", "2303");
-  await page.getByRole("button", { name: "加入 2303" }).click();
+  for (const symbol of ["2317", "2303"]) {
+    await page.getByRole("textbox", { name: "要加入的標的" }).fill(symbol);
+    await page.keyboard.press("Enter");
+  }
   await expect(rows).toHaveCount(3);
-  await page.getByRole("button", { name: "上移 2303" }).click();
-  await page.getByRole("button", { name: "下移 2330" }).click();
+  await page.keyboard.press("Escape");
+  await switchTo(page, "2303", "2303");
+  // 2303 拖到 2317 前面，再用鍵盤把 2330 往下移一格
+  await row("2303").dragTo(row("2317"), { targetPosition: { x: 40, y: 6 } });
+  await expect(rows.nth(1)).toContainText("2303");
+  await row("2330").getByRole("button").first().focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(rows.nth(0)).toContainText("2303");
+  await row("2317").hover();
   await page.getByRole("button", { name: "移除 2317" }).click();
   await expect.poll(() => [...mock.watchlists.values()].map((w) => w.symbols)).toEqual([["2303", "2330"]]);
 
@@ -104,11 +113,13 @@ test("情境 6：自選股新增、刪除、排序，重整後保留", async ({ 
   await rows.nth(1).getByRole("button").first().click();
   await waitForChart(page, "2330");
 
-  await page.getByRole("button", { name: "新增清單" }).click();
+  await page.getByRole("button", { name: "清單選單" }).click();
+  await page.getByRole("menuitemradio", { name: "新增清單" }).click();
   await page.getByRole("textbox", { name: "清單名稱" }).fill("觀察");
   await page.getByRole("button", { name: "確定" }).click();
   await expect(page.getByText("尚無自選股")).toBeVisible();
-  await page.getByRole("button", { name: "刪除清單" }).click();
+  await page.getByRole("button", { name: "清單選單" }).click();
+  await page.getByRole("menuitemradio", { name: "刪除清單" }).click();
   await page.getByRole("button", { name: "確認刪除「觀察」" }).click();
   await expect(rows).toHaveCount(2);
   await expect.poll(() => mock.watchlists.size).toBe(1);
