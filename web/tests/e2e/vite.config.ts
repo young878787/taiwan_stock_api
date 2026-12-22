@@ -4,6 +4,8 @@ import preact from "@preact/preset-vite";
 import { defineConfig } from "vite";
 
 export const PORT = 4317;
+/** 真實後端（同步測試用）；其餘測試的 API 都被 page.route 攔下，不會走到這裡。 */
+export const API_PORT = 4318;
 
 export default defineConfig({
   root: fileURLToPath(new URL("../..", import.meta.url)),
@@ -16,5 +18,5 @@ export default defineConfig({
       ),
     },
   },
-  preview: { host: "127.0.0.1", port: PORT, strictPort: true },
+  preview: { host: "127.0.0.1", port: PORT, strictPort: true, proxy: { "/api": { target: `http://127.0.0.1:${API_PORT}`, changeOrigin: false } } },
 });

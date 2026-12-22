@@ -134,27 +134,69 @@ export interface components {
             style?: components["schemas"]["DrawingStyle"];
             text?: string;
             /** @enum {string} */
-            tool: "trend_line" | "horizontal_line" | "ray" | "parallel_channel" | "fib_retracement" | "rectangle" | "text" | "long_position" | "short_position";
+            tool: "trend_line" | "ray" | "horizontal_line" | "horizontal_ray" | "vertical_line" | "cross_line" | "arrow" | "parallel_channel" | "rectangle" | "ellipse" | "triangle" | "polyline" | "brush" | "highlighter" | "fib_retracement" | "fib_extension" | "fib_channel" | "long_position" | "short_position" | "text" | "callout" | "price_label" | "measure" | "limit_price";
             /** Format: date-time */
             updated_at?: string;
             /** @default true */
             visible?: boolean;
+            /** @default 0 */
+            z?: number;
+        };
+        DrawingOp: {
+            base_rev: number;
+            /** Format: uuid */
+            id?: string;
+            item?: components["schemas"]["DrawingItem"];
+            /** Format: uuid */
+            op_id: string;
+            /** @enum {string} */
+            type: "put" | "delete";
+        };
+        DrawingOpResult: {
+            /** Format: uuid */
+            id: string;
+            item?: components["schemas"]["DrawingItem"];
+            /** Format: uuid */
+            op_id: string;
+            rev: number;
+            /** @enum {string} */
+            status: "applied" | "duplicate" | "conflict";
+        };
+        DrawingOpsRequest: {
+            /** Format: uuid */
+            client_id: string;
+            ops: components["schemas"]["DrawingOp"][];
+        };
+        DrawingOpsResponse: {
+            results: components["schemas"]["DrawingOpResult"][];
+            rev: number;
+            symbol: string;
         };
         DrawingParams: {
+            /** @default false */
+            extend_left?: boolean;
+            /** @default false */
+            extend_right?: boolean;
             levels?: number[];
+            /** @default true */
+            middle_line?: boolean;
             qty_lots?: number;
         };
         DrawingPoint: {
+            offset?: number;
             price_raw: number;
             /** Format: date */
             time: string;
         };
         DrawingSet: {
+            deleted?: string[];
             /** @constant */
             interval: "1d";
             items: components["schemas"]["DrawingItem"][];
+            rev?: number;
             /** @constant */
-            schema_version: 1;
+            schema_version: 2;
+            since_rev?: number;
             symbol: string;
             /** Format: date-time */
             updated_at?: string;
@@ -164,6 +206,7 @@ export interface components {
             /** @enum {string} */
             dash?: "solid" | "dashed" | "dotted";
             fill?: string;
+            font_size?: number;
             width?: number;
         };
         EquityCurve: {

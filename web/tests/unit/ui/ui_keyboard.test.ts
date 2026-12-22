@@ -7,6 +7,7 @@ const press = (key: string, patch: Partial<KeyInput> = {}): KeyInput => ({
   ctrlKey: false,
   metaKey: false,
   altKey: false,
+  shiftKey: false,
   isComposing: false,
   target: { tagName: "BODY" },
   ...patch,
@@ -17,6 +18,14 @@ describe("鍵盤快捷鍵", () => {
     expect(keyAction(press("/"))).toBe("search");
     expect(keyAction(press("Escape"))).toBe("escape");
     expect(keyAction(press("Delete"))).toBe("delete");
+  });
+
+  it("Ctrl/⌘+Z 復原、Ctrl+Shift+Z 與 Ctrl+Y 重做；輸入框中交給瀏覽器", () => {
+    expect(keyAction(press("z", { ctrlKey: true }))).toBe("undo");
+    expect(keyAction(press("Z", { metaKey: true, shiftKey: true }))).toBe("redo");
+    expect(keyAction(press("y", { ctrlKey: true }))).toBe("redo");
+    expect(keyAction(press("z"))).toBeNull();
+    expect(keyAction(press("z", { ctrlKey: true, target: { tagName: "INPUT" } }))).toBeNull();
   });
 
   it("輸入框、下拉選單與可編輯區中一律不觸發", () => {

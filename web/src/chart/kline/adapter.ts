@@ -139,7 +139,7 @@ export function createChartPort(options: { theme?: ThemeName } = {}): ChartPort 
 
   const getDrawings = (): DrawingSet | null =>
     meta && {
-      schema_version: 1,
+      schema_version: 2,
       symbol: meta.symbol,
       interval: "1d",
       ...(updatedAt !== undefined && { updated_at: updatedAt }),

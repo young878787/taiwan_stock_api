@@ -12,7 +12,7 @@ import type {
 } from "./types/market";
 import type { BacktestJob, ResearchReport, ResearchReportsResponse, StrategiesResponse, StrategySpec } from "./types/research";
 import type { AlertsResponse, JobRunsResponse, LogsResponse, SystemStatus } from "./types/system";
-import type { DrawingSet, Layout, LayoutListResponse, Watchlist, WatchlistListResponse } from "./types/user";
+import type { DrawingOpsRequest, DrawingOpsResponse, DrawingSet, Layout, LayoutListResponse, Watchlist, WatchlistListResponse } from "./types/user";
 
 /** 條件請求的結果：304 → notModified。 */
 export type Revalidated<T> = { notModified: true } | { notModified: false; data: T; etag: string | null };
@@ -114,9 +114,12 @@ export function createApiClient(options: HttpOptions = {}) {
     getLayout: (layoutId: string, signal?: AbortSignal) => get<Layout>(`${LAYOUTS}/${id(layoutId)}`, undefined, signal),
     putLayout: (layout: Layout, signal?: AbortSignal) => put(`${LAYOUTS}/${id(layout.id)}`, layout, signal),
     deleteLayout: (layoutId: string, signal?: AbortSignal) => remove(`${LAYOUTS}/${id(layoutId)}`, signal),
-    getDrawings: (symbol: string, signal?: AbortSignal) => get<DrawingSet>(drawingsPath(symbol), undefined, signal),
-    putDrawings: (drawings: DrawingSet, signal?: AbortSignal) => put(drawingsPath(drawings.symbol), drawings, signal),
-    deleteDrawings: (symbol: string, signal?: AbortSignal) => remove(drawingsPath(symbol), signal),
+    /** 帶 sinceRev 取增量；回應沒有 since_rev 時是全量。 */
+    getDrawings: (symbol: string, sinceRev?: number, signal?: AbortSignal) =>
+      get<DrawingSet>(drawingsPath(symbol), { since_rev: sinceRev }, signal),
+    /** 逐條寫入；op_id 相同不會重複套用，可放心重送。 */
+    postDrawingOps: (symbol: string, request: DrawingOpsRequest, signal?: AbortSignal) =>
+      send(`${drawingsPath(symbol)}/ops`, { method: "POST", body: request, keepalive: true, signal }, json<DrawingOpsResponse>),
 
     getSystemStatus: (signal?: AbortSignal) => get<SystemStatus>("/api/v2/system/status", undefined, signal),
     getSystemJobs: (query: JobsQuery = {}, signal?: AbortSignal) => get<JobRunsResponse>("/api/v2/system/jobs", query, signal),

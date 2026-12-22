@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/drawing_ops_response.schema.json",
+  "title": "POST /api/v2/user/drawings/{symbol}/ops 回應",
+  "description": "results 與請求的 ops 同順序、逐條獨立：某一條衝突不影響其他條。",
+  "type": "object",
+  "required": ["symbol", "rev", "results"],
+  "additionalProperties": false,
+  "properties": {
+    "symbol": {"$ref": "common.schema.json#/$defs/symbol"},
+    "rev": {"type": "integer", "minimum": 0, "description": "這檔目前的版本號"},
+    "results": {"type": "array", "items": {"$ref": "#/$defs/result"}}
+  },
+  "$defs": {
+    "result": {
+      "type": "object",
+      "required": ["op_id", "id", "status", "rev"],
+      "additionalProperties": false,
+      "properties": {
+        "op_id": {"type": "string", "format": "uuid"},
+        "id": {"type": "string", "format": "uuid"},
+        "status": {"enum": ["applied", "duplicate", "conflict"]},
+        "rev": {"type": "integer", "minimum": 0, "description": "這條線目前的版本號；之後編輯以此為 base_rev"},
+        "item": {"$ref": "https://kstock.local/contracts/drawing.schema.json#/$defs/item", "description": "只在 conflict 且伺服器上仍有這條線時提供；conflict 而沒有 item＝已被別處刪除"}
+      }
+    }
+  }
+}

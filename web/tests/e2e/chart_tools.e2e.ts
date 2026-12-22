@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 
 import type { DrawingSet } from "../../src/data";
-import { bars, clickChart, mockApi, openChart, REPO, synthetic, views, waitForPut } from "./chart_mock";
+import { bars, clickChart, mockApi, openChart, REPO, synthetic, views, waitForSave } from "./chart_mock";
 
 /** 以 jsonschema（repo 的 dev 依賴）驗證存檔本體，含格式檢查。 */
 function schemaErrors(body: DrawingSet): string {
@@ -47,7 +47,7 @@ test("9 種工具都能建立，存檔符合 drawing.schema.json", async ({ page
     expect(await page.evaluate(() => window.__demo.port.activeTool()), `${label} 應已完成`).toBeNull();
   }
 
-  const saved = await waitForPut(mock, (s) => s.items.length === TOOLS.length);
+  const saved = await waitForSave(mock, (s) => s.items.length === TOOLS.length);
   expect(saved.items.map((i) => i.tool)).toEqual(TOOLS.map((t) => t.tool));
   expect(saved.items.map((i) => i.points.length)).toEqual(TOOLS.map((t) => t.points.length));
   expect(schemaErrors(saved)).toBe("");
@@ -79,7 +79,7 @@ test("9 種工具都能建立，存檔符合 drawing.schema.json", async ({ page
   await page.mouse.click((box?.x ?? 0) + 120, (box?.y ?? 0) + (horizontal?.y ?? 0), { button: "right" });
   expect(await views(page)).toHaveLength(TOOLS.length);
   await page.getByRole("button", { name: "刪除" }).click();
-  const remaining = await waitForPut(mock, (s) => s.items.length === TOOLS.length - 1);
+  const remaining = await waitForSave(mock, (s) => s.items.length === TOOLS.length - 1);
   expect(remaining.items.map((i) => i.tool)).not.toContain("horizontal_line");
 
   // 修改樣式、鎖定與隱藏後仍符合契約
@@ -87,7 +87,7 @@ test("9 種工具都能建立，存檔符合 drawing.schema.json", async ({ page
   await page.evaluate((id) => {
     window.__demo.port.updateDrawing(id, { style: { color: "#ff0000", width: 2, dash: "dotted" }, locked: true, visible: false });
   }, first?.id as string);
-  const patched = await waitForPut(mock, (s) => s.items[0]?.locked === true);
+  const patched = await waitForSave(mock, (s) => s.items[0]?.locked === true);
   expect(schemaErrors(patched)).toBe("");
 
   // 取消繪圖不留下任何線條
@@ -153,7 +153,7 @@ test("月圖畫線、換主題、改尺寸、卸載再掛載，線條都留在�
   await page.getByRole("button", { name: "趨勢線" }).click();
   await clickChart(page, 1000, 150);
   await clickChart(page, 1150, 250);
-  const saved = await waitForPut(mock, (s) => s.items.length === 1);
+  const saved = await waitForSave(mock, (s) => s.items.length === 1);
   // 第一點落在月 K（日期＝該月最後交易日）；第二點點在最後一根右側的未來月份＝該月最後平日
   const [first, second] = saved.items[0]?.points ?? [];
   expect(months.map((m) => m.date)).toContain(first?.time);
@@ -193,7 +193,7 @@ test("月圖畫線、換主題、改尺寸、卸載再掛載，線條都留在�
 
   // setDrawings：整組取代且不回寫；別的標的的線條拒收
   await page.waitForTimeout(400);
-  const puts = mock.puts.length;
+  const puts = mock.saves.length;
   const result = await page.evaluate(() => {
     const { port } = window.__demo;
     const current = port.getDrawings();
@@ -205,6 +205,6 @@ test("月圖畫線、換主題、改尺寸、卸載再掛載，線條都留在�
   });
   expect(result).toEqual({ rejected: 1, cleared: 0, errors: ["drawing"] });
   await page.waitForTimeout(400);
-  expect(mock.puts).toHaveLength(puts);
+  expect(mock.saves).toHaveLength(puts);
   expect(mock.pageErrors).toEqual([]);
 });

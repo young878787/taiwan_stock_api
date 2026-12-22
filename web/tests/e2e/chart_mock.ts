@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, type Route } from "@playwright/test";
 
-import type { DrawingSet, SymbolMeta } from "../../src/data";
+import type { DrawingItem, DrawingOpResult, DrawingOpsRequest, DrawingOpsResponse, DrawingSet, SymbolMeta } from "../../src/data";
 
 export const REPO = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -105,18 +105,39 @@ function encodeKbr(bars: Bar[]): Buffer {
 export interface Mock {
   /** 伺服器上的線條。 */
   drawings: Map<string, DrawingSet>;
-  puts: DrawingSet[];
+  /** 每次收到逐條操作之後，該檔的完整內容。 */
+  saves: DrawingSet[];
   /** 頁面拋出的例外與 console 錯誤。 */
   pageErrors: string[];
   /** 擋住 hist 分塊直到呼叫回傳的函式。 */
   holdHist(): () => void;
 }
 
+/** 逐條寫入的最小伺服器：每條線各有版本，base 較舊即衝突（完整行為由 pytest 與 shell_sync 對真實後端驗證）。 */
+function applyOps(mock: Mock, revisions: Map<string, number>, symbol: string, { ops }: DrawingOpsRequest): DrawingOpsResponse {
+  const items = new Map((mock.drawings.get(symbol)?.items ?? []).map((item) => [item.id, item]));
+  let rev = mock.drawings.get(symbol)?.rev ?? 0;
+  const results = ops.map((op): DrawingOpResult => {
+    const id = (op.item?.id ?? op.id) as string;
+    const current = revisions.get(id) ?? 0;
+    const existing = items.get(id);
+    if (current > op.base_rev) return { op_id: op.op_id, id, status: "conflict", rev: current, ...(existing && { item: existing }) };
+    revisions.set(id, ++rev);
+    if (op.type === "put") items.set(id, op.item as DrawingItem);
+    else items.delete(id);
+    return { op_id: op.op_id, id, status: "applied", rev };
+  });
+  const saved: DrawingSet = { schema_version: 2, symbol, interval: "1d", rev, items: [...items.values()] };
+  mock.drawings.set(symbol, saved);
+  mock.saves.push(saved);
+  return { symbol, rev, results };
+}
+
 export async function mockApi(page: Page, datasets: Dataset[]): Promise<Mock> {
   let histGate: Promise<void> = Promise.resolve();
   const mock: Mock = {
     drawings: new Map(),
-    puts: [],
+    saves: [],
     pageErrors: [],
     holdHist() {
       let open = () => {};
@@ -157,6 +178,7 @@ export async function mockApi(page: Page, datasets: Dataset[]): Promise<Mock> {
     });
   }
 
+  const revisions = new Map<string, number>();
   const notFound = (route: Route) => route.fulfill({ status: 404, json: { detail: "not found" } });
 
   await page.route("**/serve/bars/daily/*", async (route) => {
@@ -173,17 +195,14 @@ export async function mockApi(page: Page, datasets: Dataset[]): Promise<Mock> {
       const data = metas.get(meta[1] as string);
       return data ? route.fulfill({ json: data }) : notFound(route);
     }
-    const drawings = /^\/api\/v2\/user\/drawings\/([^/]+)$/.exec(path);
+    const drawings = /^\/api\/v2\/user\/drawings\/([^/]+?)(\/ops)?$/.exec(path);
     if (drawings) {
       const symbol = drawings[1] as string;
-      if (request.method() === "PUT") {
-        const body = request.postDataJSON() as DrawingSet;
-        mock.drawings.set(symbol, body);
-        mock.puts.push(body);
-        return route.fulfill({ json: body });
-      }
-      return route.fulfill({ json: mock.drawings.get(symbol) ?? { schema_version: 1, symbol, interval: "1d", items: [] } });
+      if (drawings[2]) return route.fulfill({ json: applyOps(mock, revisions, symbol, request.postDataJSON() as DrawingOpsRequest) });
+      return route.fulfill({ json: { rev: 0, ...(mock.drawings.get(symbol) ?? { schema_version: 2, symbol, interval: "1d", items: [] }) } });
     }
+    // 攔截器不能串流：連上後不送事件，重連間隔拉長
+    if (path === "/api/v2/user/events") return route.fulfill({ contentType: "text/event-stream", body: "retry: 600000\n\n" });
     return notFound(route);
   });
   return mock;
@@ -228,7 +247,7 @@ export const drawingsOf = (page: Page) => page.evaluate(() => window.__demo.port
 export const bars = (page: Page) => page.evaluate(() => window.__demo.port.getBars().slice());
 
 /** 等到伺服器收到的最新內容符合條件。 */
-export async function waitForPut(mock: Mock, predicate: (set: DrawingSet) => boolean): Promise<DrawingSet> {
-  await expect.poll(() => mock.puts.some(predicate), { timeout: 5000 }).toBe(true);
-  return mock.puts.filter(predicate).at(-1) as DrawingSet;
+export async function waitForSave(mock: Mock, predicate: (set: DrawingSet) => boolean): Promise<DrawingSet> {
+  await expect.poll(() => mock.saves.some(predicate), { timeout: 5000 }).toBe(true);
+  return mock.saves.filter(predicate).at(-1) as DrawingSet;
 }

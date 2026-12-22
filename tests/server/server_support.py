@@ -171,14 +171,14 @@ def drawing_doc(symbol: str = "2330", **changes) -> dict:
         "created_mode": "raw",
         "created_at": STAMP,
     }
-    return {"schema_version": 1, "symbol": symbol, "interval": "1d", "items": [item], **changes}
+    return {"schema_version": 2, "symbol": symbol, "interval": "1d", "items": [item], **changes}
 
 
 def seed_user_state(settings: Settings) -> UserStateStore:
     store = UserStateStore(settings.app_db_path)
     store.put_watchlist(watchlist_doc())
     store.put_layout(layout_doc())
-    store.put_drawings("2330", drawing_doc())
+    store.put_drawings("2330", drawing_doc(), base_rev=0)
     return store
 
 
@@ -321,6 +321,10 @@ def assert_contract(response, check: str | None) -> None:
     elif check == "csv":
         assert response.headers["content-type"].startswith("text/csv")
         assert "symbol,status" in response.text
+    elif check == "sse":
+        assert response.headers["content-type"].startswith("text/event-stream")
+        assert response.headers["cache-control"] == "no-store"
+        assert ": connected" in response.text
     elif check == "metrics":
         assert response.headers["content-type"].startswith("text/plain")
         assert "# TYPE api_requests_total counter" in response.text

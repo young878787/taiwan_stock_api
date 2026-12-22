@@ -130,6 +130,20 @@ sudo systemctl restart kstock-collector kstock-api
 
 - 只下 `uv sync` 會把 `--all-groups` 之外的群組（qlab／rdagent）從同一個 `.venv` 移除。
 - unit 或 Caddyfile 範本有變：重做 §2.2／§2.3。
+- **升到線條逐條同步的版本（`app.sqlite3` 第 1 版 → 第 2 版）**：API 啟動時自動遷移，舊程式拒開新版檔案，所以要先備份、
+  前後端一起升（舊前端送的是整組寫入的舊格式，會被拒收）：
+
+  ```bash
+  sudo systemctl stop kstock-api                # 停了再備份，備份之後不會再有新的寫入
+  # 依 §6 備份 app.sqlite3
+  git pull && uv sync --all-groups && pnpm -C web install && pnpm -C web build
+  .venv/bin/python -c 'import sqlite3; print(sqlite3.connect("data/app.sqlite3").execute("PRAGMA user_version").fetchone())'   # (1,)
+  sudo systemctl restart kstock-collector kstock-api
+  # 再查一次 user_version，應為 (2,)；打開前端確認線條都在
+  ```
+
+  已開著的舊分頁要重新整理。回退＝停 API、還原備份的 `app.sqlite3`（連同移開 `-wal`／`-shm`，見 §6）、換回舊版前後端；
+  升級之後畫的線不會留下。舊的 `drawings` 資料表保留在檔案裡沒有刪。
 - 重啟時執行中的工作會記為「daemon 重啟時中斷」並自動補跑，不必挑時間；避開 14:30～23:45 比較單純。
 
 ## 5. 停止與移除
@@ -316,6 +330,19 @@ mv data/quarantine/<表>/<run_id>.parquet data/quarantine_resolved/<表>/
 ```bash
 */10 * * * * cd /path/to/taiwan_stock_api && .venv/bin/python -m kstock.ops status --json | python3 -c 'import json, sys; sys.exit(json.load(sys.stdin)["overall"] == "red")' || curl -fsS -H 'Content-Type: application/json' -d '{"text":"kstock 紅燈","content":"kstock 紅燈"}' '<webhook 網址>'
 ```
+
+### 8.7 線條沒有即時同步到另一台裝置
+
+線條存檔走一般請求，即時通知走 `GET /api/v2/user/events`（SSE，每 25 秒一則心跳）。通知斷了只是不即時，切換標的或重新整理仍會讀到最新內容。
+狀態列「離線，待送 N 筆」代表存檔本身送不出去：內容留在那個瀏覽器，連上後自動補送，**這時不要清除瀏覽器資料**。
+
+```bash
+curl -N -H "Authorization: Bearer $KSTOCK_API_TOKEN" http://127.0.0.1:8010/api/v2/user/events   # 直接打 API：25 秒內應出現心跳
+curl -N -u <帳號> https://<網域>/api/v2/user/events                                              # 經 Caddy：同樣要即時出現
+```
+
+前者正常、後者卡住：中間有會緩衝的代理。Caddy 的 `reverse_proxy` 對 `text/event-stream` 會立即送出，範本不需額外設定（尚未在部署環境實測）。
+重啟 `kstock-api` 時會先結束這些連線，瀏覽器約 2 秒後自動重連並補取一次。
 
 ## 9. 演練紀錄（2026-12-22）
 

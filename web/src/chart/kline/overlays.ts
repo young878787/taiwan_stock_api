@@ -8,7 +8,7 @@ import type { DrawingTool } from "../port";
 import type { DisplayPoint } from "../model/drawings";
 import { withAlpha } from "./theme";
 
-export const OVERLAY_NAMES: Record<DrawingTool, string> = {
+export const OVERLAY_NAMES: Partial<Record<DrawingTool, string>> = {
   trend_line: "segment",
   horizontal_line: "horizontalStraightLine",
   ray: "rayLine",

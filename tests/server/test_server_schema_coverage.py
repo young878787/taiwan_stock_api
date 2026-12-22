@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 
 import pytest
 from fastapi.routing import iter_route_contexts
 from server_support import (
+    ITEM_ID,
     LAYOUT_ID,
     WATCHLIST_ID,
     assert_contract,
@@ -57,6 +59,8 @@ _WATCHLIST = "/api/v2/user/watchlists/{watchlist_id}"
 _LAYOUTS = "/api/v2/user/layouts"
 _LAYOUT = "/api/v2/user/layouts/{layout_id}"
 _DRAWINGS = "/api/v2/user/drawings/{symbol}"
+_OPS = "/api/v2/user/drawings/{symbol}/ops"
+_EVENTS = "/api/v2/user/events"
 _SYSTEM = "/api/v2/system"
 _SERVE = "/serve/bars/daily/{name}"
 _MARKET_CAP = "/api/v2/universe/market-cap"
@@ -64,6 +68,8 @@ _MARKET_CAP = "/api/v2/universe/market-cap"
 _WL = f"/api/v2/user/watchlists/{WATCHLIST_ID}"
 _LO = f"/api/v2/user/layouts/{LAYOUT_ID}"
 _DR = "/api/v2/user/drawings/2330"
+_CLIENT = "aaaaaaaa-0000-4000-8000-000000000001"
+_OP = {"op_id": "bbbbbbbb-0000-4000-8000-000000000001", "type": "delete", "id": ITEM_ID, "base_rev": 1}
 _REQUEST = {"symbol": "2330", "indicators": [{"id": "sma", "params": {"n": 5}}]}
 _JOB_ID = "44444444-4444-4444-8444-444444444444"
 _SPEC = {
@@ -125,8 +131,13 @@ CASES = [
     _case("DELETE", _LAYOUT, 422, path=f"{_LAYOUTS}/not-a-uuid"),
     _case("GET", _DRAWINGS, 200, "drawing", path=_DR),
     _case("GET", _DRAWINGS, 422, path="/api/v2/user/drawings/abc"),
-    _case("PUT", _DRAWINGS, 200, "drawing", path=_DR, body=drawing_doc()),
-    _case("PUT", _DRAWINGS, 422, path=_DR, body=drawing_doc("2317")),
+    _case("GET", _DRAWINGS, 200, "drawing", path=f"{_DR}?since_rev=1"),
+    _case("PUT", _DRAWINGS, 200, "drawing", path=f"{_DR}?base_rev=1", body=drawing_doc()),
+    _case("PUT", _DRAWINGS, 409, path=f"{_DR}?base_rev=0", body=drawing_doc()),
+    _case("PUT", _DRAWINGS, 422, path=f"{_DR}?base_rev=1", body=drawing_doc("2317")),
+    _case("POST", _OPS, 200, "api/drawing_ops_response", path=f"{_DR}/ops", body={"client_id": _CLIENT, "ops": [_OP]}),
+    _case("POST", _OPS, 422, path=f"{_DR}/ops", body={"client_id": _CLIENT, "ops": []}),
+    _case("GET", _EVENTS, 200, "sse"),
     _case("DELETE", _DRAWINGS, 204, "empty", path=_DR),
     _case("DELETE", _DRAWINGS, 404, path="/api/v2/user/drawings/2317"),
     _case("GET", f"{_SYSTEM}/status", 200, "api/system_status"),
@@ -170,6 +181,8 @@ def test_response_matches_contract(client, case):  # noqa: F811
         seed_market_cap(client.app.state.settings)
     if _JOB_ID in case.path:
         client.app.state.user_store.create_backtest_run(_SPEC, spec_hash="0" * 64, job_id=_JOB_ID)
+    if case.check == "sse":  # 串流不會自己結束：稍後由伺服器端關閉，TestClient 才拿得到回應
+        threading.Timer(0.2, client.app.state.event_hub.close).start()
     path = chunk_url(client) if case.path == "{chunk}" else case.path
     kwargs = {} if case.body is None else {"json": case.body}
     response = client.request(case.method, path, **kwargs)

@@ -25,7 +25,7 @@ const OUT_DIR = join(WEB, "src", "data", "types");
 const GROUPS = {
   market: ["api/common", "api/bars_json", "api/chips_json", "api/error", "api/symbol_list", "api/symbol_meta",
     "api/indicator_compute_request", "api/indicator_compute_response", "indicators"],
-  user: ["api/layout", "api/layout_list", "api/watchlist", "api/watchlist_list", "drawing"],
+  user: ["api/drawing_event", "api/drawing_ops_request", "api/drawing_ops_response", "api/layout", "api/layout_list", "api/watchlist", "api/watchlist_list", "drawing"],
   system: ["api/alerts", "api/job_runs", "api/logs", "api/system_status", "log_event"],
   research: ["api/backtest_job", "api/backtest_result", "api/strategies", "api/research_reports", "api/research_report", "strategy_spec", "api/market_cap"],
 };
@@ -51,6 +51,8 @@ const ROOT_NAMES = {
 const DEF_NAMES = {
   "api/common": { symbol: "StockSymbol", date: "IsoDate", nullable_date: "NullableIsoDate", datetime_tpe: "TaipeiDateTime", category: "InstrumentCategory" },
   drawing: { point: "DrawingPoint", style: "DrawingStyle", item: "DrawingItem" },
+  "api/drawing_ops_request": { op: "DrawingOp" },
+  "api/drawing_ops_response": { result: "DrawingOpResult" },
   strategy_spec: { ema_cross: "EmaCrossParams", macd_cross: "MacdCrossParams", rsi_band: "RsiBandParams", breakout: "BreakoutParams" },
 };
 /** 只有定義、本身不描述任何回應的 Schema。 */
@@ -69,7 +71,8 @@ const OPENAPI_SOURCES = {
 };
 /** 與 Schema 型別比對的項目（左欄為 Schema 型別名）。 */
 const OPENAPI_COMPARED = [
-  "AlertsResponse", "BacktestJob", "BacktestResult", "BarsResponse", "ChipsResponse", "DrawingItem", "DrawingPoint", "DrawingSet", "DrawingStyle",
+  "AlertsResponse", "BacktestJob", "BacktestResult", "BarsResponse", "ChipsResponse", "DrawingItem",
+  "DrawingOp", "DrawingOpResult", "DrawingOpsRequest", "DrawingOpsResponse", "DrawingPoint", "DrawingSet", "DrawingStyle",
   "ErrorBody", "Indicator", "IndicatorCatalog", "IndicatorComputeRequest", "IndicatorComputeResponse",
   "JobRunsResponse", "Layout", "LayoutListResponse", "LogEvent", "LogsResponse", "MarketCapResponse", "Param", "ResearchReport",
   "ResearchReportsResponse", "StrategiesResponse", "StrategySpec", "SymbolListResponse", "SymbolMeta", "SystemStatus",
@@ -81,7 +84,7 @@ const OPENAPI_COMPARED = [
  */
 const OPENAPI_OMITTED = { StrategySpec: "params", BacktestJob: "spec" };
 /** 只有定義、OpenAPI 沒有對應元件。 */
-const OPENAPI_MISSING = new Set(["api/common"]);
+const OPENAPI_MISSING = new Set(["api/common", "api/drawing_event"]); // 後者是 SSE 的 data，OpenAPI 只描述成字串
 
 const pascal = (s) => s.split(/[_\-/]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
 

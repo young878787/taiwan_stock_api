@@ -242,6 +242,7 @@ adapters / normalizers / models.schema / storage（既有）
 
 - 線條錨點存 `(timestamp, raw_price)` 與建立時的顯示模式；在前復權模式下顯示時，依錨點日期的因子換算。
 - 理由：前復權序列每逢除息就整段改變，若存復權座標，舊線條會漂移。
+- 手繪工具的點可帶 `offset`（相對當日 K 棒中心 −0.5～0.5 根），避免只能落在整根而呈鋸齒。
 
 ### D8 回測：模板 StrategySpec（JSON）+ 背景工作
 
@@ -433,12 +434,23 @@ uv run python -m kstock.ops alerts --open
 | GET | `/api/v2/research/reports` 、`/{name}`、`/{name}/trades/{file}` | qlab 報告清單、單篇、交易明細 CSV（`text/csv`） | ETag |
 | GET/PUT/DELETE | `/api/v2/user/watchlists[/{id}]` | 自選股 | — |
 | GET/PUT/DELETE | `/api/v2/user/layouts[/{id}]` | 版面（指標組合與參數、週期、復權模式） | — |
-| GET/PUT/DELETE | `/api/v2/user/drawings/{symbol}` | 線條（D7 座標）；沒有資料時 GET 回 200 與空 `items` | — |
+| GET | `/api/v2/user/drawings/{symbol}?since_rev=N` | 線條（D7 座標）與目前版本 `rev`；沒有資料時回 200 與空 `items`。帶 `since_rev` 回增量（含已刪除的 id）；版本太舊或比伺服器新時回全量 | — |
+| POST | `/api/v2/user/drawings/{symbol}/ops` | 逐條寫入：每筆回 `applied`／`duplicate`／`conflict`（見下） | — |
+| PUT/DELETE | `/api/v2/user/drawings/{symbol}?base_rev=N` | 整組取代（`base_rev` 必填，與目前版本不符回 409）／整組刪除（不必帶） | — |
+| GET | `/api/v2/user/events` | SSE：線條改動通知 `{symbol, rev, client_id}`，25 秒心跳 | no-store |
 | GET | `/api/v2/system/status` | 燈號、各表最後日期、心跳、資料版本（D11） | no-store |
 | GET | `/api/v2/system/jobs?since&state&job` | 工作執行紀錄 | no-store |
 | GET | `/api/v2/system/alerts?open=true` | 告警 | no-store |
 | GET | `/api/v2/system/logs?run_id&job&category&level&since&limit` | 日誌查詢（系統頁點 `run_id` 用；只對內網） | no-store |
 | GET | `/metrics` | Prometheus 文字格式指標 | no-store |
+
+**線條逐條同步**（2026-12-22）：每檔有單調遞增的版本號 `rev`，每次有效寫入加 1，並記在被改的那條線上。
+
+- 寫入帶 `base_rev`（前端編輯那條線時所知的版本）。線在 `base_rev` 之後被改過或刪除 → `conflict`，不寫入，回傳伺服器上的內容；不同的線互不影響。
+- `op_id` 等於該線最後一次套用的操作 → `duplicate`，不重複套用（回應遺失後可放心重送）。
+- 對已刪除的線 `put`，且 `base_rev` 不早於刪除 → 復活（復原刪除用）。
+- 刪除是軟刪除，保留 30 天供增量同步；清掉之後，`since_rev` 早於清除點的請求改回全量。
+- SSE 只通知「哪一檔到第幾版」。假設 API 只有一個程序；多程序時事件不會跨程序送達。
 
 使用者資料端點：`PUT` 回 200 與存檔後的本體、`DELETE` 回 204、單筆不存在回 404；清單回應為 `{"watchlists": [...]}`、`{"layouts": [...]}`。
 
@@ -479,7 +491,7 @@ offset  型別         內容
 | `contracts/tools/` | 參考實作（標準庫）與樣本產生腳本 `gen_fixtures.py`；正式程式不得 import（HB-14） |
 | `contracts/strategy_spec.schema.json` | 回測模板參數 Schema（D8；v1 只做多） |
 | `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |
-| `contracts/drawing.schema.json` | 線條持久化格式（D7），含 `schema_version` |
+| `contracts/drawing.schema.json` | 線條格式 v2（D7）：24 種工具、版本號 `rev`、增量欄位、非整根位置 `offset`；v1 線條內容不變即合法 |
 | `contracts/api/` | API v2 請求／回應 Schema（§6.1）與共用定義 |
 | `contracts/examples/` | 每個 Schema 的 `valid_*`／`invalid_*` 範例 |
 | `contracts/openapi.v2.json` | 由程式產生（D9，WP-D）；須與 `contracts/api/` 一致 |

@@ -14,11 +14,11 @@ import {
   openChart,
   synthetic,
   views,
-  waitForPut,
+  waitForSave,
   waitForStage,
 } from "./chart_mock";
 
-const stored = (symbol: string, items: DrawingSet["items"]): DrawingSet => ({ schema_version: 1, symbol, interval: "1d", items });
+const stored = (symbol: string, items: DrawingSet["items"]): DrawingSet => ({ schema_version: 2, symbol, interval: "1d", items });
 
 /** 日期不得隨瀏覽器時區差一天：兩個時區各跑一次。 */
 for (const timezoneId of ["Asia/Taipei", "America/New_York"]) {
@@ -32,7 +32,7 @@ for (const timezoneId of ["Asia/Taipei", "America/New_York"]) {
       await page.getByRole("button", { name: "趨勢線" }).click();
       await clickChart(page, 600, 150);
       await clickChart(page, 900, 250);
-      const saved = await waitForPut(mock, (s) => s.items.length === 1);
+      const saved = await waitForSave(mock, (s) => s.items.length === 1);
       const [item] = saved.items;
       expect(item).toMatchObject({ tool: "trend_line", created_mode: "raw" });
 
@@ -58,7 +58,7 @@ for (const timezoneId of ["Asia/Taipei", "America/New_York"]) {
         expect(anchor.x).toBeCloseTo(original?.x ?? NaN, 0);
         expect(anchor.y).toBeCloseTo(original?.y ?? NaN, 0);
       });
-      expect(mock.puts).toHaveLength(1);
+      expect(mock.saves).toHaveLength(1);
       expect(mock.pageErrors).toEqual([]);
     });
   });
@@ -94,13 +94,13 @@ test("切前復權後錨點顯示價等於樣本 anchors_forward；拖動後存�
   });
   // 只看不改：切換檢視不得寫回伺服器
   await page.waitForTimeout(400);
-  expect(mock.puts).toHaveLength(0);
+  expect(mock.saves).toHaveLength(0);
 
   // 只往下拖第一條（2026-06-01）：日期不變，價格除以該日因子換回原始價
   const first = adjusted[0]?.anchors[0];
   const y = first?.y ?? 0;
   await dragChart(page, [300, y], [300, y + 40]);
-  const saved = await waitForPut(mock, (s) => s.items.length === anchors.length);
+  const saved = await waitForSave(mock, (s) => s.items.length === anchors.length);
   const moved = (await views(page))[0]?.anchors[0];
   expect(saved.items[0]?.points[0]?.time).toBe("2026-06-01");
   expect(moved?.displayPrice ?? NaN).toBeLessThan(first?.displayPrice ?? NaN);
@@ -133,7 +133,7 @@ test("週圖：停牌日與未來的錨點都畫得出；拖動後存該桶日�
 
   const y = weekly[0]?.anchors[0]?.y ?? 0;
   await dragChart(page, [300, y], [300, y - 30]);
-  const saved = await waitForPut(mock, (s) => s.items[0]?.points[0]?.price_raw !== 101);
+  const saved = await waitForSave(mock, (s) => s.items[0]?.points[0]?.price_raw !== 101);
   expect(saved.items[0]?.points[0]?.time).toBe("2026-06-05");
   expect(saved.items[0]?.points[0]?.price_raw).toBeGreaterThan(101);
   expect(saved.items.slice(1)).toEqual([item(2, "2026-06-09", 95), item(3, "2026-07-01", 89)]);
@@ -176,13 +176,13 @@ test("切換標的：舊標的的線條先存檔，各看各的", async ({ page 
   await input.fill("2454");
   await input.press("Enter");
   await waitForStage(page, "2454");
-  await waitForPut(mock, (s) => s.symbol === "2330" && s.items.length === 1);
+  await waitForSave(mock, (s) => s.symbol === "2330" && s.items.length === 1);
   expect(await views(page)).toHaveLength(0);
 
   await input.fill("2330");
   await input.press("Enter");
   await waitForStage(page, "2330");
   await expect.poll(async () => (await views(page)).length).toBe(1);
-  expect(mock.puts.every((s) => s.symbol === "2330")).toBe(true);
+  expect(mock.saves.every((s) => s.symbol === "2330")).toBe(true);
   expect(mock.pageErrors).toEqual([]);
 });

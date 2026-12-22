@@ -4,14 +4,16 @@
  */
 import { effect, signal } from "@preact/signals";
 
-import type { ChartPort, DrawingPatch, DrawingStore, DrawingTool, ThemeName } from "../../chart";
+import type { ChartPort, DrawingConflict, DrawingPatch, DrawingStore, DrawingTool, SyncStatus, ThemeName } from "../../chart";
 import {
   ApiError,
   type ApiClient,
   type BarColumns,
   type BarsLoader,
+  type DrawingEvent,
   type DrawingItem,
   type Layout,
+  type Outbox,
   type SymbolMeta,
 } from "../../data";
 import type { IndicatorParams } from "../../indicators";
@@ -32,7 +34,10 @@ export type LoadState = { kind: "loading" } | { kind: "ready" } | { kind: "error
 const LAYOUT_WAIT_MS = 1500;
 
 export interface ControllerDeps {
-  api: Pick<ApiClient, "getDrawings" | "putDrawings">;
+  api: Pick<ApiClient, "getDrawings" | "postDrawingOps">;
+  outbox: Outbox;
+  /** 本分頁的代號：伺服器的改動通知據此略過自己造成的。 */
+  clientId: string;
   loader: BarsLoader;
   layout: () => Layout | null;
   theme: () => ThemeName;
@@ -42,7 +47,7 @@ export interface ControllerDeps {
 /** 首屏不含圖表：這裡一被建立就開始下載，和資料同時進行。 */
 const loadModule = () => import("../../chart");
 
-export function createChartController({ api, loader, layout, theme, notify }: ControllerDeps) {
+export function createChartController({ api, outbox, clientId, loader, layout, theme, notify }: ControllerDeps) {
   const requested = signal<string>("");
   const load = signal<LoadState>({ kind: "loading" });
   const shown = signal<Shown | null>(null);
@@ -51,6 +56,10 @@ export function createChartController({ api, loader, layout, theme, notify }: Co
   const drawings = signal<readonly DrawingItem[]>([]);
   const interval = signal<Layout["interval"]>("1d");
   const port = signal<ChartPort | null>(null);
+  const sync = signal<SyncStatus>({ kind: "saved", pending: 0 });
+  const history = signal({ undo: 0, redo: 0 });
+  /** 同一條線在別處改過：畫面已採伺服器版本，等使用者決定要不要用自己的蓋過去。 */
+  const conflicts = signal<readonly DrawingConflict[]>([]);
 
   const module = loadModule();
   let store: DrawingStore | null = null;
@@ -62,6 +71,9 @@ export function createChartController({ api, loader, layout, theme, notify }: Co
   let indicatorsKey = "";
 
   const refreshDrawings = () => (drawings.value = [...(port.value?.getDrawings()?.items ?? [])]);
+  const refreshHistory = () => {
+    if (store && drawn !== null) history.value = store.history(drawn);
+  };
 
   const applyLayout = (next: Layout | null) => {
     const chart = port.value;
@@ -94,6 +106,7 @@ export function createChartController({ api, loader, layout, theme, notify }: Co
       drawn = meta.symbol;
       selected.value = null;
       drawings.value = [];
+      refreshHistory();
       void openDrawings?.(meta.symbol).then(refreshDrawings);
     }
     // 量測用：連續兩個影格後代表已經畫到畫面上
@@ -146,6 +159,9 @@ export function createChartController({ api, loader, layout, theme, notify }: Co
     drawings,
     interval,
     port,
+    sync,
+    history,
+    conflicts,
     open,
 
     /** 掛到容器上；回傳卸載函式。 */
@@ -156,29 +172,30 @@ export function createChartController({ api, loader, layout, theme, notify }: Co
         ([chartModule]) => {
           if (disposed) return;
           const chart = chartModule.createChartPort({ theme: theme() });
-          const drawingStore = chartModule.createDrawingStore({ api });
+          const drawingStore = chartModule.createDrawingStore({ api, outbox, clientId });
           chart.mount(container);
           const binding = chartModule.bindDrawingStore(chart, drawingStore);
           store = drawingStore;
           openDrawings = (symbol) => binding.open(symbol);
           port.value = chart;
 
-          let loadFailed = false;
           cleanups.push(
             chart.onToolChange((next) => (tool.value = next)),
             chart.onSelectionChange((next) => (selected.value = next)),
             chart.onDrawingsChange(refreshDrawings),
             chart.onError((error) => notify(error.message)),
-            // 排在 binding 之後訂閱：合併結果已套到圖上
+            // 排在 binding 之後訂閱：新內容已套到圖上
             drawingStore.subscribe((event) => {
-              if (event.type === "merged") refreshDrawings();
-              else if (event.type === "error") {
-                if (event.op === "load") loadFailed = true;
-                notify(event.op === "load" ? `${event.symbol} 的線條讀取失敗` : `${event.symbol} 的線條儲存失敗，稍後重試`);
-              } else if (loadFailed) {
-                loadFailed = false;
-                refreshDrawings();
-              }
+              if (event.type === "changed") {
+                if (event.drawings.symbol === drawn) refreshDrawings();
+              } else if (event.type === "status") sync.value = event.status;
+              else if (event.type === "history") refreshHistory();
+              else if (event.type === "conflict") {
+                const others = conflicts.value.filter((c) => c.id !== event.conflict.id);
+                conflicts.value = [...others, event.conflict];
+              } else if (event.op === "load") notify(`${event.symbol} 的線條讀取失敗，會自動重試`);
+              else if (event.op === "save") notify(`${event.symbol} 有一條線伺服器不接受，沒有存檔`);
+              else notify("這條線已在別處改過，無法復原這一步");
             }),
             effect(() => applyLayout(layout())),
             () => {
@@ -223,6 +240,19 @@ export function createChartController({ api, loader, layout, theme, notify }: Co
     removeSelected(): void {
       if (load.value.kind === "ready" && selected.value !== null) port.value?.removeDrawing(selected.value);
     },
+    undo: () => drawn !== null && (store?.undo(drawn) ?? false),
+    redo: () => drawn !== null && (store?.redo(drawn) ?? false),
+    /** 處理最早的一筆衝突：useMine＝用我的版本蓋過去，否則維持伺服器版本。 */
+    resolveConflict(useMine: boolean): void {
+      const [conflict, ...rest] = conflicts.value;
+      if (!conflict) return;
+      conflicts.value = rest;
+      if (useMine) store?.overwrite(conflict);
+    },
+    /** 別的分頁或裝置改了線條。 */
+    receive: (event: DrawingEvent) => store?.receive(event),
+    /** 斷線期間的通知不補送：重新連上就取一次增量。 */
+    refreshDrawings: () => drawn !== null && store?.refresh(drawn),
     /** 取消繪圖或取消選取；有做事回傳 true。 */
     escape(): boolean {
       if (tool.value !== null) port.value?.cancelDrawing();

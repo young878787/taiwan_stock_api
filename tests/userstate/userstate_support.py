@@ -8,13 +8,24 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
-from kstock.userstate import BacktestJob, BacktestResult, DrawingSet, Layout, StrategySpec, Watchlist
+from kstock.userstate import (
+    BacktestJob,
+    BacktestResult,
+    DrawingOpsRequest,
+    DrawingOpsResponse,
+    DrawingSet,
+    Layout,
+    StrategySpec,
+    Watchlist,
+)
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 
 # (Schema 相對路徑, 範例資料夾, 對應模型)
 CASES = {
     "drawing": ("drawing.schema.json", "drawing", DrawingSet),
+    "drawing_ops_request": ("api/drawing_ops_request.schema.json", "api/drawing_ops_request", DrawingOpsRequest),
+    "drawing_ops_response": ("api/drawing_ops_response.schema.json", "api/drawing_ops_response", DrawingOpsResponse),
     "layout": ("api/layout.schema.json", "api/layout", Layout),
     "watchlist": ("api/watchlist.schema.json", "api/watchlist", Watchlist),
     "backtest_job": ("api/backtest_job.schema.json", "api/backtest_job", BacktestJob),

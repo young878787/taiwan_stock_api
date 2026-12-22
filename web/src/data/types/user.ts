@@ -1,21 +1,48 @@
 // 由 web/scripts/gen-types.mjs 從 contracts/ 的 JSON Schema 產生，勿手改；重產：pnpm -C web gen:types
 import type { StockSymbol } from "./market";
 
+/**
+ * GET /api/v2/user/events 的 drawings 事件（SSE data）
+ * text/event-stream；每 25 秒一則註解心跳。事件只通知「哪一檔改到第幾版」，內容由前端以 since_rev 取增量；重連後也要取一次，斷線期間的事件不補送。
+ */
+export interface DrawingEvent {
+  symbol: StockSymbol;
+  rev: number;
+  /**
+   * 造成改動的分頁；整組覆寫或刪除時為 null
+   */
+  client_id: string | null;
+}
 export interface DrawingItem {
   id: string;
   tool:
     | "trend_line"
-    | "horizontal_line"
     | "ray"
+    | "horizontal_line"
+    | "horizontal_ray"
+    | "vertical_line"
+    | "cross_line"
+    | "arrow"
     | "parallel_channel"
-    | "fib_retracement"
     | "rectangle"
-    | "text"
+    | "ellipse"
+    | "triangle"
+    | "polyline"
+    | "brush"
+    | "highlighter"
+    | "fib_retracement"
+    | "fib_extension"
+    | "fib_channel"
     | "long_position"
-    | "short_position";
+    | "short_position"
+    | "text"
+    | "callout"
+    | "price_label"
+    | "measure"
+    | "limit_price";
   /**
    * @minItems 1
-   * @maxItems 3
+   * @maxItems 500
    */
   points: DrawingPoint[];
   /**
@@ -27,7 +54,11 @@ export interface DrawingItem {
   locked?: boolean;
   visible?: boolean;
   /**
-   * 工具專屬參數：fib_retracement 的 levels；long/short_position 的 qty_lots（張，1 張 = 1000 股）
+   * 圖層順序，大的在上；相同時後建立的在上
+   */
+  z?: number;
+  /**
+   * 工具專屬參數：費波系列的 levels；long/short_position 的 qty_lots（張，1 張 = 1000 股）；線與通道的左右延伸、通道中線
    */
   params?: {
     /**
@@ -36,6 +67,9 @@ export interface DrawingItem {
      */
     levels?: number[];
     qty_lots?: number;
+    extend_left?: boolean;
+    extend_right?: boolean;
+    middle_line?: boolean;
   };
   created_at: string;
   updated_at?: string;
@@ -49,25 +83,95 @@ export interface DrawingPoint {
    * 原始價（元，未復權）
    */
   price_raw: number;
+  /**
+   * 相對該日 K 棒中心的位移（單位：日K 一根的寬度）；手繪工具用，省略＝0
+   */
+  offset?: number;
 }
 export interface DrawingStyle {
   color?: string;
   width?: number;
   dash?: "solid" | "dashed" | "dotted";
+  /**
+   * 填色；末兩碼為透明度
+   */
   fill?: string;
+  font_size?: number;
+}
+export interface DrawingOp {
+  op_id: string;
+  type: "put" | "delete";
+  item?: DrawingItem;
+  /**
+   * delete 必填
+   */
+  id?: string;
+  /**
+   * 前端編輯這條線時所知的版本號；線在此之後被改過即為衝突
+   */
+  base_rev: number;
+}
+export interface DrawingOpResult {
+  op_id: string;
+  id: string;
+  status: "applied" | "duplicate" | "conflict";
+  /**
+   * 這條線目前的版本號；之後編輯以此為 base_rev
+   */
+  rev: number;
+  item?: DrawingItem;
 }
 /**
- * 單一標的的線條集合（D7）
- * PUT/GET /api/v2/user/drawings/{symbol} 的本體。錨點一律存原始價（price_raw）＋交易日：前復權顯示時依錨點日期的因子換算，除息後舊線條不漂移。
+ * POST /api/v2/user/drawings/{symbol}/ops 請求
+ * 逐條寫入。同一請求內每條線最多一個操作；op_id 由前端產生，重送同一個 op_id 不會重複套用。
+ */
+export interface DrawingOpsRequest {
+  /**
+   * 分頁識別；事件會帶回，讓發送端略過自己的改動
+   */
+  client_id: string;
+  /**
+   * @minItems 1
+   * @maxItems 200
+   */
+  ops: DrawingOp[];
+}
+/**
+ * POST /api/v2/user/drawings/{symbol}/ops 回應
+ * results 與請求的 ops 同順序、逐條獨立：某一條衝突不影響其他條。
+ */
+export interface DrawingOpsResponse {
+  symbol: StockSymbol;
+  /**
+   * 這檔目前的版本號
+   */
+  rev: number;
+  results: DrawingOpResult[];
+}
+/**
+ * 單一標的的線條集合 v2（D7）
+ * GET/PUT /api/v2/user/drawings/{symbol} 的本體。錨點一律存原始價（price_raw）＋交易日：前復權顯示時依錨點日期的因子換算，除息後舊線條不漂移。v2（2026-12-22）：逐條同步（rev）、更多工具、非整根位置（offset）；v1 的線條內容不變即為合法的 v2 線條。
  */
 export interface DrawingSet {
-  schema_version: 1;
+  schema_version: 2;
   symbol: string;
   /**
-   * v1 只有日K；分K（M3）時間格式另行升版
+   * 只有日K；分K 的時間格式另行升版
    */
   interval: "1d";
   updated_at?: string;
+  /**
+   * 這份內容對應的版本號（每檔單調遞增）；回應必有，PUT 本體不需要
+   */
+  rev?: number;
+  /**
+   * 有此欄＝增量：items 只含這個版本之後改過的線、deleted 為之後刪除的 id。沒有＝全量，未列出的線一律視為不存在
+   */
+  since_rev?: number;
+  /**
+   * 增量回應專用
+   */
+  deleted?: string[];
   /**
    * @maxItems 500
    */

@@ -26,7 +26,7 @@ export const DEFAULT_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0
 export const DEFAULT_TEXT = "文字";
 export const DEFAULT_QTY_LOTS = 1;
 
-const POINTS: Record<DrawingTool, number> = {
+const POINTS: Partial<Record<DrawingTool, number>> = {
   trend_line: 2,
   horizontal_line: 1,
   ray: 2,
@@ -38,7 +38,7 @@ const POINTS: Record<DrawingTool, number> = {
   short_position: 3,
 };
 
-export const pointCount = (tool: DrawingTool): number => POINTS[tool];
+export const pointCount = (tool: DrawingTool): number => POINTS[tool] ?? 0;
 export const isPosition = (tool: DrawingTool): boolean => tool === "long_position" || tool === "short_position";
 
 export const displayPrice = (priceRaw: number, time: string, ctx: AnchorContext): number =>
@@ -125,8 +125,8 @@ export function patchItem(item: DrawingItem, patch: DrawingPatch, now: () => str
 
 /** 依契約檢查一個線條；合法時為 null。 */
 export function itemProblem(item: DrawingItem): string | null {
-  const count = POINTS[item.tool] as number | undefined;
-  if (count === undefined) return `未知的繪圖工具：${item.tool}`;
+  const count = POINTS[item.tool];
+  if (count === undefined) return `目前版本不支援的繪圖工具：${item.tool}`;
   if (item.points.length !== count) return `${item.tool} 需要 ${count} 個錨點，實際 ${item.points.length} 個`;
   if (item.points.some((p) => !(p.price_raw > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(p.time))) return "錨點的日期或價格不合法";
   if (item.tool === "text" && item.text === undefined) return "text 線條缺少文字";

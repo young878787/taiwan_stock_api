@@ -264,23 +264,58 @@ def test_unknown_path_and_method(settings):  # noqa: F811
 # ── CLI ──
 
 
+def _record_runs(monkeypatch, cli, started: bool = True) -> list:
+    servers = []
+
+    def run(self) -> None:
+        self.started = started
+        servers.append(self)
+
+    monkeypatch.setattr(cli.Server, "run", run)
+    return servers
+
+
 def test_main_runs_uvicorn_without_its_own_logging(monkeypatch, tmp_path, clean_env):  # noqa: F811
     from kstock.server import __main__ as cli
 
-    calls = []
+    servers = _record_runs(monkeypatch, cli)
     monkeypatch.setattr(cli, "settings", make_settings(tmp_path))
-    monkeypatch.setattr(cli.uvicorn, "run", lambda app, **kwargs: calls.append((app, kwargs)))
     cli.main(["--port", "8123", "--dev"])
-    ((app, kwargs),) = calls
-    assert kwargs == {"host": "127.0.0.1", "port": 8123, "log_config": None, "access_log": False, "log_level": "info"}
-    assert [r for r in app.routes if getattr(r, "path", "").startswith("/serve/")] or app.state.dev
+    [config] = [server.config for server in servers]
+    assert (config.host, config.port, config.log_config, config.access_log) == ("127.0.0.1", 8123, None, False)
+    assert config.timeout_graceful_shutdown <= 10
+    assert config.app.state.dev
+
+
+def test_main_exits_nonzero_when_startup_fails(monkeypatch, tmp_path, clean_env):  # noqa: F811
+    from kstock.server import __main__ as cli
+
+    _record_runs(monkeypatch, cli, started=False)
+    monkeypatch.setattr(cli, "settings", make_settings(tmp_path))
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main([])
+    assert excinfo.value.code == 3
+
+
+def test_stop_signal_ends_open_event_streams(monkeypatch, tmp_path, clean_env):  # noqa: F811
+    """SSE 不會自己結束：停止訊號要先關掉它，否則每次重啟都等滿上限並記一筆假錯誤。"""
+    import signal
+
+    from kstock.server import __main__ as cli
+
+    servers = _record_runs(monkeypatch, cli)
+    monkeypatch.setattr(cli, "settings", make_settings(tmp_path))
+    cli.main([])
+    [server] = servers
+    server.handle_exit(signal.SIGTERM, None)
+    assert server.should_exit and server.config.app.state.event_hub._closed
 
 
 def test_main_refuses_public_bind_without_token(monkeypatch, tmp_path, clean_env, capsys):  # noqa: F811
     from kstock.server import __main__ as cli
 
     monkeypatch.setattr(cli, "settings", make_settings(tmp_path))
-    monkeypatch.setattr(cli.uvicorn, "run", lambda *a, **k: pytest.fail("不應啟動"))
+    monkeypatch.setattr(cli.Server, "run", lambda self: pytest.fail("不應啟動"))
     with pytest.raises(SystemExit) as excinfo:
         cli.main(["--host", "0.0.0.0"])
     assert excinfo.value.code == 2

@@ -20,10 +20,11 @@ from zoneinfo import ZoneInfo
 from pydantic import TypeAdapter
 
 from kstock.config.settings import settings
+from kstock.userstate import drawing_ops
 from kstock.userstate.backtest_models import BacktestJob, BacktestResult, JobError, JobState, StrategySpec
 from kstock.userstate.contract import ContractModel, DataVersion, Sha256Hex, UuidStr
 from kstock.userstate.migrations import MIGRATIONS, Migration, enable_wal, migrate, transaction
-from kstock.userstate.models import DrawingSet, Layout, Watchlist
+from kstock.userstate.models import DrawingOp, DrawingOpsResponse, DrawingSet, Layout, Watchlist
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 _ON_READ = {"skip_catalog": True}
@@ -142,11 +143,14 @@ class UserStateStore:
         with self._connect() as conn, transaction(conn):
             yield conn
 
-    def _now(self) -> str:
+    def _moment(self) -> datetime:
         moment = self._clock()
         if moment.utcoffset() is None:
             raise ValueError("clock 必須回傳帶時區的時間")
-        return moment.astimezone(TAIPEI).isoformat(timespec="seconds")
+        return moment.astimezone(TAIPEI)
+
+    def _now(self) -> str:
+        return self._moment().isoformat(timespec="seconds")
 
     # ── 以契約本體整份存放的資料 ──（table／key 只由本類別的常數傳入）
 
@@ -203,20 +207,34 @@ class UserStateStore:
     def delete_layout(self, layout_id: str) -> bool:
         return self._delete("layouts", "id", layout_id)
 
-    # ── 線條（每檔一列）──
+    # ── 線條（一條線一列；規則見 drawing_ops）──
 
-    def get_drawings(self, symbol: str) -> DrawingSet | None:
-        return self._get("drawings", "symbol", symbol, DrawingSet)
+    def get_drawings(self, symbol: str, since_rev: int | None = None) -> DrawingSet:
+        """沒有資料時回版本 0 的空集合。"""
+        with self._connect() as conn:
+            conn.execute("BEGIN")  # 版本與內容取自同一個快照
+            return drawing_ops.read(conn, symbol, since_rev)
 
-    def put_drawings(self, symbol: str, document: DrawingSet | Mapping[str, Any]) -> DrawingSet:
+    def apply_drawing_ops(self, symbol: str, ops: Sequence[DrawingOp | Mapping[str, Any]]) -> DrawingOpsResponse:
+        """逐條套用；衝突不影響其他條。批次規則不符或超過每檔上限時拋 ValueError，整批不寫。"""
+        validated = [_validated(DrawingOp, op) for op in ops]
+        with self._write() as conn:
+            rev, results = drawing_ops.apply(conn, symbol, validated, self._moment())
+        return DrawingOpsResponse(symbol=symbol, rev=rev, results=results)
+
+    def put_drawings(self, symbol: str, document: DrawingSet | Mapping[str, Any], *, base_rev: int) -> DrawingSet:
+        """整組取代；`base_rev` 不是目前版本時拋 RevisionConflict。"""
         drawings = _validated(DrawingSet, document)
         if drawings.symbol != symbol:
             raise ValueError(f"本體的 symbol {drawings.symbol!r} 與指定的 {symbol!r} 不符")
-        self._upsert("drawings", "symbol", symbol, drawings)
-        return drawings
+        with self._write() as conn:
+            drawing_ops.replace(conn, symbol, drawings.items, base_rev, self._moment())
+            return drawing_ops.read(conn, symbol)
 
-    def delete_drawings(self, symbol: str) -> bool:
-        return self._delete("drawings", "symbol", symbol)
+    def delete_drawings(self, symbol: str) -> int | None:
+        """刪除全部線條，回新版本；原本就沒有時回 None。"""
+        with self._write() as conn:
+            return drawing_ops.clear(conn, symbol, self._moment())
 
     # ── 回測紀錄 ──
 

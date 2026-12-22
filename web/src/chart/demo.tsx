@@ -101,7 +101,8 @@ function App() {
       port.onCrosshair((info) => (demo.crosshair = info)),
       store.subscribe((event) => {
         demo.saves.push(event);
-        setStatus(event.type === "error" ? `線條${event.op === "load" ? "讀取" : "儲存"}失敗` : "線條已儲存");
+        if (event.type === "error") setStatus(`線條${event.op === "load" ? "讀取" : "儲存"}失敗`);
+        else if (event.type === "status" && event.status.kind === "saved") setStatus("線條已儲存");
       }),
     ];
     return () => {

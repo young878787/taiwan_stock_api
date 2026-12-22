@@ -11,7 +11,7 @@ import pytest
 from pydantic import ValidationError
 from userstate_support import example, schema_errors
 
-from kstock.userstate import DrawingSet, UserStateStore, Watchlist, default_db_path, open_user_state
+from kstock.userstate import UserStateStore, Watchlist, default_db_path, open_user_state
 
 
 @pytest.fixture
@@ -49,21 +49,11 @@ def test_crud_by_id_is_idempotent(state, kind, name, filename):
     assert get(doc["id"]) is None and len(listing()) == 1
 
 
-def test_drawings_one_row_per_symbol(state):
-    doc = example("drawing", "valid_mixed_tools.json")
-    assert state.get_drawings("2330") is None and state.delete_drawings("2330") is False
-    state.put_drawings("2330", doc)
-    assert state.get_drawings("2330").to_contract() == doc
-    state.put_drawings("2330", DrawingSet.model_validate(doc | {"items": []}))
-    assert state.get_drawings("2330").items == []
-    assert schema_errors("drawing", state.get_drawings("2330").to_contract()) == []
-    assert state.delete_drawings("2330") is True and state.get_drawings("2330") is None
-
-
 def test_drawings_symbol_must_match_path(state):
     with pytest.raises(ValueError, match="symbol"):
-        state.put_drawings("2317", example("drawing", "valid_mixed_tools.json"))
-    assert state.get_drawings("2317") is None
+        state.put_drawings("2317", example("drawing", "valid_mixed_tools.json"), base_rev=0)
+    assert state.get_drawings("2317").items == []
+
 
 
 def test_data_survives_reopen(tmp_path):

@@ -26,6 +26,7 @@ from kstock.server import server_logs
 from kstock.server.middleware import BodyLimit, Guard, RequestContext, is_loopback
 from kstock.server.responses import error
 from kstock.server.routers import backtest, indicators, market, research, serve, system, universe, user
+from kstock.server.routers.user.events import EventHub
 from kstock.server.sources import CollectorSource, ForwardAdjuster, SystemSource, forward_adjust
 from kstock.userstate import UserStateStore
 
@@ -52,6 +53,7 @@ async def _lifespan(app: FastAPI):
     try:
         yield
     finally:
+        app.state.event_hub.close()
         app.state.backtest_queue.close()
         log_event(_log, "INFO", "server_stopped", "API 停止")
         server_logs.release()
@@ -94,6 +96,7 @@ def create_app(
     )
     app.state.settings = settings
     app.state.dev = dev
+    app.state.event_hub = EventHub()
     app.state.system_source = system_source or CollectorSource(settings)
     app.state.forward_adjuster = forward_adjuster or forward_adjust
 

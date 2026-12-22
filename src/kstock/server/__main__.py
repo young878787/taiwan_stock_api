@@ -3,12 +3,26 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from collections.abc import Sequence
 
 import uvicorn
 
 from kstock.config.settings import settings
 from kstock.server.app import create_app
+
+
+# 停止時最多等進行中的請求這麼久，不拖到 systemd 強殺（TimeoutStopSec=30）
+GRACEFUL_SHUTDOWN_S = 5
+_STARTUP_FAILURE = 3  # 同 uvicorn.run
+
+
+class Server(uvicorn.Server):
+    """收到停止訊號就先結束 SSE：串流不會自己結束，否則每次重啟都要等滿上限再強制取消。"""
+
+    def handle_exit(self, sig, frame) -> None:
+        self.config.app.state.event_hub.close()
+        super().handle_exit(sig, frame)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -22,7 +36,19 @@ def main(argv: Sequence[str] | None = None) -> None:
     except ValueError as exc:
         parser.error(str(exc))
     # 不讓 uvicorn 自行設定日誌：錯誤改走 kstock.obs（server_logs），存取日誌由 middleware 記
-    uvicorn.run(app, host=args.host, port=args.port, log_config=None, access_log=False, log_level="info")
+    config = uvicorn.Config(
+        app,
+        host=args.host,
+        port=args.port,
+        log_config=None,
+        access_log=False,
+        log_level="info",
+        timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,
+    )
+    server = Server(config)
+    server.run()
+    if not server.started:
+        sys.exit(_STARTUP_FAILURE)
 
 
 if __name__ == "__main__":

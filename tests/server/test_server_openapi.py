@@ -9,7 +9,16 @@ from pydantic import TypeAdapter, ValidationError
 from server_support import CONTRACTS, clean_env, make_settings, schema_errors  # noqa: F401
 
 from kstock.server import models, openapi
-from kstock.userstate import BacktestJob, BacktestResult, DrawingSet, Layout, Watchlist
+from kstock.userstate import (
+    BacktestJob,
+    BacktestResult,
+    DrawingEvent,
+    DrawingOpsRequest,
+    DrawingOpsResponse,
+    DrawingSet,
+    Layout,
+    Watchlist,
+)
 
 COMMITTED = CONTRACTS / "openapi.v2.json"
 
@@ -20,6 +29,9 @@ MODELS = {
     "api/backtest_result": BacktestResult,
     "api/bars_json": models.BarsResponse,
     "api/chips_json": models.ChipsResponse,
+    "api/drawing_event": DrawingEvent,
+    "api/drawing_ops_request": DrawingOpsRequest,
+    "api/drawing_ops_response": DrawingOpsResponse,
     "api/error": models.ErrorBody,
     "api/indicator_compute_request": models.IndicatorComputeRequest,
     "api/indicator_compute_response": models.IndicatorComputeResponse,
@@ -106,6 +118,8 @@ def test_openapi_lists_the_endpoints():
         "GET /api/v2/user/drawings/{symbol}",
         "PUT /api/v2/user/drawings/{symbol}",
         "DELETE /api/v2/user/drawings/{symbol}",
+        "POST /api/v2/user/drawings/{symbol}/ops",
+        "GET /api/v2/user/events",
         "GET /api/v2/system/status",
         "GET /api/v2/system/jobs",
         "GET /api/v2/system/alerts",

@@ -30,6 +30,10 @@ import type {
 } from "./system";
 import type {
   DrawingItem,
+  DrawingOp,
+  DrawingOpResult,
+  DrawingOpsRequest,
+  DrawingOpsResponse,
   DrawingPoint,
   DrawingSet,
   DrawingStyle,
@@ -54,6 +58,10 @@ export type OpenapiCompat = [
   Assert<Same<BarsResponse, Api["BarsResponse"]>>,
   Assert<Same<ChipsResponse, Api["InstitutionalChips"] | Api["MarginChips"]>>,
   Assert<Same<DrawingItem, Api["DrawingItem"]>>,
+  Assert<Same<DrawingOp, Api["DrawingOp"]>>,
+  Assert<Same<DrawingOpResult, Api["DrawingOpResult"]>>,
+  Assert<Same<DrawingOpsRequest, Api["DrawingOpsRequest"]>>,
+  Assert<Same<DrawingOpsResponse, Api["DrawingOpsResponse"]>>,
   Assert<Same<DrawingPoint, Api["DrawingPoint"]>>,
   Assert<Same<DrawingSet, Api["DrawingSet"]>>,
   Assert<Same<DrawingStyle, Api["DrawingStyle"]>>,

@@ -1,5 +1,6 @@
 /**
  * E2E（離線：API 以 page.route 攔截，見 chart_mock.ts、shell/shell_mock.ts）。`pnpm -C web test:e2e`。
+ * 例外：線條同步要驗證真實的版本比對與 SSE，另起一個只綁本機、資料夾全新的後端。
  * 效能量測（perf 專案）排在功能測試之後單獨跑，避免互相搶 CPU。
  */
 import { defineConfig } from "@playwright/test";
@@ -22,11 +23,21 @@ export default defineConfig({
     // 量測彼此也不能搶 CPU，再排在圖表量測之後
     { name: "shell-perf", testMatch: "**/shell_perf.e2e.ts", dependencies: ["perf"] },
   ],
-  webServer: {
-    command: "pnpm exec vite build -c tests/e2e/vite.config.ts && pnpm exec vite preview -c tests/e2e/vite.config.ts",
-    cwd: "../..",
-    url: `${URL}/chart-demo.html`,
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: "pnpm exec vite build -c tests/e2e/vite.config.ts && pnpm exec vite preview -c tests/e2e/vite.config.ts",
+      cwd: "../..",
+      url: `${URL}/chart-demo.html`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+    {
+      command: "rm -rf web/node_modules/.e2e-data && uv run python -m kstock.server --port 4318",
+      cwd: "../../..",
+      env: { KSTOCK_DATA_DIR: "web/node_modules/.e2e-data" },
+      url: "http://127.0.0.1:4318/api/v2/user/watchlists",
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
 });

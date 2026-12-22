@@ -2,7 +2,17 @@
 import { effect, signal } from "@preact/signals";
 
 import type { ThemeName } from "../chart";
-import { createApiClient, createBarsLoader, createIdbCache, loadSymbolList, type Layout, type Watchlist } from "../data";
+import { uuid } from "../chart/model/drawings";
+import {
+  createApiClient,
+  createBarsLoader,
+  createIdbCache,
+  createOutbox,
+  loadSymbolList,
+  openEventFeed,
+  type Layout,
+  type Watchlist,
+} from "../data";
 import { createCollection } from "./state/collection";
 import { DEFAULT_SYMBOL, newLayout } from "./state/defaults";
 import { createSession, isSymbol } from "./state/session";
@@ -59,8 +69,11 @@ export function createServices() {
     onSelect: (watchlistId) => session.save({ watchlistId }),
   });
 
+  const clientId = uuid();
   const chart = createChartController({
     api,
+    clientId,
+    outbox: createOutbox({ clientId, onError: () => notify("瀏覽器無法保存待送的線條：關閉分頁前請確認狀態列顯示「已儲存」") }),
     loader: createBarsLoader({ api, cache }),
     layout: () => layouts.current.value,
     theme: () => theme.peek(),
@@ -135,6 +148,7 @@ export function createServices() {
       chart.setTheme(theme.value);
     });
 
+    const closeFeed = openEventFeed({ onEvent: chart.receive, onConnect: () => void chart.refreshDrawings() });
     poller.start();
     void watchlists.load();
     void loadSymbols();
@@ -147,6 +161,7 @@ export function createServices() {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOnline);
       stopTheme();
+      closeFeed();
       poller.stop();
     };
   };

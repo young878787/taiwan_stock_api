@@ -1,6 +1,28 @@
 /** 狀態列：燈號、資料日期、暫值量、通知。燈號判定在後端，這裡只呈現。 */
-import { LIGHTS } from "../format/labels";
+import type { SyncStatus } from "../../chart";
+import { LIGHTS, toolName } from "../format/labels";
 import type { Services } from "../services";
+
+const syncText = ({ kind, pending }: SyncStatus): string =>
+  kind === "saved" ? "線條已儲存" : kind === "saving" ? "線條儲存中" : `離線，待送 ${pending} 筆`;
+
+function Conflict({ services }: { services: Services }) {
+  const [conflict, ...rest] = services.chart.conflicts.value;
+  if (!conflict) return null;
+  const { symbol, mine, theirs } = conflict;
+  const name = toolName((mine ?? theirs)?.tool ?? "trend_line");
+  return (
+    <span class="notice" role="alert">
+      {symbol} 的{name}已在別處{theirs ? "修改" : "刪除"}，目前顯示別處的版本{rest.length > 0 && `（另有 ${rest.length} 條）`}
+      <button type="button" onClick={() => services.chart.resolveConflict(true)}>
+        用我的覆蓋
+      </button>
+      <button type="button" onClick={() => services.chart.resolveConflict(false)}>
+        知道了
+      </button>
+    </span>
+  );
+}
 
 export function StatusBar({ services }: { services: Services }) {
   const state = services.status.value;
@@ -21,6 +43,9 @@ export function StatusBar({ services }: { services: Services }) {
         )}
       </a>
       {daily && <span>資料至 {daily.last_date ?? "—"}</span>}
+      <span class={`sync ${services.chart.sync.value.kind}`} data-testid="sync-status">
+        {syncText(services.chart.sync.value)}
+      </span>
       {provisional && <span class="badge warn">成交量為暫值（{provisional}）</span>}
       {reason && (
         <span class="reason" title={status?.reasons.map((r) => r.detail).join("\n")}>
@@ -28,6 +53,7 @@ export function StatusBar({ services }: { services: Services }) {
           {status && status.reasons.length > 1 && ` 等 ${status.reasons.length} 項`}
         </span>
       )}
+      <Conflict services={services} />
       {services.notice.value && (
         <span class="notice" role="status">
           {services.notice.value}

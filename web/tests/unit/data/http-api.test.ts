@@ -3,7 +3,7 @@ import { createApiClient } from "../../../src/data/api";
 import { ApiError } from "../../../src/data/http";
 import { contractJson } from "./fixtures";
 import type { StrategySpec } from "../../../src/data/types/research";
-import type { DrawingSet, Layout, Watchlist } from "../../../src/data/types/user";
+import type { Layout, Watchlist } from "../../../src/data/types/user";
 
 interface Call {
   url: string;
@@ -29,7 +29,6 @@ function stub(respond: (call: Call) => Response = () => Response.json({})) {
 
 const watchlist = contractJson<Watchlist>("examples/api/watchlist/valid_core.json");
 const layout = contractJson<Layout>("examples/api/layout/valid_default.json");
-const drawings = contractJson<DrawingSet>("examples/drawing/valid_mixed_tools.json");
 const spec = contractJson<StrategySpec>("examples/strategy_spec/valid_ema_cross_minimal.json");
 
 describe("API client 端點（§6.1）", () => {
@@ -59,8 +58,8 @@ describe("API client 端點（§6.1）", () => {
     await api.putLayout(layout);
     await api.deleteLayout(layout.id);
     await api.getDrawings("2330");
-    await api.putDrawings(drawings);
-    await api.deleteDrawings("2330");
+    await api.getDrawings("2330", 7);
+    await api.postDrawingOps("2330", { client_id: watchlist.id, ops: [] as never });
     await api.getSystemStatus();
     await api.getSystemJobs({ since: "2026-12-01", state: "failed", job: "prices" });
     await api.getSystemAlerts({ open: true });
@@ -90,8 +89,8 @@ describe("API client 端點（§6.1）", () => {
       `PUT /api/v2/user/layouts/${layout.id}`,
       `DELETE /api/v2/user/layouts/${layout.id}`,
       "GET /api/v2/user/drawings/2330",
-      `PUT /api/v2/user/drawings/${drawings.symbol}`,
-      "DELETE /api/v2/user/drawings/2330",
+      "GET /api/v2/user/drawings/2330?since_rev=7",
+      "POST /api/v2/user/drawings/2330/ops",
       "GET /api/v2/system/status",
       "GET /api/v2/system/jobs?since=2026-12-01&state=failed&job=prices",
       "GET /api/v2/system/alerts?open=true",
@@ -139,7 +138,9 @@ describe("離開頁面時的寫入", () => {
     await api.putLayout(layout);
     await api.deleteLayout(layout.id);
     await api.putWatchlist({ ...watchlist, name: "長".repeat(30_000) });
-    expect(inits.map((i) => i.keepalive ?? false)).toEqual([false, true, true, false]);
+    await api.postDrawingOps("2330", { client_id: watchlist.id, ops: [] as never }); // 可重送
+    await api.submitBacktest(spec); // 不可重送的 POST 不帶
+    expect(inits.map((i) => i.keepalive ?? false)).toEqual([false, true, true, false, true, false]);
   });
 });
 

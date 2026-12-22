@@ -71,6 +71,11 @@ export async function mockShell(page: Page, data: Dataset[] = datasets()): Promi
   return mock;
 }
 
+/** 線條與通知改走真實後端（其餘仍用假 API）。offline 仍可切斷。 */
+export async function useRealDrawings(page: Page): Promise<void> {
+  await page.route(/\/api\/v2\/user\/(drawings|events)/, (route) => route.continue());
+}
+
 export const area = (page: Page) => page.getByTestId("chart-area");
 
 export async function waitForChart(page: Page, symbol: string): Promise<void> {
@@ -101,7 +106,7 @@ export async function clickAt(page: Page, fx: number, fy: number): Promise<void>
 }
 
 export async function drawTrendLine(page: Page, y = 0.2): Promise<void> {
-  await page.getByRole("button", { name: "趨勢線" }).click();
+  await page.getByRole("button", { name: "趨勢線", exact: true }).click();
   await clickAt(page, 0.55, y);
   await clickAt(page, 0.8, y + 0.15);
   await expect(page.getByRole("list", { name: "線條清單" }).getByRole("listitem")).not.toHaveCount(0);

@@ -6,8 +6,10 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import time
+import uuid
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 
@@ -58,7 +60,45 @@ def _v1(conn: sqlite3.Connection) -> None:
     """)
 
 
-MIGRATIONS: tuple[Migration, ...] = (_v1,)
+def _v2(conn: sqlite3.Connection) -> None:
+    """線條由「每檔整組一列」改為「一條線一列」（2026-12-22）；舊表 `drawings` 保留原樣、不再寫。"""
+    conn.execute("""
+        CREATE TABLE drawing_items (
+            seq INTEGER PRIMARY KEY,
+            symbol TEXT NOT NULL,
+            id TEXT NOT NULL COLLATE NOCASE,
+            body TEXT NOT NULL,
+            rev INTEGER NOT NULL,
+            last_op_id TEXT COLLATE NOCASE,
+            deleted_at TEXT,
+            updated_at TEXT NOT NULL,
+            UNIQUE (symbol, id)
+        )
+    """)
+    conn.execute("CREATE INDEX drawing_items_by_rev ON drawing_items (symbol, rev)")
+    conn.execute("""
+        CREATE TABLE drawing_revisions (
+            symbol TEXT PRIMARY KEY,
+            rev INTEGER NOT NULL,
+            purged_rev INTEGER NOT NULL DEFAULT 0
+        )
+    """)
+    for symbol, body in [tuple(row) for row in conn.execute("SELECT symbol, body FROM drawings ORDER BY symbol")]:
+        items = json.loads(body)["items"]
+        seen: set[str] = set()
+        for rev, item in enumerate(items, start=1):
+            if item["id"].lower() in seen:  # v1 契約沒擋同組 id 重複：換新 id，不丟線
+                item["id"] = str(uuid.uuid4())
+            seen.add(item["id"].lower())
+            conn.execute(
+                "INSERT INTO drawing_items (symbol, id, body, rev, updated_at) VALUES (?, ?, ?, ?, ?)",
+                (symbol, item["id"], json.dumps(item, ensure_ascii=False), rev, item.get("updated_at") or item["created_at"]),
+            )
+        if items:
+            conn.execute("INSERT INTO drawing_revisions (symbol, rev) VALUES (?, ?)", (symbol, len(items)))
+
+
+MIGRATIONS: tuple[Migration, ...] = (_v1, _v2)
 
 
 def enable_wal(conn: sqlite3.Connection, timeout: float) -> None:

@@ -23,7 +23,7 @@ function Segmented<V extends string>(props: {
 }
 
 export function ChartBar({ services }: { services: Services }) {
-  const { layouts } = services;
+  const { chart, layouts } = services;
   const layout = layouts.current.value;
   const patch = (changes: Partial<Layout>) =>
     layouts.update((doc) =>
@@ -44,6 +44,14 @@ export function ChartBar({ services }: { services: Services }) {
         onRename={(name) => patch({ name })}
         onRemove={(id) => void layouts.remove(id)}
       />
+      <div class="segmented" role="group" aria-label="線條改動">
+        <button type="button" title="復原（Ctrl+Z）" disabled={chart.history.value.undo === 0} onClick={() => chart.undo()}>
+          復原
+        </button>
+        <button type="button" title="重做（Ctrl+Shift+Z）" disabled={chart.history.value.redo === 0} onClick={() => chart.redo()}>
+          重做
+        </button>
+      </div>
       {layouts.state.value === "offline" && <span class="badge warn">版面未載入，變更不會儲存</span>}
     </>
   );

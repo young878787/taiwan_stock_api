@@ -32,6 +32,8 @@ export interface HttpRequest {
   /** 帶 If-None-Match；此時 304 不視為錯誤。 */
   etag?: string | null;
   signal?: AbortSignal | undefined;
+  /** 頁面關閉時不要取消；PUT、DELETE 一律如此，POST 只有可重送的請求才開。 */
+  keepalive?: boolean;
 }
 
 export type Send = <T>(path: string, request: HttpRequest, read: (response: Response) => Promise<T>) => Promise<T>;
@@ -81,7 +83,7 @@ export function createHttp(options: HttpOptions): Send {
       init.body = JSON.stringify(request.body);
     }
     if (request.signal) init.signal = request.signal;
-    if (init.method === "PUT" || init.method === "DELETE") {
+    if (request.keepalive ?? (init.method === "PUT" || init.method === "DELETE")) {
       const size = typeof init.body === "string" ? new TextEncoder().encode(init.body).length : 0;
       if (size <= KEEPALIVE_LIMIT_BYTES) init.keepalive = true;
     }

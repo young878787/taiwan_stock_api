@@ -45,6 +45,7 @@ export function App({ services }: { services: Services }) {
         ctrlKey: event.ctrlKey,
         metaKey: event.metaKey,
         altKey: event.altKey,
+        shiftKey: event.shiftKey,
         isComposing: event.isComposing,
         target: event.target as HTMLElement | null,
       });
@@ -60,7 +61,12 @@ export function App({ services }: { services: Services }) {
       } else if (action === "escape") {
         if (covered) location.hash = "#/";
         else if (!chart.escape()) setDrawer(false);
-      } else if (!covered) chart.removeSelected();
+      } else if (!covered) {
+        if (action !== "delete") event.preventDefault();
+        if (action === "undo") chart.undo();
+        else if (action === "redo") chart.redo();
+        else chart.removeSelected();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

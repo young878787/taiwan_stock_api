@@ -696,7 +696,7 @@
             "items": {
               "$ref": "#/components/schemas/DrawingPoint"
             },
-            "maxItems": 3,
+            "maxItems": 500,
             "minItems": 1,
             "title": "Points",
             "type": "array"
@@ -712,14 +712,29 @@
           "tool": {
             "enum": [
               "trend_line",
-              "horizontal_line",
               "ray",
+              "horizontal_line",
+              "horizontal_ray",
+              "vertical_line",
+              "cross_line",
+              "arrow",
               "parallel_channel",
-              "fib_retracement",
               "rectangle",
-              "text",
+              "ellipse",
+              "triangle",
+              "polyline",
+              "brush",
+              "highlighter",
+              "fib_retracement",
+              "fib_extension",
+              "fib_channel",
               "long_position",
-              "short_position"
+              "short_position",
+              "text",
+              "callout",
+              "price_label",
+              "measure",
+              "limit_price"
             ],
             "title": "Tool",
             "type": "string"
@@ -733,6 +748,13 @@
             "default": true,
             "title": "Visible",
             "type": "boolean"
+          },
+          "z": {
+            "default": 0,
+            "ge": -1000000,
+            "le": 1000000,
+            "title": "Z",
+            "type": "integer"
           }
         },
         "required": [
@@ -745,9 +767,156 @@
         "title": "DrawingItem",
         "type": "object"
       },
+      "DrawingOp": {
+        "additionalProperties": false,
+        "properties": {
+          "base_rev": {
+            "ge": 0,
+            "title": "Base Rev",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/DrawingItem"
+          },
+          "op_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Op Id",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "put",
+              "delete"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op_id",
+          "type",
+          "base_rev"
+        ],
+        "title": "DrawingOp",
+        "type": "object"
+      },
+      "DrawingOpResult": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "item": {
+            "$ref": "#/components/schemas/DrawingItem"
+          },
+          "op_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Op Id",
+            "type": "string"
+          },
+          "rev": {
+            "ge": 0,
+            "title": "Rev",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "applied",
+              "duplicate",
+              "conflict"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op_id",
+          "id",
+          "status",
+          "rev"
+        ],
+        "title": "DrawingOpResult",
+        "type": "object"
+      },
+      "DrawingOpsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "ops": {
+            "items": {
+              "$ref": "#/components/schemas/DrawingOp"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Ops",
+            "type": "array"
+          }
+        },
+        "required": [
+          "client_id",
+          "ops"
+        ],
+        "title": "DrawingOpsRequest",
+        "type": "object"
+      },
+      "DrawingOpsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/DrawingOpResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "rev": {
+            "ge": 0,
+            "title": "Rev",
+            "type": "integer"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "rev",
+          "results"
+        ],
+        "title": "DrawingOpsResponse",
+        "type": "object"
+      },
       "DrawingParams": {
         "additionalProperties": false,
         "properties": {
+          "extend_left": {
+            "default": false,
+            "title": "Extend Left",
+            "type": "boolean"
+          },
+          "extend_right": {
+            "default": false,
+            "title": "Extend Right",
+            "type": "boolean"
+          },
           "levels": {
             "items": {
               "type": "number"
@@ -756,6 +925,11 @@
             "minItems": 1,
             "title": "Levels",
             "type": "array"
+          },
+          "middle_line": {
+            "default": true,
+            "title": "Middle Line",
+            "type": "boolean"
           },
           "qty_lots": {
             "exclusiveMinimum": 0.0,
@@ -768,8 +942,14 @@
       },
       "DrawingPoint": {
         "additionalProperties": false,
-        "description": "錨點一律為原始價（未復權）＋交易日（D7）。",
+        "description": "錨點一律為原始價（未復權）＋交易日（D7）；`offset` 是相對當日 K 棒中心的位移（根）。",
         "properties": {
+          "offset": {
+            "maximum": 0.5,
+            "minimum": -0.5,
+            "title": "Offset",
+            "type": "number"
+          },
           "price_raw": {
             "exclusiveMinimum": 0.0,
             "title": "Price Raw",
@@ -790,8 +970,17 @@
       },
       "DrawingSet": {
         "additionalProperties": false,
-        "description": "單一標的的線條集合。",
+        "description": "單一標的的線條；有 `since_rev` 時是增量，否則是全量。",
         "properties": {
+          "deleted": {
+            "items": {
+              "format": "uuid",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "type": "string"
+            },
+            "title": "Deleted",
+            "type": "array"
+          },
           "interval": {
             "const": "1d",
             "title": "Interval",
@@ -805,9 +994,19 @@
             "title": "Items",
             "type": "array"
           },
+          "rev": {
+            "ge": 0,
+            "title": "Rev",
+            "type": "integer"
+          },
           "schema_version": {
-            "const": 1,
+            "const": 2,
             "title": "Schema Version",
+            "type": "integer"
+          },
+          "since_rev": {
+            "ge": 0,
+            "title": "Since Rev",
             "type": "integer"
           },
           "symbol": {
@@ -852,8 +1051,14 @@
             "title": "Fill",
             "type": "string"
           },
+          "font_size": {
+            "maximum": 72.0,
+            "minimum": 8.0,
+            "title": "Font Size",
+            "type": "number"
+          },
           "width": {
-            "maximum": 10.0,
+            "maximum": 40.0,
             "minimum": 0.5,
             "title": "Width",
             "type": "number"
@@ -4873,6 +5078,25 @@
               "title": "Symbol",
               "type": "string"
             }
+          },
+          {
+            "description": "前端目前的版本；省略＝全量",
+            "in": "query",
+            "name": "since_rev",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "前端目前的版本；省略＝全量",
+              "title": "Since Rev"
+            }
           }
         ],
         "responses": {
@@ -4923,6 +5147,7 @@
         ]
       },
       "put": {
+        "description": "整組取代。前端改用逐條寫入，這裡留給匯入與維護；`base_rev` 必填，避免蓋掉別處的改動。",
         "operationId": "put_drawings_api_v2_user_drawings__symbol__put",
         "parameters": [
           {
@@ -4933,6 +5158,18 @@
               "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
               "title": "Symbol",
               "type": "string"
+            }
+          },
+          {
+            "description": "這份內容依據的版本；與目前版本不符回 409",
+            "in": "query",
+            "name": "base_rev",
+            "required": true,
+            "schema": {
+              "description": "這份內容依據的版本；與目前版本不符回 409",
+              "minimum": 0,
+              "title": "Base Rev",
+              "type": "integer"
             }
           }
         ],
@@ -4952,6 +5189,110 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DrawingSet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "版本不符：內容已被別處更新"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "請求本體過大"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Put Drawings",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/api/v2/user/drawings/{symbol}/ops": {
+      "post": {
+        "description": "逐條獨立：某一條衝突不影響其他條。",
+        "operationId": "apply_drawing_ops_api_v2_user_drawings__symbol__ops_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DrawingOpsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DrawingOpsResponse"
                 }
               }
             },
@@ -5008,7 +5349,49 @@
             "description": "參數或本體不合格式"
           }
         },
-        "summary": "Put Drawings",
+        "summary": "Apply Drawing Ops",
+        "tags": [
+          "user"
+        ]
+      }
+    },
+    "/api/v2/user/events": {
+      "get": {
+        "description": "`X-Accel-Buffering` 讓中間的代理不要緩衝；Caddy 對 text/event-stream 本來就即時送出。",
+        "operationId": "user_events_api_v2_user_events_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "`event: drawings`，data 見 contracts/api/drawing_event.schema.json；每 25 秒一則註解心跳"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          }
+        },
+        "summary": "User Events",
         "tags": [
           "user"
         ]

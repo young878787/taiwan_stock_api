@@ -49,6 +49,8 @@ export function createDrawingLayer(chart: Chart, hooks: DrawingLayerHooks) {
   /** 畫上去的位置；拖動後用來判斷哪些點真的動了。 */
   const baselines = new Map<string, DisplayPoint[]>();
   let selected: string | null = null;
+  /** 正在拖動的線；此時收到的外部更新先不動它的畫面，放開後以使用者的位置為準。 */
+  let dragging: string | null = null;
   let progress: { id: string; tool: DrawingTool; options: DrawingOptions } | null = null;
 
   const find = (id: string) => items.find((item) => item.id === id);
@@ -93,7 +95,11 @@ export function createDrawingLayer(chart: Chart, hooks: DrawingLayerHooks) {
     onDeselected: ({ overlay }: OverlayEvent<unknown>) => {
       if (selected === overlay.id) select(null);
     },
-    onPressedMoveEnd: ({ overlay }: OverlayEvent<unknown>) => commitMove(overlay),
+    onPressedMoveStart: ({ overlay }: OverlayEvent<unknown>) => void (dragging = overlay.id),
+    onPressedMoveEnd: ({ overlay }: OverlayEvent<unknown>) => {
+      dragging = null;
+      commitMove(overlay);
+    },
     // 函式庫預設右鍵即刪除；刪除一律走 removeDrawing
     onRightClick: (event: OverlayEvent<unknown>) => event.preventDefault?.(),
   };
@@ -197,19 +203,31 @@ export function createDrawingLayer(chart: Chart, hooks: DrawingLayerHooks) {
     items: (): readonly DrawingItem[] => items,
     selected: () => selected,
     activeTool: () => progress?.tool ?? null,
-    /** 整組換掉（載入、換標的）；不視為使用者改動。 */
+    /**
+     * 整組換掉（載入、其他分頁的改動、復原）；不視為使用者改動。
+     * 只重畫有變的線：進行中的繪圖與拖動不受影響。
+     */
     setItems(next: readonly DrawingItem[]): void {
+      const before = new Map(items.map((item) => [item.id, item]));
       items = [...next];
       for (const item of items) {
+        const previous = before.get(item.id);
+        before.delete(item.id);
+        if (previous === item || item.id === dragging) continue;
         const problem = itemProblem(item);
         // 不合法的線條不畫，但保留在清單裡，存檔時才不會被默默刪掉
         if (problem) fail(`線條 ${item.id} 無法顯示：${problem}`);
+        if (previous) chart.removeOverlay({ id: item.id });
+        render(item);
+      }
+      for (const id of before.keys()) {
+        chart.removeOverlay({ id });
+        baselines.delete(id);
       }
       if (selected !== null && !find(selected)) {
         selected = null;
         hooks.onSelect(null);
       }
-      this.sync();
     },
     /** 資料、週期、復權或主題改變後整批重畫；繪製中的線條從頭開始。 */
     sync(): void {

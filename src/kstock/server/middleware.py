@@ -59,15 +59,16 @@ class RequestContext:
         given = Headers(scope=scope).get("x-request-id", "")
         started = time.perf_counter()
         status = 500
-        responded = False
+        responded = streaming = False
 
         with request_context(given if _REQUEST_ID.fullmatch(given) else None) as request_id:
 
             async def tagged(message: Message) -> None:
-                nonlocal status, responded
+                nonlocal status, responded, streaming
                 if message["type"] == "http.response.start":
                     status, responded = message["status"], True
                     headers = MutableHeaders(scope=message)
+                    streaming = headers.get("content-type", "").startswith("text/event-stream")
                     headers["X-Request-ID"] = request_id
                     headers["X-Content-Type-Options"] = "nosniff"
                 await send(message)
@@ -80,16 +81,17 @@ class RequestContext:
                     raise
                 await error(500, "內部錯誤")(scope, receive, tagged)
             finally:
-                self._record(scope, status, (time.perf_counter() - started) * 1000)
+                self._record(scope, status, (time.perf_counter() - started) * 1000, streaming)
 
     @staticmethod
-    def _record(scope: Scope, status: int, duration_ms: float) -> None:
+    def _record(scope: Scope, status: int, duration_ms: float, streaming: bool) -> None:
         # 只記路徑樣板：實際路徑與 query 可能帶敏感值
         route = getattr(scope.get("route"), "path", UNMATCHED)
         method = scope["method"]
         _requests.inc(method=method, route=route, status=status)
-        seen_routes.add(route)
-        latency.observe(duration_ms, route=route)
+        if not streaming:  # SSE 的「耗時」是連線開著的時間，算進去會把延遲指標拉到以小時計
+            seen_routes.add(route)
+            latency.observe(duration_ms, route=route)
         log_event(
             _log,
             "INFO",
