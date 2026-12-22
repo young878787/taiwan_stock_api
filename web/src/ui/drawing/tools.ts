@@ -5,10 +5,14 @@ import type { DrawingItem } from "../../data";
 export type SettingsTab = "content" | "style" | "points";
 
 export interface ToolTraits {
-  /** color 的意義：線色或文字色；null＝顏色由漲跌決定，不給調。 */
+  /** color 用在線或文字；null＝顏色由漲跌決定，不給調。 */
   color: "line" | "text" | null;
+  /** 可選的粗細；空的＝不給調。 */
   widths: readonly number[];
-  fill: boolean;
+  /** 沒設定粗細時圖表用的值。 */
+  width: number;
+  /** 沒設定填色時圖表畫的樣子：線色淡底、不填、圖表底色；null＝沒有填色。 */
+  fill: "tint" | "none" | "background" | null;
   dash: boolean;
   font: boolean;
   extend: boolean;
@@ -22,7 +26,8 @@ export interface ToolTraits {
 const LINE: ToolTraits = {
   color: "line",
   widths: [1, 2, 3, 4],
-  fill: false,
+  width: 2,
+  fill: null,
   dash: true,
   font: false,
   extend: false,
@@ -30,10 +35,10 @@ const LINE: ToolTraits = {
   content: null,
   points: "both",
 };
-const SHAPE: ToolTraits = { ...LINE, fill: true };
-const FIB: ToolTraits = { ...LINE, fill: true, content: "levels" };
+const SHAPE: ToolTraits = { ...LINE, fill: "tint" };
+const FIB: ToolTraits = { ...LINE, width: 1, fill: "tint", extend: true, content: "levels" };
 const POSITION: ToolTraits = { ...LINE, color: null, widths: [], dash: false, content: "position" };
-const TEXT: ToolTraits = { ...LINE, color: "text", widths: [], dash: false, font: true, content: "text" };
+const TEXT: ToolTraits = { ...LINE, color: "text", widths: [], dash: false, fill: "none", font: true, content: "text" };
 
 export const TRAITS: Record<DrawingTool, ToolTraits> = {
   trend_line: { ...LINE, extend: true },
@@ -49,24 +54,26 @@ export const TRAITS: Record<DrawingTool, ToolTraits> = {
   triangle: SHAPE,
   polyline: LINE,
   brush: { ...LINE, dash: false, points: null },
-  highlighter: { ...LINE, widths: [8, 12, 18, 26], dash: false, points: null },
+  highlighter: { ...LINE, widths: [8, 16, 24, 32], width: 16, dash: false, points: null },
   fib_retracement: FIB,
   fib_extension: FIB,
   fib_channel: FIB,
   long_position: POSITION,
   short_position: POSITION,
   text: TEXT,
-  callout: { ...TEXT, fill: true },
-  price_label: { ...TEXT, content: null },
+  callout: { ...TEXT, fill: "background" },
+  price_label: { ...TEXT, color: "line", fill: null, content: null },
   measure: { ...LINE, color: null, widths: [], dash: false },
   limit_price: { ...LINE, color: null, points: "date" },
 };
 
 /** 有任何外觀可調；部位與量尺的顏色固定跟漲跌走。 */
 export const hasStyle = ({ color, fill, widths, dash, font, extend }: ToolTraits): boolean =>
-  color !== null || fill || widths.length > 0 || dash || font || extend;
+  color !== null || fill !== null || widths.length > 0 || dash || font || extend;
 
 export const TAB_NAMES = { text: "文字", levels: "比例", position: "部位" } as const;
+/** 線條沒帶比例時（契約允許省略）顯示的預設。 */
+export const DEFAULT_LEVELS: readonly number[] = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 export const DEFAULT_FONT_SIZE = 12;
 export const FONT_SIZES = [10, 12, 14, 16, 20, 24, 32, 40] as const;
 

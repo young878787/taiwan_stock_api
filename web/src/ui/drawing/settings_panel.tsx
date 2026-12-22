@@ -3,7 +3,6 @@ import { Plus, X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { DEFAULT_LEVELS } from "../../chart/model/drawing/drawings";
 import type { DrawingItem, DrawingStyle } from "../../data";
 import { IconButton } from "../common/icon_button";
 import { Segmented } from "../common/segmented";
@@ -14,7 +13,7 @@ import { useFloating } from "./floating";
 import { editPoint, type PointEdit } from "./points";
 import { PositionTable } from "./position_table";
 import { ColorControl, DashControl, FillControl, FontSizeControl, WidthControl } from "./style_controls";
-import { hasStyle, pointNames, TAB_NAMES, TRAITS, type SettingsTab } from "./tools";
+import { DEFAULT_LEVELS, hasStyle, pointNames, TAB_NAMES, TRAITS, type SettingsTab } from "./tools";
 
 const MAX_TEXT = 500;
 const MAX_LEVELS = 20;
@@ -144,18 +143,18 @@ function Style({ services, item }: Props) {
   return (
     <>
       {traits.color && (
-        <Field name={traits.color === "text" ? "文字顏色" : "線條顏色"}>
+        <Field name="顏色">
           <ColorControl {...control} kind={traits.color} />
         </Field>
       )}
       {traits.fill && (
         <Field name="填色">
-          <FillControl {...control} />
+          <FillControl {...control} kind={traits.fill} />
         </Field>
       )}
       {traits.widths.length > 0 && (
         <Field name="粗細">
-          <WidthControl {...control} widths={traits.widths} />
+          <WidthControl {...control} traits={traits} />
         </Field>
       )}
       {traits.dash && (
@@ -190,7 +189,9 @@ function Points({ services, item }: Props) {
   const apply = (index: number, edit: PointEdit): boolean => {
     const days = chart.interval.peek() === "1d" ? (chart.port.peek()?.getBars() ?? []).map((bar) => bar.date) : [];
     const rule = chart.shown.peek()?.meta.tick_rule ?? "stock";
-    const points = editPoint(item.tool, item.points, index, edit, days, rule);
+    // 取現況而非畫面上的值：連續改兩欄時，第二次可能早於重畫
+    const now = chart.drawings.peek().find(({ id }) => id === item.id) ?? item;
+    const points = editPoint(item.tool, now.points, index, edit, days, rule);
     if (points) drawing.setPoints(item.id, points);
     return points !== null;
   };

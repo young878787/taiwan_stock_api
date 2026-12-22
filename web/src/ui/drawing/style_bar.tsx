@@ -34,8 +34,8 @@ export function StyleBar({ services, item }: { services: Services; item: Drawing
         <GripVertical size={14} aria-hidden />
       </button>
       {traits.color && <ColorControl {...control} kind={traits.color} />}
-      {traits.fill && <FillControl {...control} />}
-      {traits.widths.length > 0 && <WidthControl {...control} widths={traits.widths} />}
+      {traits.fill && <FillControl {...control} kind={traits.fill} />}
+      {traits.widths.length > 0 && <WidthControl {...control} traits={traits} />}
       {traits.dash && <DashControl {...control} />}
       {traits.font && <FontSizeControl {...control} />}
       {traits.extend && (

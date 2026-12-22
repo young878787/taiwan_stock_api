@@ -6,7 +6,7 @@ import type { DrawingStyle } from "../../data";
 import { ICON } from "../common/icon_button";
 import { MenuItem, Popover } from "../common/popover";
 import { opacityOf, rgbOf, SWATCHES, withOpacity } from "./colors";
-import { DEFAULT_FONT_SIZE, FONT_SIZES } from "./tools";
+import { DEFAULT_FONT_SIZE, FONT_SIZES, type ToolTraits } from "./tools";
 
 interface Props {
   style: DrawingStyle | undefined;
@@ -14,9 +14,10 @@ interface Props {
 }
 
 /** 沒設定顏色時，圖表用主題的主色（同 --accent，單元測試比對）。 */
-const themeColor = () => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#4c6ef5";
-/** 沒設定填色時，圖表用線色的 15%。 */
-const DEFAULT_FILL_OPACITY = 15;
+const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#4c6ef5";
+const themeColor = () => token("--accent");
+/** 淡底的不透明度（%）。 */
+const TINT = 15;
 
 function Palette({ value, onPick }: { value: string; onPick: (rgb: string) => void }) {
   return (
@@ -47,7 +48,7 @@ export function ColorControl({ style, kind, onChange }: Props & { kind: "line" |
   const Icon = kind === "text" ? Baseline : PenLine;
   return (
     <Popover
-      label={kind === "text" ? "文字顏色" : "線條顏色"}
+      label="顏色"
       keepOpen
       trigger={
         <span class="color-icon" style={{ "--swatch": style?.color ?? "var(--accent)" }}>
@@ -60,8 +61,9 @@ export function ColorControl({ style, kind, onChange }: Props & { kind: "line" |
   );
 }
 
-export function FillControl({ style, onChange }: Props) {
-  const fill = style?.fill ?? withOpacity(style?.color ?? themeColor(), DEFAULT_FILL_OPACITY);
+export function FillControl({ style, kind, onChange }: Props & { kind: "tint" | "none" | "background" }) {
+  const unset = () => (kind === "background" ? token("--bg") : withOpacity(style?.color ?? themeColor(), kind === "none" ? 0 : TINT));
+  const fill = style?.fill ?? unset();
   const opacity = opacityOf(fill);
   const [dragged, setDragged] = useState<number | null>(null);
   return (
@@ -69,13 +71,13 @@ export function FillControl({ style, onChange }: Props) {
       label="填色"
       keepOpen
       trigger={
-        <span class="color-icon" style={{ "--swatch": rgbOf(fill) }}>
+        <span class="color-icon" style={{ "--swatch": opacity === 0 ? "transparent" : rgbOf(fill) }}>
           <PaintBucket {...ICON} size={16} />
         </span>
       }
     >
       {/* 目前是全透明時，點色票要看得到顏色 */}
-      <Palette value={fill} onPick={(color) => onChange({ fill: withOpacity(color, opacity || DEFAULT_FILL_OPACITY) })} />
+      <Palette value={fill} onPick={(color) => onChange({ fill: withOpacity(color, opacity || TINT) })} />
       <label class="opacity">
         不透明度
         <input
@@ -107,11 +109,11 @@ const Line = ({ width = 2, dash, size = 22 }: { width?: number; dash?: string | 
   </svg>
 );
 
-export function WidthControl({ style, widths, onChange }: Props & { widths: readonly number[] }) {
-  const current = style?.width ?? widths[0] ?? 1;
+export function WidthControl({ style, traits, onChange }: Props & { traits: ToolTraits }) {
+  const current = style?.width ?? traits.width;
   return (
     <Popover label={`粗細：${current}px`} triggerClass="text-button bar-text" trigger={<><Line width={current} size={16} />{current}px</>}>
-      {widths.map((width) => (
+      {traits.widths.map((width) => (
         <MenuItem key={width} checked={width === current} icon={<Line width={width} size={36} />} onSelect={() => onChange({ width })}>
           {width}px
         </MenuItem>
