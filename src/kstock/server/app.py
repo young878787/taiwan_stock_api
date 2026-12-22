@@ -25,13 +25,7 @@ from kstock.server import server_logs
 from kstock.server.middleware import BodyLimit, Guard, RequestContext, is_loopback
 from kstock.server.responses import error
 from kstock.server.routers import indicators, market, research, serve, system, user
-from kstock.server.sources import (
-    ForwardAdjuster,
-    NotWired,
-    SystemSource,
-    UnwiredSystemSource,
-    unwired_adjuster,
-)
+from kstock.server.sources import CollectorSource, ForwardAdjuster, SystemSource, forward_adjust
 from kstock.userstate import UserStateStore
 
 API_VERSION = "2.0.0"
@@ -70,10 +64,6 @@ async def _on_validation_error(request: Request, exc: RequestValidationError) ->
     return error(422, detail)
 
 
-async def _on_not_wired(request: Request, exc: NotWired) -> Response:
-    return error(503, str(exc))
-
-
 def create_app(
     settings: Settings | None = None,
     *,
@@ -100,12 +90,11 @@ def create_app(
     )
     app.state.settings = settings
     app.state.dev = dev
-    app.state.system_source = system_source or UnwiredSystemSource()
-    app.state.forward_adjuster = forward_adjuster or unwired_adjuster
+    app.state.system_source = system_source or CollectorSource(settings)
+    app.state.forward_adjuster = forward_adjuster or forward_adjust
 
     app.add_exception_handler(HTTPException, _on_http_error)
     app.add_exception_handler(RequestValidationError, _on_validation_error)
-    app.add_exception_handler(NotWired, _on_not_wired)
     # 後加的在外層
     app.add_middleware(BodyLimit)
     app.add_middleware(Guard, token=settings.api_token)

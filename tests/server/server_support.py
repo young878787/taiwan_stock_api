@@ -256,15 +256,6 @@ class FakeSystemSource:
         return list(self.events), self.truncated
 
 
-def fake_forward_adjuster(bars: pl.DataFrame, events: pl.DataFrame) -> pl.DataFrame:
-    """測試替身：ex_date 之前的價格乘 ref/prev（正式實作由 serving.adjust 注入）。"""
-    factor = pl.lit(1.0)
-    for event in events.to_dicts():
-        ratio = event["ref_price"] / event["prev_close"]
-        factor = factor * pl.when(pl.col("date") < event["ex_date"]).then(ratio).otherwise(1.0)
-    return bars.with_columns((pl.col(name) * factor).alias(name) for name in ("open", "high", "low", "close"))
-
-
 # ── App ──
 
 
@@ -273,7 +264,6 @@ def make_client(settings: Settings, *, wired: bool = False, **kwargs) -> TestCli
 
     if wired:
         kwargs.setdefault("system_source", FakeSystemSource())
-        kwargs.setdefault("forward_adjuster", fake_forward_adjuster)
     kwargs.setdefault("host", "127.0.0.1")
     return TestClient(create_app(settings, **kwargs), base_url=BASE_URL)
 

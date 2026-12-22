@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from datetime import date
 
 import polars as pl
 import pytest
@@ -17,10 +18,10 @@ from server_support import (
     clean_env,  # noqa: F401
     client,  # noqa: F401
     daily_frame,
-    make_client,
     settings,  # noqa: F401
 )
 
+from kstock.models.schema import TABLE_DTYPES
 from kstock.serving import decode_kbr1
 from kstock.storage.parquet import ParquetStore
 
@@ -117,7 +118,7 @@ def test_bars_kbr_equals_json(client):  # noqa: F811
         assert frame[name].to_list() == columns[name]
 
 
-def test_bars_forward_adjust_uses_injected_function(client):  # noqa: F811
+def test_bars_forward_adjust(client):  # noqa: F811
     raw = client.get("/api/v2/bars/2330").json()["columns"]
     adjusted = client.get("/api/v2/bars/2330?adjust=forward").json()
     assert adjusted["adjust"] == "forward"
@@ -131,11 +132,15 @@ def test_bars_forward_adjust_uses_injected_function(client):  # noqa: F811
     assert adjusted["columns"]["volume_shares"] == raw["volume_shares"]
 
 
-def test_bars_forward_without_wiring_is_503(settings):  # noqa: F811
-    with make_client(settings) as plain:
-        response = plain.get("/api/v2/bars/2330?adjust=forward")
-    assert response.status_code == 503
-    assert_contract(response, "api/error")
+def test_announced_future_event_does_not_discount_history(client, settings):  # noqa: F811
+    """已公告、還沒到的除權息：前復權的最新一根必須等於真實收盤價，歷史也不得提前打折。"""
+    before = client.get("/api/v2/bars/2330?adjust=forward").json()["columns"]["close"]
+    future = {"symbol": "2330", "ex_date": date(2027, 1, 4), "prev_close": 100.0, "ref_price": 50.0,
+              "kind": "cash_dividend", "source": "twse"}
+    ParquetStore(settings_=settings).write_normalized(
+        "adj_event", pl.DataFrame([future], schema=TABLE_DTYPES["adj_event"])
+    )
+    assert client.get("/api/v2/bars/2330?adjust=forward").json()["columns"]["close"] == before
 
 
 def test_bars_forward_kbr_is_422(client):  # noqa: F811

@@ -12,7 +12,6 @@ from server_support import (
     clean_env,  # noqa: F401
     client,  # noqa: F401
     daily_frame,
-    make_client,
     settings,  # noqa: F401
 )
 
@@ -69,10 +68,6 @@ def test_forward_adjust(client, settings):  # noqa: F811
     adjusted = client.post(URL, json=request(spec, adjust="forward")).json()
     bars = client.get("/api/v2/bars/2330?adjust=forward").json()["columns"]
     assert adjusted["adjust"] == "forward" and adjusted["results"][0]["outputs"]["value"] == bars["close"]
-    with make_client(settings) as plain:
-        response = plain.post(URL, json=request(spec, adjust="forward"))
-    assert response.status_code == 503
-    assert_contract(response, "api/error")
 
 
 @pytest.mark.parametrize(

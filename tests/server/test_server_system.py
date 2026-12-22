@@ -1,4 +1,4 @@
-"""系統端點與 /metrics：未接線的 503、假資料來源接線、查詢參數。"""
+"""系統端點與 /metrics：真實來源、替身、查詢參數。"""
 
 from __future__ import annotations
 
@@ -11,8 +11,12 @@ from server_support import (
     assert_contract,
     clean_env,  # noqa: F401
     make_client,
+    make_settings,
     settings,  # noqa: F401
 )
+
+from kstock.daemon.runstore import RunStore
+from kstock.obs import get_logger, log_event, run_context
 
 BASE = "/api/v2/system"
 
@@ -24,16 +28,42 @@ def wired(settings):  # noqa: F811
         yield client, source
 
 
-@pytest.mark.parametrize("name", ["status", "jobs", "logs"])
-def test_unwired_source_is_503(settings, name):  # noqa: F811
+def test_default_source_reads_collector_files(settings):  # noqa: F811
+    """不注入替身：工作紀錄來自 ops.sqlite3、日誌來自 JSONL，燈號由兩者算出。"""
+    runs = RunStore.from_settings(settings)
+    run_id = runs.add("prices", date(2026, 12, 18), "schedule")
+    runs.start(run_id)
+    runs.finish(run_id, "failed", error_type="network", message="連線逾時")
+    runs.close()
     with make_client(settings) as client:
-        response = client.get(f"{BASE}/{name}")
-    assert response.status_code == 503 and "尚未接線" in response.json()["detail"]
-    assert response.headers["cache-control"] == "no-store"
-    assert_contract(response, "api/error")
+        with run_context(run_id=run_id, job="prices"):
+            log_event(get_logger("ingest", "test"), "ERROR", "fetch_failed", "連線逾時", error_type="network")
+        jobs = client.get(f"{BASE}/jobs?state=failed")
+        logs = client.get(f"{BASE}/logs?run_id={run_id}")
+        status = client.get(f"{BASE}/status")
+        metrics = client.get("/metrics")
+    assert_contract(jobs, "api/job_runs")
+    assert [(r["run_id"], r["error_type"]) for r in jobs.json()["runs"]] == [(run_id, "network")]
+    assert_contract(logs, "api/logs")
+    assert "fetch_failed" in [e["event"] for e in logs.json()["events"]]
+    assert_contract(status, "api/system_status")
+    prices = next(j for j in status.json()["jobs"] if j["job"] == "prices")
+    assert status.json()["overall"] == "red" and prices["last_state"] == "failed"
+    assert 'job_last_failure{job="prices"}' in metrics.text
 
 
-def test_alerts_come_from_ops_db_even_unwired(settings):  # noqa: F811
+def test_default_source_on_empty_data_dir(tmp_path, clean_env):  # noqa: F811
+    """首次啟動：採集服務沒跑過、沒有任何資料時要能回答，且不得顯示綠燈。"""
+    with make_client(make_settings(tmp_path)) as client:
+        status = client.get(f"{BASE}/status")
+        jobs, logs = client.get(f"{BASE}/jobs"), client.get(f"{BASE}/logs?category=ingest")
+        assert client.get("/metrics").status_code == 200
+    assert_contract(status, "api/system_status")
+    assert status.json()["overall"] == "red"
+    assert jobs.json() == {"runs": []} and logs.json() == {"events": [], "truncated": False}
+
+
+def test_alerts_come_from_ops_db(settings):  # noqa: F811
     with make_client(settings) as client:
         response = client.get(f"{BASE}/alerts?open=true")
     assert_contract(response, "api/alerts")
@@ -138,12 +168,6 @@ def test_metrics_request_and_snapshot_gauges(wired):
     assert 'freshness_lag_days{table="daily"} 1' in text
     assert "quality_mismatch 3" in text and "disk_free_gb 182.5" in text
     assert 'job_last_success{job="prices"}' in text
-
-
-def test_metrics_without_source(settings):  # noqa: F811
-    with make_client(settings) as client:
-        response = client.get("/metrics")
-    assert response.status_code == 200 and "heartbeat_age_s" not in response.text
 
 
 def test_metrics_survives_broken_source(settings):  # noqa: F811

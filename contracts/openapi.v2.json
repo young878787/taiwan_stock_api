@@ -2558,7 +2558,7 @@
                 }
               }
             },
-            "description": "資料尚未建置或功能尚未接線"
+            "description": "資料尚未建置"
           }
         },
         "summary": "Get Bars",
@@ -2707,7 +2707,7 @@
                 }
               }
             },
-            "description": "資料尚未建置或功能尚未接線"
+            "description": "資料尚未建置"
           }
         },
         "summary": "Get Chips",
@@ -2854,7 +2854,7 @@
                 }
               }
             },
-            "description": "資料尚未建置或功能尚未接線"
+            "description": "資料尚未建置"
           }
         },
         "summary": "Compute",
@@ -3113,7 +3113,7 @@
                 }
               }
             },
-            "description": "資料尚未建置或功能尚未接線"
+            "description": "資料尚未建置"
           }
         },
         "summary": "Get Symbols",
@@ -3200,7 +3200,7 @@
                 }
               }
             },
-            "description": "資料尚未建置或功能尚未接線"
+            "description": "資料尚未建置"
           }
         },
         "summary": "Get Symbol Meta",
@@ -3379,16 +3379,6 @@
               }
             },
             "description": "參數或本體不合格式"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "資料尚未建置或功能尚未接線"
           }
         },
         "summary": "Get Jobs",
@@ -3540,16 +3530,6 @@
               }
             },
             "description": "參數或本體不合格式"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "資料尚未建置或功能尚未接線"
           }
         },
         "summary": "Get Logs",
@@ -3592,16 +3572,6 @@
               }
             },
             "description": "Host 或 Origin 不被允許"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "資料尚未建置或功能尚未接線"
           }
         },
         "summary": "Get Status",
@@ -4369,7 +4339,7 @@
     },
     "/metrics": {
       "get": {
-        "description": "Prometheus 文字格式：本程序的請求指標，加上採集端現況（接線後）。",
+        "description": "Prometheus 文字格式：本程序的請求指標，加上採集端現況。",
         "operationId": "get_metrics_metrics_get",
         "responses": {
           "200": {

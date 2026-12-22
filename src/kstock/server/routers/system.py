@@ -27,7 +27,7 @@ from kstock.server.models import (
 )
 from kstock.server.responses import NO_STORE, errors, uncached
 from kstock.server.routers.common import AppSettings
-from kstock.server.sources import NotWired, SystemSource
+from kstock.server.sources import SystemSource
 
 router = APIRouter(tags=["system"])
 
@@ -59,14 +59,14 @@ def _since(value: str | None) -> date | datetime | None:
     return moment if moment.tzinfo else moment.replace(tzinfo=_TAIPEI)
 
 
-@router.get("/api/v2/system/status", response_model=SystemStatus, responses=errors(503))
+@router.get("/api/v2/system/status", response_model=SystemStatus, responses=errors())
 def get_status(settings: AppSettings, source: Source) -> Response:
     """燈號總覽；判定規則唯一來源為 `kstock.obs.health`。"""
     rules = load_freshness_rules(settings.contracts_dir)
     return uncached(evaluate(source.snapshot(), rules).to_status())
 
 
-@router.get("/api/v2/system/jobs", response_model=JobRunsResponse, responses=errors(422, 503))
+@router.get("/api/v2/system/jobs", response_model=JobRunsResponse, responses=errors(422))
 def get_jobs(
     source: Source,
     since: SinceQuery = None,
@@ -84,7 +84,7 @@ def get_alerts(settings: AppSettings, open: bool = False) -> Response:
     return uncached({"alerts": store.list(open_only=open, limit=ALERTS_LIMIT)})
 
 
-@router.get("/api/v2/system/logs", response_model=LogsResponse, responses=errors(422, 503))
+@router.get("/api/v2/system/logs", response_model=LogsResponse, responses=errors(422))
 def get_logs(
     source: Source,
     run_id: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9._-]{1,128}$")] = None,
@@ -139,7 +139,7 @@ def _snapshot_metrics(snapshot: HealthSnapshot) -> str:
     responses={200: {"content": {"text/plain": {"schema": {"type": "string"}}}}, **errors()},
 )
 def get_metrics(source: Source) -> Response:
-    """Prometheus 文字格式：本程序的請求指標，加上採集端現況（接線後）。"""
+    """Prometheus 文字格式：本程序的請求指標，加上採集端現況。"""
     p95 = registry.gauge("api_latency_p95_ms", "各路由最近請求的 p95 耗時（毫秒）", ("route",))
     for route in sorted(seen_routes):
         p95.set(latency.quantile(0.95, route=route), route=route)
@@ -147,8 +147,6 @@ def get_metrics(source: Source) -> Response:
     snapshot = None
     try:
         snapshot = source.snapshot()
-    except NotWired:
-        snapshot = None  # 未接線屬預期狀態，只輸出請求指標
     except Exception as exc:  # 採集端資料壞掉不該讓請求指標也消失
         log_event(_log, "ERROR", "snapshot_failed", f"{type(exc).__name__}: {exc}", exc_info=exc)
     if snapshot is not None:
