@@ -292,9 +292,9 @@ adapters / normalizers / models.schema / storage（既有）
 | `prices_final`（最終成交量、金額、筆數覆寫暫值） | 18:00 | 每 10 min | 19:30 | `serving_rebuild` |
 | `institutional`（三大法人） | 16:30 | 每 15 min | 19:00 | — |
 | `margin`（融資融券） | 21:30 | 每 15 min | 23:30 | — |
-| `corporate`（除權息、減資） | 21:45 | 每 30 min | 23:45 | 有新事件 → 重建因子 |
-| `serving_rebuild` | 連鎖觸發（`prices`、`prices_final` 成功後各一次） | 1 次 | 觸發後 30 min | — |
-| `cross_check`（重抓前一交易日官方表覆寫更正，再與 FinMind 校驗） | 次一交易日 08:00 | 每 30 min | 12:00 | — |
+| `corporate`（除權息、減資） | 21:45 | 每 30 min | 23:45 | `serving_rebuild` |
+| `serving_rebuild` | 連鎖觸發（`prices`、`prices_final`、`corporate`、`cross_check` 成功後各一次；輸入沒變的標的略過） | 1 次 | 觸發後 30 min | — |
+| `cross_check`（重抓前一交易日官方表覆寫更正，再與 FinMind 校驗） | 次一交易日 08:00 | 每 30 min | 12:00 | `serving_rebuild` |
 | `weekly_refresh`（instrument、下市清單、覆蓋率） | 週日 10:00 | 每 1 h | 週日 18:00 | — |
 | `maintenance`（日誌壓縮與保留、磁碟檢查） | 每日 03:00 | 1 次 | 04:00 | — |
 

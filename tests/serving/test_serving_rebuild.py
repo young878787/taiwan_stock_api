@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 import brotli
 import polars as pl
@@ -209,6 +209,30 @@ def test_adjust_events_come_from_adj_event_table(filled, serve):
     ]
     api_validator("symbol_meta").validate(meta)
     assert load_meta(serve, "0050")["adjust_events"] == []
+
+
+def test_adjust_event_after_last_bar_waits_until_that_bar_exists(filled, serve):
+    """除權息日的 K 棒還沒入庫時不得先調整，否則前復權最新價 ≠ 真實價。"""
+    last = date.fromisoformat((build(filled, serve), load_meta(serve, "2330"))[1]["last_date"])
+    ex_date = last + timedelta(days=3)
+    filled.write_normalized(
+        "adj_event",
+        pl.DataFrame(
+            {
+                "symbol": ["2330"],
+                "ex_date": [ex_date],
+                "prev_close": [1080.0],
+                "ref_price": [1074.0],
+                "kind": ["cash_dividend"],
+                "source": ["twse"],
+            }
+        ),
+    )
+    build(filled, serve)
+    assert load_meta(serve, "2330")["adjust_events"] == []
+    filled.write_normalized("daily", bars("2330", [ex_date]))
+    build(filled, serve)
+    assert [e["ex_date"] for e in load_meta(serve, "2330")["adjust_events"]] == [ex_date.isoformat()]
 
 
 def test_invalid_adjust_event_fails_only_that_symbol(filled, serve):

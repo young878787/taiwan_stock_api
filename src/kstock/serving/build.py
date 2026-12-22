@@ -64,9 +64,12 @@ class _Plan:
     fingerprint: str
 
 
-def _adjust_events(rows: list[dict]) -> list[dict]:
+def _adjust_events(rows: list[dict], last_date: date) -> list[dict]:
+    """ex_date 晚於最後一根 K 棒的事件還沒生效，放進去會讓前復權的最新價不等於真實價。"""
     events = []
     for row in sorted(rows, key=lambda r: r["ex_date"]):
+        if row["ex_date"] > last_date:
+            break
         prices = (row["prev_close"], row["ref_price"])
         if row["kind"] not in ADJ_KINDS or not all(p is not None and isfinite(p) and p > 0 for p in prices):
             raise _BadAdjustEvent(f"{row['ex_date']} 除權息事件不合規：kind={row['kind']!r}、價格={prices}")
@@ -119,7 +122,7 @@ def _plan(
         "provisional_volume_date": last_date.isoformat() if provisional == last_date else None,
         "data_version": data_version,
         "chunks": described,
-        "adjust_events": _adjust_events(events),
+        "adjust_events": _adjust_events(events, last_date),
     }
     stable = {k: v for k, v in meta.items() if k != "data_version"}
     return _Plan(info.symbol, meta, tuple(chunks), hashlib.sha256(layout.dumps(stable)).hexdigest())

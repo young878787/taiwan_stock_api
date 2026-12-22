@@ -3,8 +3,8 @@
 同一標的同一 ex_date 只能有一筆事件（`contracts/tools/adjust_ref.py`），合併規則見 `merge_same_day`。
 
 已知限制：官方端點有查詢起點（上市減資 2011 年起、上櫃減資 2013 年起，見 `coverage_gaps`），
-更早的事件查不到，不代表沒有發生。本工作只新增與更新，不刪除：官方事後撤銷事件或改期
-（例如颱風休市使除權息日順延）時，舊列會留在表內。
+更早的事件查不到，不代表沒有發生。本工作只新增與更新，不刪除：正本有、官方表卻已消失的事件
+（撤銷或改期）會記 `event_missing_upstream` 警告並列在 `detail`，由人判斷。
 """
 
 from __future__ import annotations
@@ -125,11 +125,18 @@ def corporate(ctx: JobContext) -> JobResult:
     events = fetch_events(ctx.official, start, end)
     existing = ctx.store.read_normalized(_TABLE, start_date=start.isoformat(), end_date=end.isoformat())
     changed = events.join(existing, on=events.columns, how="anti")
+    missing = existing.join(events, on=["symbol", "ex_date"], how="anti")
+    if missing.height:
+        log_event(
+            _log, "WARNING", "event_missing_upstream", f"{missing.height} 筆事件已不在官方表（撤銷或改期？）",
+            error_type="data_conflict", symbols=[f"{s}@{d}" for s, d in missing.select("symbol", "ex_date").rows()[:20]],
+        )
     stats = _write_events(ctx, events)
     return JobResult(
         rows=events.height,
         changed_symbols=frozenset(changed["symbol"].to_list()),
-        detail={"new_events": stats.added, "updated_events": stats.updated, "coverage_gaps": coverage_gaps(start, end)},
+        detail={"new_events": stats.added, "updated_events": stats.updated, "missing_upstream": missing.height,
+                "coverage_gaps": coverage_gaps(start, end)},
     )
 
 

@@ -194,7 +194,15 @@ def test_jobs_prices_two_phase_per_adr_0008():
     prices, final = jobs["prices"], jobs["prices_final"]
     assert prices["trigger"]["at"] < "15:00", "S2：價格須在 15:00 前可見"
     assert final["trigger"]["at"] >= "18:00", "TWSE 鉅額交易約 17:36 才併入成交量（ADR 0008 背景）"
-    assert set(jobs["serving_rebuild"]["trigger"]["after"]) == {"prices", "prices_final"}
+    assert {"prices", "prices_final"} <= set(jobs["serving_rebuild"]["trigger"]["after"])
+
+
+def test_every_job_that_changes_chart_data_rebuilds_serving():
+    """改寫 daily 或 adj_event 的工作都要重建服務層，否則畫面停在舊值；兩個方向的宣告須一致。"""
+    jobs = {j["name"]: j for j in load_json(CONTRACTS / "jobs.json")["jobs"]}
+    writers = {"prices", "prices_final", "corporate", "cross_check"}
+    assert set(jobs["serving_rebuild"]["trigger"]["after"]) == writers
+    assert {name for name, j in jobs.items() if "serving_rebuild" in j["on_success"]} == writers
 
 
 # ---------------------------------------------------------------- 指標目錄

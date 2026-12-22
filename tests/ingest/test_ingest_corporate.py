@@ -215,3 +215,20 @@ def test_corporate_writes_nothing_when_any_endpoint_fails(store, test_settings):
     with pytest.raises(UpstreamSchemaChanged):
         corporate(context(store, test_settings, Upstream(broken)))
     assert store.normalized_files("adj_event") == []
+
+
+def test_event_that_disappears_upstream_is_kept_and_reported(store, test_settings, caplog):
+    """官方改期或撤銷：不擅自刪正本，但必須看得到（否則同一次除息會被算兩次）。"""
+    corporate(context(store, test_settings, Upstream()))
+
+    def withdraw(name: str, payload: dict) -> dict:
+        if name == "TWTAUU":
+            payload["data"] = [row for row in payload["data"] if row[1] != "6141"]
+        return payload
+
+    with caplog.at_level(logging.WARNING, logger="kstock.ingest"):
+        result = corporate(context(store, test_settings, Upstream(withdraw)))
+    assert result.detail["missing_upstream"] == 1
+    assert store.read_normalized("adj_event", ["6141"]).height == 1
+    [record] = [r for r in caplog.records if r.kstock_fields["event"] == "event_missing_upstream"]
+    assert record.levelname == "WARNING" and "6141" in str(record.kstock_fields)
