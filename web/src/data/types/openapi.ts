@@ -30,6 +30,46 @@ export interface components {
         AlertsResponse: {
             alerts: components["schemas"]["Alert"][];
         };
+        AppliedCost: {
+            commission_rate: number;
+            /** Format: date */
+            effective_from: string;
+            effective_to: string | null;
+            sell_tax_rate: number;
+            slippage_bps?: number;
+            /** @enum {string} */
+            status: "enacted" | "pending_legislation";
+        };
+        BacktestJob: {
+            error?: components["schemas"]["JobError"] | null;
+            finished_at?: string | null;
+            /** Format: uuid */
+            job_id: string;
+            request_id?: string;
+            result?: components["schemas"]["BacktestResult"] | null;
+            spec?: components["schemas"]["StrategySpec"];
+            started_at?: string | null;
+            /** @enum {string} */
+            state: "queued" | "running" | "done" | "failed";
+            /** Format: date-time */
+            submitted_at?: string;
+        };
+        BacktestResult: {
+            /** @enum {string} */
+            category: "stock" | "etf" | "etn" | "bond_etf";
+            conventions: components["schemas"]["Conventions"];
+            costs_applied: components["schemas"]["AppliedCost"][];
+            data_version: string;
+            equity: components["schemas"]["EquityCurve"];
+            limitations: string[];
+            metrics: components["schemas"]["ResultMetrics"];
+            period: components["schemas"]["ResultPeriod"];
+            /** @constant */
+            schema_version: 1;
+            spec_hash: string;
+            symbol: string;
+            trades: components["schemas"]["Trade"][];
+        };
         BarsColumns: {
             close: (number | null)[];
             date: string[];
@@ -59,6 +99,26 @@ export interface components {
             rows: number;
             sha256: string;
             url: string;
+        };
+        Conventions: {
+            /** @enum {string} */
+            benchmark: "taiex_total_return" | "equal_weight_fallback";
+            /** @constant */
+            direction: "long_only";
+            /** @constant */
+            execution: "signal_t_close_effective_t1";
+            /** @constant */
+            returns: "backward_adjusted_total_return";
+        };
+        CostSpec: {
+            category_override?: ("stock" | "etf" | "etn" | "bond_etf") | null;
+            /**
+             * @default cost_schedule.json@1
+             * @constant
+             */
+            schedule?: "cost_schedule.json@1";
+            /** @default 0 */
+            slippage_bps?: number;
         };
         DrawingItem: {
             /** Format: date-time */
@@ -105,6 +165,12 @@ export interface components {
             dash?: "solid" | "dashed" | "dotted";
             fill?: string;
             width?: number;
+        };
+        EquityCurve: {
+            benchmark: (number | null)[];
+            date: string[];
+            gross: number[];
+            net: number[];
         };
         ErrorBody: {
             detail: string | unknown[];
@@ -208,6 +274,12 @@ export interface components {
             foreign_sell: (number | null)[];
             investment_trust_buy: (number | null)[];
             investment_trust_sell: (number | null)[];
+        };
+        JobError: {
+            error_type: string;
+            message: string;
+        } & {
+            [key: string]: unknown;
         };
         JobRun: {
             attempt: number;
@@ -313,6 +385,16 @@ export interface components {
             short_cover: (number | null)[];
             short_sell: (number | null)[];
         };
+        PerformanceMetrics: {
+            annual_return: number;
+            exposure?: number | null;
+            max_drawdown: number;
+            sharpe: number;
+            total_return: number;
+            trade_count?: number;
+            volatility: number;
+            win_rate?: number | null;
+        };
         ResearchReport: {
             markdown: string;
             name: string;
@@ -329,6 +411,60 @@ export interface components {
         };
         ResearchReportsResponse: {
             reports: components["schemas"]["ResearchReportSummary"][];
+        };
+        ResultMetrics: {
+            benchmark: components["schemas"]["PerformanceMetrics"] | null;
+            excess_annual_return_net?: number | null;
+            gross: components["schemas"]["PerformanceMetrics"];
+            net: components["schemas"]["PerformanceMetrics"];
+        };
+        ResultPeriod: {
+            bars: number;
+            /** Format: date */
+            end: string;
+            /** Format: date */
+            start: string;
+        };
+        StrategiesResponse: {
+            /** @constant */
+            schema_version: 1;
+            templates: components["schemas"]["StrategyTemplate"][];
+        };
+        StrategySpec: {
+            cost?: components["schemas"]["CostSpec"];
+            /**
+             * @default long_only
+             * @constant
+             */
+            direction?: "long_only";
+            /** Format: date */
+            end: string;
+            /** @default 1000000 */
+            initial_capital_twd?: number;
+            params: {
+                [key: string]: unknown;
+            };
+            /**
+             * @default all_in
+             * @constant
+             */
+            position_size?: "all_in";
+            /** @constant */
+            schema_version: 1;
+            /** Format: date */
+            start: string;
+            symbol: string;
+            /** @enum {string} */
+            template: "ema_cross" | "macd_cross" | "rsi_band" | "breakout";
+        };
+        StrategyTemplate: {
+            description: string;
+            /** @enum {string} */
+            id: "ema_cross" | "macd_cross" | "rsi_band" | "breakout";
+            params_schema: {
+                [key: string]: unknown;
+            };
+            title: string;
         };
         SymbolListResponse: {
             data_version: string;
@@ -388,6 +524,18 @@ export interface components {
             /** @enum {string} */
             light: "green" | "yellow" | "red";
             table: string;
+        };
+        Trade: {
+            /** Format: date */
+            entry_date: string;
+            entry_price_raw: number;
+            exit_date: string | null;
+            exit_price_raw: number | null;
+            holding_days: number;
+            return_gross: number;
+            return_net: number;
+            /** @enum {string} */
+            status: "closed" | "open";
         };
         Watchlist: {
             /** Format: uuid */
