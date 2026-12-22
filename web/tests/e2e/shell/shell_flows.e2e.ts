@@ -21,8 +21,14 @@ test("情境 1：重整後還原標的、版面與線條", async ({ page }) => {
   await page.getByRole("button", { name: "週", exact: true }).click();
   await page.getByRole("button", { name: "前復權" }).click();
   await openTab(page, "指標");
-  await page.getByRole("combobox", { name: "新增指標" }).selectOption("macd");
-  await page.getByRole("list", { name: "已套用指標" }).getByRole("spinbutton", { name: "n" }).first().fill("34");
+  await page.getByRole("button", { name: "新增指標" }).click();
+  await page.getByRole("searchbox", { name: "搜尋指標" }).fill("macd");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  const applied = page.getByRole("list", { name: "已套用指標" });
+  await applied.getByRole("button", { name: "設定 SMA 20" }).click();
+  await page.getByRole("spinbutton", { name: "天數" }).fill("34");
+  await page.getByRole("button", { name: "確定" }).click();
   await drawTrendLine(page);
   await expect.poll(() => mock.drawings.get("2317")?.items.length).toBe(1);
   await expect.poll(() => [...mock.layouts.values()][0]?.indicators.map((i) => [i.id, i.params.n])).toContainEqual(["sma", 34]);
@@ -33,9 +39,8 @@ test("情境 1：重整後還原標的、版面與線條", async ({ page }) => {
   await expect(area(page)).toHaveAttribute("data-interval", "1w");
   await expect(area(page)).toHaveAttribute("data-adjust", "forward");
   await openTab(page, "指標");
-  const applied = page.getByRole("list", { name: "已套用指標" });
   await expect(applied.getByRole("listitem")).toHaveCount(3);
-  await expect(applied.getByRole("spinbutton", { name: "n" }).first()).toHaveValue("34");
+  await expect(applied.getByRole("listitem").first()).toContainText("SMA 34");
   await openTab(page, "物件");
   await expect(drawingRows(page)).toHaveCount(1);
   await expect(drawingRows(page)).toContainText(saved?.items[0]?.points[0]?.time ?? "?");

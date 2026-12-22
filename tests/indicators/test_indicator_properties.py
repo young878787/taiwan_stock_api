@@ -19,6 +19,11 @@ PARAM_SETS: dict[str, list[dict]] = {
     "rsi": [{}, {"n": 1}, {"n": 200}],
     "kd": [{}, {"n": 1, "k_smooth": 1, "d_smooth": 1}, {"n": 200, "k_smooth": 50, "d_smooth": 50}],
     "vol_ma": [{}, {"short": 1, "long": 1}, {"short": 500, "long": 500}],
+    "bias": [{}, {"n": 1}, {"n": 500}],
+    "wr": [{}, {"n": 1}, {"n": 200}],
+    "atr": [{}, {"n": 1}, {"smooth": "sma"}, {"n": 200, "smooth": "sma"}],
+    "dmi": [{}, {"n": 1, "adx_smooth": 1}, {"n": 200, "adx_smooth": 200}],
+    "obv": [{}],
 }
 CASES = [
     pytest.param(indicator, params, id=f"{indicator}-{'-'.join(str(v) for v in params.values()) or 'default'}")
@@ -67,7 +72,7 @@ def test_no_lookahead_truncating_tail_keeps_prefix(indicator, params):
 
 @pytest.mark.parametrize("indicator", list(PARAM_SETS))
 def test_length_shorter_than_warmup_is_all_null(indicator):
-    params = PARAM_SETS[indicator][2]
+    params = PARAM_SETS[indicator][-1]
     starts = indicators.warmup_by_output(indicator, params)
     length = min(starts.values())
     out = indicators.compute(indicator, BARS.head(length), params)
@@ -113,7 +118,33 @@ def _naive(indicator, p, bars):
             d = d * (ds - 1) / ds + k / ds
             k_out[i], d_out[i] = k, d
         return {"k": k_out, "d": d_out}
+    high, low, close = cols["high"], cols["low"], cols["close"]
+    if indicator == "obv":
+        steps = [(close[i] > close[i - 1]) - (close[i] < close[i - 1]) if i else 0 for i in range(size)]
+        return {"value": [math.fsum(s * v for s, v in zip(steps[: i + 1], cols["volume_shares"])) for i in range(size)]}
+    if indicator == "wr":
+        ranges = [(max(high[max(0, i - p["n"] + 1) : i + 1]), min(low[max(0, i - p["n"] + 1) : i + 1])) for i in range(size)]
+        return {
+            "value": [
+                None if i < p["n"] - 1 else -50.0 if hi == lo else -100 * (hi - close[i]) / (hi - lo)
+                for i, (hi, lo) in enumerate(ranges)
+            ]
+        }
+    if indicator in ("atr", "dmi"):
+        # 等價定義：真實波幅＝把昨收併入今日高低後的全距
+        tr = [high[0] - low[0]] + [max(high[i], close[i - 1]) - min(low[i], close[i - 1]) for i in range(1, size)]
+        if indicator == "atr":
+            return {"value": _sma(tr, p["n"]) if p["smooth"] == "sma" else _smoothed(tr, p["n"], 1 / p["n"])}
+        moves = [(high[i] - high[i - 1], low[i - 1] - low[i]) for i in range(1, size)]
+        plus = _smoothed([None] + [max(u, 0.0) if u > d else 0.0 for u, d in moves], p["n"], 1 / p["n"])
+        minus = _smoothed([None] + [max(d, 0.0) if d > u else 0.0 for u, d in moves], p["n"], 1 / p["n"])
+        width = _smoothed([None, *tr[1:]], p["n"], 1 / p["n"])
+        di = [[None if w is None else 100 * v / w if w else 0.0 for v, w in zip(dm, width)] for dm in (plus, minus)]
+        dx = [None if a is None else 100 * abs(a - b) / (a + b) if a + b else 0.0 for a, b in zip(*di)]
+        return {"plus_di": di[0], "minus_di": di[1], "adx": _smoothed(dx, p["adx_smooth"], 1 / p["adx_smooth"])}
     x = cols[p["source"]]
+    if indicator == "bias":
+        return {"value": [None if m is None else 100 * (v / m - 1) for v, m in zip(x, _sma(x, p["n"]))]}
     if indicator == "sma":
         return {"value": _sma(x, p["n"])}
     if indicator == "ema":

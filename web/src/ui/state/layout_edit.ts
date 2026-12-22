@@ -5,12 +5,13 @@ type Item = Layout["indicators"][number];
 
 export const MAX_INDICATORS = 20;
 
-/** next 為 null 時移除。 */
+/** next 為 null 時移除。at＝原本的位置：有兩個一模一樣的指標時認得是哪一個。 */
 export const replaceIndicator =
-  (target: Item, next: Item | null) =>
+  (target: Item, next: Item | null, at = -1) =>
   (layout: Layout): Layout => {
     const wanted = JSON.stringify(target);
-    const index = layout.indicators.findIndex((item) => JSON.stringify(item) === wanted);
+    const same = (item: Item | undefined) => JSON.stringify(item) === wanted;
+    const index = same(layout.indicators[at]) ? at : layout.indicators.findIndex(same);
     if (index < 0) return layout;
     const indicators = [...layout.indicators];
     if (next) indicators[index] = next;

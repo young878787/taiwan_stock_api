@@ -217,7 +217,7 @@ def _catalog() -> dict:
 def test_indicator_catalog_semantics():
     ids = [i["id"] for i in _catalog()["indicators"]]
     assert len(ids) == len(set(ids))
-    assert set(ids) == {"sma", "ema", "boll", "macd", "rsi", "kd", "vol_ma"}
+    assert set(ids) == {"sma", "ema", "boll", "macd", "rsi", "kd", "vol_ma", "bias", "wr", "atr", "dmi", "obv"}
     for ind in _catalog()["indicators"]:
         outs = [o["name"] for o in ind["outputs"]]
         assert sorted(ind["warmup"]) == sorted(outs), ind["id"]

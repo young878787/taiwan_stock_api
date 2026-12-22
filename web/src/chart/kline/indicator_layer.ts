@@ -2,16 +2,24 @@
 import { registerIndicator, type Chart, type Indicator, type IndicatorFigure, type IndicatorFigureStyle } from "klinecharts";
 
 import { catalog, validateParams, type IndicatorParams } from "../../indicators";
+import { inShares } from "../../indicators/catalog";
 import { figuresOf, indicatorRows, type IndicatorRow, type RowBar } from "../model/indicator_rows";
 import type { ChartError, ChartIndicator, CrosshairInfo, ThemeName } from "../port";
 import { CANDLE, type PaneEntry } from "./host";
+import { dashPattern } from "./overlays/common";
 import { PALETTES, withAlpha } from "./theme";
 
-interface Extend {
+type LineStyle = Required<NonNullable<ChartIndicator["line"]>[string]>;
+/** 輸出欄名 → 值；每條線都要有值（函式庫以深層合併更新，缺了會留下舊的）。 */
+interface Look {
+  colors: Record<string, string>;
+  lines: Record<string, LineStyle>;
+}
+const DEFAULT_LINE: LineStyle = { width: 1, dash: "solid" };
+
+interface Extend extends Look {
   id: string;
   params: IndicatorParams;
-  /** 輸出欄名 → 顏色；每個輸出欄都要有值（函式庫以深層合併更新）。 */
-  colors: Record<string, string>;
   theme: ThemeName;
   report: (error: unknown) => void;
   calculated: () => void;
@@ -19,7 +27,6 @@ interface Extend {
 
 type Instance = Indicator<IndicatorRow, unknown, Extend>;
 
-const NAMES: Record<string, string> = { sma: "SMA", ema: "EMA", boll: "BOLL", macd: "MACD", rsi: "RSI", kd: "KD", vol_ma: "成交量" };
 const PANE_HEIGHT = 100;
 /** 成交量疊在主圖下緣，用自己的座標軸，最高的量柱佔主圖約五分之一。 */
 const VOLUME_AXIS = "ks_volume";
@@ -29,9 +36,12 @@ const PRICE_GAP_WITH_VOLUME = { top: 0.12, bottom: 0.24 };
 const nameOf = (id: string) => `ks_${id}`;
 
 function figureStyle(key: string, type: "line" | "bar", indicator: Instance, row: IndicatorRow | undefined): IndicatorFigureStyle {
-  const { colors, theme } = indicator.extendData;
+  const { colors, lines, theme } = indicator.extendData;
   const palette = PALETTES[theme];
-  if (type === "line") return { color: colors[key] ?? palette.drawing };
+  if (type === "line") {
+    const { width, dash } = lines[key] ?? DEFAULT_LINE;
+    return { color: colors[key] ?? palette.drawing, size: width, style: dash === "solid" ? "solid" : "dashed", dashedValue: dashPattern(dash, width) };
+  }
   // 量柱依漲跌、OSC 柱依正負上色
   const rising = key === "volume" ? (row?.up ?? true) : ((row?.values[key] ?? 0) >= 0);
   const color = withAlpha(rising ? palette.up : palette.down, key === "volume" ? "59" : "b3");
@@ -52,9 +62,9 @@ function registerIndicators(): void {
     }));
     registerIndicator<IndicatorRow, unknown, Extend>({
       name: nameOf(spec.id),
-      shortName: NAMES[spec.id] ?? spec.name,
+      shortName: spec.short_name ?? spec.name,
       series: spec.pane === "main" ? "price" : spec.pane === "volume" ? "volume" : "normal",
-      precision: spec.pane === "volume" ? 0 : 2,
+      precision: inShares(spec) ? 0 : 2,
       figures,
       ...(spec.pane === "volume" && { minValue: 0 }),
       calc: (bars, indicator) => {
@@ -71,14 +81,13 @@ function registerIndicators(): void {
   }
 }
 
-interface Applied {
+interface Applied extends Look {
   klineId: string;
   /** 在呼叫端清單中的位置。 */
   index: number;
   id: string;
   params: IndicatorParams;
-  colors: Record<string, string>;
-  /** 參數、顏色、主題的指紋；沒變就不覆寫（函式庫每次覆寫都重算版面）。 */
+  /** 參數、線條樣式、主題的指紋；沒變就不覆寫（函式庫每次覆寫都重算版面）。 */
   signature: string;
 }
 
@@ -117,23 +126,26 @@ export function createIndicatorLayer(
     if (axis) chart.overrideYAxis({ paneId: CANDLE, id: axis.id, name: axis.name, gap: wanted ? PRICE_GAP_WITH_VOLUME : PRICE_GAP });
   };
 
-  const colorsOf = (id: string, style: Record<string, string> | undefined, order: number) => {
-    const { lines } = PALETTES[theme()];
+  const lookOf = ({ id, style, line }: ChartIndicator, order: number): Look => {
+    const palette = PALETTES[theme()].lines;
     const outputs = figuresOf(id).filter((f) => f.type === "line");
-    return Object.fromEntries(outputs.map((f, i) => [f.key, style?.[f.key] ?? (lines[(order + i) % lines.length] as string)]));
+    return {
+      colors: Object.fromEntries(outputs.map((f, i) => [f.key, style?.[f.key] ?? (palette[(order + i) % palette.length] as string)])),
+      lines: Object.fromEntries(outputs.map((f) => [f.key, { ...DEFAULT_LINE, ...line?.[f.key] }])),
+    };
   };
 
   const set = (indicators: readonly ChartIndicator[]): void => {
     requested = indicators;
     const seen = new Map<string, number>();
-    const next: { key: string; index: number; id: string; params: IndicatorParams; colors: Record<string, string> }[] = [];
+    const next: ({ key: string; index: number; id: string; params: IndicatorParams } & Look)[] = [];
     indicators.forEach((config, order) => {
       if (config.visible === false) return;
       try {
         const params = validateParams(config.id, config.params);
         const occurrence = seen.get(config.id) ?? 0;
         seen.set(config.id, occurrence + 1);
-        next.push({ key: `${config.id}#${occurrence}`, index: order, id: config.id, params, colors: colorsOf(config.id, config.style, order) });
+        next.push({ key: `${config.id}#${occurrence}`, index: order, id: config.id, params, ...lookOf(config, order) });
       } catch (error) {
         report(error);
       }
@@ -146,18 +158,18 @@ export function createIndicatorLayer(
       applied.delete(key);
     }
 
-    for (const { key, index, id, params, colors } of next) {
+    for (const { key, index, id, params, colors, lines } of next) {
       const spec = catalog.indicators.find((s) => s.id === id);
       if (!spec) continue;
-      const extendData: Extend = { id, params, colors, theme: theme(), report, calculated };
+      const extendData: Extend = { id, params, colors, lines, theme: theme(), report, calculated };
       const update = { name: nameOf(id), calcParams: Object.values(params), extendData };
-      const signature = JSON.stringify([update.calcParams, params, colors, theme()]);
+      const signature = JSON.stringify([update.calcParams, params, colors, lines, theme()]);
       const current = applied.get(key);
       if (current) {
         current.index = index;
         if (current.signature === signature) continue;
         chart.overrideIndicator({ ...update, id: current.klineId });
-        applied.set(key, { klineId: current.klineId, index, id, params, colors, signature });
+        applied.set(key, { klineId: current.klineId, index, id, params, colors, lines, signature });
         continue;
       }
       const klineId = `${key}@${++sequence}`;
@@ -177,7 +189,7 @@ export function createIndicatorLayer(
           },
         });
       }
-      applied.set(key, { klineId, index, id, params, colors, signature });
+      applied.set(key, { klineId, index, id, params, colors, lines, signature });
     }
     reserveVolume();
 

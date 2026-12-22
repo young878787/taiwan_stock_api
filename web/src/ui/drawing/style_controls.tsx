@@ -19,7 +19,7 @@ const themeColor = () => token("--accent");
 /** 淡底的不透明度（%）。 */
 const TINT = 15;
 
-function Palette({ value, onPick }: { value: string; onPick: (rgb: string) => void }) {
+export function Palette({ value, onPick }: { value: string; onPick: (rgb: string) => void }) {
   return (
     <>
       <div class="swatches">
@@ -109,7 +109,7 @@ const Line = ({ width = 2, dash, size = 22 }: { width?: number; dash?: string | 
   </svg>
 );
 
-export function WidthControl({ style, traits, onChange }: Props & { traits: ToolTraits }) {
+export function WidthControl({ style, traits, onChange }: Props & { traits: Pick<ToolTraits, "width" | "widths"> }) {
   const current = style?.width ?? traits.width;
   return (
     <Popover label={`粗細：${current}px`} triggerClass="text-button bar-text" trigger={<><Line width={current} size={16} />{current}px</>}>

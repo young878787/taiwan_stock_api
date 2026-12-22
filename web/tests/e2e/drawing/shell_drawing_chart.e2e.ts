@@ -79,7 +79,7 @@ test("線條的右鍵選單：圖層、鎖定、刪除", async ({ page }) => {
   expect(mock.pageErrors).toEqual([]);
 });
 
-test("空白處的右鍵選單：畫水平線、設定指標、Esc 與點外面關閉", async ({ page }) => {
+test("空白處的右鍵選單：畫水平線、新增指標、Esc 與點外面關閉", async ({ page }) => {
   const mock = await mockShell(page);
   await openShell(page);
   const menu = page.getByRole("menu", { name: "圖表選單" });
@@ -100,8 +100,8 @@ test("空白處的右鍵選單：畫水平線、設定指標、Esc 與點外面�
   await page.getByRole("tab", { name: "物件" }).click();
   await expect(menu).toHaveCount(0);
   await page.mouse.click(...empty, { button: "right" });
-  await menu.getByRole("menuitem", { name: "設定指標…" }).click();
-  await expect(page.getByRole("tabpanel", { name: "指標" })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "新增指標…" }).click();
+  await expect(page.getByRole("dialog", { name: "新增指標" })).toBeVisible();
   expect(mock.pageErrors).toEqual([]);
 });
 

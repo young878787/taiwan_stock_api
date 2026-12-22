@@ -33,6 +33,10 @@ EXTRA_PARAMS: dict[str, list[dict]] = {
     "rsi": [{"n": 2, "source": "close"}, {"n": 6, "source": "close"}],
     "kd": [{"n": 3, "k_smooth": 3, "d_smooth": 3}],
     "vol_ma": [{"short": 2, "long": 3}],
+    "bias": [{"n": 5, "source": "close"}],
+    "wr": [{"n": 3}],
+    "atr": [{"n": 14, "smooth": "sma"}, {"n": 3, "smooth": "sma"}, {"n": 3, "smooth": "wilder"}],
+    "dmi": [{"n": 3, "adx_smooth": 2}],
 }
 
 

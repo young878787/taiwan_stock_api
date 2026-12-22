@@ -78,7 +78,7 @@ export function App({ services }: { services: Services }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [chart, drawing, covered, services]);
 
-  const onIndicators = () => openIndicators(services, () => setTab("indicators"));
+  const onIndicators = () => openIndicators(services);
   const name = TABS.find(([id]) => id === tab)?.[1];
   return (
     <div class="app">
@@ -86,7 +86,7 @@ export function App({ services }: { services: Services }) {
       <main>
         <div class={tab ? "workspace" : "workspace collapsed"} hidden={covered}>
           <ToolRail services={services} />
-          <ChartArea services={services} onIndicators={() => setTab("indicators")} />
+          <ChartArea services={services} />
           <DrawingOverlay services={services} onIndicators={onIndicators} />
           <RangeBar services={services} />
           {tab && (

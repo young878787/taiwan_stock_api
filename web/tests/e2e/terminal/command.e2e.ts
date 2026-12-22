@@ -125,7 +125,7 @@ test.describe("指令面板", () => {
   test("焦點不外流，關閉後回到原處；輸入框裡打字不開面板", async ({ page }) => {
     await mockShell(page);
     await openShell(page);
-    const origin = page.getByRole("button", { name: "設定指標" });
+    const origin = page.getByRole("button", { name: "新增指標" });
     await origin.focus();
     await page.keyboard.press("Control+k");
     for (let i = 0; i < 6; i++) {

@@ -329,48 +329,6 @@ main {
   white-space: normal;
 }
 
-.indicators > select {
-  width: 100%;
-  margin-bottom: 6px;
-}
-.indicators li {
-  border-bottom: 1px solid var(--border);
-  padding: 4px 0;
-}
-.indicator-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.indicator-head label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-}
-.indicator-params {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  border: 0;
-  margin: 2px 0 0;
-  padding: 0;
-}
-.indicator-params label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-}
-.indicator-params input {
-  width: 62px;
-}
-.indicator-params p,
-.indicator-params span[role="alert"] {
-  margin: 0;
-  width: 100%;
-}
-
 .position {
   width: 100%;
 }

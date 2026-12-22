@@ -20,7 +20,7 @@ describe("指標列（值一律由 web/src/indicators 計算）", () => {
     it(`${spec.id}：與 compute 相同，暖機期留空`, () => {
       const rows = indicatorRows(spec.id, defaultParams(spec.id), bars);
       const expected = compute(spec.id, columns, defaultParams(spec.id));
-      const scale = spec.id === "vol_ma" ? 1000 : 1;
+      const scale = ["vol_ma", "obv"].includes(spec.id) ? 1000 : 1;
       expect(rows).toHaveLength(bars.length);
       for (const { name } of spec.outputs) {
         rows.forEach((row, i) => {

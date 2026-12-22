@@ -96,6 +96,8 @@ def test_number_param_accepts_int_and_normalizes_to_float():
         ("boll", {"k": 10**400}, "k"),
         ("macd", {"fast": 26}, "fast"),
         ("macd", {"fast": 10, "slow": 5}, "fast"),
+        ("atr", {"smooth": "ema"}, "smooth"),
+        ("obv", {"n": 5}, "n"),
     ],
 )
 def test_invalid_params_raise_with_field(indicator, params, field):
@@ -121,6 +123,9 @@ def test_invalid_params_raise_with_field(indicator, params, field):
         ("macd", None, {"dif": 25, "signal": 33, "hist": 33}),
         ("vol_ma", {"short": 30, "long": 10}, {"ma_short": 29, "ma_long": 9}),
         ("kd", {"n": 1}, {"k": 0, "d": 0}),
+        ("atr", None, {"value": 13}),
+        ("dmi", None, {"plus_di": 14, "minus_di": 14, "adx": 27}),
+        ("obv", None, {"value": 0}),
     ],
 )
 def test_warmup_follows_catalog_expression(indicator, params, expected):

@@ -2,6 +2,7 @@
 
 import { specOf, validateParams } from "./catalog";
 import * as kernels from "./kernels";
+import * as extra from "./kernels_extra";
 import {
   type IndicatorBars,
   IndicatorInputError,
@@ -46,6 +47,16 @@ const KERNELS: Record<string, Kernel> = {
     ma_short: kernels.sma(volume as Float64Array, p.short as number),
     ma_long: kernels.sma(volume as Float64Array, p.long as number),
   }),
+  bias: ([x], p) => ({ value: extra.bias(x as Float64Array, p.n as number) }),
+  wr: ([high, low, close], p) => ({
+    value: extra.wr(high as Float64Array, low as Float64Array, close as Float64Array, p.n as number),
+  }),
+  atr: ([high, low, close], p) => ({
+    value: extra.atr(high as Float64Array, low as Float64Array, close as Float64Array, p.n as number, p.smooth as string),
+  }),
+  dmi: ([high, low, close], p) =>
+    extra.dmi(high as Float64Array, low as Float64Array, close as Float64Array, p.n as number, p.adx_smooth as number),
+  obv: ([close, volume]) => ({ value: extra.obv(close as Float64Array, volume as Float64Array) }),
 };
 
 /**

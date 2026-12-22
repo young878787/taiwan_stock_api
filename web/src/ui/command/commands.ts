@@ -3,11 +3,11 @@ import type { ChipsKind } from "../../chart";
 import type { Layout } from "../../data";
 import { keyText } from "../drawing/shortcuts";
 import { ADJUSTS, CHIPS_NAMES } from "../format/labels";
+import { BUILTIN_TEMPLATES, readTemplates } from "../indicators/templates";
 import type { Services } from "../services";
 import { copyImageProblem } from "../shell/clipboard";
 import { CHART_TYPES, toggleFullscreen } from "../topbar/actions";
 import type { Command } from "./parse";
-import { TEMPLATES } from "./templates";
 
 /** 沒有輸入時列出的指令。 */
 export const COMMON = ["indicators", "template:均線組", "compare", "goto", "reset", "csv:visible", "replay", "help"] as const;
@@ -36,7 +36,7 @@ export function commandsOf(services: Services, { openIndicators, narrow }: Optio
 
   return [
     { id: "indicators", name: "新增指標", keywords: "技術指標 indicator", keys: "/", run: openIndicators },
-    ...TEMPLATES.map(({ name, indicators }) => ({
+    ...[...BUILTIN_TEMPLATES, ...readTemplates()].map(({ name, indicators }) => ({
       id: `template:${name}`,
       name: `套用「${name}」`,
       keywords: "指標樣版 template",

@@ -1,7 +1,11 @@
-/** 開啟指標畫面的入口（第二期 W2 改成對話框）。showTab 切到側欄「指標」。 */
+/** 開啟指標畫面的入口：頂欄、側欄、圖例、右鍵選單共用。 */
 import type { Services } from "../services";
 
-export const openIndicators: (services: Services, showTab: () => void) => void = (...[, showTab]) => showTab();
+export function openIndicators(services: Services): void {
+  services.dialog.value = { kind: "indicators" };
+}
 
 /** index＝版面指標清單中的位置。 */
-export const openIndicatorSettings: (services: Services, index: number, showTab: () => void) => void = (...[, , showTab]) => showTab();
+export function openIndicatorSettings(services: Services, index: number): void {
+  services.dialog.value = { kind: "indicator-settings", index };
+}

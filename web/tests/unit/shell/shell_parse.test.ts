@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { findEntries, type Command, type Entry, type PaletteMode } from "../../../src/ui/command/parse";
-import { TEMPLATES } from "../../../src/ui/command/templates";
+import { BUILTIN_TEMPLATES } from "../../../src/ui/indicators/templates";
 import { symbol } from "./shell_support";
 
 const symbols = [symbol("2330", "台積電"), symbol("2317", "鴻海"), symbol("1101", "台泥"), symbol("5309", "系統電")];
@@ -56,8 +56,8 @@ describe("指令面板的比對", () => {
   });
 });
 
-it("內建樣版：均線組是六條均線＋均量，參數補齊；缺指標的樣版不列", () => {
-  const [ma] = TEMPLATES;
+it("內建樣版：均線組是六條均線＋均量，參數補齊", () => {
+  const [ma] = BUILTIN_TEMPLATES;
   expect(ma?.name).toBe("均線組");
   expect(ma?.indicators.map(({ params }) => params.n)).toEqual([5, 10, 20, 60, 120, 240, undefined]);
   expect(ma?.indicators[0]).toEqual({ id: "sma", params: { n: 5, source: "close" } });

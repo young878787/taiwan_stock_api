@@ -1,6 +1,7 @@
 /** 畫面文字。錯誤分類保留代碼（除錯 SOP 依代碼查處置）。 */
 import type { ChipsKind, DrawingTool } from "../../chart";
 import type { SystemStatus } from "../../data";
+import { catalog } from "../../indicators/catalog";
 
 export type Light = SystemStatus["overall"];
 
@@ -96,10 +97,9 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
   { name: "文字與標註", sections: [{ name: "文字與標註", tools: ["text", "callout", "price_label"] }] },
 ];
 
-const INDICATOR_NAMES: Record<string, string> = { sma: "SMA", ema: "EMA", boll: "布林", macd: "MACD", rsi: "RSI", kd: "KD", vol_ma: "均量" };
 /** 圖例與清單用的短名：名稱＋數值參數，例如「MACD 12, 26, 9」。 */
 export const indicatorName = ({ id, params }: { id: string; params: Record<string, unknown> }): string =>
-  `${INDICATOR_NAMES[id] ?? id} ${Object.values(params).filter((v) => typeof v === "number").join(", ")}`.trim();
+  `${catalog.indicators.find((s) => s.id === id)?.short_name ?? id} ${Object.values(params).filter((v) => typeof v === "number").join(", ")}`.trim();
 
 /** 後端時間一律是台北時區的 ISO 字串：直接取到秒。 */
 export const timeText = (iso: string | null | undefined): string => (iso ? iso.slice(0, 19).replace("T", " ") : "—");

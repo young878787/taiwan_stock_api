@@ -12,8 +12,8 @@ import {
 } from "../../../src/indicators";
 
 describe("目錄與參數", () => {
-  it("catalog 即 contracts/indicators.json 的 7 個指標", () => {
-    expect(catalog.indicators.map((s) => s.id)).toEqual(["sma", "ema", "boll", "macd", "rsi", "kd", "vol_ma"]);
+  it("catalog 即 contracts/indicators.json 的 12 個指標", () => {
+    expect(catalog.indicators.map((s) => s.id)).toEqual(["sma", "ema", "boll", "macd", "rsi", "kd", "vol_ma", "bias", "wr", "atr", "dmi", "obv"]);
   });
 
   it("defaultParams 取自目錄，且每次回傳新物件", () => {
@@ -51,6 +51,10 @@ describe("目錄與參數", () => {
     ["macd", { fast: 30, slow: 20 }, "fast"],
     ["kd", { k_smooth: 51 }, "k_smooth"],
     ["vol_ma", { long: 0 }, "long"],
+    ["wr", { n: 201 }, "n"],
+    ["atr", { smooth: "ema" }, "smooth"],
+    ["dmi", { adx_smooth: 0 }, "adx_smooth"],
+    ["obv", { n: 5 }, "n"],
     ["nope", {}, "indicatorId"],
   ])("%s %o 違規時帶欄位名 %s", (id, params, field) => {
     const run = () => validateParams(id, params);
@@ -80,6 +84,11 @@ describe("暖機運算式", () => {
     ["rsi", { value: 14 }],
     ["kd", { k: 8, d: 8 }],
     ["vol_ma", { ma_short: 4, ma_long: 19 }],
+    ["bias", { value: 19 }],
+    ["wr", { value: 13 }],
+    ["atr", { value: 13 }],
+    ["dmi", { plus_di: 14, minus_di: 14, adx: 27 }],
+    ["obv", { value: 0 }],
   ])("%s 預設參數", (id, expected) => {
     expect(warmup(id)).toEqual(expected);
   });

@@ -65,4 +65,9 @@ export const MAX_PARAMS: Record<string, IndicatorParams> = {
   rsi: { n: 200 },
   kd: { n: 200, k_smooth: 50, d_smooth: 50 },
   vol_ma: { short: 500, long: 500 },
+  bias: { n: 500 },
+  wr: { n: 200 },
+  atr: { n: 200 },
+  dmi: { n: 200, adx_smooth: 200 },
+  obv: {},
 };

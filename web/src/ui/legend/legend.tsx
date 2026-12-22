@@ -8,7 +8,7 @@ import { useState } from "preact/hooks";
 
 import type { CrosshairInfo } from "../../chart";
 import type { Layout } from "../../data";
-import { catalog } from "../../indicators/catalog";
+import { catalog, inShares } from "../../indicators/catalog";
 import { IconButton } from "../common/icon_button";
 import { ADJUSTS, CHIPS_NAMES, indicatorName, INTERVALS, MARKETS } from "../format/labels";
 import { directionOf, formatNumber, formatPercent, formatPrice, formatSigned, formatVolume } from "../format/quote";
@@ -108,7 +108,7 @@ function IndicatorRow(props: { services: Services; item: Item; values: Crosshair
         values &&
         spec?.outputs.map(({ name: output }) => (
           <span key={output} style={{ color: values.colors[output] }}>
-            {spec.pane === "volume" ? formatVolume(values.values[output] ?? null) : formatNumber(values.values[output] ?? null, 2)}
+            {inShares(spec) ? formatVolume(values.values[output] ?? null) : formatNumber(values.values[output] ?? null, 2)}
           </span>
         ))}
       <span class="legend-actions">
@@ -126,17 +126,18 @@ function IndicatorRow(props: { services: Services; item: Item; values: Crosshair
   );
 }
 
-export function Legend({ services, onIndicators }: { services: Services; onIndicators: () => void }) {
+export function Legend({ services }: { services: Services }) {
   const { chart, layouts } = services;
   const { info, panes } = chart.legend.value;
-  const items = layouts.current.value?.indicators ?? [];
+  // 設定對話框預覽中：名稱與數值跟著圖上的參數
+  const items = services.preview.value ?? layouts.current.value?.indicators ?? [];
   const row = (item: Item, index: number) => (
     <IndicatorRow
       key={`${index}-${item.id}`}
       services={services}
       item={item}
       values={info?.indicators.find((i) => i.index === index)}
-      onSettings={() => openIndicatorSettings(services, index, onIndicators)}
+      onSettings={() => openIndicatorSettings(services, index)}
     />
   );
   const view = useViewState(services);

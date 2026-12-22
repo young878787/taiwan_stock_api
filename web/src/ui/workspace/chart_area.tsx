@@ -11,7 +11,7 @@ import { LoadError } from "../shell/load_error";
 import { Skeleton } from "../shell/skeleton";
 import { useInspecting, useSummary } from "../shell/use_chart_state";
 
-export function ChartArea({ services, onIndicators }: { services: Services; onIndicators: () => void }) {
+export function ChartArea({ services }: { services: Services }) {
   const { chart, layouts } = services;
   const container = useRef<HTMLDivElement>(null);
   useEffect(() => chart.attach(container.current as HTMLDivElement, services.layoutReady), [chart, services]);
@@ -35,7 +35,7 @@ export function ChartArea({ services, onIndicators }: { services: Services; onIn
       data-inspecting={useInspecting(services) || undefined}
     >
       <div class="chart" ref={container} role="img" aria-label={useSummary(services, ready)} />
-      {ready && <Legend services={services} onIndicators={onIndicators} />}
+      {ready && <Legend services={services} />}
       {ready && <NavButtons services={services} />}
       {ready && <EventCard services={services} />}
       {ready && <ReplayBar services={services} />}

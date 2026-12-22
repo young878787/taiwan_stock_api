@@ -70,7 +70,7 @@ function ChartItems({ services, target, width, onIndicators }: { services: Servi
         重設縮放
       </MenuItem>
       <MenuItem icon={<SlidersHorizontal {...SMALL} />} onSelect={onIndicators}>
-        設定指標…
+        新增指標…
       </MenuItem>
     </>
   );

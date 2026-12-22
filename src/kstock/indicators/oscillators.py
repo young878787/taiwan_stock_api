@@ -1,4 +1,4 @@
-"""震盪類指標：MACD、RSI（Wilder）、KD（台股慣例）。介面同 averages。"""
+"""震盪類指標：MACD、RSI（Wilder）、KD（台股慣例）、乖離率、威廉指標。介面同 averages。"""
 
 from __future__ import annotations
 
@@ -46,3 +46,18 @@ def kd(inputs: dict[str, pl.Series], params: dict) -> dict[str, pl.Series]:
     d = kernels.recursive(50.0, k, 1.0 / params["d_smooth"]).slice(1)
     head = kernels.nulls(n - 1)
     return {"k": pl.concat([head, k]), "d": pl.concat([head, d])}
+
+
+def bias(inputs: dict[str, pl.Series], params: dict) -> dict[str, pl.Series]:
+    x = inputs[params["source"]]
+    mean = x.rolling_mean(params["n"])
+    return {"value": (x - mean) / mean * 100.0}
+
+
+def wr(inputs: dict[str, pl.Series], params: dict) -> dict[str, pl.Series]:
+    n = params["n"]
+    close = pl.lit(inputs["close"])
+    highest = pl.lit(inputs["high"].rolling_max(n))
+    lowest = pl.lit(inputs["low"].rolling_min(n))
+    value = pl.when(highest == lowest).then(-50.0).otherwise((close - highest) / (highest - lowest) * 100.0)
+    return {"value": pl.select(value).to_series()}

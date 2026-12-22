@@ -132,6 +132,87 @@
       "outputs": [{"name": "ma_short", "label": "短期均量"}, {"name": "ma_long", "label": "長期均量"}],
       "warmup": {"ma_short": "short-1", "ma_long": "long-1"},
       "formula": "ma_short = SMA(volume_shares, short)；ma_long = SMA(volume_shares, long)；單位為股，顯示時才換算張"
+    },
+    {
+      "id": "bias",
+      "name": "乖離率",
+      "short_name": "乖離率",
+      "category": "momentum",
+      "summary": "價格偏離均線的百分比，看漲跌是否過頭",
+      "keywords": ["bias", "乖離", "y值"],
+      "pane": "sub",
+      "inputs": ["source"],
+      "params": [
+        {"name": "n", "label": "天數", "type": "integer", "default": 20, "min": 1, "max": 500},
+        {"name": "source", "label": "價格", "type": "enum", "default": "close", "values": ["open", "high", "low", "close"]}
+      ],
+      "outputs": [{"name": "value", "label": "乖離率"}],
+      "warmup": {"value": "n-1"},
+      "formula": "value_t = (x_t − SMA(x, n)_t) / SMA(x, n)_t × 100（%）；慣例：均線用簡單移動平均，同 XQ 全球贏家的 BIAS(%)"
+    },
+    {
+      "id": "wr",
+      "name": "威廉指標",
+      "short_name": "威廉",
+      "category": "momentum",
+      "summary": "收盤離近期最高價多遠，−100～0；接近 0 偏超買、接近 −100 偏超賣",
+      "keywords": ["williams", "%r", "w%r", "威廉"],
+      "pane": "sub",
+      "inputs": ["high", "low", "close"],
+      "params": [
+        {"name": "n", "label": "天數", "type": "integer", "default": 14, "min": 1, "max": 200}
+      ],
+      "outputs": [{"name": "value", "label": "威廉"}],
+      "warmup": {"value": "n-1"},
+      "formula": "value_t = (C_t − 最近 n 根最高價) / (最近 n 根最高價 − 最低價) × 100，範圍 −100～0；最高 = 最低時取 −50（與 KD 的 RSV = 50 一致）；慣例：採負值，同 XQ 全球贏家公開腳本（威廉指標.xs）與 TradingView，部分教學寫成 0～100 正值，兩者只差正負號"
+    },
+    {
+      "id": "atr",
+      "name": "真實波幅均值",
+      "short_name": "ATR",
+      "category": "volatility",
+      "summary": "含跳空的平均每日波動幅度（元），常用來設停損距離",
+      "keywords": ["真實波幅", "平均真實區間", "average true range", "波動"],
+      "pane": "sub",
+      "inputs": ["high", "low", "close"],
+      "params": [
+        {"name": "n", "label": "天數", "type": "integer", "default": 14, "min": 1, "max": 200},
+        {"name": "smooth", "label": "平均方式", "type": "enum", "default": "wilder", "values": ["sma", "wilder"]}
+      ],
+      "outputs": [{"name": "value", "label": "ATR"}],
+      "warmup": {"value": "n-1"},
+      "formula": "TR_t = max(H_t − L_t, |H_t − C_{t−1}|, |L_t − C_{t−1}|)，首根 TR = H − L；smooth = sma：value = SMA(TR, n)；smooth = wilder：索引 n−1 以前 n 個 TR 的平均為種子，之後 value_t = (value_{t−1}·(n−1) + TR_t) / n；慣例：預設 Wilder，同 TradingView（RMA）與 StockCharts，也與 dmi 的平滑一致；XQ 全球贏家公開腳本（ATR.xs）為簡單平均"
+    },
+    {
+      "id": "dmi",
+      "name": "DMI 趨向指標",
+      "short_name": "DMI",
+      "category": "trend",
+      "summary": "+DI 與 −DI 比多空方向，ADX 看趨勢強弱（不分方向）",
+      "keywords": ["adx", "di", "趨向指標", "動向指標", "directional movement"],
+      "pane": "sub",
+      "inputs": ["high", "low", "close"],
+      "params": [
+        {"name": "n", "label": "DI 天數", "type": "integer", "default": 14, "min": 1, "max": 200},
+        {"name": "adx_smooth", "label": "ADX 平滑", "type": "integer", "default": 14, "min": 1, "max": 200}
+      ],
+      "outputs": [{"name": "plus_di", "label": "+DI"}, {"name": "minus_di", "label": "−DI"}, {"name": "adx", "label": "ADX"}],
+      "warmup": {"plus_di": "n", "minus_di": "n", "adx": "n+adx_smooth-1"},
+      "formula": "上移 = H_t − H_{t−1}、下移 = L_{t−1} − L_t；+DM = 上移（上移 > 下移且 > 0，否則 0）、−DM = 下移（下移 > 上移且 > 0，否則 0）；TR 同 ATR；三者自索引 1 起做 Wilder 平滑（種子為前 n 個的平均，之後 s_t = (s_{t−1}·(n−1) + 當根值)/n）；±DI = 平滑±DM / 平滑TR × 100，平滑TR = 0 時取 0；DX = |+DI − −DI| / (+DI + −DI) × 100，分母 = 0 時取 0；ADX = DX 的 Wilder 平滑（種子為前 adx_smooth 個 DX 的平均）；慣例：遞迴式同 XQ 全球贏家公開腳本（DirectionMovement.xs），但 XQ 以固定值起算，資料前段數值會不同、之後趨於一致"
+    },
+    {
+      "id": "obv",
+      "name": "能量潮",
+      "short_name": "OBV",
+      "category": "volume",
+      "summary": "漲日加量、跌日減量的累計，看量能是否跟上價格",
+      "keywords": ["on balance volume", "量能", "成交量"],
+      "pane": "sub",
+      "inputs": ["close", "volume_shares"],
+      "params": [],
+      "outputs": [{"name": "value", "label": "OBV"}],
+      "warmup": {"value": "0"},
+      "formula": "value_0 = 0；C_t > C_{t−1} 時 value_t = value_{t−1} + V_t、C_t < C_{t−1} 時減 V_t、相等時不變；單位為股，顯示時才換算張；慣例：首根為 0，同 XQ 全球贏家公開腳本（OBV.xs）；水平位置隨資料起點而變，只看走勢"
     }
   ]
 }

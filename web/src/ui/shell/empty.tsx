@@ -2,11 +2,12 @@
 import { SlidersHorizontal, Star } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 
-import { MA_TEMPLATE } from "../command/templates";
 import { ICON } from "../common/icon_button";
+import { applyIndicators, BUILTIN_TEMPLATES, type Template } from "../indicators/templates";
 import type { Services } from "../services";
 import { addToWatchlist } from "../watchlist/edit";
 
+const MA_TEMPLATE = BUILTIN_TEMPLATES[0] as Template;
 const LARGE = { ...ICON, size: 28 } as const;
 
 export function EmptyState({ icon, title, children }: { icon: ComponentChildren; title: string; children?: ComponentChildren }) {
@@ -37,7 +38,7 @@ export function EmptyIndicators({ services, onAdd }: { services: Services; onAdd
         <button type="button" class="shell-primary" onClick={onAdd}>
           新增指標
         </button>
-        <button type="button" onClick={() => services.patchLayout({ indicators: MA_TEMPLATE.indicators })}>
+        <button type="button" onClick={() => services.layouts.update(applyIndicators(MA_TEMPLATE.indicators))}>
           套用均線組
         </button>
       </div>
