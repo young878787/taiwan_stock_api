@@ -78,7 +78,7 @@ def test_job_runs_output_matches_contract_and_filters(tmp_path):
     harness.run_until(at(TUE, "15:00"))
     runs = runstore.list_runs(harness.settings)
     validator("api/job_runs.schema.json").validate({"runs": runs})
-    assert runs[0]["job"] in ("serving_rebuild", "prices") and runs[0]["trade_date"] == TUE.isoformat()
+    assert runs[0]["job"] in ("serving_rebuild", "intraday_bars", "prices") and runs[0]["trade_date"] == TUE.isoformat()
     failed = runstore.list_runs(harness.settings, state="failed")
     assert [(r["job"], r["error_type"]) for r in failed] == [("institutional", "bug")]
     assert {r["job"] for r in runstore.list_runs(harness.settings, job="margin")} == {"margin"}

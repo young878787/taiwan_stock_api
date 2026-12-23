@@ -17,7 +17,7 @@
       "trigger": {"type": "daily", "at": "14:30", "calendar": "trading_day"},
       "retry": {"interval_min": 10},
       "deadline": {"at": "16:00"},
-      "on_success": ["serving_rebuild"],
+      "on_success": ["serving_rebuild", "intraday_bars"],
       "freshness": [{"table": "daily", "red_after": "16:00"}]
     },
     {
@@ -60,6 +60,15 @@
       "name": "serving_rebuild",
       "description": "重建服務層分塊與 meta（D4）",
       "trigger": {"type": "chained", "after": ["prices", "prices_final", "corporate", "cross_check"]},
+      "retry": {"max_attempts": 1},
+      "deadline": {"after_trigger_min": 30},
+      "on_success": [],
+      "freshness": []
+    },
+    {
+      "name": "intraday_bars",
+      "description": "盤中快照轉成 15 分K，與官方日K 核對開高低收後入庫；不符的檔日不入正本（ADR 0012）。沒有盤中留檔時直接成功",
+      "trigger": {"type": "chained", "after": ["prices"]},
       "retry": {"max_attempts": 1},
       "deadline": {"after_trigger_min": 30},
       "on_success": [],

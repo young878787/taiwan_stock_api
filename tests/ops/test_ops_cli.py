@@ -138,7 +138,7 @@ def test_rerun_runs_directly_when_daemon_is_down(ran):
 def test_rerun_direct_runs_chain_and_reports_failure(ran):
     ran.jobs.calls.clear()
     code, _ = ops(ran, "rerun", "prices", "--date", "2026-12-21")
-    assert code == 0 and ran.jobs.names() == ["prices", "serving_rebuild"]
+    assert code == 0 and ran.jobs.names() == ["prices", "serving_rebuild", "intraday_bars"]
     ran.jobs.script["margin"] = [NetworkError("x")]
     code, text = ops(ran, "rerun", "margin", "--date", "2026-12-21")
     assert code == 1 and "failed" in text  # 手動執行只跑一次，不排重試

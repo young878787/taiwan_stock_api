@@ -195,6 +195,7 @@ adapters / normalizers / models.schema / storage（既有）
 
 - **Parquet 仍是唯一正本**（qlab、回測、因子研究都讀它）；新增表：`adj_event`（除權息事件，鍵 `(symbol, ex_date)`，`kind` 值域同 `symbol_meta.schema.json`）、`calendar`（交易日，鍵 `(date, market)`）、`index_daily`（指數日K，鍵 `(index_id, date)`；加權／櫃買含開高低收，報酬指數只有收盤；ADR 0008 第 6 條的報酬指數存這裡）。依 AGENTS 規則同步 `TABLES`、`TABLE_DTYPES`、`DuckStore.register_views`。
 - 市值排名另加 `issued_shares` 表（發行股數，單位股，鍵 `(symbol, date)`；上市 `MI_QFIIS`、上櫃 `dailyQuotes`）。
+- 分K 另加 `bars_15m` 表（鍵 `(symbol, date)`，`date` 為 K 棒開始的台北時間，來源優先序 `fugle > mis`；只供看盤，不進回測）。盤中快照留檔在 `data/raw/mis/`，由 API 程序寫、`intraday_bars` 工作核對官方日K 後入庫（ADR 0012）。
 - **服務層** `data/serve/` 是可隨時刪掉重建的衍生物（D4）。
 - **使用者狀態**（自選、版面、線條、回測紀錄）放 `data/app.sqlite3`（API 寫）；**維運狀態**（工作執行紀錄 `job_run`、告警 `alert`）放 `data/run/ops.sqlite3`（collector 寫、API 只讀）。`alert` 表由 WP-J（`kstock.obs.alerts`）擁有、`job_run` 由 WP-K 擁有；兩個元件各自遷移，版本記在 `schema_version(component, version)` 表（單一 `user_version` 無法表達兩個元件）。兩者與作業用 `kstock.sqlite3` 分開，各自單一寫入者。
 - 放棄：PostgreSQL/TimescaleDB。理由：單機單人、日K 全市場約 600 萬列（約 150 MB Parquet），DuckDB 掃描綽綽有餘；多一套 DB 只增加維運面。
@@ -292,12 +293,13 @@ adapters / normalizers / models.schema / storage（既有）
 
 | 工作 | 首次觸發 | 重試 | 截止 | 成功後連鎖 |
 |---|---|---|---|---|
-| `prices`（上市櫃開高低收、指數；成交量先寫暫值） | 14:30 | 每 10 min | 16:00 | `serving_rebuild` |
+| `prices`（上市櫃開高低收、指數；成交量先寫暫值） | 14:30 | 每 10 min | 16:00 | `serving_rebuild`、`intraday_bars` |
 | `prices_final`（最終成交量、金額、筆數覆寫暫值） | 18:00 | 每 10 min | 19:30 | `serving_rebuild` |
 | `institutional`（三大法人） | 16:30 | 每 15 min | 19:00 | — |
 | `margin`（融資融券） | 21:30 | 每 15 min | 23:30 | — |
 | `corporate`（除權息、減資） | 21:45 | 每 30 min | 23:45 | `serving_rebuild` |
 | `serving_rebuild` | 連鎖觸發（`prices`、`prices_final`、`corporate`、`cross_check` 成功後各一次；輸入沒變的標的略過） | 1 次 | 觸發後 30 min | — |
+| `intraday_bars`（盤中快照轉 15 分K，與官方日K 核對後入庫；2026-12-23 新增） | 連鎖觸發（`prices` 成功後） | 1 次 | 觸發後 30 min | — |
 | `cross_check`（重抓前一交易日官方表覆寫更正，再與 FinMind 校驗） | 次一交易日 08:00 | 每 30 min | 12:00 | `serving_rebuild` |
 | `issued_shares`（抓前一交易日發行股數） | 次一交易日 08:20 | 每 30 min | 12:00 | — |
 | `weekly_refresh`（instrument、下市清單、覆蓋率） | 週日 10:00 | 每 1 h | 週日 18:00 | — |
