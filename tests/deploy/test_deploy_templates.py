@@ -43,6 +43,20 @@ def test_units_recover_forever_and_run_unprivileged(name):
     assert "MemoryDenyWriteExecute" not in service
 
 
+def test_news_daily_units_are_oneshot_timer_prepared_not_enabled():
+    service = unit("kstock-news-daily.service")["Service"]
+    assert service["Type"] == "oneshot"
+    assert service["ExecStart"] == "@KSTOCK_ROOT@/.venv/bin/python -m kstock.news"
+    assert service["User"] == "@KSTOCK_USER@"
+    assert service["Environment"] == "TZ=Asia/Taipei"
+    assert "@KSTOCK_ROOT@/docs/news" in service["ReadWritePaths"]
+    assert "Restart" not in service  # oneshot 不重啟；失敗由 timer 隔日再觸發
+    timer = unit("kstock-news-daily.timer")["Timer"]
+    assert timer["OnCalendar"] == "*-*-* 09:30:00"
+    assert timer["Persistent"] == "true"
+    assert timer["Unit"] == "kstock-news-daily.service"
+
+
 def test_collector_watchdog_and_stop_timeouts_fit_the_daemon():
     service = unit("kstock-collector.service")["Service"]
     assert (service["Type"], service["NotifyAccess"]) == ("notify", "main")

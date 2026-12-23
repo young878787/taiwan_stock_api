@@ -1,0 +1,15 @@
+# 台股新聞日報排程範本：每日 09:30（Asia/Taipei）執行一次。
+# 本範本只是準備，尚未啟用；啟用步驟見 docs/guides/news-daily.md「排程」。
+# Persistent=true：主機在觸發時間停機時，開機後補跑一次（仍以當日日期為準，
+# 錯過當日 feed 窗口時可能收錄 0 則，屬正常情形而非錯誤）。
+[Unit]
+Description=kstock 台股新聞日報每日排程
+
+[Timer]
+OnCalendar=*-*-* 09:30:00
+Persistent=true
+RandomizedDelaySec=300
+Unit=kstock-news-daily.service
+
+[Install]
+WantedBy=timers.target
