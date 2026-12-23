@@ -66,6 +66,26 @@ describe("DrawingStore 送出", () => {
     expect(conflicts()).toEqual([]);
   });
 
+  it("計時到點時佇列剛好已送完：之後的改動照樣送得出去", async () => {
+    const server = new FakeServer();
+    const { store } = open(server);
+    await store.load(S);
+    const g = gate();
+    server.gate = g.promise;
+    store.save(set(S, item("a")));
+    await settle(); // a 在途
+    store.save(set(S, item("a"), item("b")));
+    server.gate = null;
+    g.open(); // a 有結果後順便把 b 送完，b 的計時還沒到
+    await vi.advanceTimersByTimeAsync(10);
+    expect(server.batches).toHaveLength(2);
+    await settle();
+    store.save(set(S, item("a"), item("b"), item("c")));
+    await settle();
+    expect(server.items(S).map((i) => i.id)).toEqual(["a", "b", "c"]);
+    expect(store.status()).toEqual({ kind: "saved", pending: 0 });
+  });
+
   it("回應遺失：以同一個 op_id 重送，不重複也不誤判衝突", async () => {
     const server = new FakeServer();
     const { store, conflicts } = open(server);

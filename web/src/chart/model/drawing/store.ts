@@ -301,6 +301,8 @@ export function createDrawingStore({ api, outbox, clientId = uuid(), debounceMs 
   /** 同一標的同時只有一條流程；讀與寫依序，不會用舊的讀取結果蓋掉剛寫入的內容。 */
   const run = (entry: Entry): Promise<void> => {
     clearTimeout(entry.timer);
+    // 沒事可做就不起流程：它會同步跑完，finally 先於下面的指派，running 從此清不掉
+    if (!entry.running && (disposed || (!entry.stale && entry.queue.length === 0))) return Promise.resolve();
     entry.running ??= (async () => {
       try {
         while (!disposed && (entry.stale || entry.queue.length > 0)) {
