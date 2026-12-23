@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "symbol": "2330",
+  "interval": "1h",
+  "data_version": "2026-12-22+3f2a9c1d",
+  "live_date": "2026-12-23",
+  "columns": {
+    "time": [
+      "2026-12-22T13:15",
+      "2026-12-23T09:00"
+    ],
+    "open": [
+      2140,
+      2125
+    ],
+    "high": [
+      2145,
+      2135
+    ],
+    "low": [
+      2140,
+      2100
+    ],
+    "close": [
+      2145,
+      2105
+    ],
+    "volume_shares": [
+      3100000,
+      2700000
+    ],
+    "complete": [
+      true,
+      false
+    ]
+  }
+}

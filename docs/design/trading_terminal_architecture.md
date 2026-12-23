@@ -424,6 +424,9 @@ uv run python -m kstock.ops alerts --open
 | GET | `/api/v2/symbols/{symbol}/meta` | 分塊 URL、復權因子、最後資料日、最後一根成交量是否為暫值（`provisional_volume_date`） | ETag |
 | GET | `/serve/bars/daily/{symbol}.{tail\|hist}.{hash}.kbr` | KBR1 分塊（靜態檔） | immutable |
 | GET | `/api/v2/bars/{symbol}?interval=1d&start&end&adjust=none\|forward&format=json\|kbr` | 任意區間查詢（第三方、除錯） | ETag |
+| GET | `/api/v2/bars/{symbol}/intraday?start&end` | 15 分K（2026-12-23 新增）：時間鍵 `YYYY-MM-DDTHH:MM`＝台北時間的 K 棒開始時刻，`complete=false` 代表該根行情有缺漏；1 小時、4 小時由前端合成 | ETag |
+| GET | `/api/v2/live/quotes?symbols=2330,2317` | 盤中行情與連線狀態（即時／延遲／中斷／已收盤／未啟用）；沒有行情的代碼略過 | no-store |
+| POST | `/api/v2/live/focus` | 回報正在看的標的（每 30 秒一次、90 秒失效），回傳該檔行情 | no-store |
 | GET | `/api/v2/chips/{symbol}?kind=institutional\|margin&start&end` | 籌碼副圖、詳情卡 | ETag |
 | GET | `/api/v2/quotes?symbols=2330,2317` | 多檔最後交易日行情（收盤口徑，最多 500 檔，2026-12-22 新增）；除權息日以參考價為漲跌基準，查無的代碼列在 `missing`、不讓整批失敗 | ETag |
 | GET | `/api/v2/universe/market-cap?date&limit&market=all\|TSE\|OTC` | 市值前 N 名普通股（收盤原始價 × 同日發行股數；無可用快照 503、早於第一個快照 404） | ETag |
@@ -438,7 +441,7 @@ uv run python -m kstock.ops alerts --open
 | GET | `/api/v2/user/drawings/{symbol}?since_rev=N` | 線條（D7 座標）與目前版本 `rev`；沒有資料時回 200 與空 `items`。帶 `since_rev` 回增量（含已刪除的 id）；版本太舊或比伺服器新時回全量 | — |
 | POST | `/api/v2/user/drawings/{symbol}/ops` | 逐條寫入：每筆回 `applied`／`duplicate`／`conflict`（見下） | — |
 | PUT/DELETE | `/api/v2/user/drawings/{symbol}?base_rev=N` | 整組取代（`base_rev` 必填，與目前版本不符回 409）／整組刪除（不必帶） | — |
-| GET | `/api/v2/user/events` | SSE：線條改動通知 `{symbol, rev, client_id}`，25 秒心跳 | no-store |
+| GET | `/api/v2/user/events` | SSE：`drawings` 線條改動通知 `{symbol, rev, client_id}`、`quote` 盤中行情（同 `live/quotes`，只含有變動的代碼），25 秒心跳 | no-store |
 | GET | `/api/v2/system/status` | 燈號、各表最後日期、心跳、資料版本（D11） | no-store |
 | GET | `/api/v2/system/jobs?since&state&job` | 工作執行紀錄 | no-store |
 | GET | `/api/v2/system/alerts?open=true` | 告警 | no-store |
@@ -493,7 +496,7 @@ offset  型別         內容
 | `contracts/tools/` | 參考實作（標準庫）與樣本產生腳本 `gen_fixtures.py`；正式程式不得 import（HB-14） |
 | `contracts/strategy_spec.schema.json` | 回測模板參數 Schema（D8；v1 只做多） |
 | `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |
-| `contracts/drawing.schema.json` | 線條格式 v2（D7）：24 種工具、版本號 `rev`、增量欄位、非整根位置 `offset`；v1 線條內容不變即合法 |
+| `contracts/drawing.schema.json` | 線條格式 v2（D7）：24 種工具、版本號 `rev`、增量欄位、非整根位置 `offset`、分K 錨點的選填時刻 `clock`（日K 忽略；省略＝當日第一根）；v1 線條內容不變即合法 |
 | `contracts/api/` | API v2 請求／回應 Schema（§6.1）與共用定義 |
 | `contracts/examples/` | 每個 Schema 的 `valid_*`／`invalid_*` 範例 |
 | `contracts/openapi.v2.json` | 由程式產生（D9，WP-D）；須與 `contracts/api/` 一致 |

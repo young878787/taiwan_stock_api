@@ -19,6 +19,7 @@ from kstock.userstate.contract import (
     SchemaVersion,
     Sha256Hex,
     Symbol,
+    UuidStr,
 )
 from kstock.userstate.models import Layout, Watchlist
 
@@ -175,6 +176,73 @@ class BarsResponse(ContractModel):
     adjust: Adjust
     data_version: DataVersion
     columns: BarsColumns
+
+
+# ── 盤中（分K 與即時行情） ──
+
+BarTime = Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$")]
+ShareCount = Annotated[JsonInt, Field(ge=0)]
+
+
+class IntradayColumns(ContractModel):
+    time: list[BarTime]
+    open: list[Price]
+    high: list[Price]
+    low: list[Price]
+    close: list[Price]
+    volume_shares: list[ShareCount]
+    complete: list[bool]
+
+
+class IntradayBarsResponse(ContractModel):
+    schema_version: SchemaVersion
+    symbol: Symbol
+    interval: Literal["15m"]
+    data_version: DataVersion
+    live_date: IsoDate | None
+    columns: IntradayColumns
+
+
+class LiveStatus(ContractModel):
+    state: Literal["off", "closed", "live", "delayed", "down"]
+    reason: Literal["failures", "daily_limit", "stale", "starting"] | None
+    as_of: TaipeiDateTime | None
+    delay_s: ShareCount | None
+
+
+class LiveBar(ContractModel):
+    time: BarTime
+    open: Price
+    high: Price
+    low: Price
+    close: Price
+    volume_shares: ShareCount
+    complete: bool
+
+
+class LiveQuote(ContractModel):
+    symbol: Symbol
+    date: IsoDate
+    time: TaipeiDateTime
+    open: Price | None
+    high: Price | None
+    low: Price | None
+    close: Price | None
+    base: Price | None
+    prev_close: Price | None
+    volume_shares: ShareCount
+    bar: LiveBar | None
+
+
+class LiveQuotesResponse(ContractModel):
+    schema_version: SchemaVersion
+    status: LiveStatus
+    quotes: Annotated[list[LiveQuote], Field(max_length=100)]
+
+
+class LiveFocusRequest(ContractModel):
+    client_id: UuidStr
+    symbol: Symbol
 
 
 class InstitutionalColumns(ContractModel):
@@ -426,7 +494,7 @@ class LogEvent(ContractModel):
     request_id: str | None = None
     symbol: str | None = None
     trade_date: IsoDate | None = None
-    source: Literal["twse", "tpex", "finmind", "shioaji", "yfinance", "internal"] | None = None
+    source: Literal["twse", "tpex", "finmind", "shioaji", "yfinance", "mis", "fugle", "internal"] | None = None
     rows: Annotated[JsonInt, Field(ge=0)] | None = None
     duration_ms: Annotated[float, Field(ge=0)] | None = None
     error_type: ErrorType | None = None

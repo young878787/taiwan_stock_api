@@ -11,6 +11,7 @@ from kstock.models.schema import TABLE_DTYPES, table_columns
 from kstock.storage.parquet import ParquetStore
 
 BAR_COLUMNS = ("date", "open", "high", "low", "close", "volume_shares", "turnover_twd")
+INTRADAY_COLUMNS = ("date", "open", "high", "low", "close", "volume_shares", "complete")
 
 
 def chip_columns(table: str) -> tuple[str, ...]:
@@ -39,12 +40,19 @@ def data_version(settings: Settings) -> str | None:
 
 
 def between(frame: pl.DataFrame, start: str | None, end: str | None) -> pl.DataFrame:
-    """含頭尾。"""
+    """含頭尾；分K 的時間欄以所屬日期比較。"""
+    day = pl.col("date").cast(pl.Date)
     if start:
-        frame = frame.filter(pl.col("date") >= date.fromisoformat(start))
+        frame = frame.filter(day >= date.fromisoformat(start))
     if end:
-        frame = frame.filter(pl.col("date") <= date.fromisoformat(end))
+        frame = frame.filter(day <= date.fromisoformat(end))
     return frame
+
+
+def intraday_columns(frame: pl.DataFrame) -> dict[str, list]:
+    """bars_15m 的列 → 契約 `bars_intraday` 的 columns。"""
+    columns = {"time": frame["date"].dt.strftime("%Y-%m-%dT%H:%M").to_list()}
+    return columns | {name: frame[name].to_list() for name in INTRADAY_COLUMNS[1:]}
 
 
 def numbers(series: pl.Series) -> list[float | None]:

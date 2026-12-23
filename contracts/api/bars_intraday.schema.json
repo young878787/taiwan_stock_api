@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/bars_intraday.schema.json",
+  "title": "GET /api/v2/bars/{symbol}/intraday?start&end",
+  "description": "15 分K（欄式，原始價，時間升冪）。1 小時（整點起算）與 4 小時（09:00–13:00、13:00–13:30）由前端合成；13:30 收盤撮合併入最後一根。沒有成交或沒有收錄的時段沒有列。只供看盤，不得用於回測。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "symbol",
+    "interval",
+    "data_version",
+    "live_date",
+    "columns"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "symbol": {
+      "$ref": "common.schema.json#/$defs/symbol"
+    },
+    "interval": {
+      "const": "15m"
+    },
+    "data_version": {
+      "$ref": "common.schema.json#/$defs/data_version"
+    },
+    "live_date": {
+      "$ref": "common.schema.json#/$defs/nullable_date",
+      "description": "這一天的列來自盤中記憶體、尚未與官方日K 核對；沒有則為 null"
+    },
+    "columns": {
+      "type": "object",
+      "required": [
+        "time",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume_shares",
+        "complete"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/bar_time"
+          }
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "high": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "low": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "close": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "volume_shares": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "complete": {
+          "type": "array",
+          "items": {
+            "type": "boolean"
+          },
+          "description": "false＝這根期間行情有缺漏，高低量可能不足"
+        }
+      }
+    }
+  }
+}

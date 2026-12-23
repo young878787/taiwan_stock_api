@@ -23,7 +23,7 @@ from kstock.obs.context import current_context
 from kstock.obs.errors import ErrorType, classify
 
 CATEGORIES = ("scheduler", "ingest", "quality", "serving", "api", "backtest", "shioaji", "audit", "alert")
-SOURCES = ("twse", "tpex", "finmind", "shioaji", "yfinance", "internal")
+SOURCES = ("twse", "tpex", "finmind", "shioaji", "yfinance", "mis", "fugle", "internal")
 MASK = "***"
 SEGMENT_RE = re.compile(r"[a-z0-9_]+")
 _NAME_RE = re.compile(r"[a-z][a-z0-9_]*")

@@ -23,7 +23,7 @@
     "request_id": {"type": ["string", "null"]},
     "symbol": {"type": ["string", "null"]},
     "trade_date": {"type": ["string", "null"], "format": "date"},
-    "source": {"type": ["string", "null"], "enum": ["twse", "tpex", "finmind", "shioaji", "yfinance", "internal", null]},
+    "source": {"type": ["string", "null"], "enum": ["twse", "tpex", "finmind", "shioaji", "yfinance", "mis", "fugle", "internal", null]},
     "rows": {"type": ["integer", "null"], "minimum": 0},
     "duration_ms": {"type": ["number", "null"], "minimum": 0},
     "error_type": {

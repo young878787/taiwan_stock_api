@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/live_focus_request.schema.json",
+  "title": "POST /api/v2/live/focus",
+  "description": "回報這個頁面正在看哪一檔：優先查詢，並讓輪詢維持基本頻率。頁面可見時每 30 秒重報一次，90 秒沒有重報視為離開。",
+  "type": "object",
+  "required": [
+    "client_id",
+    "symbol"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "symbol": {
+      "$ref": "common.schema.json#/$defs/symbol"
+    }
+  }
+}

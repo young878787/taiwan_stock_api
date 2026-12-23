@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/live_quotes.schema.json",
+  "title": "GET /api/v2/live/quotes、POST /api/v2/live/focus 的回應，與 SSE `quote` 事件的 data",
+  "description": "盤中行情。REST 回應含要求的全部代碼（沒有行情的略過）；SSE 事件只含有變動的代碼，沒有變動時 quotes 為空、只更新 status。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "status",
+    "quotes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "status": {
+      "type": "object",
+      "required": [
+        "state",
+        "reason",
+        "as_of",
+        "delay_s"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "enum": [
+            "off",
+            "closed",
+            "live",
+            "delayed",
+            "down"
+          ],
+          "description": "off＝未啟用、closed＝非盤中、live＝即時、delayed＝延遲、down＝中斷"
+        },
+        "reason": {
+          "enum": [
+            "failures",
+            "daily_limit",
+            "stale",
+            "starting",
+            null
+          ],
+          "description": "down 的原因：連續失敗暫停中、到每日請求上限、快照太舊、還沒拿到第一份快照"
+        },
+        "as_of": {
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/datetime_tpe"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "最近一份快照的時間（來源時間，不是收到的時間）"
+        },
+        "delay_s": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "送出當下距 as_of 的秒數"
+        }
+      }
+    },
+    "quotes": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "date",
+          "time",
+          "open",
+          "high",
+          "low",
+          "close",
+          "base",
+          "prev_close",
+          "volume_shares",
+          "bar"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "symbol": {
+            "$ref": "common.schema.json#/$defs/symbol"
+          },
+          "date": {
+            "$ref": "common.schema.json#/$defs/date"
+          },
+          "time": {
+            "$ref": "common.schema.json#/$defs/datetime_tpe",
+            "description": "這一檔的快照時間"
+          },
+          "open": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "high": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "low": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "close": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "base": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "漲跌基準：來源的昨收；除權息當天為參考價"
+          },
+          "prev_close": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0,
+            "description": "庫內前一個交易日的官方收盤；庫內沒有前一交易日的資料時為 null。與 base 不同代表今天除權息"
+          },
+          "volume_shares": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "當日累計，股"
+          },
+          "bar": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "time",
+              "open",
+              "high",
+              "low",
+              "close",
+              "volume_shares",
+              "complete"
+            ],
+            "additionalProperties": false,
+            "description": "目前這根 15 分K；今天還沒有成交價為 null",
+            "properties": {
+              "time": {
+                "$ref": "common.schema.json#/$defs/bar_time"
+              },
+              "open": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "high": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "low": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "close": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "volume_shares": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "complete": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

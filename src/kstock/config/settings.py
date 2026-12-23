@@ -1,6 +1,7 @@
 ﻿from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -9,6 +10,11 @@ from dotenv import load_dotenv
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 load_dotenv(PROJECT_ROOT / ".env")
+
+# 盤中輪詢的硬上限（計畫 2026-12-23 使用者定案）：間隔不短於來源宣告的 userDelay 5 秒
+MIN_LIVE_INTERVAL_S = 5.0
+MAX_LIVE_REQUESTS = 4000
+MAX_LIVE_SYMBOLS = 100
 
 
 @dataclass(frozen=True)
@@ -41,6 +47,14 @@ class Settings:
     log_levels: str = field(default="")  # KSTOCK_LOG_LEVELS，例 "ingest:DEBUG,api:WARNING"
     alert_webhook: str = field(default="", repr=False)  # KSTOCK_ALERT_WEBHOOK
     api_token: str = field(default="", repr=False)  # KSTOCK_API_TOKEN
+    # 盤中即時行情（kstock.live；預設關閉）
+    live_source: str = field(default="off")  # KSTOCK_LIVE_SOURCE：off／mis
+    live_interval_s: float = field(default=15.0)  # KSTOCK_LIVE_INTERVAL_S
+    live_max_interval_s: float = field(default=60.0)  # KSTOCK_LIVE_MAX_INTERVAL_S
+    live_daily_requests: int = field(default=4000)  # KSTOCK_LIVE_DAILY_REQUESTS
+    live_max_symbols: int = field(default=100)  # KSTOCK_LIVE_MAX_SYMBOLS
+    mis_base_url: str = field(default="https://mis.twse.com.tw")  # MIS_BASE_URL
+    fugle_api_key: str = field(default="", repr=False)  # FUGLE_API_KEY
 
     def __post_init__(self) -> None:
         env = os.environ
@@ -91,6 +105,31 @@ class Settings:
             object.__setattr__(self, "openrouter_base_url", env["OPENROUTER_BASE_URL"])
         if env.get("OPENROUTER_MODEL"):
             object.__setattr__(self, "openrouter_model", env["OPENROUTER_MODEL"])
+
+        self._load_live(env)
+
+    def _load_live(self, env: Mapping[str, str]) -> None:
+        """盤中行情設定；數值不合理時在啟動當下就失敗，不等到開盤。"""
+        casts = {
+            "live_source": ("KSTOCK_LIVE_SOURCE", str),
+            "live_interval_s": ("KSTOCK_LIVE_INTERVAL_S", float),
+            "live_max_interval_s": ("KSTOCK_LIVE_MAX_INTERVAL_S", float),
+            "live_daily_requests": ("KSTOCK_LIVE_DAILY_REQUESTS", int),
+            "live_max_symbols": ("KSTOCK_LIVE_MAX_SYMBOLS", int),
+            "mis_base_url": ("MIS_BASE_URL", str),
+            "fugle_api_key": ("FUGLE_API_KEY", str),
+        }
+        for name, (key, cast) in casts.items():
+            if env.get(key):
+                object.__setattr__(self, name, cast(env[key]))
+        if self.live_source not in ("off", "mis"):
+            raise ValueError(f"KSTOCK_LIVE_SOURCE 只能是 off 或 mis：{self.live_source!r}")
+        if not MIN_LIVE_INTERVAL_S <= self.live_interval_s <= self.live_max_interval_s:
+            raise ValueError(f"KSTOCK_LIVE_INTERVAL_S 不得小於 {MIN_LIVE_INTERVAL_S:g} 秒，也不得大於 KSTOCK_LIVE_MAX_INTERVAL_S")
+        if not 1 <= self.live_max_symbols <= MAX_LIVE_SYMBOLS:
+            raise ValueError(f"KSTOCK_LIVE_MAX_SYMBOLS 須為 1～{MAX_LIVE_SYMBOLS}")
+        if not 1 <= self.live_daily_requests <= MAX_LIVE_REQUESTS:
+            raise ValueError(f"KSTOCK_LIVE_DAILY_REQUESTS 須為 1～{MAX_LIVE_REQUESTS}")
 
     @property
     def finmind_data_url(self) -> str:

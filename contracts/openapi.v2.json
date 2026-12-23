@@ -942,8 +942,13 @@
       },
       "DrawingPoint": {
         "additionalProperties": false,
-        "description": "錨點一律為原始價（未復權）＋交易日（D7）；`offset` 是相對當日 K 棒中心的位移（根）。",
+        "description": "錨點一律為原始價（未復權）＋交易日（D7）；`offset` 是相對當日 K 棒中心的位移（根）；\n`clock` 是在分K 上畫時的 K 棒時刻，日K 忽略。",
         "properties": {
+          "clock": {
+            "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+            "title": "Clock",
+            "type": "string"
+          },
           "offset": {
             "maximum": 0.5,
             "minimum": -0.5,
@@ -1716,6 +1721,127 @@
         "title": "InstitutionalColumns",
         "type": "object"
       },
+      "IntradayBarsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "$ref": "#/components/schemas/IntradayColumns"
+          },
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "interval": {
+            "const": "15m",
+            "title": "Interval",
+            "type": "string"
+          },
+          "live_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Live Date"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "symbol",
+          "interval",
+          "data_version",
+          "live_date",
+          "columns"
+        ],
+        "title": "IntradayBarsResponse",
+        "type": "object"
+      },
+      "IntradayColumns": {
+        "additionalProperties": false,
+        "properties": {
+          "close": {
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            "title": "Close",
+            "type": "array"
+          },
+          "complete": {
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Complete",
+            "type": "array"
+          },
+          "high": {
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            "title": "High",
+            "type": "array"
+          },
+          "low": {
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            "title": "Low",
+            "type": "array"
+          },
+          "open": {
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            "title": "Open",
+            "type": "array"
+          },
+          "time": {
+            "items": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            "title": "Time",
+            "type": "array"
+          },
+          "volume_shares": {
+            "items": {
+              "ge": 0,
+              "type": "integer"
+            },
+            "title": "Volume Shares",
+            "type": "array"
+          }
+        },
+        "required": [
+          "time",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume_shares",
+          "complete"
+        ],
+        "title": "IntradayColumns",
+        "type": "object"
+      },
       "JobError": {
         "additionalProperties": true,
         "properties": {
@@ -2233,6 +2359,293 @@
         "title": "LineStyle",
         "type": "object"
       },
+      "LiveBar": {
+        "additionalProperties": false,
+        "properties": {
+          "close": {
+            "exclusiveMinimum": 0.0,
+            "title": "Close",
+            "type": "number"
+          },
+          "complete": {
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "high": {
+            "exclusiveMinimum": 0.0,
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "exclusiveMinimum": 0.0,
+            "title": "Low",
+            "type": "number"
+          },
+          "open": {
+            "exclusiveMinimum": 0.0,
+            "title": "Open",
+            "type": "number"
+          },
+          "time": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Time",
+            "type": "string"
+          },
+          "volume_shares": {
+            "ge": 0,
+            "title": "Volume Shares",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "time",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume_shares",
+          "complete"
+        ],
+        "title": "LiveBar",
+        "type": "object"
+      },
+      "LiveFocusRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Client Id",
+            "type": "string"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "symbol"
+        ],
+        "title": "LiveFocusRequest",
+        "type": "object"
+      },
+      "LiveQuote": {
+        "additionalProperties": false,
+        "properties": {
+          "bar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LiveBar"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "base": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "close": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Close"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Low"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open"
+          },
+          "prev_close": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev Close"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "time": {
+            "format": "date-time",
+            "title": "Time",
+            "type": "string"
+          },
+          "volume_shares": {
+            "ge": 0,
+            "title": "Volume Shares",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symbol",
+          "date",
+          "time",
+          "open",
+          "high",
+          "low",
+          "close",
+          "base",
+          "prev_close",
+          "volume_shares",
+          "bar"
+        ],
+        "title": "LiveQuote",
+        "type": "object"
+      },
+      "LiveQuotesResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/LiveQuote"
+            },
+            "maxItems": 100,
+            "title": "Quotes",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/LiveStatus"
+          }
+        },
+        "required": [
+          "schema_version",
+          "status",
+          "quotes"
+        ],
+        "title": "LiveQuotesResponse",
+        "type": "object"
+      },
+      "LiveStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "delay_s": {
+            "anyOf": [
+              {
+                "ge": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay S"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "failures",
+                  "daily_limit",
+                  "stale",
+                  "starting"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "state": {
+            "enum": [
+              "off",
+              "closed",
+              "live",
+              "delayed",
+              "down"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "as_of",
+          "delay_s"
+        ],
+        "title": "LiveStatus",
+        "type": "object"
+      },
       "LogEvent": {
         "additionalProperties": false,
         "description": "contracts/log_event.schema.json。",
@@ -2398,6 +2811,8 @@
                   "finmind",
                   "shioaji",
                   "yfinance",
+                  "mis",
+                  "fugle",
                   "internal"
                 ],
                 "type": "string"
@@ -4212,6 +4627,127 @@
         ]
       }
     },
+    "/api/v2/bars/{symbol}/intraday": {
+      "get": {
+        "description": "15 分K（原始價）。還沒有累積到資料的標的回空欄位，不是 404。",
+        "operationId": "get_intraday_bars_api_v2_bars__symbol__intraday_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IntradayBarsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置"
+          }
+        },
+        "summary": "Get Intraday Bars",
+        "tags": [
+          "live"
+        ]
+      }
+    },
     "/api/v2/chips/{symbol}": {
       "get": {
         "description": "三大法人或融資融券，單位股。",
@@ -4505,6 +5041,154 @@
         "summary": "Compute",
         "tags": [
           "indicators"
+        ]
+      }
+    },
+    "/api/v2/live/focus": {
+      "post": {
+        "description": "回報正在看的標的（優先查詢），並回傳這一檔目前的行情。",
+        "operationId": "post_live_focus_api_v2_live_focus_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LiveFocusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveQuotesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "請求本體過大"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Post Live Focus",
+        "tags": [
+          "live"
+        ]
+      }
+    },
+    "/api/v2/live/quotes": {
+      "get": {
+        "description": "目前的盤中行情與連線狀態；之後的變動由 SSE 的 `quote` 事件推送。",
+        "operationId": "get_live_quotes_api_v2_live_quotes_get",
+        "parameters": [
+          {
+            "description": "逗號分隔的代碼，最多 500 檔",
+            "in": "query",
+            "name": "symbols",
+            "required": true,
+            "schema": {
+              "description": "逗號分隔的代碼，最多 500 檔",
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}(,[0-9]{4}[0-9A-Z]{0,2}){0,499}$",
+              "title": "Symbols",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LiveQuotesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "缺少或錯誤的 Bearer token"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Get Live Quotes",
+        "tags": [
+          "live"
         ]
       }
     },

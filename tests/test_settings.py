@@ -102,3 +102,47 @@ def test_explicit_service_paths_kept_without_env(clean_env, tmp_path):
 def test_new_secrets_not_in_repr(clean_env):
     s = Settings(alert_webhook="https://hooks.example.test/s3cret", api_token="s3cret-token")
     assert "s3cret" not in repr(s)
+
+
+# ── 盤中即時行情 ──────────────────────────────
+_LIVE_ENV = ("SOURCE", "INTERVAL_S", "MAX_INTERVAL_S", "DAILY_REQUESTS", "MAX_SYMBOLS")
+
+
+@pytest.fixture
+def live_env(clean_env):
+    for name in _LIVE_ENV:
+        clean_env.delenv(f"KSTOCK_LIVE_{name}", raising=False)
+    clean_env.delenv("FUGLE_API_KEY", raising=False)
+    return clean_env
+
+
+def test_live_is_off_by_default(live_env):
+    s = Settings()
+    assert (s.live_source, s.live_interval_s, s.live_daily_requests, s.live_max_symbols) == ("off", 15.0, 4000, 100)
+    assert s.fugle_api_key == ""
+
+
+def test_live_env_overrides_and_hides_the_key(live_env):
+    live_env.setenv("KSTOCK_LIVE_SOURCE", "mis")
+    live_env.setenv("KSTOCK_LIVE_INTERVAL_S", "5")
+    live_env.setenv("FUGLE_API_KEY", "fugle-secret-value")
+    s = Settings()
+    assert (s.live_source, s.live_interval_s) == ("mis", 5.0)
+    assert "fugle-secret-value" not in repr(s)
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("SOURCE", "yahoo"),
+        ("INTERVAL_S", "3"),  # 短於來源宣告的 5 秒
+        ("INTERVAL_S", "90"),  # 大於放慢上限
+        ("DAILY_REQUESTS", "4001"),
+        ("MAX_SYMBOLS", "101"),
+        ("MAX_SYMBOLS", "0"),
+    ],
+)
+def test_live_limits_cannot_be_raised(live_env, name, value):
+    live_env.setenv(f"KSTOCK_LIVE_{name}", value)
+    with pytest.raises(ValueError, match=f"KSTOCK_LIVE_{name}"):
+        Settings()

@@ -80,6 +80,10 @@ export interface DrawingPoint {
    */
   time: string;
   /**
+   * 在分K 上畫的錨點：當日時刻（台北，K 棒開始）。日週月K 忽略它；省略＝日K 上畫的，分K 畫在當日第一根
+   */
+  clock?: string;
+  /**
    * 原始價（元，未復權）
    */
   price_raw: number;

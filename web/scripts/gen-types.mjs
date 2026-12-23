@@ -23,7 +23,7 @@ const CONTRACTS = join(WEB, "..", "contracts");
 const OUT_DIR = join(WEB, "src", "data", "types");
 /** 產生檔依領域分組（單檔受 800 行上限）；新增契約檔時要在這裡指定分組。 */
 const GROUPS = {
-  market: ["api/common", "api/bars_json", "api/chips_json", "api/error", "api/quotes", "api/symbol_list", "api/symbol_meta",
+  market: ["api/common", "api/bars_json", "api/bars_intraday", "api/live_quotes", "api/live_focus_request", "api/chips_json", "api/error", "api/quotes", "api/symbol_list", "api/symbol_meta",
     "api/indicator_compute_request", "api/indicator_compute_response", "indicators"],
   user: ["api/drawing_event", "api/drawing_ops_request", "api/drawing_ops_response", "api/layout", "api/layout_list", "api/watchlist", "api/watchlist_list", "drawing"],
   system: ["api/alerts", "api/job_runs", "api/logs", "api/system_status", "log_event"],
@@ -33,11 +33,13 @@ const GROUPS = {
 /** 預設型別名＝檔名轉 PascalCase；這裡只列例外。 */
 const ROOT_NAMES = {
   "api/alerts": "AlertsResponse",
+  "api/bars_intraday": "IntradayBarsResponse",
   "api/bars_json": "BarsResponse",
   "api/chips_json": "ChipsResponse",
   "api/error": "ErrorBody",
   "api/job_runs": "JobRunsResponse",
   "api/layout_list": "LayoutListResponse",
+  "api/live_quotes": "LiveQuotesResponse",
   "api/logs": "LogsResponse",
   "api/market_cap": "MarketCapResponse",
   "api/quotes": "QuotesResponse",
@@ -50,7 +52,7 @@ const ROOT_NAMES = {
   indicators: "IndicatorCatalog",
 };
 const DEF_NAMES = {
-  "api/common": { symbol: "StockSymbol", date: "IsoDate", nullable_date: "NullableIsoDate", datetime_tpe: "TaipeiDateTime", category: "InstrumentCategory" },
+  "api/common": { symbol: "StockSymbol", date: "IsoDate", nullable_date: "NullableIsoDate", datetime_tpe: "TaipeiDateTime", bar_time: "BarTime", category: "InstrumentCategory" },
   drawing: { point: "DrawingPoint", style: "DrawingStyle", item: "DrawingItem" },
   "api/drawing_ops_request": { op: "DrawingOp" },
   "api/drawing_ops_response": { result: "DrawingOpResult" },
@@ -74,8 +76,8 @@ const OPENAPI_SOURCES = {
 const OPENAPI_COMPARED = [
   "AlertsResponse", "BacktestJob", "BacktestResult", "BarsResponse", "ChipsResponse", "DrawingItem",
   "DrawingOp", "DrawingOpResult", "DrawingOpsRequest", "DrawingOpsResponse", "DrawingPoint", "DrawingSet", "DrawingStyle",
-  "ErrorBody", "Indicator", "IndicatorCatalog", "IndicatorComputeRequest", "IndicatorComputeResponse",
-  "JobRunsResponse", "Layout", "LayoutListResponse", "LogEvent", "LogsResponse", "MarketCapResponse", "Param", "QuotesResponse", "ResearchReport",
+  "ErrorBody", "Indicator", "IndicatorCatalog", "IndicatorComputeRequest", "IndicatorComputeResponse", "IntradayBarsResponse",
+  "JobRunsResponse", "Layout", "LayoutListResponse", "LiveFocusRequest", "LiveQuotesResponse", "LogEvent", "LogsResponse", "MarketCapResponse", "Param", "QuotesResponse", "ResearchReport",
   "ResearchReportsResponse", "StrategiesResponse", "StrategySpec", "SymbolListResponse", "SymbolMeta", "SystemStatus",
   "Watchlist", "WatchlistListResponse",
 ];

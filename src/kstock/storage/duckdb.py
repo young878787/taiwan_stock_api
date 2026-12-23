@@ -41,7 +41,7 @@ class DuckStore:
     def register_views(
         self,
         tables: tuple[str, ...] = (
-            "daily", "hourly", "minute", "tick", "instrument", "institutional", "margin",
+            "daily", "hourly", "bars_15m", "minute", "tick", "instrument", "institutional", "margin",
             "adj_event", "calendar", "index_daily", "issued_shares",
         ),
     ) -> None:

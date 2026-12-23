@@ -23,6 +23,7 @@
       "additionalProperties": false,
       "properties": {
         "time": {"type": "string", "format": "date", "description": "交易日 YYYY-MM-DD；可為最後資料日之後的日期（延伸到未來的線）"},
+        "clock": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "description": "在分K 上畫的錨點：當日時刻（台北，K 棒開始）。日週月K 忽略它；省略＝日K 上畫的，分K 畫在當日第一根"},
         "price_raw": {"type": "number", "exclusiveMinimum": 0, "description": "原始價（元，未復權）"},
         "offset": {"type": "number", "minimum": -0.5, "maximum": 0.5, "description": "相對該日 K 棒中心的位移（單位：日K 一根的寬度）；手繪工具用，省略＝0"}
       }

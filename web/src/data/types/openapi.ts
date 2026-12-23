@@ -183,6 +183,7 @@ export interface components {
             qty_lots?: number;
         };
         DrawingPoint: {
+            clock?: string;
             offset?: number;
             price_raw: number;
             /** Format: date */
@@ -326,6 +327,25 @@ export interface components {
             investment_trust_buy: (number | null)[];
             investment_trust_sell: (number | null)[];
         };
+        IntradayBarsResponse: {
+            columns: components["schemas"]["IntradayColumns"];
+            data_version: string;
+            /** @constant */
+            interval: "15m";
+            live_date: string | null;
+            /** @constant */
+            schema_version: 1;
+            symbol: string;
+        };
+        IntradayColumns: {
+            close: number[];
+            complete: boolean[];
+            high: number[];
+            low: number[];
+            open: number[];
+            time: string[];
+            volume_shares: number[];
+        };
         JobError: {
             error_type: string;
             message: string;
@@ -429,6 +449,48 @@ export interface components {
             dash?: "solid" | "dashed" | "dotted";
             width?: number;
         };
+        LiveBar: {
+            close: number;
+            complete: boolean;
+            high: number;
+            low: number;
+            open: number;
+            time: string;
+            volume_shares: number;
+        };
+        LiveFocusRequest: {
+            /** Format: uuid */
+            client_id: string;
+            symbol: string;
+        };
+        LiveQuote: {
+            bar: components["schemas"]["LiveBar"] | null;
+            base: number | null;
+            close: number | null;
+            /** Format: date */
+            date: string;
+            high: number | null;
+            low: number | null;
+            open: number | null;
+            prev_close: number | null;
+            symbol: string;
+            /** Format: date-time */
+            time: string;
+            volume_shares: number;
+        };
+        LiveQuotesResponse: {
+            quotes: components["schemas"]["LiveQuote"][];
+            /** @constant */
+            schema_version: 1;
+            status: components["schemas"]["LiveStatus"];
+        };
+        LiveStatus: {
+            as_of: string | null;
+            delay_s: number | null;
+            reason: ("failures" | "daily_limit" | "stale" | "starting") | null;
+            /** @enum {string} */
+            state: "off" | "closed" | "live" | "delayed" | "down";
+        };
         LogEvent: {
             /** @enum {string} */
             category: "scheduler" | "ingest" | "quality" | "serving" | "api" | "backtest" | "shioaji" | "audit" | "alert";
@@ -453,7 +515,7 @@ export interface components {
              * @constant
              */
             schema_version?: 1;
-            source?: ("twse" | "tpex" | "finmind" | "shioaji" | "yfinance" | "internal") | null;
+            source?: ("twse" | "tpex" | "finmind" | "shioaji" | "yfinance" | "mis" | "fugle" | "internal") | null;
             symbol?: string | null;
             trade_date?: string | null;
             ts: string;

@@ -1,5 +1,9 @@
 // 由 web/scripts/gen-types.mjs 從 contracts/ 的 JSON Schema 產生，勿手改；重產：pnpm -C web gen:types
 
+/**
+ * 分K 的時間鍵：台北時間、K 棒開始時刻，例 2026-12-23T09:15
+ */
+export type BarTime = string;
 export type StockSymbol = string;
 /**
  * 資料版本＝正本最後資料日 + 正本雜湊前 8 碼，例 2026-12-18+3f2a9c1d
@@ -48,14 +52,14 @@ export type Ident = string;
  * 成本類別（contracts/cost_schedule.json classification）
  */
 export type InstrumentCategory = "stock" | "etf" | "etn" | "bond_etf";
+export type NullableIsoDate = string | null;
 export type JobState = "scheduled" | "running" | "success" | "skipped_holiday" | "retry_wait" | "failed" | "quarantined";
 export type Light = "green" | "yellow" | "red";
+export type TaipeiDateTime = string;
 /**
  * 上市／上櫃／興櫃
  */
 export type Market = "TSE" | "OTC" | "EMG";
-export type NullableIsoDate = string | null;
-export type TaipeiDateTime = string;
 
 /**
  * GET /api/v2/bars/{symbol}?format=json
@@ -193,6 +197,98 @@ export interface IndicatorComputeResponse {
     outputs: {
       [k: string]: (number | null)[];
     };
+  }[];
+}
+/**
+ * GET /api/v2/bars/{symbol}/intraday?start&end
+ * 15 分K（欄式，原始價，時間升冪）。1 小時（整點起算）與 4 小時（09:00–13:00、13:00–13:30）由前端合成；13:30 收盤撮合併入最後一根。沒有成交或沒有收錄的時段沒有列。只供看盤，不得用於回測。
+ */
+export interface IntradayBarsResponse {
+  schema_version: 1;
+  symbol: StockSymbol;
+  interval: "15m";
+  data_version: DataVersion;
+  live_date: NullableIsoDate;
+  columns: {
+    time: BarTime[];
+    open: number[];
+    high: number[];
+    low: number[];
+    close: number[];
+    volume_shares: number[];
+    /**
+     * false＝這根期間行情有缺漏，高低量可能不足
+     */
+    complete: boolean[];
+  };
+}
+/**
+ * POST /api/v2/live/focus
+ * 回報這個頁面正在看哪一檔：優先查詢，並讓輪詢維持基本頻率。頁面可見時每 30 秒重報一次，90 秒沒有重報視為離開。
+ */
+export interface LiveFocusRequest {
+  client_id: string;
+  symbol: StockSymbol;
+}
+/**
+ * GET /api/v2/live/quotes、POST /api/v2/live/focus 的回應，與 SSE `quote` 事件的 data
+ * 盤中行情。REST 回應含要求的全部代碼（沒有行情的略過）；SSE 事件只含有變動的代碼，沒有變動時 quotes 為空、只更新 status。
+ */
+export interface LiveQuotesResponse {
+  schema_version: 1;
+  status: {
+    /**
+     * off＝未啟用、closed＝非盤中、live＝即時、delayed＝延遲、down＝中斷
+     */
+    state: "off" | "closed" | "live" | "delayed" | "down";
+    /**
+     * down 的原因：連續失敗暫停中、到每日請求上限、快照太舊、還沒拿到第一份快照
+     */
+    reason: "failures" | "daily_limit" | "stale" | "starting" | null;
+    /**
+     * 最近一份快照的時間（來源時間，不是收到的時間）
+     */
+    as_of: TaipeiDateTime | null;
+    /**
+     * 送出當下距 as_of 的秒數
+     */
+    delay_s: number | null;
+  };
+  /**
+   * @maxItems 100
+   */
+  quotes: {
+    symbol: StockSymbol;
+    date: IsoDate;
+    time: TaipeiDateTime;
+    open: number | null;
+    high: number | null;
+    low: number | null;
+    close: number | null;
+    /**
+     * 漲跌基準：來源的昨收；除權息當天為參考價
+     */
+    base: number | null;
+    /**
+     * 庫內前一個交易日的官方收盤；庫內沒有前一交易日的資料時為 null。與 base 不同代表今天除權息
+     */
+    prev_close: number | null;
+    /**
+     * 當日累計，股
+     */
+    volume_shares: number;
+    /**
+     * 目前這根 15 分K；今天還沒有成交價為 null
+     */
+    bar: {
+      time: BarTime;
+      open: number;
+      high: number;
+      low: number;
+      close: number;
+      volume_shares: number;
+      complete: boolean;
+    } | null;
   }[];
 }
 /**

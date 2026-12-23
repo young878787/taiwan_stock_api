@@ -67,7 +67,7 @@ export interface LogEvent {
   request_id?: string | null;
   symbol?: string | null;
   trade_date?: string | null;
-  source?: "twse" | "tpex" | "finmind" | "shioaji" | "yfinance" | "internal" | null;
+  source?: "twse" | "tpex" | "finmind" | "shioaji" | "yfinance" | "mis" | "fugle" | "internal" | null;
   rows?: number | null;
   duration_ms?: number | null;
   /**

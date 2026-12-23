@@ -45,6 +45,9 @@ _UNKNOWN_ID = "99999999-9999-4999-8999-999999999999"
 _SYMBOLS = "/api/v2/symbols"
 _META = "/api/v2/symbols/{symbol}/meta"
 _BARS = "/api/v2/bars/{symbol}"
+_INTRADAY = "/api/v2/bars/{symbol}/intraday"
+_LIVE = "/api/v2/live/quotes"
+_FOCUS = "/api/v2/live/focus"
 _CHIPS = "/api/v2/chips/{symbol}"
 _QUOTES = "/api/v2/quotes"
 _CATALOG = "/api/v2/indicators"
@@ -92,6 +95,13 @@ CASES = [
     _case("GET", _BARS, 200, "kbr", path="/api/v2/bars/2330?format=kbr"),
     _case("GET", _BARS, 404, path="/api/v2/bars/9999"),
     _case("GET", _BARS, 422, path="/api/v2/bars/2330?start=2026-02-01&end=2026-01-01"),
+    _case("GET", _INTRADAY, 200, "api/bars_intraday", path="/api/v2/bars/2330/intraday"),
+    _case("GET", _INTRADAY, 404, path="/api/v2/bars/9999/intraday"),
+    _case("GET", _INTRADAY, 422, path="/api/v2/bars/2330/intraday?start=2026-02-01&end=2026-01-01"),
+    _case("GET", _LIVE, 200, "api/live_quotes", path=f"{_LIVE}?symbols=2330"),
+    _case("GET", _LIVE, 422),
+    _case("POST", _FOCUS, 200, "api/live_quotes", body={"client_id": _CLIENT, "symbol": "2330"}),
+    _case("POST", _FOCUS, 422, body={"client_id": _CLIENT, "symbol": "t00"}),
     _case("GET", _CHIPS, 200, "api/chips_json", path="/api/v2/chips/2330?kind=institutional"),
     _case("GET", _CHIPS, 200, "api/chips_json", path="/api/v2/chips/2330?kind=margin"),
     _case("GET", _CHIPS, 404, path="/api/v2/chips/9999?kind=margin"),

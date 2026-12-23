@@ -50,6 +50,7 @@ def test_keys_and_date_columns():
     assert s.TABLE_KEYS == {
         "daily": ("symbol", "date"),
         "hourly": ("symbol", "date"),
+        "bars_15m": ("symbol", "date"),
         "institutional": ("symbol", "date"),
         "margin": ("symbol", "date"),
         "adj_event": ("symbol", "ex_date"),

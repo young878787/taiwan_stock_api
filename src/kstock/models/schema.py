@@ -44,6 +44,21 @@ HOURLY_BAR_COLUMNS = [
     "source",
 ]
 
+# 15 分K（盤中看盤用，不進回測）。``complete`` 為 false 代表這根期間行情有缺漏。
+BARS_15M_COLUMNS = [
+    "symbol",
+    "market",
+    "date",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume_shares",
+    "turnover_twd",
+    "complete",
+    "source",
+]
+
 TICK_COLUMNS = [
     "symbol",
     "timestamp",
@@ -137,6 +152,7 @@ TABLES = {
     "daily": DAILY_BAR_COLUMNS,
     "hourly": HOURLY_BAR_COLUMNS,
     "minute": MINUTE_BAR_COLUMNS,
+    "bars_15m": BARS_15M_COLUMNS,
     "tick": TICK_COLUMNS,
     "instrument": INSTRUMENT_COLUMNS,
     "institutional": INSTITUTIONAL_COLUMNS,
@@ -151,6 +167,7 @@ TABLES = {
 TABLE_KEYS: dict[str, tuple[str, ...]] = {
     "daily": ("symbol", "date"),
     "hourly": ("symbol", "date"),
+    "bars_15m": ("symbol", "date"),
     "institutional": ("symbol", "date"),
     "margin": ("symbol", "date"),
     "adj_event": ("symbol", "ex_date"),
@@ -164,6 +181,7 @@ TABLE_KEYS: dict[str, tuple[str, ...]] = {
 TABLE_DATE_COLUMN: dict[str, str] = {
     "daily": "date",
     "hourly": "date",
+    "bars_15m": "date",
     "institutional": "date",
     "margin": "date",
     "adj_event": "ex_date",
@@ -174,7 +192,8 @@ TABLE_DATE_COLUMN: dict[str, str] = {
 
 # 同鍵來源優先序（設計文件 D1）：數字大者勝，同級 last-wins，低級只能補洞。
 # 表中沒有的來源（yfinance、manual、test、空值…）一律為 0，彼此同級。
-SOURCE_PRIORITY: dict[str, int] = {"twse": 3, "tpex": 3, "finmind": 2, "shioaji": 1}
+# ``fugle``、``mis`` 只出現在 bars_15m：同一根以 fugle（交易所逐筆彙整）為準，mis（輪詢快照組成）補洞。
+SOURCE_PRIORITY: dict[str, int] = {"twse": 3, "tpex": 3, "finmind": 2, "fugle": 2, "shioaji": 1, "mis": 1}
 # 官方來源的變體（例如 ``twse_openapi``）與官方同級。
 OFFICIAL_SOURCE_PREFIXES = ("twse_", "tpex_")
 
@@ -222,6 +241,20 @@ TABLE_DTYPES: dict[str, dict[str, pl.DataType]] = {
         "volume_shares": pl.Int64,
         "turnover_twd": pl.Float64,
         "trade_count": pl.Int64,
+        "source": pl.Utf8,
+    },
+    "bars_15m": {
+        "symbol": pl.Utf8,
+        "market": pl.Utf8,
+        # 台北時間、無時區、K 棒開始時刻（09:00…13:15）；13:30 收盤撮合併入 13:15 那根
+        "date": pl.Datetime("us"),
+        "open": pl.Float64,
+        "high": pl.Float64,
+        "low": pl.Float64,
+        "close": pl.Float64,
+        "volume_shares": pl.Int64,
+        "turnover_twd": pl.Float64,
+        "complete": pl.Boolean,
         "source": pl.Utf8,
     },
     "tick": {

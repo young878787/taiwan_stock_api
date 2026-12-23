@@ -143,11 +143,13 @@ MAX_OPS = 200
 
 
 class DrawingPoint(ContractModel):
-    """錨點一律為原始價（未復權）＋交易日（D7）；`offset` 是相對當日 K 棒中心的位移（根）。"""
+    """錨點一律為原始價（未復權）＋交易日（D7）；`offset` 是相對當日 K 棒中心的位移（根）；
+    `clock` 是在分K 上畫時的 K 棒時刻，日K 忽略。"""
 
     time: IsoDate
     price_raw: Annotated[float, Field(gt=0)]
     offset: Annotated[float, Field(ge=-0.5, le=0.5)] = None
+    clock: Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")] = None
 
 
 class DrawingStyle(ContractModel):

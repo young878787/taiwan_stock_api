@@ -1,6 +1,6 @@
 # 15 分／1 小時／4 小時 K 線＋盤中即時行情（依 api.md 定案）
 
-狀態：**步驟 0 已量測，15 秒間隔仍常逾時，依步驟 0 的約定先回報，步驟 1 之後待使用者決定**。使用者 2026-12-23 確認即時來源用 MIS、每 5 秒更新，輪詢要能自動調整、不造成對方負擔，並指示先不實作。依據 [api.md](api.md)；取代 [2026-12-17 計畫](2026-12-17-realtime-update-plan.md) §三.A。
+狀態：**實作中**。步驟 0 量測後，使用者 2026-12-23 決定續用 MIS、放寬節奏：逾時 4 → 20 秒、基本間隔 5 → 15 秒，其餘節流規則與上限不變；下文「每 5 秒」「逾時 4 秒」以此為準。使用者 2026-12-23 確認即時來源用 MIS、每 5 秒更新，輪詢要能自動調整、不造成對方負擔，並指示先不實作。依據 [api.md](api.md)；取代 [2026-12-17 計畫](2026-12-17-realtime-update-plan.md) §三.A。
 
 ## 定案
 - **即時來源**：依 api.md，盤中輪詢證交所 MIS（上市、上櫃、大盤共用），免金鑰。
@@ -60,7 +60,7 @@ GET https://mis.twse.com.tw/stock/api/getStockInfo.jsp
 - **對分K 的影響**：取樣間隔拉長到數十秒，根內的高低點會漏。日高低仍由來源的 `h`／`l` 補上，所以「彙總後與官方日K 相符 95%」這條驗收**測不出**根內高低失真。
 
 ## 新增 env
-- `KSTOCK_LIVE_SOURCE=off`（`off`／`mis`；正式 API 才設 `mis`，避免開發機重複輪詢）、`KSTOCK_LIVE_INTERVAL_S=5`（最短間隔）、`KSTOCK_LIVE_MAX_INTERVAL_S=60`、`KSTOCK_LIVE_DAILY_REQUESTS=4000`、`KSTOCK_LIVE_MAX_SYMBOLS=100`
+- `KSTOCK_LIVE_SOURCE=off`（`off`／`mis`；正式 API 才設 `mis`，避免開發機重複輪詢）、`KSTOCK_LIVE_INTERVAL_S=15`（基本間隔，最小可設 5）、`KSTOCK_LIVE_MAX_INTERVAL_S=60`、`KSTOCK_LIVE_DAILY_REQUESTS=4000`、`KSTOCK_LIVE_MAX_SYMBOLS=100`
 - `MIS_BASE_URL=https://mis.twse.com.tw`、`FUGLE_API_KEY=`（選填，只放後端，日誌遮罩）
 
 ## 驗收
