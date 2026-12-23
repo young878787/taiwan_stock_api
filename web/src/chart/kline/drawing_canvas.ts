@@ -7,6 +7,7 @@ import { registerFigure, registerOverlay, type Chart, type OverlayCreate, type O
 import type { DrawingItem } from "../../data";
 import type { DisplayPoint } from "../model/drawing/drawings";
 import { createFrame, type Frame } from "../model/drawing/geometry";
+import { timeText } from "../model/intraday";
 import type { PriceScale } from "../port";
 import { priceText, styleOf, type SceneData } from "./overlays/common";
 import { paintHandles, paintShape, textWidth } from "./overlays/paint";
@@ -149,7 +150,7 @@ export function createDrawingCanvas(chart: Chart, source: CanvasSource) {
       const { item, points } = entry;
       const [point] = points;
       if (!point || (item.tool !== "vertical_line" && item.tool !== "cross_line")) continue;
-      const text = data.anchor.timeline.dateAt(point.dataIndex);
+      const text = timeText(data.anchor.timeline.dateAt(point.dataIndex));
       const width = textWidth(text, AXIS_FONT) + 10;
       const { stroke } = styleOf(item, data.palette);
       tag(ctx, { x: result.frame.x(point.dataIndex) - width / 2, y: 1, width, height: 18 }, text, stroke.color.slice(0, 7), data.palette.background);

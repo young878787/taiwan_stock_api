@@ -3,6 +3,7 @@ import { Plus, X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { dayOf } from "../../chart/model/intraday";
 import type { DrawingItem, DrawingStyle } from "../../data";
 import { IconButton } from "../common/icon_button";
 import { Segmented } from "../common/segmented";
@@ -187,7 +188,8 @@ function Points({ services, item }: Props) {
   const names = pointNames(item.tool, item.points.length);
   const position = TRAITS[item.tool].content === "position";
   const apply = (index: number, edit: PointEdit): boolean => {
-    const days = chart.interval.peek() === "1d" ? (chart.port.peek()?.getBars() ?? []).map((bar) => bar.date) : [];
+    const long = chart.interval.peek() === "1w" || chart.interval.peek() === "1mo";
+    const days = long ? [] : (chart.port.peek()?.getBars() ?? []).map((bar) => dayOf(bar.date));
     const rule = chart.shown.peek()?.meta.tick_rule ?? "stock";
     // 取現況而非畫面上的值：連續改兩欄時，第二次可能早於重畫
     const now = chart.drawings.peek().find(({ id }) => id === item.id) ?? item;

@@ -1,5 +1,6 @@
 /** 進出場標記：交易日＋原始價 → 畫面上的位置（依目前的週期與復權模式）。 */
 import type { ChartBar, ChartMarker } from "../port";
+import { dayOf } from "./intraday";
 import { toDisplay, type AnchorContext } from "./drawing/drawings";
 
 export interface PlacedMarker {
@@ -17,9 +18,9 @@ export function placeMarkers(
   ctx: AnchorContext,
   bars: readonly ChartBar[],
 ): PlacedMarker[] {
-  const first = bars[0]?.firstDate;
-  const last = bars[bars.length - 1]?.date;
-  if (first === undefined || last === undefined) return [];
+  const [oldest, latest] = [bars[0], bars.at(-1)];
+  if (!oldest || !latest) return [];
+  const [first, last] = [dayOf(oldest.firstDate), dayOf(latest.date)];
   return markers
     .filter((marker) => marker.date >= first && marker.date <= last)
     .map((marker) => {

@@ -1,3 +1,5 @@
+import type { DailyInterval } from "../port";
+
 /**
  * 週／月 K 重採樣（規則與裁判見 contracts/fixtures/resample/）：
  *
@@ -25,10 +27,8 @@ export interface PeriodSeries extends DailySeries {
   provisional: boolean[];
 }
 
-export type BucketInterval = "1d" | "1w" | "1mo";
-
 /** 同一桶的鍵；鍵值隨時間遞增且相鄰的桶相差 1。 */
-export function bucketKey(days: number, interval: BucketInterval): number {
+export function bucketKey(days: number, interval: DailyInterval): number {
   if (interval === "1d") return days;
   // 1970-01-01 是星期四：加 3 之後每 7 天一組即為週一起算的週
   if (interval === "1w") return Math.floor((days + 3) / 7);
@@ -36,7 +36,7 @@ export function bucketKey(days: number, interval: BucketInterval): number {
   return date.getUTCFullYear() * 12 + date.getUTCMonth();
 }
 
-export function resample(daily: DailySeries, interval: BucketInterval, provisionalDays: number | null): PeriodSeries {
+export function resample(daily: DailySeries, interval: DailyInterval, provisionalDays: number | null): PeriodSeries {
   const n = daily.date.length;
   for (let i = 1; i < n; i++) {
     if ((daily.date[i] as number) <= (daily.date[i - 1] as number)) throw new Error("日期必須嚴格遞增");

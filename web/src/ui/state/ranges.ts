@@ -1,9 +1,9 @@
 /** 顯示區間：由最後交易日往回推的起始日與適合的週期。 */
-import type { ChartInterval } from "../../chart";
+import type { DailyInterval } from "../../chart";
 
 export interface Range {
   name: string;
-  interval: ChartInterval;
+  interval: DailyInterval;
   /** 往回幾個曆月；"ytd"＝當年 1 月 1 日；"all"＝全部。 */
   span: number | "ytd" | "all";
 }

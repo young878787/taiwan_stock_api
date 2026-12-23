@@ -1,6 +1,7 @@
 /** 除權息標記：事件 → 落在哪一根、標什麼字。 */
 import type { AdjustEvent } from "../../../data";
 import type { ChartBar } from "../../port";
+import { dayOf } from "../intraday";
 
 type Kind = NonNullable<AdjustEvent["kind"]>;
 
@@ -26,7 +27,7 @@ export interface EventMark {
 /** 事件標在 ex_date 所在的那根；當天沒有成交時標在恢復交易的那根（和漲跌的基準一致）。同根合併。 */
 export function placeEvents(events: readonly AdjustEvent[], bars: readonly ChartBar[]): EventMark[] {
   const marks: EventMark[] = [];
-  const first = bars[0]?.firstDate ?? "";
+  const first = dayOf(bars[0]?.firstDate ?? "");
   let index = 0;
   for (const event of [...events].sort((a, b) => a.ex_date.localeCompare(b.ex_date))) {
     if (event.ex_date < first) continue;

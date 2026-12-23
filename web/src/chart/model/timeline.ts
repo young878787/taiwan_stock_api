@@ -1,19 +1,23 @@
 /**
- * 交易日 ↔ 第幾根 K 棒。序列範圍外（停牌缺口以外的過去與未來）以平日外插，
+ * 時間鍵 ↔ 第幾根 K 棒。序列範圍外（停牌缺口以外的過去與未來）以平日外插，
  * 線條因此能延伸到最後一根之後，也能畫在尚未載入的歷史上。
  *
  * 不含休市日曆：未來的農曆年假等仍占一格，只影響未來區段的水平位置。
  */
 import { daysToIso, isoToDays } from "../../data";
 import type { ChartInterval } from "../port";
+import { dayOf, isIntraday, slotKey, slotOf, stepMinutes, type IntradayInterval } from "./intraday";
 import { bucketKey } from "./resample";
 import { barTimestamp } from "./series";
 
 export interface Timeline {
   readonly length: number;
-  /** 日期所在的 K 棒；該桶沒有 K 棒時取前一根；超出序列時為外插位置（可為負）。 */
+  /**
+   * 時間鍵所在的 K 棒；該桶沒有 K 棒時取前一根；超出序列時為外插位置（可為負）。
+   * 分K 圖上沒有時刻的日期是當日第一根。
+   */
   indexOf(iso: string): number;
-  /** 第幾根的日期；超出序列時為該外插桶的代表日（日＝該平日，週＝週五，月＝最後平日）。 */
+  /** 第幾根的時間鍵；超出序列時為該外插桶的代表日（日＝該平日，週＝週五，月＝最後平日）。 */
   dateAt(index: number): string;
   /** 圖表函式庫的時間戳（範圍外是它自己外插的值）→ 同一套日期。 */
   dateOfTimestamp(timestamp: number): string;
@@ -55,7 +59,52 @@ const monthKey = (timestamp: number): number => {
   return date.getUTCFullYear() * 12 + date.getUTCMonth();
 };
 
+/** 分K：以每個平日固定格數外插；沒收錄的日子不占位置。 */
+function createIntradayTimeline(keys: readonly string[], interval: IntradayInterval): Timeline {
+  const slots = keys.map((key) => slotOf(key, interval));
+  const { length } = keys;
+  const lastIndex = length - 1;
+  const byTimestamp = new Map(keys.map((key) => [barTimestamp(key), key]));
+
+  const indexOf = (key: string): number => {
+    if (length === 0) return 0;
+    const slot = slotOf(key, interval);
+    const [first, last] = [slots[0] as number, slots[lastIndex] as number];
+    if (slot > last) return lastIndex + slot - last;
+    if (slot < first) return slot - first;
+    let low = 0;
+    let high = length;
+    while (low < high) {
+      const mid = (low + high) >> 1;
+      if ((slots[mid] as number) <= slot) low = mid + 1;
+      else high = mid;
+    }
+    // 當天開頭缺漏：取當天第一根，不要落到前一天
+    const [found, next] = [keys[low - 1] as string, keys[low]];
+    return next !== undefined && dayOf(found) !== dayOf(key) && dayOf(next) === dayOf(key) ? low : low - 1;
+  };
+
+  const dateAt = (index: number): string => {
+    if (length === 0) throw new Error("沒有 K 棒，無法換算時間");
+    if (index >= 0 && index <= lastIndex) return keys[index] as string;
+    const anchor = index > lastIndex ? lastIndex : 0;
+    return slotKey((slots[anchor] as number) + index - anchor, interval);
+  };
+
+  const dateOfTimestamp = (timestamp: number): string => {
+    const exact = byTimestamp.get(timestamp);
+    if (exact !== undefined) return exact;
+    if (length === 0) return new Date(timestamp).toISOString().slice(0, 16);
+    const last = barTimestamp(keys[lastIndex] as string);
+    const [anchor, from] = timestamp > last ? [lastIndex, last] : [0, barTimestamp(keys[0] as string)];
+    return dateAt(anchor + Math.round((timestamp - from) / (stepMinutes(interval) * 60_000)));
+  };
+
+  return { length, indexOf, dateAt, dateOfTimestamp };
+}
+
 export function createTimeline(dates: readonly string[], interval: ChartInterval): Timeline {
+  if (isIntraday(interval)) return createIntradayTimeline(dates, interval);
   const days = dates.map(isoToDays);
   const keys = days.map((d) => bucketKey(d, interval));
   const length = dates.length;

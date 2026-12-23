@@ -40,7 +40,8 @@ export interface BarRow {
 
 const DAY_MS = 86_400_000;
 
-export const isoToDays = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / DAY_MS;
+/** 帶時刻的時間鍵（分K）只取日期。 */
+export const isoToDays = (iso: string): number => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`) / DAY_MS;
 
 export const daysToIso = (days: number): string => new Date(days * DAY_MS).toISOString().slice(0, 10);
 

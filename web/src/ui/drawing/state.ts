@@ -6,6 +6,7 @@ import { computed, effect, signal } from "@preact/signals";
 
 import type { AdjustView, ContextTarget, DrawingPatch, DrawingTool, LayerMove, MagnetMode } from "../../chart";
 import { createItem, MAX_ITEMS } from "../../chart/model/drawing/drawings";
+import { pointTime } from "../../chart/model/intraday";
 import { snapToTick } from "../../chart/model/ticks";
 import type { DrawingItem, DrawingPoint } from "../../data";
 import type { KeyAction } from "../state/keyboard";
@@ -221,7 +222,7 @@ export function createDrawingUi({ chart, store, adjust, notify, writeClipboard }
       const items = chart.drawings.peek();
       if (items.length >= MAX_ITEMS) return notify(FULL);
       const tool = "horizontal_line";
-      const item = createItem(tool, [{ time: target.date, price_raw: price }], prefs.peek().defaults[tool] ?? {}, adjust());
+      const item = createItem(tool, [{ ...pointTime(target.date), price_raw: price }], prefs.peek().defaults[tool] ?? {}, adjust());
       hiddenAll.value = false;
       replace([...items, item]);
       chart.select(item.id);

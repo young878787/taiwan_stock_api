@@ -1,10 +1,11 @@
 /**
- * 線條的資料模型（drawing.schema.json）。正本永遠是「原始價＋交易日」（D7）；
+ * 線條的資料模型（drawing.schema.json）。正本永遠是「原始價＋交易日」（D7），在分K 上畫的另記時刻；
  * 畫面位置（第幾根、顯示價）每次由正本推得，只有使用者實際移動的點才換回正本。
  */
 import { forwardToRaw, rawToForward, type AdjustEvent, type DrawingItem, type DrawingPoint } from "../../../data";
 import type { AdjustView, ChartInterval, DrawingOptions, DrawingPatch, DrawingTool } from "../../port";
 import { snapToTick, type TickRule } from "../ticks";
+import { barMinute, dayOf, isIntraday, pointKey, pointTime, SESSION_MIN, sessionKey, sessionMinute, stepMinutes, type IntradayInterval } from "../intraday";
 import type { Timeline } from "../timeline";
 import { hasText, isFreehand, isPosition, MAX_POINTS, TOOLS } from "./tools";
 
@@ -42,8 +43,32 @@ function daySpan(bucket: number, ctx: AnchorContext, daily: Timeline): [number, 
   return [Math.min(last, daily.indexOf(dateAt(bucket - 1)) + 1), last];
 }
 
+/** 第 bar 根（分K）涵蓋開盤後第幾分鐘到第幾分鐘。 */
+function minuteSpan(key: string, interval: IntradayInterval): [number, number] {
+  const start = barMinute(sessionMinute(key), interval);
+  return [start, Math.min(SESSION_MIN, start + stepMinutes(interval))];
+}
+
+/** 手繪點在分K 上的位置：offset 是占當日的比例（日 K 一根的寬度），依時間攤到當日各根。 */
+function freehandMinuteIndex({ time, offset = 0 }: DrawingPoint, { timeline }: AnchorContext, interval: IntradayInterval): number {
+  const minute = (offset + 0.5) * SESSION_MIN;
+  const bar = timeline.indexOf(sessionKey(time, barMinute(Math.min(SESSION_MIN - 1, Math.floor(minute)), interval)));
+  const [start, end] = minuteSpan(timeline.dateAt(bar), interval);
+  return bar - 0.5 + Math.min(1, Math.max(0, (minute - start) / (end - start)));
+}
+
+function freehandMinuteTime(index: number, { timeline }: AnchorContext, interval: IntradayInterval): Pick<DrawingPoint, "time" | "offset"> {
+  const bar = Math.round(index);
+  const key = timeline.dateAt(bar);
+  const [start, end] = minuteSpan(key, interval);
+  // 一天只有 1 的寬度：多留兩位，15 分K 上才不會看得出位移
+  const offset = Math.round(((start + (index - bar + 0.5) * (end - start)) / SESSION_MIN - 0.5) * 100_000) / 100_000;
+  return { time: dayOf(key), ...(offset !== 0 && { offset }) };
+}
+
 /** 手繪點的位置：週、月圖上依該日在桶內的次序攤開，切換週期不會擠成一直線。 */
 function freehandIndex({ time, offset = 0 }: DrawingPoint, ctx: AnchorContext): number {
+  if (isIntraday(ctx.interval)) return freehandMinuteIndex({ time, offset, price_raw: 0 }, ctx, ctx.interval);
   if (ctx.interval === "1d") return ctx.timeline.indexOf(time) + offset;
   const daily = ctx.daily ?? ctx.timeline;
   const bucket = ctx.timeline.indexOf(time);
@@ -52,6 +77,7 @@ function freehandIndex({ time, offset = 0 }: DrawingPoint, ctx: AnchorContext): 
 }
 
 function freehandTime(index: number, ctx: AnchorContext): Pick<DrawingPoint, "time" | "offset"> {
+  if (isIntraday(ctx.interval)) return freehandMinuteTime(index, ctx, ctx.interval);
   const daily = (ctx.interval === "1d" ? undefined : ctx.daily) ?? ctx.timeline;
   let position = index;
   if (ctx.interval !== "1d") {
@@ -70,7 +96,7 @@ const priceDate = (tool: DrawingTool | undefined, points: readonly DrawingPoint[
 
 export const toDisplay = (points: readonly DrawingPoint[], ctx: AnchorContext, tool?: DrawingTool): DisplayPoint[] =>
   points.map((p, i) => ({
-    dataIndex: tool !== undefined && isFreehand(tool) ? freehandIndex(p, ctx) : ctx.timeline.indexOf(p.time),
+    dataIndex: tool !== undefined && isFreehand(tool) ? freehandIndex(p, ctx) : ctx.timeline.indexOf(pointKey(p, ctx.interval)),
     value: displayPrice(p.price_raw, priceDate(tool, points, i), ctx),
   }));
 
@@ -82,7 +108,7 @@ export const rawPrice = (value: number, time: string, ctx: AnchorContext): numbe
 /**
  * 畫面點 → 正本。baseline 是拖動前畫上去的位置、original 是當時的正本；
  * 兩者都有且位置沒變的點沿用原值（不因換算往返而漂移）。
- * 移動過的點：日期取該根 K 棒（週、月圖即該桶日期）；日 K 只有上下移動時保留原日期。
+ * 移動過的點：時間取該根 K 棒（週、月圖即該桶日期，分K 含時刻）；日 K、分K 只有上下移動時保留原時間。
  * 部位工具的價格吸附到進場日的升降單位。
  */
 export function fromDisplay(
@@ -108,7 +134,9 @@ export function fromDisplay(
     }
     const at = freehand
       ? freehandTime(point.dataIndex, ctx)
-      : { time: kept && sameBar && ctx.interval === "1d" ? kept.time : ctx.timeline.dateAt(point.dataIndex) };
+      : kept && sameBar && (ctx.interval === "1d" || isIntraday(ctx.interval))
+        ? { time: kept.time, ...(kept.clock !== undefined && { clock: kept.clock }) }
+        : pointTime(ctx.timeline.dateAt(point.dataIndex));
     if (i === 0) entryDate = at.time;
     if (!position) return { ...at, price_raw: rawPrice(point.value, at.time, ctx) };
     const basis = entryDate ?? at.time;
@@ -183,7 +211,7 @@ export function itemProblem(item: DrawingItem): string | null {
   const count = item.points.length;
   if (spec.points !== null && count !== spec.points) return `${item.tool} 需要 ${spec.points} 個錨點，實際 ${count} 個`;
   if (spec.points === null && (count < 2 || count > MAX_POINTS)) return `${item.tool} 需要 2～${MAX_POINTS} 個錨點，實際 ${count} 個`;
-  if (item.points.some((p) => !(p.price_raw > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(p.time))) return "錨點的日期或價格不合法";
+  if (item.points.some((p) => !(p.price_raw > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(p.time) || (p.clock !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.clock)))) return "錨點的日期或價格不合法";
   if (hasText(item.tool) && item.text === undefined) return `${item.tool} 線條缺少文字`;
   const qty = item.params?.qty_lots;
   if (qty !== undefined && !(qty > 0)) return "張數必須大於 0";

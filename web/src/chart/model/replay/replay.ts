@@ -7,7 +7,7 @@
  *   前復權跨過除權息日時歷史價格全變，才整批重建。
  */
 import { daysToIso, isoToDays, MISSING_PRICE, type AdjustEvent, type BarColumns } from "../../../data";
-import type { AdjustView, ChartBar, ChartInterval, ReplayState } from "../../port";
+import type { AdjustView, ChartBar, DailyInterval, ReplayState } from "../../port";
 import { bucketKey } from "../resample";
 import { barTimestamp, buildBars, type SeriesOptions } from "../series";
 import { createTimeline, type Timeline } from "../timeline";
@@ -15,7 +15,7 @@ import { createTimeline, type Timeline } from "../timeline";
 export interface ReplaySource {
   columns: BarColumns;
   meta: SeriesOptions;
-  interval: ChartInterval;
+  interval: DailyInterval;
   adjust: AdjustView;
 }
 
@@ -79,7 +79,7 @@ const hasPrice = (c: BarColumns, i: number): boolean =>
   c.open[i] !== MISSING_PRICE && c.high[i] !== MISSING_PRICE && c.low[i] !== MISSING_PRICE && c.close[i] !== MISSING_PRICE;
 
 /** 已出現的 K 棒用它自己的日期，之後的格子用完整序列的交易日。 */
-function replayTimeline(axis: readonly string[], base: Timeline, bars: readonly ChartBar[], interval: ChartInterval): Timeline {
+function replayTimeline(axis: readonly string[], base: Timeline, bars: readonly ChartBar[], interval: DailyInterval): Timeline {
   const last = bars.length - 1;
   const lastTimestamp = barTimestamp(axis[last] as string);
   const dateAt = (index: number) => (index === last ? (bars[last] as ChartBar).date : base.dateAt(index));
@@ -95,7 +95,7 @@ function replayTimeline(axis: readonly string[], base: Timeline, bars: readonly 
   };
 }
 
-function periodsBetween(from: number, to: number, interval: ChartInterval): number {
+function periodsBetween(from: number, to: number, interval: DailyInterval): number {
   if (interval !== "1mo") return Math.round((to - from) / (86_400_000 * (interval === "1w" ? 7 : 1)));
   const month = (timestamp: number) => new Date(timestamp).getUTCFullYear() * 12 + new Date(timestamp).getUTCMonth();
   return month(to) - month(from);

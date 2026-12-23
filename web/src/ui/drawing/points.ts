@@ -18,7 +18,7 @@ export function tradingDay(date: string, days: readonly string[]): string {
   return days.findLast((day) => day <= date) as string;
 }
 
-/** days＝目前的日 K 日期；週、月 K 時給空陣列。不合法時為 null。 */
+/** 只改日期，分K 上畫的時刻不變。days＝目前的日 K（或分K）日期；週、月 K 時給空陣列。不合法時為 null。 */
 export function editPoint(
   tool: DrawingTool,
   points: readonly DrawingPoint[],
@@ -36,7 +36,7 @@ export function editPoint(
   return points.map((point, i) => {
     // 部位的停利與停損共用右緣
     const moved = day !== undefined && (i === index || (position && index > 0 && i > 0));
-    const next: DrawingPoint = moved ? { time: day, price_raw: point.price_raw } : { ...point };
+    const next: DrawingPoint = moved ? { time: day, ...(point.clock !== undefined && { clock: point.clock }), price_raw: point.price_raw } : { ...point };
     if (price !== undefined && i === index) {
       const entry = points[0]?.time ?? target.time;
       next.price_raw = position ? snapToTick(price, rule, entry) : Math.round(price * 10_000) / 10_000;

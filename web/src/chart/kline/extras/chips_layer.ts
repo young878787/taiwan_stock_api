@@ -4,6 +4,7 @@ import { registerIndicator, type Chart, type Indicator, type IndicatorDrawParams
 import { daysToIso } from "../../../data";
 import { chipsRows, chipsSource, type ChipsRow, type ChipsSource } from "../../model/extras/chips";
 import type { ChipsKind, ChipsPane, ChipsSeries, CrosshairInfo } from "../../port";
+import { asDaily } from "../../model/intraday";
 import type { ChartHost, PaneEntry } from "../host";
 import { PALETTES, withAlpha } from "../theme";
 import { strokeLine, type Dot } from "./polyline";
@@ -79,7 +80,7 @@ export function createChipsLayer(chart: Chart, host: ChartHost) {
   const compute = (pane: Pane) =>
     (pane.rows = chipsRows(pane.source, pane.config.series, {
       bars: host.bars(),
-      interval: host.interval(),
+      interval: asDaily(host.interval()),
       columns: host.columns(),
       asOf: host.replayDate(),
     }));

@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { alignCloses, compareBase, compareChange } from "../../../src/chart/model/extras/compare";
 import { buildBars } from "../../../src/chart/model/series";
 import { isoToDays, MISSING_PRICE, type AdjustEvent, type BarColumns } from "../../../src/data";
-import type { AdjustView, ChartInterval } from "../../../src/chart/port";
+import type { AdjustView, DailyInterval } from "../../../src/chart/port";
 
 /** 0＝停牌（有列無價）；沒列出的日期＝沒有那一列。 */
-function barsOf(rows: [string, number][], { interval = "1d", adjust = "none", events = [] }: { interval?: ChartInterval; adjust?: AdjustView; events?: AdjustEvent[] } = {}) {
+function barsOf(rows: [string, number][], { interval = "1d", adjust = "none", events = [] }: { interval?: DailyInterval; adjust?: AdjustView; events?: AdjustEvent[] } = {}) {
   const price = () => Int32Array.from(rows, ([, close]) => (close === 0 ? MISSING_PRICE : Math.round(close * 100)));
   const columns: BarColumns = {
     n: rows.length,

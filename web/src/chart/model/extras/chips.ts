@@ -6,7 +6,7 @@
  * - 週、月 K：買賣超把桶內有值的日子加總；餘額與券資比取桶內最後一個有值日。
  */
 import { isoToDays, MISSING_PRICE, type BarColumns } from "../../../data";
-import type { ChartBar, ChartInterval, ChipsKind, ChipsPane, ChipsSeries } from "../../port";
+import type { ChartBar, DailyInterval, ChipsKind, ChipsPane, ChipsSeries } from "../../port";
 
 export const CHIPS_SERIES: Record<ChipsKind, readonly ChipsSeries[]> = {
   institutional: ["total", "foreign", "investment_trust", "dealer"],
@@ -54,7 +54,7 @@ export function chipsSource({ kind, data }: Pick<ChipsPane, "kind" | "data">): C
 
 export interface ChipsContext {
   bars: readonly ChartBar[];
-  interval: ChartInterval;
+  interval: DailyInterval;
   /** 完整日 K：判斷桶內哪些日子有成交。 */
   columns: BarColumns | null;
   /** 重播日；之後的籌碼一律不得使用。 */

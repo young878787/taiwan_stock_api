@@ -100,9 +100,10 @@ export function describe(item: DrawingItem): string {
   const last = points.at(-1);
   if (!first || !last) return "";
   const { content, points: editable } = TRAITS[item.tool];
-  if (content === "text") return `${item.text ?? ""}｜${first.time}`;
-  if (editable === null || points.length > 3) return `${first.time} → ${last.time}`;
+  const when = ({ time, clock }: DrawingItem["points"][number]) => (clock === undefined ? time : `${time} ${clock}`);
+  if (content === "text") return `${item.text ?? ""}｜${when(first)}`;
+  if (editable === null || points.length > 3) return `${when(first)} → ${when(last)}`;
   if (editable === "price") return priceText(first.price_raw);
-  if (editable === "date") return first.time;
-  return points.map((p) => `${p.time} ${priceText(p.price_raw)}`).join(" → ");
+  if (editable === "date") return when(first);
+  return points.map((p) => `${when(p)} ${priceText(p.price_raw)}`).join(" → ");
 }

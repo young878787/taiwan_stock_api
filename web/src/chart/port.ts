@@ -6,7 +6,9 @@ import type { AdjustEvent, BarColumns, ChipsResponse, DrawingItem, DrawingSet, D
 import type { IndicatorParams } from "../indicators";
 import type { BarChange } from "./model/change";
 
-export type ChartInterval = "1d" | "1w" | "1mo";
+/** 由日 K 重採樣的週期；重播、籌碼與比較只支援這些。 */
+export type DailyInterval = "1d" | "1w" | "1mo";
+export type ChartInterval = "15m" | "1h" | "4h" | DailyInterval;
 /** none＝原始價；forward＝前復權（最新價＝真實價）。 */
 export type AdjustView = "none" | "forward";
 export type ThemeName = "light" | "dark";
@@ -21,9 +23,12 @@ export type SeriesMeta = Pick<SymbolMeta, "symbol" | "tick_rule" | "adjust_event
 
 /** 畫面上的一根 K 棒（已復權、已重採樣；沒有成交價的日期沒有 K 棒）。 */
 export interface ChartBar {
-  /** 日 K 為交易日；週、月 K 為桶內最後交易日。 */
+  /**
+   * 時間鍵。日 K 為交易日；週、月 K 為桶內最後交易日；分K 為 `YYYY-MM-DDTHH:MM`（台北，K 棒開始）。
+   * 只要日期時用 `dayOf`（model/intraday.ts）。
+   */
   date: string;
-  /** 桶內第一個交易日（日 K 與 date 相同）。 */
+  /** 桶內第一個交易日（日 K、分K 與 date 相同）。 */
   firstDate: string;
   open: number;
   high: number;
@@ -120,7 +125,7 @@ export interface ContextTarget {
   y: number;
   /** 游標下的線條；沒有時為 null。 */
   drawingId: string | null;
-  /** 游標處的原始價與日期；不在主圖上時為 null。 */
+  /** 游標處的原始價與時間鍵；不在主圖上時為 null。 */
   priceRaw: number | null;
   date: string | null;
 }
@@ -149,6 +154,8 @@ export interface DrawingPatch {
 export interface AnchorView {
   /** 儲存的交易日（不一定是畫面上那根 K 棒的日期）。 */
   time: string;
+  /** 在分K 上畫的：當日時刻。 */
+  clock?: string;
   priceRaw: number;
   /** 實際畫出的價格（原始價檢視＝原始價；前復權檢視＝復權後）。 */
   displayPrice: number;

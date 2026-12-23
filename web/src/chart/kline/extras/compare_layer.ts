@@ -5,6 +5,7 @@
 import { registerIndicator, type Chart, type Indicator, type IndicatorDrawParams } from "klinecharts";
 
 import { compareBase, compareChange, compareCloses, type AlignedCloses, type CompareBase } from "../../model/extras/compare";
+import { asDaily } from "../../model/intraday";
 import type { CompareSeries, CrosshairInfo } from "../../port";
 import { CANDLE, type ChartHost } from "../host";
 import { firstVisible } from "./percent_axis";
@@ -105,7 +106,7 @@ export function createCompareLayer(chart: Chart, host: ChartHost, onBase: () => 
 
   const compute = () => {
     view = null;
-    const context = { bars: host.bars(), interval: host.interval(), adjust: host.adjust(), asOf: host.replayDate() };
+    const context = { bars: host.bars(), interval: asDaily(host.interval()), adjust: host.adjust(), asOf: host.replayDate() };
     lines = items.filter(({ visible }) => visible !== false).map((item) => ({ item, closes: compareCloses(item, context) }));
   };
 

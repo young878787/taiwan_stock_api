@@ -3,7 +3,7 @@
  * 比較標的當日沒有成交就沒有點；基準日沒有成交時取其前最近一個收盤。
  */
 import { isoToDays } from "../../../data";
-import type { AdjustView, ChartBar, ChartInterval, CompareSeries } from "../../port";
+import type { AdjustView, ChartBar, DailyInterval, CompareSeries } from "../../port";
 import { asOf } from "../replay/replay";
 import { bucketKey } from "../resample";
 import { buildBars } from "../series";
@@ -16,7 +16,7 @@ export interface AlignedCloses {
 }
 
 /** other 須與 bars 同週期、同復權。 */
-export function alignCloses(bars: readonly ChartBar[], other: readonly ChartBar[], interval: ChartInterval): AlignedCloses {
+export function alignCloses(bars: readonly ChartBar[], other: readonly ChartBar[], interval: DailyInterval): AlignedCloses {
   const keyOf = (bar: ChartBar) => bucketKey(isoToDays(bar.date), interval);
   const close = new Float64Array(bars.length).fill(NaN);
   const carried = new Float64Array(bars.length).fill(NaN);
@@ -36,7 +36,7 @@ export function alignCloses(bars: readonly ChartBar[], other: readonly ChartBar[
 export interface CompareContext {
   /** 主標的的 K 棒（重播中只到重播日）。 */
   bars: readonly ChartBar[];
-  interval: ChartInterval;
+  interval: DailyInterval;
   adjust: AdjustView;
   /** 重播日；之後的價格與除權息一律不得使用。 */
   asOf: string | null;

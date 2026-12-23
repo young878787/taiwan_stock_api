@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { chipsRows, chipsSource } from "../../../src/chart/model/extras/chips";
 import { compareBase, compareChange, compareCloses } from "../../../src/chart/model/extras/compare";
 import { placeEvents } from "../../../src/chart/model/extras/events";
-import type { AdjustView, ChartInterval, ChipsPane } from "../../../src/chart/port";
+import type { AdjustView, DailyInterval, ChipsPane } from "../../../src/chart/port";
 import { daysToIso } from "../../../src/data";
 import { ADJUSTS, daily, INTERVALS, replayAt, rewriteFuture, seeded, tradedDates, type Daily } from "../chart/replay/replay_support";
 
@@ -46,7 +46,7 @@ function rewriteChips<T extends Institutional | Margin>(data: T, date: string, s
   ) as T;
 }
 
-function outputs(mainData: Daily, otherData: Daily, chips: ReturnType<typeof chipsOf>, date: string, interval: ChartInterval, adjust: AdjustView) {
+function outputs(mainData: Daily, otherData: Daily, chips: ReturnType<typeof chipsOf>, date: string, interval: DailyInterval, adjust: AdjustView) {
   const { bars, events } = replayAt(mainData, date, interval, adjust);
   const context = { bars, interval, columns: mainData.columns, asOf: date };
   const closes = compareCloses({ bars: otherData.columns, meta: otherData.meta }, { bars, interval, adjust, asOf: date });

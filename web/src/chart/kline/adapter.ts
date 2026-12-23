@@ -2,10 +2,12 @@
 import { dispose, init, registerLocale, type Chart, type Crosshair, type DeepPartial, type KLineData, type Styles } from "klinecharts";
 
 import type { BarColumns, DrawingSet } from "../../data";
+import { axisText } from "../model/axis_text";
 import { barChange } from "../model/change";
 import { thousands } from "../model/drawing/position";
 import { createDailySeries, type DailySeries } from "../model/replay/daily";
 import { createReplay, type Replay } from "../model/replay/replay";
+import { isIntraday } from "../model/intraday";
 import { barTimestamp, buildBars } from "../model/series";
 import { createTimeline, type Timeline } from "../model/timeline";
 import type {
@@ -42,7 +44,14 @@ import { chartPicture, withTitle } from "./snapshot";
 import { chartStyles, PALETTES } from "./theme";
 import { createViewport } from "./viewport/viewport";
 
-const PERIODS = { "1d": "day", "1w": "week", "1mo": "month" } as const;
+const PERIODS = {
+  "15m": { type: "minute", span: 15 },
+  "1h": { type: "hour", span: 1 },
+  "4h": { type: "hour", span: 4 },
+  "1d": { type: "day", span: 1 },
+  "1w": { type: "week", span: 1 },
+  "1mo": { type: "month", span: 1 },
+} as const;
 const LOCALE = "zh-TW";
 
 let localeRegistered = false;
@@ -233,9 +242,9 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     const replayDate = replay?.state.date;
     replay = null;
     try {
-      if (replayDate !== undefined && columns && meta) replay = createReplay({ columns, meta, adjust, interval }, replayDate);
+      if (replayDate !== undefined && columns && meta && !isIntraday(interval)) replay = createReplay({ columns, meta, adjust, interval }, replayDate);
       if (replay) return void ({ bars, timeline } = replay);
-      bars = columns && meta ? buildBars(columns, meta, adjust, interval) : [];
+      bars = columns && meta && !isIntraday(interval) ? buildBars(columns, meta, adjust, interval) : [];
     } catch (error) {
       bars = [];
       onError({ code: "series", message: error instanceof Error ? error.message : String(error), cause: error });
@@ -289,8 +298,9 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     const before = reference ? xOf(chart, last) : null;
 
     const symbolChanged = meta !== null && chart.getSymbol()?.ticker !== meta.symbol;
-    const periodChanged = chart.getPeriod()?.type !== PERIODS[interval];
-    if (periodChanged) chart.setPeriod({ type: PERIODS[interval], span: 1 });
+    const [period, current] = [PERIODS[interval], chart.getPeriod()];
+    const periodChanged = current?.type !== period.type || current.span !== period.span;
+    if (periodChanged) chart.setPeriod(period);
     if (meta && symbolChanged) chart.setSymbol({ ticker: meta.symbol, pricePrecision: 2, volumePrecision: 0 });
     if (!periodChanged && !symbolChanged) chart.resetData();
 
@@ -398,9 +408,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
         formatter: {
           formatDate: ({ dateTimeFormat, timestamp, template }) => {
             useUtcParts(dateTimeFormat);
-            const [year, month, day] = timeline.dateOfTimestamp(timestamp).split("-") as [string, string, string];
-            if (!/YYYY|MM|DD/.test(template)) return `${month}-${day}`;
-            return template.replace("YYYY", year).replace("MM", month).replace("DD", day).replace(/\s*HH:mm(:ss)?/, "");
+            return axisText(timeline.dateOfTimestamp(timestamp), template);
           },
         },
       });
@@ -464,7 +472,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       });
       chart.subscribeAction("onPaneDrag", emitLayout);
 
-      chart.setPeriod({ type: PERIODS[interval], span: 1 });
+      chart.setPeriod(PERIODS[interval]);
       if (meta) chart.setSymbol({ ticker: meta.symbol, pricePrecision: 2, volumePrecision: 0 });
       chart.setDataLoader({
         getBars: ({ type, callback }) => callback(type === "init" ? bars.map(dataOf) : [], false),
@@ -647,6 +655,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
             const anchor = item.points[i] as DrawingSet["items"][number]["points"][number];
             return {
               time: anchor.time,
+              ...(anchor.clock !== undefined && { clock: anchor.clock }),
               priceRaw: anchor.price_raw,
               displayPrice: point.value,
               barIndex: point.dataIndex,
@@ -679,7 +688,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     onDrawingActivate: (listener) => subscribe(listeners.activate, listener),
     onContextMenu: (listener) => subscribe(listeners.menu, listener),
     setReplay(date) {
-      if (!columns || !meta || (date === null && !replay)) return;
+      if (!columns || !meta || isIntraday(interval) || (date === null && !replay)) return;
       const next = date === null ? null : createReplay({ columns, meta, adjust, interval }, date);
       if (date !== null && !next) return;
       view?.drawings.cancel();

@@ -11,7 +11,7 @@ import {
   type BarColumns,
   type PriceColumns,
 } from "../../data";
-import type { AdjustView, ChartBar, ChartInterval } from "../port";
+import type { AdjustView, ChartBar, DailyInterval } from "../port";
 import { resample } from "./resample";
 
 export interface SeriesOptions {
@@ -29,7 +29,7 @@ export function buildBars(
   columns: BarColumns,
   meta: SeriesOptions,
   adjust: AdjustView,
-  interval: ChartInterval,
+  interval: DailyInterval,
 ): ChartBar[] {
   const prices = adjust === "forward" ? adjustColumns(columns, meta.adjust_events, "forward") : rawPrices(columns);
   const provisional = meta.provisional_volume_date === null ? null : isoToDays(meta.provisional_volume_date);
@@ -70,7 +70,7 @@ export function buildBars(
 }
 
 /**
- * 交易日 → 圖表時間戳的固定對映（UTC 正午）。
- * 取正午而非零時：任何 ±11 小時內的時區換算仍落在同一天。
+ * 時間鍵 → 圖表時間戳的固定對映：分K 把台北時刻當成 UTC（圖表時區固定 UTC）；日、週、月 K 取 UTC 正午，
+ * 任何 ±11 小時內的時區換算仍落在同一天。
  */
-export const barTimestamp = (iso: string): number => Date.parse(`${iso}T12:00:00Z`);
+export const barTimestamp = (key: string): number => Date.parse(key.length > 10 ? `${key}:00Z` : `${key}T12:00:00Z`);

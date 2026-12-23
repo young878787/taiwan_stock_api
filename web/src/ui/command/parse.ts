@@ -1,5 +1,6 @@
 /** 指令面板的比對（無 DOM 依賴）：一個輸入框同時找週期、標的、指令。 */
 import type { ChartInterval } from "../../chart";
+import type { Layout } from "../../data";
 import { INTERVALS } from "../format/labels";
 import { normalize, searchSymbols, type SymbolItem } from "../state/symbol_search";
 
@@ -16,7 +17,7 @@ export interface Command {
 }
 
 export type Entry =
-  | { kind: "interval"; value: ChartInterval; name: string; keys: string }
+  | { kind: "interval"; value: Layout["interval"]; name: string; keys: string }
   | { kind: "symbol"; item: SymbolItem }
   | { kind: "command"; command: Command };
 
@@ -36,6 +37,9 @@ export interface Sources {
 
 const LIMIT = 8;
 const WORDS: Record<ChartInterval, readonly string[]> = {
+  "15m": ["15M", "15", "15分"],
+  "1h": ["1H", "60", "60M", "時"],
+  "4h": ["4H", "240", "240M"],
   "1d": ["1D", "D", "日"],
   "1w": ["1W", "W", "週", "周"],
   "1mo": ["1M", "M", "1MO", "月"],

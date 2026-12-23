@@ -7,7 +7,7 @@ import { createMarkerLayer } from "../../../src/chart/kline/marker_layer";
 import { placeMarkers } from "../../../src/chart/model/markers";
 import { buildBars } from "../../../src/chart/model/series";
 import { createTimeline } from "../../../src/chart/model/timeline";
-import type { ChartInterval, ChartMarker } from "../../../src/chart/port";
+import type { DailyInterval, ChartMarker } from "../../../src/chart/port";
 import { rawToForward } from "../../../src/data/adjust";
 import { adjustSample, columnsOf } from "../chart/chart_support";
 
@@ -19,7 +19,7 @@ vi.stubGlobal("window", new EventTarget());
 const sample = adjustSample();
 const meta = { adjust_events: sample.events, provisional_volume_date: null };
 
-function context(adjust: "none" | "forward", interval: ChartInterval = "1d", bars = sample.bars) {
+function context(adjust: "none" | "forward", interval: DailyInterval = "1d", bars = sample.bars) {
   const series = buildBars(columnsOf(bars), meta, adjust, interval);
   const timeline = createTimeline(
     series.map((b) => b.date),

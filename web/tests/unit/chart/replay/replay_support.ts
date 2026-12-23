@@ -1,5 +1,5 @@
 /** 重播測試共用：固定種子的日K（含停牌缺值、除權息、暫值量）與「畫面上看得到的全部輸出」。 */
-import type { SeriesMeta, AdjustView, ChartInterval, ChartMarker } from "../../../../src/chart/port";
+import type { SeriesMeta, AdjustView, DailyInterval, ChartMarker } from "../../../../src/chart/port";
 import { barChange } from "../../../../src/chart/model/change";
 import { indicatorRows } from "../../../../src/chart/model/indicator_rows";
 import { placeMarkers } from "../../../../src/chart/model/markers";
@@ -10,7 +10,7 @@ import { asOf, createReplay, type Replay, type ReplaySource } from "../../../../
 import { daysToIso, isoToDays, MISSING_PRICE, type BarColumns } from "../../../../src/data";
 import { quoteOf } from "../../../../src/ui/format/quote";
 
-export const INTERVALS: ChartInterval[] = ["1d", "1w", "1mo"];
+export const INTERVALS: DailyInterval[] = ["1d", "1w", "1mo"];
 export const ADJUSTS: AdjustView[] = ["none", "forward"];
 export const INDICATORS = ["sma", "ema", "boll", "macd", "rsi", "kd", "vol_ma"];
 
@@ -92,16 +92,16 @@ export function rewriteFuture({ columns, meta }: Daily, date: string, seed: numb
 export const tradedDates = ({ columns }: Daily): string[] =>
   Array.from(columns.date, daysToIso).filter((_, i) => columns.close[i] !== MISSING_PRICE);
 
-export const sourceOf = (data: Daily, interval: ChartInterval, adjust: AdjustView): ReplaySource => ({ ...data, interval, adjust });
+export const sourceOf = (data: Daily, interval: DailyInterval, adjust: AdjustView): ReplaySource => ({ ...data, interval, adjust });
 
-export function replayAt(data: Daily, date: string, interval: ChartInterval, adjust: AdjustView): Replay {
+export function replayAt(data: Daily, date: string, interval: DailyInterval, adjust: AdjustView): Replay {
   const replay = createReplay(sourceOf(data, interval, adjust), date);
   if (!replay) throw new Error("沒有可重播的 K 棒");
   return replay;
 }
 
 /** 重播畫面上由資料算出來的全部輸出。 */
-export function output(data: Daily, replay: Replay, interval: ChartInterval, adjust: AdjustView, markers: readonly ChartMarker[] = []) {
+export function output(data: Daily, replay: Replay, interval: DailyInterval, adjust: AdjustView, markers: readonly ChartMarker[] = []) {
   const { bars, events, timeline, state } = replay;
   const last = bars.length - 1;
   const rows = bars.map((b) => ({ ...b, volume: b.volumeShares }));
