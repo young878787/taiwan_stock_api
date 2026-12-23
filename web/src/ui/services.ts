@@ -13,9 +13,12 @@ import {
   type Layout,
   type Watchlist,
 } from "../data";
+import { isIntraday } from "../chart/model/intraday";
 import type { DialogState } from "./dialogs";
 import { createDrawingUi } from "./drawing/state";
 import { createExtrasFeed } from "./extras/feed";
+import { createLiveFeed } from "./live/feed";
+import { overlayQuotes } from "./live/today";
 import { createExporter } from "./shell/exporter";
 import { createCollection } from "./state/collection";
 import { DEFAULT_SYMBOL, newLayout } from "./state/defaults";
@@ -96,11 +99,16 @@ export function createServices() {
   };
 
   const clientId = uuid();
+  /** 盤中行情要跟著的標的；圖表建立後才接上。 */
+  const watching = signal("");
+  const live = createLiveFeed({ api, clientId, symbol: watching });
+  const listed = computed(() => overlayQuotes(quotes.items.value, live.quotes.value));
   const chart = createChartController({
     api,
     clientId,
     outbox: createOutbox({ clientId, onError: () => notify("瀏覽器無法保存待送的線條：關閉分頁前請確認狀態列顯示「已儲存」", true) }),
     loader: createBarsLoader({ api, cache }),
+    live: live.quotes,
     layout: shownLayout,
     theme: () => theme.peek(),
     notify,
@@ -137,7 +145,7 @@ export function createServices() {
   const stepSymbol = (delta: -1 | 1) => {
     const asOf = chart.replay.date.peek();
     const list = watchlists.current.peek();
-    const next = list && neighbour(arrange(list, watchPrefs.value.peek().sort, quotes.items.peek(), asOf), chart.requested.peek(), delta);
+    const next = list && neighbour(arrange(list, watchPrefs.value.peek().sort, listed.peek(), asOf), chart.requested.peek(), delta);
     if (next && next !== chart.requested.peek()) openSymbol(next);
   };
 
@@ -145,6 +153,11 @@ export function createServices() {
     layouts.update((doc) =>
       Object.entries(changes).every(([key, value]) => doc[key as keyof Layout] === value) ? doc : { ...doc, ...changes },
     );
+  /** 換週期；分K 不支援重播，要先離開（新畫的線會問去留）。 */
+  const showInterval = (interval: Layout["interval"]) => {
+    if (isIntraday(interval) && chart.replay.date.peek() !== null) chart.replay.leave(() => patchLayout({ interval }));
+    else patchLayout({ interval });
+  };
   const showRange = ({ interval, span }: Range) => {
     patchLayout({ interval });
     const last = chart.port.peek()?.getLatest()?.bar.date;
@@ -180,6 +193,7 @@ export function createServices() {
         void chart.flush();
         quotes.refresh();
         extras.refresh();
+        chart.intraday.refresh();
         if (symbolsFailed.peek()) void loadSymbols();
         if (chart.load.peek().kind === "error") openSymbol(chart.requested.peek());
       }
@@ -188,6 +202,7 @@ export function createServices() {
       if (dataVersion !== null && version !== null && version !== dataVersion) {
         void loadSymbols();
         extras.refresh();
+        chart.intraday.refresh();
         if (chart.load.peek().kind === "ready") void chart.open(chart.requested.peek());
       }
       dataVersion = version ?? dataVersion;
@@ -221,7 +236,19 @@ export function createServices() {
       chart.setTheme(theme.value);
     });
 
-    const closeFeed = openEventFeed({ onEvent: chart.receive, onConnect: () => void chart.refreshDrawings() });
+    const stopWatching = effect(() => {
+      watching.value = chart.requested.value;
+      live.want(watchlists.current.value?.symbols ?? []);
+    });
+    const stopLive = live.start();
+    const closeFeed = openEventFeed({
+      onEvent: chart.receive,
+      onQuote: live.receive,
+      onConnect: () => {
+        void chart.refreshDrawings();
+        live.refresh();
+      },
+    });
     poller.start();
     void watchlists.load();
     void loadSymbols();
@@ -234,6 +261,8 @@ export function createServices() {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOnline);
       stopTheme();
+      stopWatching();
+      stopLive();
       closeFeed();
       poller.stop();
     };
@@ -252,6 +281,7 @@ export function createServices() {
     layouts,
     layoutReady,
     patchLayout,
+    showInterval,
     showRange,
     exporter: createExporter({ chart, layout: () => layouts.current.peek(), notify }),
     watchlists,
@@ -265,6 +295,9 @@ export function createServices() {
     openSymbol,
     stepSymbol,
     quotes,
+    /** 自選清單的行情：收盤資料，盤中以即時行情覆蓋。 */
+    listed,
+    live,
     watchPrefs,
     marketCap,
     recents,

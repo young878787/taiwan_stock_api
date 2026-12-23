@@ -49,8 +49,9 @@ describe("指令面板的比對", () => {
   });
 
   it("逗號開啟時只有週期", () => {
-    expect(find("", "interval").flatMap(({ entries }) => entries.map(label))).toEqual(["1d", "1w", "1mo"]);
-    expect(find("1", "interval")[0]?.entries).toHaveLength(3);
+    expect(find("", "interval").flatMap(({ entries }) => entries.map(label))).toEqual(["15m", "1h", "4h", "1d", "1w", "1mo"]);
+    expect(find("1", "interval")[0]?.entries.map(label)).toEqual(["15m", "1h", "1d", "1w", "1mo"]);
+    for (const [text, value] of [["15", "15m"], ["1h", "1h"], ["60", "1h"], ["4H", "4h"]] as const) expect(first(text, "interval")).toBe(value);
     expect(first("週", "interval")).toBe("1w");
     expect(find("2330", "interval")).toEqual([]);
   });

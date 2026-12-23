@@ -3,6 +3,7 @@ import { useEffect, useRef } from "preact/hooks";
 
 import { EventCard } from "../extras/event_card";
 import { Legend } from "../legend/legend";
+import { IntradayNote } from "../live/badge";
 import { NavButtons } from "../nav/nav_buttons";
 import { ReplayBar } from "../replay/replay_bar";
 import type { Services } from "../services";
@@ -36,6 +37,7 @@ export function ChartArea({ services }: { services: Services }) {
     >
       <div class="chart" ref={container} role="img" aria-label={useSummary(services, ready)} />
       {ready && <Legend services={services} />}
+      {ready && <IntradayNote services={services} />}
       {ready && <NavButtons services={services} />}
       {ready && <EventCard services={services} />}
       {ready && <ReplayBar services={services} />}

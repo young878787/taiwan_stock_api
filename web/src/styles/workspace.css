@@ -353,6 +353,14 @@ main {
   margin: 0 0 4px;
 }
 
+.intraday-note {
+  position: absolute;
+  inset: 40% 24px auto;
+  z-index: 4;
+  text-align: center;
+  color: var(--muted);
+}
+
 .status-bar {
   display: flex;
   align-items: center;
@@ -384,6 +392,11 @@ main {
   position: absolute;
 }
 
+/* 只在手機出現 */
+.phone {
+  display: none;
+}
+
 /* 中等寬度：側欄收窄 */
 @media (max-width: 1400px) {
   .workspace:not(.collapsed) {
@@ -411,6 +424,9 @@ main {
   .tool-rail,
   .desktop {
     display: none;
+  }
+  .phone {
+    display: contents;
   }
   .search {
     flex: 1;

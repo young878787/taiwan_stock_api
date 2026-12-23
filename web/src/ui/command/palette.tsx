@@ -79,7 +79,7 @@ export function CommandPalette({ services, onIndicators }: { services: Services;
     // 先關再執行：指令可能要開另一個對話框
     close();
     if (entry.kind === "symbol") services.openSymbol(entry.item.symbol);
-    else if (entry.kind === "interval") services.patchLayout({ interval: entry.value });
+    else if (entry.kind === "interval") services.showInterval(entry.value);
     else entry.command.run();
   };
   const change = (next: string) => {

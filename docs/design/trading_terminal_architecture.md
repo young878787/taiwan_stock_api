@@ -439,7 +439,7 @@ uv run python -m kstock.ops alerts --open
 | GET | `/api/v2/backtests/{job_id}` | 狀態與結果（指標、淨值序列、交易明細） | — |
 | GET | `/api/v2/research/reports` 、`/{name}`、`/{name}/trades/{file}` | qlab 報告清單、單篇、交易明細 CSV（`text/csv`） | ETag |
 | GET/PUT/DELETE | `/api/v2/user/watchlists[/{id}]` | 自選股；`sections`（選填）為可收合分組，`symbols` 仍是成員與順序的唯一依據，舊文件與舊前端不受影響 | — |
-| GET/PUT/DELETE | `/api/v2/user/layouts[/{id}]` | 版面（指標組合與參數、週期、復權模式、圖型、價格座標與反轉、副圖高度、籌碼副圖、比較標的、事件標記） | — |
+| GET/PUT/DELETE | `/api/v2/user/layouts[/{id}]` | 版面（指標組合與參數、週期〔`15m`／`1h`／`4h`／`1d`／`1w`／`1mo`〕、復權模式、圖型、價格座標與反轉、副圖高度、籌碼副圖、比較標的、事件標記） | — |
 | GET | `/api/v2/user/drawings/{symbol}?since_rev=N` | 線條（D7 座標）與目前版本 `rev`；沒有資料時回 200 與空 `items`。帶 `since_rev` 回增量（含已刪除的 id）；版本太舊或比伺服器新時回全量 | — |
 | POST | `/api/v2/user/drawings/{symbol}/ops` | 逐條寫入：每筆回 `applied`／`duplicate`／`conflict`（見下） | — |
 | PUT/DELETE | `/api/v2/user/drawings/{symbol}?base_rev=N` | 整組取代（`base_rev` 必填，與目前版本不符回 409）／整組刪除（不必帶） | — |

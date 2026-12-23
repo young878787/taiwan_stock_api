@@ -1,6 +1,7 @@
 /** 狀態列：燈號、資料日期、暫值量、通知。燈號判定在後端，這裡只呈現。 */
 import type { SyncStatus } from "../../chart";
 import { LIGHTS, toolName } from "../format/labels";
+import { LiveBadge } from "../live/badge";
 import type { Services } from "../services";
 
 const syncText = ({ kind, pending }: SyncStatus): string =>
@@ -51,6 +52,7 @@ export function StatusBar({ services }: { services: Services }) {
       ) : (
         daily && <span>資料至 {daily.last_date ?? "—"}</span>
       )}
+      {!replaying && <LiveBadge services={services} />}
       <span class={`sync ${services.chart.sync.value.kind}`} data-testid="sync-status">
         {replaying && services.chart.sync.value.kind === "saved" ? "重播中畫的線不存檔" : syncText(services.chart.sync.value)}
       </span>

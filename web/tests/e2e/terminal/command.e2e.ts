@@ -116,7 +116,7 @@ test.describe("指令面板", () => {
 
     await page.keyboard.press(",");
     await expect(field(page)).toHaveValue("");
-    await expect(options(page)).toHaveText([/切換到日 K/, /切換到週 K/, /切換到月 K/]);
+    await expect(options(page)).toHaveText([/切換到15分 K/, /切換到1時 K/, /切換到4時 K/, /切換到日 K/, /切換到週 K/, /切換到月 K/]);
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Enter");
     await expect(area(page)).toHaveAttribute("data-interval", "1mo");

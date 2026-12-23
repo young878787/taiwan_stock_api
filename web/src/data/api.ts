@@ -6,7 +6,10 @@ import type {
   IndicatorCatalog,
   IndicatorComputeRequest,
   IndicatorComputeResponse,
+  IntradayBarsResponse,
   JobState,
+  LiveFocusRequest,
+  LiveQuotesResponse,
   QuotesResponse,
   SymbolListResponse,
   SymbolMeta,
@@ -89,6 +92,13 @@ export function createApiClient(options: HttpOptions = {}) {
       get<BarsResponse>(barsPath(symbol), barsQuery(query, "json"), signal),
     getBarsKbr: (symbol: string, query: BarsQuery = {}, signal?: AbortSignal) =>
       send(barsPath(symbol), { query: barsQuery(query, "kbr"), signal }, binary),
+    /** 15 分K；1 小時、4 小時由圖表合成。 */
+    getIntradayBars: (symbol: string, signal?: AbortSignal) => get<IntradayBarsResponse>(`${barsPath(symbol)}/intraday`, undefined, signal),
+    /** 盤中行情與連線狀態，一次最多 500 檔；沒有行情的代碼略過。 */
+    getLiveQuotes: (symbols: readonly string[], signal?: AbortSignal) =>
+      get<LiveQuotesResponse>("/api/v2/live/quotes", { symbols: symbols.join(",") }, signal),
+    /** 回報正在看的標的，回傳那一檔的行情。 */
+    postLiveFocus: (focus: LiveFocusRequest, signal?: AbortSignal) => post<LiveQuotesResponse>("/api/v2/live/focus", focus, signal),
     getChips: <K extends ChipsResponse["kind"]>(symbol: string, kind: K, range: DateRange = {}, signal?: AbortSignal) =>
       get<Extract<ChipsResponse, { kind: K }>>(`/api/v2/chips/${id(symbol)}`, { kind, ...range }, signal),
     /** 多檔最後交易日行情，一次最多 500 檔。 */

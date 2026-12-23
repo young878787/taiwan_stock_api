@@ -73,7 +73,19 @@ function ChartControls({ services, onIndicators }: { services: Services; onIndic
   const { undo, redo } = chart.history.value;
   return (
     <>
-      <Segmented label="週期" options={INTERVALS} value={layout?.interval} onChange={(interval) => patch({ interval })} />
+      <span class="desktop">
+        <Segmented label="週期" options={INTERVALS} value={layout?.interval} onChange={services.showInterval} />
+      </span>
+      {/* 手機放不下六個按鈕 */}
+      <span class="phone">
+        <Popover label="週期" triggerClass="text-button" trigger={INTERVALS.find(([value]) => value === layout?.interval)?.[1]}>
+          {INTERVALS.map(([value, name]) => (
+            <MenuItem key={value} checked={value === layout?.interval} onSelect={() => services.showInterval(value)}>
+              {name} K
+            </MenuItem>
+          ))}
+        </Popover>
+      </span>
       <Popover label="圖型" trigger={type === "area" ? <AreaChart {...ICON} /> : <CandlestickChart {...ICON} />}>
         {CHART_TYPES.map(([value, name]) => (
           <MenuItem key={value} checked={value === type} onSelect={() => patch({ chart_type: value })}>

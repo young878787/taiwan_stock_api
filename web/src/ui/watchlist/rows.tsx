@@ -6,9 +6,10 @@ import { ICON } from "../common/icon_button";
 import { MenuItem, Popover } from "../common/popover";
 import { SymbolIcon } from "../common/symbol_line";
 import { directionOf, formatPercent, formatPrice, formatSigned, formatVolume } from "../format/quote";
+import type { ListedQuote } from "../live/today";
 import type { Services } from "../services";
 import type { SymbolItem } from "../state/symbol_search";
-import { nextSort, visibleQuote, type QuoteItem, type SortKey } from "./arrange";
+import { nextSort, visibleQuote, type SortKey } from "./arrange";
 import { collapseSection, moveSection, remove, removeSection, renameSection, type Group } from "./edit";
 import { NameForm } from "./name_form";
 
@@ -77,7 +78,7 @@ export function SectionHead({ services, group, count }: { services: Services; gr
 const tickRule = (item: SymbolItem | undefined) =>
   item === undefined || (item.category === "stock" && item.industry !== "受益證券") ? "stock" : "etf";
 
-function Cells({ quote, item, volume }: { quote: QuoteItem | null; item: SymbolItem | undefined; volume: boolean }) {
+function Cells({ quote, item, volume }: { quote: ListedQuote | null; item: SymbolItem | undefined; volume: boolean }) {
   const rule = tickRule(item);
   const date = quote?.date ?? "";
   const tone = directionOf(quote?.change ?? null);
@@ -95,7 +96,7 @@ interface RowProps {
   services: Services;
   symbol: string;
   item: SymbolItem | undefined;
-  quote: QuoteItem | undefined;
+  quote: ListedQuote | undefined;
   /** 清單裡多數標的的最後日期；較舊的標示自己的日期。 */
   latest: string;
   asOf: string | null;
@@ -108,7 +109,7 @@ export function Row({ services, symbol, item, quote: raw, latest, asOf, section,
   const quote = visibleQuote(raw, asOf);
   const current = services.chart.requested.value === symbol;
   const stale = quote !== null && quote.date < latest;
-  const notes = [quote && `${quote.date} 收盤`, quote?.ex_dividend && "漲跌以除權息參考價計", quote?.provisional && "成交量為暫值"].filter(Boolean);
+  const notes = [quote && (quote.liveAt ? `${quote.date} 盤中 ${quote.liveAt}` : `${quote.date} 收盤`), quote?.ex_dividend && "漲跌以除權息參考價計", quote?.provisional && "成交量為暫值"].filter(Boolean);
   return (
     <li data-symbol={symbol} data-drop={symbol} data-section={section ?? ""} class={dragging ? "dragging" : undefined} onPointerDown={onPointerDown}>
       <span class="row-grip" aria-hidden="true">

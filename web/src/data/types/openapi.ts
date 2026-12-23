@@ -391,7 +391,7 @@ export interface components {
             id: string;
             indicators: components["schemas"]["LayoutIndicator"][];
             /** @enum {string} */
-            interval: "1d" | "1w" | "1mo";
+            interval: "15m" | "1h" | "4h" | "1d" | "1w" | "1mo";
             /** @default false */
             invert_scale?: boolean;
             marks?: components["schemas"]["LayoutMarks"];

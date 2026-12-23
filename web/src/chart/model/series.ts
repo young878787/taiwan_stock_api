@@ -5,13 +5,16 @@
 import {
   adjustColumns,
   daysToIso,
+  forwardFactors,
   isoToDays,
   MISSING_PRICE,
   type AdjustEvent,
   type BarColumns,
+  type IntradayColumns,
   type PriceColumns,
 } from "../../data";
 import type { AdjustView, ChartBar, DailyInterval } from "../port";
+import { barMinute, dayOf, sessionKey, sessionMinute, type IntradayInterval } from "./intraday";
 import { resample } from "./resample";
 
 export interface SeriesOptions {
@@ -67,6 +70,65 @@ export function buildBars(
     });
   }
   return bars;
+}
+
+/** 15 分K → 畫面上的分K；1 小時、4 小時由它合成，任一段有缺漏就標不完整。 */
+export function buildIntradayBars(columns: IntradayColumns, events: readonly AdjustEvent[], adjust: AdjustView, interval: IntradayInterval): ChartBar[] {
+  const { time, open, high, low, close, volume_shares, complete } = columns;
+  const factors = adjust === "forward" ? forwardFactors(Int32Array.from(time, isoToDays), events) : null;
+  const bars: ChartBar[] = [];
+  for (let i = 0; i < time.length; i++) {
+    const from = time[i] as string;
+    const date = sessionKey(dayOf(from), barMinute(sessionMinute(from), interval));
+    const factor = factors?.[i] ?? 1;
+    const [h, l, c] = [(high[i] as number) * factor, (low[i] as number) * factor, (close[i] as number) * factor];
+    const current = bars.at(-1);
+    if (current?.date === date) {
+      current.high = Math.max(current.high, h);
+      current.low = Math.min(current.low, l);
+      current.close = c;
+      current.volumeShares += volume_shares[i] as number;
+      if (!complete[i]) current.incomplete = true;
+      continue;
+    }
+    bars.push({
+      date,
+      firstDate: date,
+      open: (open[i] as number) * factor,
+      high: h,
+      low: l,
+      close: c,
+      volumeShares: volume_shares[i] as number,
+      turnoverTwd: NaN,
+      provisional: false,
+      ...(!complete[i] && { incomplete: true }),
+    });
+  }
+  return bars;
+}
+
+const sameBar = (a: ChartBar, b: ChartBar): boolean =>
+  a.date === b.date &&
+  a.close === b.close &&
+  a.high === b.high &&
+  a.low === b.low &&
+  a.open === b.open &&
+  Object.is(a.volumeShares, b.volumeShares) &&
+  Object.is(a.turnoverTwd, b.turnoverTwd) &&
+  a.provisional === b.provisional &&
+  a.incomplete === b.incomplete;
+
+/**
+ * 只有最後一根變動、或後面多了幾根時，回傳從第幾根起要更新；其他情況（歷史變了、變短、最後一根換了日期）
+ * 回傳 null，要整批重畫。
+ */
+export function changedFrom(previous: readonly ChartBar[], next: readonly ChartBar[]): number | null {
+  const last = previous.length - 1;
+  if (last < 0 || next.length < previous.length) return null;
+  for (let i = 0; i < last; i++) if (!sameBar(previous[i] as ChartBar, next[i] as ChartBar)) return null;
+  const [before, after] = [previous[last] as ChartBar, next[last] as ChartBar];
+  if (before.date !== after.date) return null;
+  return sameBar(before, after) ? previous.length : last;
 }
 
 /**

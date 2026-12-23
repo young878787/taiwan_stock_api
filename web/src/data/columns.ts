@@ -1,5 +1,11 @@
 /** 欄式日K（資料層的主要形式）與日期、圖表列的換算。 */
 import { MISSING_PRICE } from "./kbr1";
+import type { IntradayBarsResponse, LiveQuotesResponse } from "./types/market";
+
+/** 15 分K（欄式，原始價）。 */
+export type IntradayColumns = IntradayBarsResponse["columns"];
+/** 一檔的盤中行情。 */
+export type LiveQuote = LiveQuotesResponse["quotes"][number];
 
 export interface BarColumns {
   n: number;

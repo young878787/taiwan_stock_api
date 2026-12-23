@@ -1,5 +1,6 @@
 /** 一根 K 棒的全部數值，整理成資料視窗的列；欄位名稱與 CSV 共用。 */
 import type { AdjustView, ChipsKind, ChipsSeries, CrosshairInfo } from "../../chart";
+import { timeText } from "../../chart/model/intraday";
 import { catalog } from "../../indicators/catalog";
 import { CHIPS_NAMES, indicatorName } from "../format/labels";
 import { directionOf, formatNumber, formatPercent, formatPrice, formatSigned, type Direction, type QuoteMeta } from "../format/quote";
@@ -46,7 +47,8 @@ function priceFields({ bar, base, change, changePct }: CrosshairInfo, adjust: Ad
   const tone = directionOf(change);
   const turnover = known(bar.turnoverTwd);
   return [
-    { name: "日期", text: bar.firstDate === bar.date ? bar.date : `${bar.firstDate}～${bar.date}` },
+    { name: "日期", text: bar.firstDate === bar.date ? timeText(bar.date) : `${bar.firstDate}～${bar.date}` },
+    ...(bar.incomplete ? [{ name: "資料", text: "不完整（行情有缺漏）" }] : []),
     { name: "開", text: price(bar.open) },
     { name: "高", text: price(bar.high) },
     { name: "低", text: price(bar.low) },

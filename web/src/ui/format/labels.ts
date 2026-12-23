@@ -25,6 +25,9 @@ export const tableName = (table: string): string => TABLES[table] ?? table;
 export const MARKETS = { TSE: "上市", OTC: "上櫃", EMG: "興櫃" } as const;
 
 export const INTERVALS = [
+  ["15m", "15分"],
+  ["1h", "1時"],
+  ["4h", "4時"],
   ["1d", "日"],
   ["1w", "週"],
   ["1mo", "月"],

@@ -190,9 +190,9 @@ export interface Layout {
   id: string;
   name: string;
   /**
-   * 日／週／月；週月由前端依 fixtures/resample 的規則重採樣
+   * 15 分／1 小時／4 小時／日／週／月；1、4 小時由 15 分K 合成，週月由前端依 fixtures/resample 的規則重採樣
    */
-  interval: "1d" | "1w" | "1mo";
+  interval: "15m" | "1h" | "4h" | "1d" | "1w" | "1mo";
   adjust: "none" | "forward";
   /**
    * 圖型：實心 K 棒、上漲空心 K 棒、美國線、收盤面積圖

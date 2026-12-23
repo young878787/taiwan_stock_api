@@ -1,6 +1,7 @@
 /** 跳到日期：單日置中，或把一段區間剛好放進畫面。 */
 import { useState } from "preact/hooks";
 
+import { dayOf } from "../../chart/model/intraday";
 import { Dialog } from "../common/dialog";
 import { Segmented } from "../common/segmented";
 import type { Services } from "../services";
@@ -37,9 +38,9 @@ export function GotoDialog({ services, onClose }: { services: Services; onClose:
   const port = services.chart.port.value;
   const [view] = useState(() => port?.getViewport());
   const [page, setPage] = useState<"date" | "range">("date");
-  const [date, setDate] = useState(view?.to ?? "");
-  const [from, setFrom] = useState(view?.from ?? "");
-  const [to, setTo] = useState(view?.to ?? "");
+  const [date, setDate] = useState(dayOf(view?.to ?? ""));
+  const [from, setFrom] = useState(dayOf(view?.from ?? ""));
+  const [to, setTo] = useState(dayOf(view?.to ?? ""));
   const problem = page === "range" ? rangeProblem(from, to) : "";
   const incomplete = page === "date" ? date === "" : from === "" || to === "";
 

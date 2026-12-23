@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, type Page, type Route } from "@playwright/test";
 
-import type { DrawingItem, DrawingOpResult, DrawingOpsRequest, DrawingOpsResponse, DrawingSet, SymbolMeta } from "../../src/data";
+import type { DrawingItem, DrawingOpResult, DrawingOpsRequest, DrawingOpsResponse, DrawingSet, LiveQuotesResponse, SymbolMeta } from "../../src/data";
+
+const LIVE_OFF: LiveQuotesResponse = { schema_version: 1, status: { state: "off", reason: null, as_of: null, delay_s: null }, quotes: [] };
 
 export const REPO = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -206,6 +208,8 @@ export async function mockApi(page: Page, datasets: Dataset[]): Promise<Mock> {
     }
     // 攔截器不能串流：連上後不送事件，重連間隔拉長
     if (path === "/api/v2/user/events") return route.fulfill({ contentType: "text/event-stream", body: "retry: 600000\n\n" });
+    // 預設沒開盤中行情；要測的由 live_mock.ts 蓋過去
+    if (path.startsWith("/api/v2/live/")) return route.fulfill({ json: LIVE_OFF });
     return notFound(route);
   });
   return mock;

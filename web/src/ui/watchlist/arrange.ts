@@ -11,7 +11,7 @@ export interface Sort {
 }
 
 /** 重播時（asOf 有值）晚於截止日的行情不得顯示。 */
-export const visibleQuote = (quote: QuoteItem | undefined, asOf: string | null): QuoteItem | null =>
+export const visibleQuote = <T extends QuoteItem>(quote: T | undefined, asOf: string | null): T | null =>
   quote === undefined || (asOf !== null && quote.date > asOf) ? null : quote;
 
 /** 標題列三態：數字由大到小、代碼由小到大開始，再點反向，第三次回到自訂順序。 */

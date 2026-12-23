@@ -18,7 +18,7 @@ function List({ services, asOf }: { services: Services; asOf: string | null }) {
   const { watchlists, quotes, watchPrefs, chart } = services;
   const list = watchlists.current.value;
   const { sort } = watchPrefs.value.value;
-  const items = quotes.items.value;
+  const items = services.listed.value;
   const symbols = services.symbols.value;
   const requested = chart.requested.value;
   const scroller = useRef<HTMLDivElement>(null);

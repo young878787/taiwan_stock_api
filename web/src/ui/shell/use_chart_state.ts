@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import type { CrosshairInfo } from "../../chart";
+import { timeText } from "../../chart/model/intraday";
 import { INTERVALS } from "../format/labels";
 import { formatNumber, formatPercent, formatPrice } from "../format/quote";
 import type { Services } from "../services";
@@ -12,7 +13,7 @@ export function summaryOf({ symbol, meta }: Pick<Shown, "symbol" | "meta">, inte
   const { bar, changePct } = latest;
   const close = forward ? formatNumber(bar.close, 2) : formatPrice(bar.close, meta.tick_rule, bar.date);
   const change = changePct === null ? "" : changePct === 0 ? "，平盤" : `，${changePct > 0 ? "漲" : "跌"} ${formatPercent(Math.abs(changePct)).replace("+", "")}`;
-  return `${symbol} ${meta.name} ${INTERVALS.find(([id]) => id === interval)?.[1] ?? ""} K，${bar.date} 收 ${close}${change}`;
+  return `${symbol} ${meta.name} ${INTERVALS.find(([id]) => id === interval)?.[1] ?? ""} K，${timeText(bar.date)} 收 ${close}${change}`;
 }
 
 /** 只在換標的、換週期、進出重播或重播往回跳時更新：逐根前進不必更新，往回不更新則會念出未來的收盤。 */

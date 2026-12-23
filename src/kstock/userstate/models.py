@@ -113,7 +113,7 @@ class Layout(ContractModel):
     schema_version: SchemaVersion
     id: UuidStr
     name: Name
-    interval: Literal["1d", "1w", "1mo"]
+    interval: Literal["15m", "1h", "4h", "1d", "1w", "1mo"]
     adjust: Literal["none", "forward"]
     chart_type: Literal["candle", "hollow", "ohlc", "area"] = "candle"
     price_scale: Literal["linear", "log", "percent"] = "linear"

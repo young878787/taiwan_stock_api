@@ -1,14 +1,14 @@
 /** `ChartPort` 的 klinecharts 實作。函式庫型別不得流出本資料夾。 */
 import { dispose, init, registerLocale, type Chart, type Crosshair, type DeepPartial, type KLineData, type Styles } from "klinecharts";
 
-import type { BarColumns, DrawingSet } from "../../data";
+import type { BarColumns, DrawingSet, IntradayColumns } from "../../data";
 import { axisText } from "../model/axis_text";
 import { barChange } from "../model/change";
 import { thousands } from "../model/drawing/position";
 import { createDailySeries, type DailySeries } from "../model/replay/daily";
 import { createReplay, type Replay } from "../model/replay/replay";
-import { isIntraday } from "../model/intraday";
-import { barTimestamp, buildBars } from "../model/series";
+import { isIntraday, lastKeyOf, SESSION_MIN } from "../model/intraday";
+import { barTimestamp, buildBars, buildIntradayBars, changedFrom } from "../model/series";
 import { createTimeline, type Timeline } from "../model/timeline";
 import type {
   AdjustView,
@@ -151,6 +151,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
   let priceScale: PriceScale = "linear";
   let columns: BarColumns | null = null;
   let meta: SeriesMeta | null = null;
+  let intraday: IntradayColumns | null = null;
   let bars: readonly ChartBar[] = [];
   let timeline: Timeline = createTimeline([], interval);
   let indicators: readonly ChartIndicator[] = [];
@@ -244,7 +245,9 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     try {
       if (replayDate !== undefined && columns && meta && !isIntraday(interval)) replay = createReplay({ columns, meta, adjust, interval }, replayDate);
       if (replay) return void ({ bars, timeline } = replay);
-      bars = columns && meta && !isIntraday(interval) ? buildBars(columns, meta, adjust, interval) : [];
+      if (!columns || !meta) bars = [];
+      else if (isIntraday(interval)) bars = intraday ? buildIntradayBars(intraday, meta.adjust_events, adjust, interval) : [];
+      else bars = buildBars(columns, meta, adjust, interval);
     } catch (error) {
       bars = [];
       onError({ code: "series", message: error instanceof Error ? error.message : String(error), cause: error });
@@ -305,7 +308,9 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     if (!periodChanged && !symbolChanged) chart.resetData();
 
     if (reference && before !== null) {
-      const after = xOf(chart, timeline.indexOf(reference.date));
+      const minutes = current?.type === "minute" ? current.span : current?.type === "hour" ? current.span * 60 : SESSION_MIN;
+      // 分K 只有近期：原本看的日期更早時停在最舊的一根
+      const after = xOf(chart, Math.max(0, timeline.indexOf(periodChanged ? lastKeyOf(reference.date, minutes, interval) : reference.date)));
       if (after !== null) chart.scrollByDistance(before - after);
     }
     drawings.sync();
@@ -367,6 +372,18 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
     mutate();
     rebuild();
     reload(keep, previous);
+    emitReplay();
+  };
+
+  /** 同一標的的資料更新：只有最後一根變動（盤中）就只更新那根，看哪裡、正在畫的線都不受影響。 */
+  const refresh = (mutate: () => void) => {
+    const previous = bars;
+    const known = events().length;
+    mutate();
+    rebuild();
+    const from = replay || events().length !== known ? null : changedFrom(previous, bars);
+    if (from === null || !pushBar) reload(true, previous);
+    else append(from);
     emitReplay();
   };
 
@@ -527,6 +544,7 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
       if (!sameSymbol) {
         stopPicking?.();
         replay = null;
+        intraday = null;
         returnTo = null;
         updatedAt = undefined;
         parked = [];
@@ -535,10 +553,18 @@ export function createChartPort(options: ChartPortOptions = {}): ChartPort {
         view?.drawings.cancel();
         view?.drawings.setItems([]);
       }
-      change(sameSymbol, () => {
+      const apply = () => {
         columns = nextColumns;
         meta = nextMeta;
-      });
+      };
+      if (sameSymbol) refresh(apply);
+      else change(false, apply);
+    },
+
+    setIntraday(next) {
+      if (next === intraday) return;
+      if (isIntraday(interval)) refresh(() => (intraday = next));
+      else intraday = next;
     },
 
     setInterval(next) {

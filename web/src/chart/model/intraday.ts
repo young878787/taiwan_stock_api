@@ -54,6 +54,13 @@ export const barMinute = (minute: number, interval: IntradayInterval): number =>
 
 const slotsPerDay = (interval: IntradayInterval): number => Math.ceil(SESSION_MIN / STEP[interval]);
 
+/**
+ * 切換週期時對齊右緣：原本那根涵蓋的最後一段時間，在新週期的時間鍵。
+ * minutes＝原本一根幾分鐘；日、週、月 K 給 SESSION_MIN（當天最後一根）。
+ */
+export const lastKeyOf = (key: string, minutes: number, interval: ChartInterval): string =>
+  isIntraday(interval) ? sessionKey(dayOf(key), barMinute(Math.min(SESSION_MIN, sessionMinute(key) + minutes) - 1, interval)) : dayOf(key);
+
 /** 第幾格：每個平日固定格數，隨時間遞增；週末併入星期五。1970-01-05 是星期一。 */
 export function slotOf(key: string, interval: IntradayInterval): number {
   const days = isoToDays(key) - 4;

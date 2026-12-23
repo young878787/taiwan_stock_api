@@ -96,7 +96,7 @@ function Body({ services, shown, detail, asOf }: { services: Services; shown: Sh
         )}
       </p>
       <p class="muted" data-testid="detail-date">
-        {quote.date} 收盤{quote.close === null && "・當日無成交"}
+        {quote.date} {shown.liveAt !== null && asOf === null ? `盤中 ${shown.liveAt}` : "收盤"}{quote.close === null && "・當日無成交"}
       </p>
       <dl class="facts">
         <div>

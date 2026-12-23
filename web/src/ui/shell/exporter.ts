@@ -1,4 +1,5 @@
 /** 匯出目前畫面：圖片（下載、複製）與 CSV。重播中一律只到重播日。 */
+import { dayOf, timeText } from "../../chart/model/intraday";
 import type { Layout } from "../../data";
 import { csvName, toCsv } from "../data_window/csv";
 import { ADJUSTS, INTERVALS } from "../format/labels";
@@ -32,7 +33,7 @@ export function createExporter({ chart, layout, notify }: ExporterDeps) {
   const picture = async ({ shown, layout: { interval }, port, last, adjust }: Context): Promise<string> => {
     const replaying = chart.replay.date.peek();
     const name = INTERVALS.find(([id]) => id === interval)?.[1] ?? "";
-    const title = `${shown.symbol} ${shown.meta.name}  ${name} K・${adjust}  ${replaying ? `重播至 ${replaying}` : `資料至 ${last}`}`;
+    const title = `${shown.symbol} ${shown.meta.name}  ${name} K・${adjust}  ${replaying ? `重播至 ${replaying}` : `資料至 ${timeText(last)}`}`;
     const url = await port.snapshot(title);
     if (url === null) throw new Error("圖表尚未就緒");
     return url;
@@ -44,7 +45,7 @@ export function createExporter({ chart, layout, notify }: ExporterDeps) {
       if (!now) return;
       const replaying = chart.replay.date.peek();
       try {
-        download(await picture(now), `${now.shown.symbol}_${now.layout.interval}_${replaying ? `replay_${replaying}` : now.last}.png`);
+        download(await picture(now), `${now.shown.symbol}_${now.layout.interval}_${replaying ? `replay_${replaying}` : dayOf(now.last)}.png`);
       } catch {
         notify("圖片產生失敗，請再試一次", true);
       }
@@ -72,8 +73,8 @@ export function createExporter({ chart, layout, notify }: ExporterDeps) {
           symbol: now.shown.symbol,
           interval: now.layout.interval,
           adjust: now.adjust,
-          from: first.bar.date,
-          to: last.bar.date,
+          from: dayOf(first.bar.date),
+          to: dayOf(last.bar.date),
           replay: chart.replay.date.peek() !== null,
         }),
       );

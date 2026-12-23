@@ -2,7 +2,7 @@
  * 圖表與資料載入的協調：動態載入圖表模組、分段套用日K、接線條存檔、把版面套到圖表上。
  * 本檔只認得 ChartPort，不碰繪圖函式庫。
  */
-import { effect, signal } from "@preact/signals";
+import { effect, signal, untracked, type ReadonlySignal } from "@preact/signals";
 
 import type { ChartPort, CrosshairInfo, DrawingConflict, DrawingOptions, DrawingPatch, DrawingStore, DrawingTool, PaneView, SyncStatus, ThemeName } from "../../chart";
 import {
@@ -13,22 +13,28 @@ import {
   type DrawingEvent,
   type DrawingItem,
   type Layout,
+  type LiveQuote,
   type Outbox,
   type SymbolMeta,
 } from "../../data";
+import { isIntraday } from "../../chart/model/intraday";
 import type { IndicatorParams } from "../../indicators";
 import { quoteOf, type Quote } from "../format/quote";
+import { createIntradaySource } from "../live/intraday";
+import { clockText, withToday } from "../live/today";
 import { createReplayControl } from "../replay/control";
 
 export interface Shown {
   symbol: string;
   meta: SymbolMeta;
   quote: Quote | null;
-  /** 原始價日K。 */
+  /** 原始價日K；盤中另含今天的暫時棒。 */
   columns: BarColumns;
   bars: number;
   /** 伺服器連不上、顯示的是快取。 */
   offline: boolean;
+  /** 最後一根是今天的盤中行情：行情的時刻 HH:MM；收盤資料為 null。 */
+  liveAt: string | null;
 }
 
 export type LoadState =
@@ -41,11 +47,13 @@ export type LoadState =
 const LAYOUT_WAIT_MS = 1500;
 
 export interface ControllerDeps {
-  api: Pick<ApiClient, "getDrawings" | "postDrawingOps">;
+  api: Pick<ApiClient, "getDrawings" | "postDrawingOps" | "getIntradayBars">;
   outbox: Outbox;
   /** 本分頁的代號：伺服器的改動通知據此略過自己造成的。 */
   clientId: string;
   loader: BarsLoader;
+  /** 盤中行情；沒有開啟時是空的。 */
+  live: ReadonlySignal<ReadonlyMap<string, LiveQuote>>;
   layout: () => Layout | null;
   theme: () => ThemeName;
   notify: (message: string, alert?: boolean) => void;
@@ -54,7 +62,7 @@ export interface ControllerDeps {
 /** 首屏不含圖表：這裡一被建立就開始下載，和資料同時進行。 */
 const loadModule = () => import("../../chart");
 
-export function createChartController({ api, outbox, clientId, loader, layout, theme, notify }: ControllerDeps) {
+export function createChartController({ api, outbox, clientId, loader, live, layout, theme, notify }: ControllerDeps) {
   const requested = signal<string>("");
   const load = signal<LoadState>({ kind: "loading" });
   const shown = signal<Shown | null>(null);
@@ -78,6 +86,8 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
   /** 圖表上目前的標的。 */
   let drawn: string | null = null;
   let indicatorsKey = "";
+  /** 庫內的日K；圖表上的另外併入今天的盤中行情。 */
+  let loaded: { bars: BarColumns; meta: SymbolMeta; offline: boolean } | null = null;
   /** 圖表上的完整序列（重播時圖表只畫到重播日）。 */
   let source: { symbol: string; bars: BarColumns; meta: SymbolMeta } | null = null;
 
@@ -88,8 +98,11 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
 
   const replay = createReplayControl({
     source: () => (drawn !== null && source?.symbol === drawn ? source : null),
+    blocked: () => (isIntraday(interval.peek()) ? "分K 不支援重播，請先切換到日、週或月 K" : null),
     notify,
     onChange: () => {
+      // 重播期間略過的盤中行情，離開後補上（等重播收尾完）
+      if (replay.date.peek() === null) queueMicrotask(tick);
       refreshDrawings();
       refreshHistory();
       const current = shown.peek();
@@ -104,11 +117,42 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     return quoteOf(visible.columns, visible.meta);
   };
 
+  const intraday = createIntradaySource({ api, onChange: (columns) => port.peek()?.setIntraday(columns) });
+  /** 分K 的來源跟著標的與週期走；圖表上是哪一檔就抓哪一檔。 */
+  const syncIntraday = () => intraday.open(drawn !== null && isIntraday(interval.peek()) ? drawn : null);
+
+  /** 庫內日K 併入今天的行情。 */
+  const today = ({ bars, meta, offline }: NonNullable<typeof loaded>) => {
+    const quote = live.peek().get(meta.symbol);
+    const merged = withToday(bars, meta, quote);
+    const next = merged ?? { bars, meta };
+    return { ...next, offline, liveAt: merged && quote ? clockText(quote.time) : null };
+  };
+  const present = ({ bars, meta, offline, liveAt }: ReturnType<typeof today>) => {
+    shown.value = { symbol: meta.symbol, meta, columns: bars, bars: bars.n, offline, liveAt, quote: quoteNow(bars, meta) };
+  };
+  let ticked: LiveQuote | undefined;
+  /** 盤中行情有變動：只更新最後一根。重播中不動，離開時再補。 */
+  function tick(): void {
+    const chart = port.peek();
+    if (!chart || !loaded || drawn !== loaded.meta.symbol || replay.date.peek() !== null) return;
+    const quote = live.peek().get(drawn);
+    if (!quote || quote === ticked) return;
+    ticked = quote;
+    intraday.receive(quote);
+    const next = today(loaded);
+    if (next.liveAt === null) return;
+    source = { symbol: drawn, bars: next.bars, meta: next.meta };
+    chart.setSeries(next.bars, next.meta);
+    present(next);
+  }
+
   const applyLayout = (next: Layout | null) => {
     const chart = port.value;
     if (!chart || !next) return;
     interval.value = next.interval;
     chart.setInterval(next.interval);
+    untracked(syncIntraday);
     chart.setAdjust(next.adjust);
     chart.setChartType(next.chart_type ?? "candle");
     chart.setPriceScale(next.price_scale ?? "linear");
@@ -144,6 +188,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
       selected.value = null;
       drawings.value = [];
       refreshHistory();
+      syncIntraday();
       void openDrawings?.(meta.symbol).then(refreshDrawings);
     }
     // 量測用：連續兩個影格後代表已經畫到畫面上
@@ -162,8 +207,11 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     }
     let offline = false;
     const apply = (bars: BarColumns, meta: SymbolMeta) => {
-      draw(bars, meta);
-      shown.value = { symbol, meta, columns: bars, bars: bars.n, offline, quote: quoteNow(bars, meta) };
+      loaded = { bars, meta, offline };
+      ticked = live.peek().get(symbol);
+      const next = today(loaded);
+      draw(next.bars, next.meta);
+      present(next);
       load.value = { kind: "ready" };
     };
     try {
@@ -198,6 +246,8 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
     history,
     conflicts,
     replay,
+    /** 分K 的載入狀態。 */
+    intraday: { state: intraday.state, refresh: intraday.refresh },
     open,
 
     /** 掛到容器上；回傳卸載函式。 */
@@ -237,6 +287,9 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
               else notify("這條線已在別處改過，無法復原這一步");
             }),
             effect(() => applyLayout(layout())),
+            effect(() => {
+              if (live.value.size > 0) untracked(tick);
+            }),
             replay.attach({ port: chart, store: drawingStore, binding, createScratch: chartModule.createScratch }),
             () => {
               binding.dispose();
@@ -265,6 +318,7 @@ export function createChartController({ api, outbox, clientId, loader, layout, t
         cleanups.splice(0).forEach((off) => off());
         port.value = null;
         drawn = null;
+        syncIntraday();
       };
     },
 

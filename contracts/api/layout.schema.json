@@ -27,7 +27,7 @@
       "minLength": 1,
       "maxLength": 50
     },
-    "interval": {"enum": ["1d", "1w", "1mo"], "description": "日／週／月；週月由前端依 fixtures/resample 的規則重採樣"},
+    "interval": {"enum": ["15m", "1h", "4h", "1d", "1w", "1mo"], "description": "15 分／1 小時／4 小時／日／週／月；1、4 小時由 15 分K 合成，週月由前端依 fixtures/resample 的規則重採樣"},
     "adjust": {
       "enum": [
         "none",

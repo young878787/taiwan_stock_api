@@ -1,5 +1,6 @@
 /** 匯出 CSV（無 DOM 依賴）：原值輸出，不加千分位、不四捨五入；量一律為股；缺值留空。 */
 import type { ChartInterval, CrosshairInfo } from "../../chart";
+import { clockOf, timeText } from "../../chart/model/intraday";
 import { catalog } from "../../indicators/catalog";
 import { CHIPS_NAMES } from "../format/labels";
 import { CHIPS_FIELDS } from "./fields";
@@ -13,7 +14,7 @@ interface Column {
 const BOM = "\uFEFF";
 
 const BAR_COLUMNS: readonly Column[] = [
-  { name: "日期", value: ({ bar }) => bar.date },
+  { name: "日期", value: ({ bar }) => timeText(bar.date) },
   { name: "開", value: ({ bar }) => bar.open },
   { name: "高", value: ({ bar }) => bar.high },
   { name: "低", value: ({ bar }) => bar.low },
@@ -37,6 +38,8 @@ function indicatorColumns({ id, index, params }: CrosshairInfo["indicators"][num
 function columnsOf(row: CrosshairInfo): Column[] {
   return [
     ...BAR_COLUMNS,
+    // 分K 才有：標出行情有缺漏的那幾根
+    ...(clockOf(row.bar.date) === null ? [] : [{ name: "完整", value: ({ bar }: CrosshairInfo) => (bar.incomplete ? 0 : 1) }]),
     ...row.indicators.flatMap(indicatorColumns),
     ...(row.chips ?? []).flatMap(({ kind }) =>
       CHIPS_FIELDS[kind].map(

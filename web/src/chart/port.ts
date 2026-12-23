@@ -2,7 +2,7 @@
  * 圖表模組的公開介面。UI 只認識本檔的型別；繪圖函式庫（klinecharts）的型別不得出現在這裡，
  * 函式庫只在 `./kline/` 內使用，日後可整個換掉（設計文件 D5）。
  */
-import type { AdjustEvent, BarColumns, ChipsResponse, DrawingItem, DrawingSet, DrawingStyle, Layout, SymbolMeta } from "../data";
+import type { AdjustEvent, BarColumns, ChipsResponse, DrawingItem, DrawingSet, DrawingStyle, IntradayColumns, Layout, SymbolMeta } from "../data";
 import type { IndicatorParams } from "../indicators";
 import type { BarChange } from "./model/change";
 
@@ -40,6 +40,8 @@ export interface ChartBar {
   turnoverTwd: number;
   /** 量、金額仍是暫值。 */
   provisional: boolean;
+  /** 分K：這根期間行情有缺漏，高低與量可能不足。 */
+  incomplete?: boolean;
 }
 
 export interface ChartIndicator {
@@ -288,6 +290,8 @@ export interface ChartPort {
    * 換標的時清掉線條並回到最新一根（呼叫端應先把舊標的的線條存檔）。
    */
   setSeries(bars: BarColumns, meta: SeriesMeta): void;
+  /** 目前標的的 15 分K（分K 週期用）；null＝還沒有。只有最後一根變動時不整批重畫；換標的時自動清掉。 */
+  setIntraday(columns: IntradayColumns | null): void;
   setInterval(interval: ChartInterval): void;
   setAdjust(adjust: AdjustView): void;
   setChartType(type: ChartType): void;

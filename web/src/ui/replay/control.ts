@@ -21,12 +21,14 @@ export interface ReplayHost {
 export interface ReplayDeps {
   /** 圖表上的標的與它的完整日K；還沒載入時為 null。 */
   source(): { symbol: string; bars: BarColumns } | null;
+  /** 目前不能重播的原因；可以時為 null。省略＝一律可以。 */
+  blocked?(): string | null;
   /** 重播日或線條改變：圖例以外的顯示要重取。 */
   onChange(): void;
   notify(message: string): void;
 }
 
-export function createReplayControl({ source, onChange, notify }: ReplayDeps) {
+export function createReplayControl({ source, blocked, onChange, notify }: ReplayDeps) {
   const picking = signal(false);
   const state = signal<ReplayState | null>(null);
   const showSaved = signal(false);
@@ -57,9 +59,15 @@ export function createReplayControl({ source, onChange, notify }: ReplayDeps) {
   };
   const savedItems = (): readonly DrawingItem[] => host?.store.current(source()?.symbol ?? "")?.items ?? [];
 
+  const refused = (): boolean => {
+    const reason = blocked?.() ?? null;
+    if (reason !== null) notify(reason);
+    return reason !== null;
+  };
+
   const start = (date: string): void => {
     const from = source();
-    if (!host || !from) return;
+    if (!host || !from || refused()) return;
     cancelPick();
     player.pause();
     if (!scratch) {
@@ -133,7 +141,7 @@ export function createReplayControl({ source, onChange, notify }: ReplayDeps) {
     },
 
     pick(): void {
-      if (!host || !source()) return;
+      if (!host || !source() || refused()) return;
       player.pause();
       cancelPick();
       host.port.cancelDrawing();
@@ -188,6 +196,8 @@ export function createReplayControl({ source, onChange, notify }: ReplayDeps) {
         next.port.onReplayChange((replay) => {
           state.value = replay;
           onChange();
+          // 不是從這裡結束的（換到週期是分K 的版面）：照樣問新畫的線要不要留
+          if (replay === null && scratch) leave();
         }),
         next.port.onDrawingsChange(({ items }) => {
           scratch?.record(items);

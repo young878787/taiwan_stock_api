@@ -7,6 +7,7 @@ import { Eye, EyeOff, Settings2, X } from "lucide-preact";
 import { useState } from "preact/hooks";
 
 import type { CrosshairInfo } from "../../chart";
+import { timeText } from "../../chart/model/intraday";
 import type { Layout } from "../../data";
 import { catalog, inShares } from "../../indicators/catalog";
 import { IconButton } from "../common/icon_button";
@@ -60,7 +61,7 @@ function Headline({ services, info }: { services: Services; info: CrosshairInfo 
       {bar && info && (
         <>
           <span class="muted" data-testid="legend-date">
-            {bar.date}
+            {timeText(bar.date)}
           </span>
           <dl class={tone}>
             <dt>開</dt>
@@ -81,6 +82,11 @@ function Headline({ services, info }: { services: Services; info: CrosshairInfo 
           {info.exDividend && (
             <span class="badge" title="漲跌以除權息參考價為基準">
               除權息 參考價 {price(info.base)}
+            </span>
+          )}
+          {bar.incomplete && (
+            <span class="badge warn" title="這根期間行情有缺漏，高低與量可能不足">
+              不完整
             </span>
           )}
           {bar.provisional && <span class="badge warn">量為暫值</span>}
