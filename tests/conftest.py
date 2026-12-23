@@ -38,6 +38,14 @@ def make_daily_bars(
     )
 
 
+@pytest.fixture(autouse=True)
+def _no_live_env(monkeypatch) -> None:
+    """本機 `.env` 啟用盤中行情時，測試仍用預設值（預設關閉，不起輪詢）。"""
+    for name in ("SOURCE", "INTERVAL_S", "MAX_INTERVAL_S", "DAILY_REQUESTS", "MAX_SYMBOLS"):
+        monkeypatch.delenv(f"KSTOCK_LIVE_{name}", raising=False)
+    monkeypatch.delenv("FUGLE_API_KEY", raising=False)
+
+
 @pytest.fixture
 def test_settings(tmp_path: Path) -> Settings:
     return Settings(

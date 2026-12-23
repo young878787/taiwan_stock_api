@@ -1,4 +1,4 @@
-"""線條改動通知（SSE）。
+"""線條改動通知與盤中行情（SSE）。
 
 事件只在本程序內廣播，假設 API 只有一個程序（deploy/kstock-api.service）。事件不補送：前端重連後
 以 `since_rev` 取增量，所以漏事件只會慢，不會錯。
@@ -37,6 +37,10 @@ class EventHub:
 
     def publish(self, event: DrawingEvent) -> None:
         self._broadcast(f"event: drawings\ndata: {json.dumps(event.to_contract())}\n\n")
+
+    def publish_quotes(self, document: dict) -> None:
+        """盤中行情（契約 `live_quotes`）。漏掉的事件不補送，前端重連後重新查一次。"""
+        self._broadcast(f"event: quote\ndata: {json.dumps(document, separators=(',', ':'))}\n\n")
 
     def close(self) -> None:
         """結束所有串流。"""
@@ -83,7 +87,8 @@ def _hub(request: Request) -> EventHub:
 Hub = Annotated[EventHub, Depends(_hub)]
 _STREAM = {
     200: {
-        "description": "`event: drawings`，data 見 contracts/api/drawing_event.schema.json；每 25 秒一則註解心跳",
+        "description": "`event: drawings`，data 見 contracts/api/drawing_event.schema.json；`event: quote`，data 見 "
+        "contracts/api/live_quotes.schema.json；每 25 秒一則註解心跳",
         "content": {"text/event-stream": {"schema": {"type": "string"}}},
     }
 }

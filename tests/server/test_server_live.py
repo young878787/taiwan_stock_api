@@ -2,11 +2,26 @@
 
 from __future__ import annotations
 
+import json
+import threading
 from datetime import datetime
 
 import polars as pl
-from server_support import assert_contract, clean_env, client, settings  # noqa: F401
+import pytest
+from server_support import (  # noqa: F401
+    TAIPEI,
+    assert_contract,
+    clean_env,
+    client,
+    make_client,
+    make_settings,
+    schema_errors,
+    seed_all,
+    settings,
+)
 
+from kstock.adapters.intraday.mis import MisReply, Snapshot
+from kstock.live.service import LiveService
 from kstock.models.schema import TABLE_DTYPES
 from kstock.storage.parquet import ParquetStore
 
@@ -60,3 +75,81 @@ def test_live_endpoints_report_off_when_disabled(client):  # noqa: F811
     quotes = client.get("/api/v2/live/quotes?symbols=2330,6488")
     assert quotes.json()["status"] == off and quotes.headers["cache-control"] == "no-store"
     assert client.post("/api/v2/live/focus", json={"client_id": CLIENT, "symbol": "2330"}).json()["status"] == off
+
+
+# ── 啟用時 ──
+
+NOW = datetime(2026, 2, 13, 10, 1, tzinfo=TAIPEI)  # 測試日K 最後一天的下一個平日
+
+
+class _Source:
+    def fetch(self, targets, at) -> MisReply:
+        moment = datetime(2026, 2, 13, 10, 0, 55)
+        return MisReply(
+            tuple(Snapshot(s, moment, 120.0, moment, 119.0, 121.0, 118.0, 117.0, 5_000) for s, _ in targets), 5.0
+        )
+
+    def close(self) -> None:
+        return None
+
+
+@pytest.fixture
+def live(client, settings):  # noqa: F811
+    service = LiveService(
+        settings, watched=lambda: ["2330"], publish=client.app.state.event_hub.publish_quotes, source=_Source(),
+        clock=lambda: NOW,
+    )
+    client.app.state.live = service
+    yield service
+    client.app.state.live = None
+
+
+def test_focus_returns_the_current_quote(client, live):  # noqa: F811
+    live.step()
+    response = client.post("/api/v2/live/focus", json={"client_id": CLIENT, "symbol": "2330"})
+    assert_contract(response, "api/live_quotes")
+    body = response.json()
+    assert body["status"]["state"] == "live" and body["quotes"][0]["close"] == 120.0
+    assert client.get("/api/v2/live/quotes?symbols=2330,2317,9999").json()["quotes"][0]["symbol"] == "2330"
+
+
+def test_todays_bars_follow_the_stored_ones_until_settled(client, live, settings):  # noqa: F811
+    _seed(settings)
+    live.step()
+    body = client.get(URL).json()
+    assert body["live_date"] == "2026-02-13" and body["columns"]["time"][-1] == "2026-02-13T10:00"
+    assert body["columns"]["complete"][-1] is False  # 十點才開始看
+    assert client.get(f"{URL}?end=2026-02-12").json()["live_date"] is None
+    stored = pl.read_parquet(ParquetStore(settings_=settings).normalized_files("bars_15m")[0]).tail(1)
+    settled = stored.with_columns(pl.lit(datetime(2026, 2, 13, 10, 0)).cast(pl.Datetime("us")).alias("date"))
+    ParquetStore(settings_=settings).write_normalized("bars_15m", settled)
+    body = client.get(URL).json()
+    assert body["live_date"] is None and body["columns"]["close"][-1] == 102.5  # 已入庫，以正本為準
+
+
+def test_quote_events_reach_the_stream(client, live):  # noqa: F811
+    hub = client.app.state.event_hub
+
+    def run() -> None:
+        while hub.subscribers == 0:
+            threading.Event().wait(0.01)
+        live.step()
+        hub.close()
+
+    worker = threading.Thread(target=run)
+    worker.start()
+    text = client.get("/api/v2/user/events").text
+    worker.join(5)
+    assert "event: quote\n" in text
+    data = next(line for line in text.splitlines() if line.startswith("data: "))
+    assert schema_errors("api/live_quotes", json.loads(data.removeprefix("data: "))) == []
+
+
+def test_app_starts_and_stops_the_service(tmp_path, clean_env, monkeypatch):  # noqa: F811
+    started = []
+    monkeypatch.setattr(LiveService, "start", lambda self: started.append("start") or True)
+    monkeypatch.setattr(LiveService, "close", lambda self: started.append("close"))
+    with make_client(seed_all(make_settings(tmp_path, live_source="mis"))) as active:
+        assert active.app.state.live is not None
+        assert active.get("/api/v2/live/quotes?symbols=2330").json()["status"]["state"] == "closed"
+    assert started == ["start", "close"]

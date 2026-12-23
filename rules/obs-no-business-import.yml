@@ -14,8 +14,8 @@ rule:
       has:
         stopBy: end
         kind: dotted_name
-        regex: ^(qlab|kstock\.(adapters|normalizers|models|storage|pipeline|features|backtest|quality|universe|api|ingest|serving|indicators|userstate|server|daemon|ops|backfill|update|instruments|universe_history))(\.|$)
+        regex: ^(qlab|kstock\.(adapters|normalizers|models|storage|pipeline|features|backtest|quality|universe|api|ingest|live|serving|indicators|userstate|server|daemon|ops|backfill|update|instruments|universe_history))(\.|$)
     - kind: import_from_statement
       has:
         field: module_name
-        regex: ^(qlab|kstock\.(adapters|normalizers|models|storage|pipeline|features|backtest|quality|universe|api|ingest|serving|indicators|userstate|server|daemon|ops|backfill|update|instruments|universe_history))(\.|$)
+        regex: ^(qlab|kstock\.(adapters|normalizers|models|storage|pipeline|features|backtest|quality|universe|api|ingest|live|serving|indicators|userstate|server|daemon|ops|backfill|update|instruments|universe_history))(\.|$)

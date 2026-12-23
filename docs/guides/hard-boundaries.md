@@ -17,7 +17,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 
 ## 一、專案硬邊界
 
-「服務層」＝ `src/kstock/{daemon,ingest,serving,server,obs,indicators,userstate}`（ADR 0004 的新模組）。
+「服務層」＝ `src/kstock/{daemon,ingest,live,serving,server,obs,indicators,userstate}`（ADR 0004 的新模組）。
 
 | 編號 | 邊界 | 範圍 | 強制方式 |
 |---|---|---|---|
@@ -36,7 +36,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 | HB-13 | 文件一致性：ADR 索引與檔案相符、引用的規則／測試／腳本存在、相對連結有效、`contracts/` 的 JSON 可解析 | `docs`、根層 md、`contracts` | `test:tests/docs/test_docs_consistency.py` |
 | HB-14 | 正式程式不得 import `contracts/tools` 的參考實作（黃金樣本的裁判必須獨立） | `src` | `rule:contract-tools-not-imported` |
 | HB-15 | 契約完整性：Schema 合法（Draft 2020-12）、`valid_*`／`invalid_*` 範例對錯分明、樣本可由腳本逐位元組重產、設計文件 §6.3 與契約檔一致、回測引擎預設成本＝成本表股票類別 | `contracts`、設計文件 §6 | `test:tests/contracts/` |
-| HB-16 | 同鍵來源優先序 `twse = tpex > finmind > shioaji > 其他`：低優先序只能補洞，不得覆寫 | `src/kstock/storage` | `test:tests/storage/test_storage_priority.py` |
+| HB-16 | 同鍵來源優先序 `twse = tpex > finmind > shioaji > 其他`（分K 為 `fugle > mis`）：低優先序只能補洞，不得覆寫 | `src/kstock/storage` | `test:tests/storage/test_storage_priority.py` |
 
 前端（`web/`，不在 CI，commit 前本機必跑 `pnpm -C web lint && pnpm -C web test && pnpm -C web build`）：TypeScript strict、禁 `console`、`web/src/data` 以外不得連網或存取 IndexedDB、`web/src/chart/kline` 以外不得 import klinecharts（`web/eslint.config.js`）；契約型別與提交版一致（`web/scripts/gen-types.mjs --check`）；首屏 JS+CSS gzip ≤ 200 KB（`web/scripts/check-size.mjs`）。動到圖表或 UI 時另跑 `pnpm -C web test:e2e`（Playwright，離線；首次需 `pnpm -C web exec playwright install chromium`）。
 

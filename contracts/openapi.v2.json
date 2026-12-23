@@ -6538,7 +6538,7 @@
                 }
               }
             },
-            "description": "`event: drawings`，data 見 contracts/api/drawing_event.schema.json；每 25 秒一則註解心跳"
+            "description": "`event: drawings`，data 見 contracts/api/drawing_event.schema.json；`event: quote`，data 見 contracts/api/live_quotes.schema.json；每 25 秒一則註解心跳"
           },
           "401": {
             "content": {

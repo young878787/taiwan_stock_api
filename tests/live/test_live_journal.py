@@ -1,0 +1,83 @@
+"""留檔：重播還原、每日請求數續計、半行與壓縮。"""
+
+from __future__ import annotations
+
+import json
+
+from live_support import DAY, TAIPEI, at, recorded, snap
+
+from kstock.adapters.intraday.mis import parse
+from kstock.live import journal
+from kstock.live.bars import DayBook
+
+NOW = at("09:00:00").replace(tzinfo=TAIPEI)
+
+
+def _write(settings, batches) -> DayBook:
+    book = DayBook(DAY)
+    log = journal.Journal(journal.journal_path(settings, DAY))
+    for snapshots in batches:
+        applied = book.apply(snapshots)
+        covered = max((s.time for s in snapshots), default=None)
+        log.success(NOW, 60, covered, applied)
+    log.close()
+    return book
+
+
+def _state(book: DayBook) -> dict:
+    return {s: (book.snapshot(s), book.price(s), book.bars(s), book.bars(s, final=True)) for s in book.symbols}
+
+
+def test_replay_reproduces_the_recorded_session(test_settings):
+    book = _write(test_settings, [parse(i["payload"]).snapshots for i in recorded("session-20261223.json")])
+    restored = journal.restore(test_settings, DAY)
+    assert restored.requests == 14 and restored.failures == restored.broken_lines == 0
+    assert _state(restored.book) == _state(book) and restored.book.as_of == book.as_of
+
+
+def test_replay_keeps_coverage_of_quiet_symbols(test_settings):
+    quiet = snap("09:00:10", 50.0, 1000, symbol="1101", open=50.0, high=50.0, low=50.0)
+    batches = [[snap(f"09:0{m}:00", 100.0, 1000 * m), quiet] for m in range(1, 7)]
+    batches.append([snap("09:07:00", 51.0, 2000, symbol="1101", open=50.0, high=51.0, low=50.0)])
+    book = _write(test_settings, batches)
+    assert _state(journal.restore(test_settings, DAY).book) == _state(book)
+    assert book.bars("1101")[0].complete
+
+
+def test_failures_and_truncated_lines_still_count_as_requests(test_settings):
+    path = journal.journal_path(test_settings, DAY)
+    log = journal.Journal(path)
+    log.failure(NOW, 20_000, "NetworkError")
+    log.success(NOW, 60, at("09:01:00"), DayBook(DAY).apply([snap("09:01:00", 100.0, 1000)]))
+    log.close()
+    with path.open("ab") as handle:
+        handle.write(b'{"at":"2026-12-23T09:0')  # 寫到一半斷電
+    log = journal.Journal(path)
+    log.failure(NOW, 5, "RateLimited")
+    log.close()
+    restored = journal.restore(test_settings, DAY)
+    assert (restored.requests, restored.failures, restored.broken_lines) == (4, 2, 1)
+    assert restored.book.price("2330") == 100.0
+    assert all(json.loads(line) for line in path.read_text().splitlines() if line.endswith("}"))
+
+
+def test_compress_is_lossless_and_repeatable(test_settings):
+    book = _write(test_settings, [[snap("09:01:00", 100.0, 1000)]])
+    packed = journal.compress(test_settings, DAY)
+    assert packed.suffix == ".gz" and not journal.journal_path(test_settings, DAY).exists()
+    assert journal.exists(test_settings, DAY) and journal.compress(test_settings, DAY) is None
+    assert _state(journal.restore(test_settings, DAY).book) == _state(book)
+
+    log = journal.Journal(journal.journal_path(test_settings, DAY))  # 壓縮後又查了一次
+    log.success(NOW, 60, at("09:02:00"), DayBook(DAY).apply([snap("09:02:00", 101.0, 3000, high=101.0)]))
+    log.close()
+    restored = journal.restore(test_settings, DAY)
+    assert restored.requests == 2 and restored.book.price("2330") == 101.0
+    journal.compress(test_settings, DAY)
+    assert journal.restore(test_settings, DAY).requests == 2
+
+
+def test_missing_journal_is_an_empty_day(test_settings):
+    assert not journal.exists(test_settings, DAY)
+    restored = journal.restore(test_settings, DAY)
+    assert restored.requests == 0 and restored.book.symbols == []

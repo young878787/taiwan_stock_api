@@ -1,0 +1,141 @@
+"""盤中留檔 `data/raw/mis/YYYY-MM-DD.jsonl`：每次請求一行，含失敗的。
+
+- 行數＝當日已用的請求數，重啟後每日上限接著算。
+- 成功的行記涵蓋時刻、有變動的快照與沒變動的代碼；依序重播到 `DayBook` 就是當時的狀態。
+- 收盤入庫後由 collector 壓成 `.jsonl.gz`，讀取兩種都接受。
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import os
+from collections.abc import Iterator
+from dataclasses import astuple, dataclass
+from datetime import date, datetime
+from pathlib import Path
+
+from kstock.adapters.intraday.mis import Snapshot
+from kstock.config.settings import Settings
+from kstock.live.bars import Applied, DayBook
+
+_CLOCK = "%H:%M:%S"
+
+
+def folder(settings: Settings) -> Path:
+    return Path(settings.raw_dir) / "mis"
+
+
+def journal_path(settings: Settings, day: date) -> Path:
+    return folder(settings) / f"{day.isoformat()}.jsonl"
+
+
+@dataclass(frozen=True)
+class Restored:
+    book: DayBook
+    requests: int = 0
+    failures: int = 0
+    broken_lines: int = 0
+
+
+class Journal:
+    """單一寫入者的附加檔；每行寫完就送進核心，程序被中斷最多少最後一行。"""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._file = path.open("ab")
+        if path.stat().st_size and not _ends_with_newline(path):
+            self._file.write(b"\n")  # 上次寫到一半中斷：該行作廢，仍算一次請求
+
+    def success(self, at: datetime, elapsed_ms: int, covered: datetime | None, applied: Applied) -> None:
+        self._append(
+            {
+                "at": at.isoformat(timespec="milliseconds"),
+                "ms": elapsed_ms,
+                "covered": None if covered is None else covered.strftime(_CLOCK),
+                "rows": [_pack(s) for s in applied.changed],
+                "seen": list(applied.seen),
+            }
+        )
+
+    def failure(self, at: datetime, elapsed_ms: int, error: str) -> None:
+        self._append({"at": at.isoformat(timespec="milliseconds"), "ms": elapsed_ms, "error": error})
+
+    def _append(self, line: dict) -> None:
+        self._file.write(json.dumps(line, ensure_ascii=False, separators=(",", ":")).encode() + b"\n")
+        self._file.flush()
+
+    def close(self) -> None:
+        self._file.close()
+
+
+def _ends_with_newline(path: Path) -> bool:
+    with path.open("rb") as handle:
+        handle.seek(-1, os.SEEK_END)
+        return handle.read(1) == b"\n"
+
+
+def _pack(snapshot: Snapshot) -> list:
+    return [v.strftime(_CLOCK) if isinstance(v, datetime) else v for v in astuple(snapshot)]
+
+
+def _unpack(row: list, day: date) -> Snapshot:
+    symbol, at, price, price_at, *rest = row
+    return Snapshot(symbol, _at(day, at), price, None if price_at is None else _at(day, price_at), *rest)
+
+
+def _at(day: date, clock: str) -> datetime:
+    return datetime.combine(day, datetime.strptime(clock, _CLOCK).time())
+
+
+def _lines(settings: Settings, day: date) -> Iterator[bytes]:
+    path = journal_path(settings, day)
+    packed = path.with_name(path.name + ".gz")
+    if packed.is_file():
+        with gzip.open(packed, "rb") as handle:
+            yield from handle
+    if path.is_file():  # 壓縮後又有新請求（收盤前手動入庫）時，兩個檔接著讀
+        with path.open("rb") as handle:
+            yield from handle
+
+
+def exists(settings: Settings, day: date) -> bool:
+    path = journal_path(settings, day)
+    return path.is_file() or path.with_name(path.name + ".gz").is_file()
+
+
+def restore(settings: Settings, day: date) -> Restored:
+    """重播當日留檔。讀不懂的行略過但計數。"""
+    book, requests, failures, broken = DayBook(day), 0, 0, 0
+    for raw in _lines(settings, day):
+        requests += 1
+        try:
+            line = json.loads(raw)
+            if "error" in line:
+                failures += 1
+            elif line["covered"] is not None:
+                covered = _at(day, line["covered"])
+                rows = [_unpack(row, day) for row in line["rows"]]
+                book.apply(rows, covered)
+                book.cover(line["seen"], covered)
+        except (ValueError, KeyError, TypeError):
+            broken += 1
+    return Restored(book, requests, failures, broken)
+
+
+def compress(settings: Settings, day: date) -> Path | None:
+    """把當日留檔壓成 `.gz`（接在既有的後面）；沒有未壓縮的檔時不做事。"""
+    path = journal_path(settings, day)
+    if not path.is_file():
+        return None
+    packed = path.with_name(path.name + ".gz")
+    data = b"".join(_lines(settings, day))
+    tmp = packed.with_name(f".{packed.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_bytes(gzip.compress(data))
+        os.replace(tmp, packed)
+    finally:
+        tmp.unlink(missing_ok=True)
+    path.unlink()
+    return packed

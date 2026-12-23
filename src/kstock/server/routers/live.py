@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from typing import Annotated
 
+import polars as pl
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
+from kstock.live.bars import Bar
 from kstock.server.data import INTRADAY_COLUMNS, between, intraday_columns, read_symbol
 from kstock.server.models import IntradayBarsResponse, LiveFocusRequest, LiveQuotesResponse
 from kstock.server.responses import NOT_MODIFIED, cached, dumps, errors, uncached
@@ -35,15 +37,27 @@ def get_intraday_bars(
     frame = read_symbol(settings, "bars_15m", symbol, INTRADAY_COLUMNS)
     if frame.is_empty() and read_symbol(settings, "daily", symbol, ("date",)).is_empty():
         raise HTTPException(404, f"symbol {symbol} 不存在")
+    live = request.app.state.live
+    today = _unsettled(frame, [] if live is None else live.today(symbol))
+    columns = intraday_columns(between(pl.concat([frame, today]), start, end))
+    live_date = None if today.is_empty() else today["date"][0].date().isoformat()
     document = {
         "schema_version": 1,
         "symbol": symbol,
         "interval": "15m",
         "data_version": require_data_version(settings),
-        "live_date": None,
-        "columns": intraday_columns(between(frame, start, end)),
+        "live_date": live_date if live_date is not None and columns["time"] and columns["time"][-1][:10] == live_date else None,
+        "columns": columns,
     }
     return cached(request, dumps(document))
+
+
+def _unsettled(frame: pl.DataFrame, bars: list[Bar]) -> pl.DataFrame:
+    """記憶體中的當日 K 棒；正本已有當日資料（收盤核對後入庫）時以正本為準。"""
+    if bars and not frame.is_empty() and frame["date"][-1].date() >= bars[0].time.date():
+        bars = []
+    rows = [(b.time, b.open, b.high, b.low, b.close, b.volume_shares, b.complete) for b in bars]
+    return pl.DataFrame(rows, schema=frame.schema, orient="row")
 
 
 @router.get("/live/quotes", response_model=LiveQuotesResponse, responses=errors(422))

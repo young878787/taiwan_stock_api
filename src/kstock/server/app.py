@@ -21,6 +21,7 @@ from starlette.exceptions import HTTPException
 from kstock.backtest.jobs import BacktestQueue
 from kstock.config.settings import Settings
 from kstock.config.settings import settings as default_settings
+from kstock.live.service import LiveService
 from kstock.obs import get_logger, log_event, setup_logging, shutdown_logging
 from kstock.server import server_logs
 from kstock.server.middleware import BodyLimit, Guard, RequestContext, is_loopback
@@ -49,10 +50,21 @@ async def _lifespan(app: FastAPI):
         raise
     app.state.user_store = store
     app.state.backtest_queue = queue
+    if settings.live_source != "off":
+        live_service = LiveService(
+            settings,
+            watched=lambda: (symbol for item in store.list_watchlists() for symbol in item.symbols),
+            publish=app.state.event_hub.publish_quotes,
+        )
+        if live_service.start():
+            app.state.live = live_service
     log_event(_log, "INFO", "server_started", "API 啟動", interrupted_runs=interrupted)
     try:
         yield
     finally:
+        if app.state.live is not None:
+            app.state.live.close()
+            app.state.live = None
         app.state.event_hub.close()
         app.state.backtest_queue.close()
         log_event(_log, "INFO", "server_stopped", "API 停止")

@@ -9,6 +9,7 @@ note: |
 files:
   - "src/kstock/daemon/**/*.py"
   - "src/kstock/ingest/**/*.py"
+  - "src/kstock/live/**/*.py"
   - "src/kstock/serving/**/*.py"
   - "src/kstock/server/**/*.py"
   - "src/kstock/obs/**/*.py"
