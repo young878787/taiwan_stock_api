@@ -2,7 +2,7 @@
 
 - 狀態：採用（改寫[設計文件](../design/trading_terminal_architecture.md) §0「不複製介面外觀」一句）
 - 日期：2026-12-23
-- 來源：[計畫書](../plans/active/2026-12-22-terminal-ui-drawing-upgrade.md)；使用者 2026-12-22 的確認
+- 來源：[計畫書](../plans/completed/2026-12-22-terminal-ui-drawing-upgrade.md)；使用者 2026-12-22 的確認
 
 ## 背景
 

@@ -1,6 +1,6 @@
 # 看盤終端動工計畫：工作包分波、步驟、閘門與驗收（M1 看盤 MVP → M2 回測）
 
-狀態：**已結案（2026-12-22）**：程式全部完成並合併到 `feat/trading-terminal`（未 push），決策見 [ADR 0004](../../decisions/0004-trading-terminal-architecture.md)、[ADR 0008](../../decisions/0008-official-history-sources.md)、[ADR 0009](../../decisions/0009-market-cap-universe.md)。**M1、M2 尚未驗收**：全市場回補、正式部署、5 個交易日觀察與 H-* 人工確認都還沒做，清單見 §6.5。使用者確認：2026-12-21 §4 P1～P7 全部採建議；2026-12-22 指示開工、拍板 §6.3 所列事項，並指示先結案。建立於 2026-12-21，基準 commit `ad28ca7`。前置已完成：WP0 契約（[ADR 0007](../../decisions/0007-wp0-contracts.md)）、歷史回補改以官方來源為主（[ADR 0008](../../decisions/0008-official-history-sources.md)）。使用者 2026-12-21 指示：「詳細把動工計劃、細節、階段、驗證寫成計劃書放在 docs/plans/active 紀錄，先不實作」。
+狀態：**已結案（2026-12-22）**：程式全部完成並合併到 `feat/trading-terminal`（2026-12-23 隨[看盤前端改版](2026-12-22-terminal-ui-drawing-upgrade.md)一起併入 `main`），決策見 [ADR 0004](../../decisions/0004-trading-terminal-architecture.md)、[ADR 0008](../../decisions/0008-official-history-sources.md)、[ADR 0009](../../decisions/0009-market-cap-universe.md)。**M1、M2 尚未驗收**：全市場回補、正式部署、5 個交易日觀察與 H-* 人工確認都還沒做，清單見 §6.5。使用者確認：2026-12-21 §4 P1～P7 全部採建議；2026-12-22 指示開工、拍板 §6.3 所列事項，並指示先結案。建立於 2026-12-21，基準 commit `ad28ca7`。前置已完成：WP0 契約（[ADR 0007](../../decisions/0007-wp0-contracts.md)）、歷史回補改以官方來源為主（[ADR 0008](../../decisions/0008-official-history-sources.md)）。使用者 2026-12-21 指示：「詳細把動工計劃、細節、階段、驗證寫成計劃書放在 docs/plans/active 紀錄，先不實作」。
 
 目標與架構以[設計文件](../../design/trading_terminal_architecture.md)為準（§2 成功標準 S1–S8、§5 決策 D1–D12、§6 契約、§10 工作包、§11 里程碑）。本計畫只補設計文件沒寫的部分：**執行順序、每一步的驗證指令、波次之間的閘門、需要使用者拍板的事項**。工作包的內容與擁有路徑不在這裡重複；有衝突時以設計文件為準，並回頭修正本檔。
 

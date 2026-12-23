@@ -1,6 +1,6 @@
 # 設計文件：台股看盤／繪圖／回測 Web 終端——目標架構定案
 
-- 狀態：**定案（2026-12-21）**：使用者 2026-12-21 確認 §13 全部採建議值，並追加「常駐採集服務＋監控」與「日誌分類保存的除錯架構」（D10–D12）；決策理由見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。**WP0 契約已實作（2026-12-21）**：`contracts/`、`tests/contracts/`；待使用者確認後其他 WP 開工（§10.1 第 1 條）。**歷史回補改以官方全市場表為主（2026-12-21，[ADR 0008](../decisions/0008-official-history-sources.md)）**：D1、D10（價量拆兩段）、WP-A0／A4、§12 已同步。
+- 狀態：**定案（2026-12-21）**：使用者 2026-12-21 確認 §13 全部採建議值，並追加「常駐採集服務＋監控」與「日誌分類保存的除錯架構」（D10–D12）；決策理由見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。**WP0 契約已實作（2026-12-21）**：`contracts/`、`tests/contracts/`；其餘 WP 的程式已於 2026-12-22 完成（[實作計畫](../plans/completed/2026-12-21-trading-terminal-implementation.md)；M1、M2 尚未驗收），看盤前端兩期改版於 2026-12-23 完成（[ADR 0010](../decisions/0010-terminal-ui-upgrade.md)、[ADR 0011](../decisions/0011-terminal-ux-phase2.md)）。**歷史回補改以官方全市場表為主（2026-12-21，[ADR 0008](../decisions/0008-official-history-sources.md)）**：D1、D10（價量拆兩段）、WP-A0／A4、§12 已同步。
 - 建立日期：2026-12-21
 - 定位：鎖定**目標、邊界、契約、交付物、工作分解**。實作細節由各 WP 的 agent 依本檔契約自行決定；契約（§6）改動須回到本檔並經使用者同意。
 - 相關：[總體架構](taiwan_stock_api_architecture_summary.md)、[分層與宇宙治理](layering_and_universe_design.md)、[盤中資料計畫](../plans/active/2026-12-17-realtime-update-plan.md)
