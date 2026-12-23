@@ -38,6 +38,7 @@ daemon 排程呼叫上面兩步；狀態寫 run/ops.sqlite3，server 與 ops 讀
 | `src/kstock/daemon/` | 常駐排程（`python -m kstock.daemon`）：依 `contracts/jobs.json` 觸發、重試、補跑 |
 | `src/kstock/ops/` | 維運 CLI：`status`、`jobs`、`logs`、`payload`、`rerun`、`alerts` |
 | `src/kstock/backfill*.py`、`coverage.py` | 歷史回補：`--official` 走官方全市場逐日表，否則走 FinMind；`coverage` 產覆蓋率報告 |
+| `src/kstock/news/` | 每日台股新聞日報：公開 RSS 抓取、產業分類、Markdown 日報（`python -m kstock.news --date YYYY-MM-DD`，見 `docs/guides/news-daily.md`） |
 | `src/kstock/pipeline/`、`update.py` | 資料更新管道、增量更新 CLI |
 | `src/qlab/` | 因子研究根層：`__main__`（CLI）、`config`、`factor_report`（因子清單與截面 IC）、`factor_analysis`（Qlib 原生路徑）、`universe`（`UniverseSpec`，宇宙語意單一來源） |
 | `src/qlab/backtest/` | 因子投組回測。依賴單向：`loading`（資料與宇宙、PIT 資格）、`portfolio`（訊號與投組引擎）→ `ledger`（交易明細）→ `timing`（執行時點）；`report`（報告組裝）→ `portfolio`；`runners`（入口編排）→ 其餘全部；另有 `benchmark`（TAIEX 報酬指數基準） |
