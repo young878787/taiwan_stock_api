@@ -44,7 +44,7 @@ def main(
         "--source",
         action="append",
         default=None,
-        help="來源 id，可重複或以逗號分隔（預設全部，例如 yahoo、udn）",
+        help="來源 id，可重複或以逗號分隔（預設全部，目前僅 yahoo）",
     )
     parser.add_argument("--max-items", type=int, default=30, help="最多收錄則數（預設 30）")
     parser.add_argument("--timeout", type=float, default=15.0, help="每個 HTTP 請求逾時秒數（預設 15）")

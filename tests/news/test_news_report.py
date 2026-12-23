@@ -28,19 +28,32 @@ def test_render_groups_by_category_in_fixed_order():
         _item("加權指數收紅", "https://example.com/index"),
     ]
     text = render_daily_report(date(2026, 12, 23), items, queried_sources=(YAHOO,))
+    assert text.index("## 當日總覽") < text.index("## 金融業")
     assert text.index("## 金融業") < text.index("## 科技業")
     assert text.index("## 科技業") < text.index("## 基礎民生業")
     assert text.index("## 基礎民生業") < text.index("## 未分類")
-    # 每則新聞都有超連結與來源
+    assert text.index("## 未分類") < text.index("## 參考／查詢文章")
+    # 總覽只列分布，不下投資結論；每則新聞都有超連結、來源與引用編號
+    assert "收錄 4 則新聞：金融業 1 則、科技業 1 則、基礎民生業 1 則、未分類 1 則。" in text
     assert "### [台積電法說](https://example.com/tsmc)" in text
-    assert "- 來源：Yahoo股市 · 發佈時間：2026-12-23 09:30（Asia/Taipei）" in text
+    assert "- 來源：Yahoo股市 · 發佈時間：2026-12-23 09:30（Asia/Taipei） · 引用：[2]" in text
 
 
-def test_render_reference_list_contains_all_item_links():
+def test_render_reference_list_numbered_and_matches_in_text_citations():
     items = [_item("台積電法說", "https://example.com/tsmc")]
     text = render_daily_report(date(2026, 12, 23), items, queried_sources=(YAHOO,))
     refs = text.split("## 參考／查詢文章", 1)[1]
-    assert "- [台積電法說](https://example.com/tsmc) — Yahoo股市" in refs
+    assert "1. [台積電法說](https://example.com/tsmc) — 來源：Yahoo股市 · 發佈時間：2026-12-23 09:30（Asia/Taipei）" in refs
+    assert "引用：[1]" in text
+    # 內文連結數與文末參考筆數相等
+    assert text.count("### [") == len([line for line in refs.splitlines() if line[:2].rstrip(".").isdigit()]) == 1
+
+
+def test_render_empty_category_still_shown():
+    text = render_daily_report(date(2026, 12, 23), [_item("台積電法說", "https://example.com/tsmc")])
+    for heading in ("## 金融業", "## 科技業", "## 基礎民生業", "## 未分類"):
+        assert heading in text
+    assert text.count("當日無收錄新聞。") == 3  # 其餘三個空分類
 
 
 def test_render_missing_summary_is_explicit_not_invented():

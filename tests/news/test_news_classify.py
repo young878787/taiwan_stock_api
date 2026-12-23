@@ -76,6 +76,16 @@ def test_classify_hardware_and_ai_platform_in_technology():
     assert classify_item(_item("Anthropic推Claude 3D Builds", summary="Claude測試版")) is Category.TECHNOLOGY
 
 
+def test_classify_essentials_cdmo_and_food_service():
+    assert classify_item(_item("保瑞CDMO接單創高", summary="委託製造")) is Category.ESSENTIALS
+    assert classify_item(_item("連鎖火鍋店遭惡搞", summary="餐飲業者")) is Category.ESSENTIALS
+
+
+def test_classify_gaming_in_technology():
+    assert classify_item(_item("任天堂公開電玩電影預告")) is Category.TECHNOLOGY
+    assert classify_item(_item("Steam冬特盤點遊戲")) is Category.TECHNOLOGY
+
+
 def test_classify_pure_fx_and_commodity_prices_stay_uncategorized():
     # 純匯率／金價／油價總經題材不硬塞金融業
     assert classify_item(_item("美元匯價示弱，黃金現貨上揚")) is Category.UNCATEGORIZED
