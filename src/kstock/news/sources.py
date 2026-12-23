@@ -31,12 +31,14 @@ class NewsItem:
     summary: str  # 來源 RSS 提供的摘要原文（已去除 HTML 標籤）；空字串表示來源未提供
 
 
-# 2026-12-23 實測：Yahoo股市 RSS 有實際新聞項目；經濟日報 RSS 結構有效但當下
-# 回傳 0 則項目（仍保留，抓到 0 則不視為錯誤）。中央社、MoneyDJ、鉅亨網常見
-# RSS 路徑當天回 404，故不登記，待確認公開端點後再加。
+# 2026-12-23 實測結論（詳見 docs/guides/news-daily.md）：只有 Yahoo股市 RSS
+# 能實際收錄新聞項目。經濟日報 money.udn.com/rssfeed/news/1~20 皆回傳
+# 760 位元組的空 channel 模板（0 則項目，非解析或日期過濾問題），故移除；
+# 中央社、MoneyDJ、鉅亨網常見 RSS 路徑回 404；Google News 的連結是聚合
+# 轉址而非原文；udn.com/rssfeed/news/2 僅有 1970 年佔位項目。待確認有實際
+# 項目的公開端點後再加，不要憑印象寫死網址。
 DEFAULT_SOURCES: tuple[NewsSource, ...] = (
     NewsSource("yahoo", "Yahoo股市", "https://tw.stock.yahoo.com/rss"),
-    NewsSource("udn", "經濟日報", "https://money.udn.com/rssfeed/news/1"),
 )
 
 

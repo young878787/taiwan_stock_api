@@ -4,20 +4,18 @@ import httpx
 import pytest
 
 from kstock.news.__main__ import main
-from test_news_fetch import RSS, UDN, YAHOO  # 同資料夾共用 fixture 樣本
+from test_news_fetch import RSS, YAHOO  # 同資料夾共用 fixture 樣本
 
 
 def _client() -> httpx.Client:
     def handler(request: httpx.Request) -> httpx.Response:
-        if "udn" in str(request.url):
-            return httpx.Response(200, content=b"<rss version='2.0'><channel></channel></rss>")
         return httpx.Response(200, content=RSS)
 
     return httpx.Client(transport=httpx.MockTransport(handler), timeout=5.0)
 
 
 def test_cli_writes_daily_report_and_rerun_overwrites(tmp_path: Path):
-    argv = ["--date", "2026-12-23", "--source", "yahoo,udn"]
+    argv = ["--date", "2026-12-23", "--source", "yahoo"]
     assert main(argv, client=_client(), output_dir=tmp_path) == 0
     path = tmp_path / "2026-12-23.md"
     first = path.read_text(encoding="utf-8")
@@ -60,4 +58,7 @@ def test_select_sources_unknown_id_message():
     with pytest.raises(ValueError, match="未知新聞來源"):
         select_sources(["nope"])
     assert select_sources(["yahoo"]) == (YAHOO,)
-    assert select_sources(None) == (YAHOO, UDN)
+    # 經濟日報 RSS 實測為空 channel，已移除登記（見 docs/guides/news-daily.md）
+    with pytest.raises(ValueError, match="未知新聞來源"):
+        select_sources(["udn"])
+    assert select_sources(None) == (YAHOO,)
