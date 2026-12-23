@@ -54,12 +54,14 @@ uv run python -m kstock.server --dev            # API v2，127.0.0.1:8010
 uv run python -m kstock.server.openapi --check  # contracts/openapi.v2.json 是否最新
 uv run python -m kstock.ops status              # 燈號；另有 jobs/logs/payload/rerun/alerts
 uv run python -m kstock.backfill --official --dry-run   # 官方全市場回補（docs/guides/backfill.md）
+uv run python -m kstock.backfill_intraday --dry-run     # 選配：Fugle 回補 15 分K（要 FUGLE_API_KEY）
 pnpm -C web lint && pnpm -C web test && pnpm -C web build    # 動到 web/ 必跑；E2E 為 pnpm -C web test:e2e
 ```
 
 - **單一寫入者**：`data/normalized` 與 `data/serve` 只能在持有 collector 鎖時寫。不帶 `--official` 的 FinMind 回補與 `kstock.update` 不拿鎖，執行前先停 daemon。
 - **契約先行**：Schema、排程、指標、OpenAPI 改動先改 `contracts/`，前端型別由它產生，不手寫。
 - **認證**：由 Caddy 帳密統一負責並注入 API token；前端不保管 token。只公開 `serve/bars/daily/` 的分塊，`/metrics` 不對外。
+- **盤中行情**（[ADR 0012](docs/decisions/0012-intraday-in-api-process.md)）：`KSTOCK_LIVE_SOURCE=mis` 只在正式 API 開啟，限單人自用，不得公開或轉送、不得調高頻率上限。分K（`bars_15m`）只供看盤，**不得用於回測或因子**；API 只寫 `data/raw/mis/`，正本由 collector 寫。
 - 部署、備份、燈號與錯誤處置見 `docs/guides/operations.md`。
 - **研究宇宙**：正式口徑為市值前 100 名企業（見「評估規則」）。全市場回補完成、舊 h5 備份之前，不要重跑任何 `qlab export*`；順序見 `docs/guides/backfill.md`「回補後重建 qlab 資料」。
 

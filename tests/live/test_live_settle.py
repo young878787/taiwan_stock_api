@@ -72,6 +72,7 @@ def test_matching_day_is_stored_with_eighteen_bars(ctx, store, test_settings):
     assert bars["volume_shares"].sum() == 271_000 and bars["market"].unique().to_list() == ["TSE"]
     report = _report(test_settings)
     assert (report["whole_days"], report["whole_matched"], report["rejected"]) == (1, 1, [])
+    assert report["requests"] == 271 and report["delay_s"].keys() == {"median", "p95"}
     assert not journal.journal_path(test_settings, DAY).exists()  # 已壓縮
 
 

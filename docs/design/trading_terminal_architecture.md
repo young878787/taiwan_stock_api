@@ -97,8 +97,9 @@ uv run pytest --collect-only -q | tail -1
 
 ### 3.3 延後（v1 之後，架構先預留接口）
 
-- M3：Shioaji 分K（自選清單）、盤中圖、新聞／重大訊息面板、跨來源驗證。
-- M4：盤中即時推播（WebSocket）、價格警示、投組層級回測參數化 UI。
+- M3：Shioaji 分K（自選清單）、新聞／重大訊息面板、跨來源驗證。
+- 盤中圖與即時推播已於 2026-12-23 以 MIS＋SSE 提前完成（[ADR 0012](../decisions/0012-intraday-in-api-process.md)）。
+- M4：價格警示、投組層級回測參數化 UI。
 
 ---
 
@@ -286,7 +287,7 @@ adapters / normalizers / models.schema / storage（既有）
 | 排程器 | asyncio 單執行緒排程，依交易日曆觸發；工作本體丟到 worker 執行緒或子程序，每個工作有 timeout（預設 15 min），逾時視為失敗 |
 | 啟動補跑 | 啟動時比對交易日曆與 `job_run`：缺哪個交易日的哪個工作，就依日期順序補跑（全部冪等）。機器停一週回來會自動補齊 |
 | 狀態機 | `scheduled → running → success`；`skipped_holiday`；`retry_wait → running`（重試窗內）；超過截止 → `failed`；閘門不過 → `quarantined`。每次執行有一個 `run_id`，寫入 `ops.sqlite3.job_run` |
-| 隔離 | 盤中 Shioaji 訂閱（M3）跑在子程序，崩潰只重啟子程序，不影響盤後排程 |
+| 隔離 | 盤中行情輪詢 MIS，跑在 API 程序的背景執行緒，不在 collector 內（[ADR 0012](../decisions/0012-intraday-in-api-process.md)）。日後的 Shioaji 訂閱（M3）跑在子程序，崩潰只重啟子程序，不影響盤後排程 |
 | 優雅停機 | 收到 SIGTERM：不再派新工作，等進行中的工作結束（上限 60 s），逾時就中止；正本寫入是原子寫入，不會留下半寫入的檔案 |
 
 工作表（台北時間；交易日才跑，「截止」後仍未成功就判 `failed` 並告警）：

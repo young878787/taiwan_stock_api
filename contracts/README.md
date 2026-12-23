@@ -10,10 +10,11 @@
 | `cost_schedule.json`（+ `.schema.json`） | 成本表：類別（stock／etf／etn／bond_etf／day_trade_stock）× 生效區間、類別判定規則 | WP-H、kstock 回測引擎預設值 |
 | `jobs.json`（+ `.schema.json`） | collector 工作表：觸發、重試、截止、連鎖、燈號截止（freshness） | WP-K、WP-J（`kstock.obs.health`） |
 | `strategy_spec.schema.json` | 回測請求 StrategySpec v1（模板式、只做多） | WP-H、前端回測表單 |
-| `drawing.schema.json` | 線條持久化（錨點為原始價＋交易日） | WP-E、WP-F3 |
+| `drawing.schema.json` | 線條持久化（錨點為原始價＋交易日，畫在分K 上的另帶時刻） | WP-E、WP-F3 |
 | `log_event.schema.json` | JSONL 日誌事件欄位與 `error_type` | WP-J、`kstock.ops` |
 | `api/*.schema.json` | API v2 請求／回應（共用定義 `api/common.schema.json`） | WP-D（測試以此驗證回應）、WP-F1 |
 | `examples/<schema>/valid_*.json`、`invalid_*.json` | 每個 Schema 的合規／違規範例 | `tests/contracts/` |
+| `api/live_quotes.schema.json`、`api/live_focus_request.schema.json`、`api/bars_intraday.schema.json` | 盤中行情（查詢回應與 SSE `quote` 事件同一格式）、正在看的標的、15 分K | `kstock.live`、`web/src/ui/live/` |
 | `fixtures/kbr/` | KBR1 位元組樣本＋`manifest.json`（期望解碼值、長度、sha256、錯誤代碼） | WP-B、WP-F1 |
 | `fixtures/indicators/` | 指標黃金樣本：輸入 OHLCV＋每組參數的期望輸出 | WP-C、WP-F2 |
 | `fixtures/adjust/` | 復權樣本：前／向後復權因子、線條錨點換算 | WP-B、WP-F1、WP-F3 |

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import date
 from pathlib import Path
 
@@ -44,7 +44,7 @@ def intraday_bars(ctx: JobContext) -> JobResult:
         restored = journal.restore(ctx.settings, day)
         frame, report = settle(restored.book, official)
         write_audited(ctx, "bars_15m", frame)
-        _save_report(ctx, day, report | {"requests": restored.requests, "failures": restored.failures})
+        _save_report(ctx, day, report | {"requests": restored.requests, "failures": restored.failures, "delay_s": _delay(restored.delays)})
         journal.compress(ctx.settings, day)
         rows += frame.height
         changed |= set(frame["symbol"].unique())
@@ -116,6 +116,12 @@ def compare(bars: list[Bar], official: dict, *, whole: bool, day: date) -> dict[
         if bars[-1].time == starts[-1] and bars[-1].complete and total["close"] != official["close"]:
             wrong.append("close")
     return {c: {"intraday": total[c], "official": official[c]} for c in wrong}
+
+
+def _delay(delays: Sequence[float]) -> dict[str, float | None]:
+    """收到快照時落後幾秒的中位數與 95 百分位。"""
+    values = pl.Series(delays, dtype=pl.Float64)
+    return {"median": values.median(), "p95": values.quantile(0.95, "nearest")}
 
 
 def _save_report(ctx: JobContext, day: date, report: dict) -> None:

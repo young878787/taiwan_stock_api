@@ -81,3 +81,12 @@ def test_missing_journal_is_an_empty_day(test_settings):
     assert not journal.exists(test_settings, DAY)
     restored = journal.restore(test_settings, DAY)
     assert restored.requests == 0 and restored.book.symbols == []
+
+
+def test_delay_is_measured_at_arrival_and_stops_at_the_close(test_settings):
+    log = journal.Journal(journal.journal_path(test_settings, DAY))
+    for received, ms, covered in (("10:00:30", 2000, "10:00:00"), ("10:01:00", 0, "10:00:50"), ("13:34:00", 0, "13:30:00")):
+        log.success(at(received).replace(tzinfo=TAIPEI), ms, at(covered), DayBook(DAY).apply([]))
+    log.failure(NOW, 20_000, "NetworkError")
+    log.close()
+    assert journal.restore(test_settings, DAY).delays == (32.0, 10.0)

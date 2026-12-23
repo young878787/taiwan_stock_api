@@ -12,12 +12,13 @@ import json
 import os
 from collections.abc import Iterator
 from dataclasses import astuple, dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from kstock.adapters.intraday.mis import Snapshot
 from kstock.config.settings import Settings
 from kstock.live.bars import Applied, DayBook
+from kstock.live.session import closing
 
 _CLOCK = "%H:%M:%S"
 
@@ -36,6 +37,7 @@ class Restored:
     requests: int = 0
     failures: int = 0
     broken_lines: int = 0
+    delays: tuple[float, ...] = ()  # 每次成功回應收到時落後快照幾秒；收盤後的不計
 
 
 class Journal:
@@ -108,6 +110,7 @@ def exists(settings: Settings, day: date) -> bool:
 def restore(settings: Settings, day: date) -> Restored:
     """重播當日留檔。讀不懂的行略過但計數。"""
     book, requests, failures, broken = DayBook(day), 0, 0, 0
+    delays: list[float] = []
     for raw in _lines(settings, day):
         requests += 1
         try:
@@ -119,9 +122,12 @@ def restore(settings: Settings, day: date) -> Restored:
                 rows = [_unpack(row, day) for row in line["rows"]]
                 book.apply(rows, covered)
                 book.cover(line["seen"], covered)
+                if covered < closing(day):
+                    received = datetime.fromisoformat(line["at"]).replace(tzinfo=None) + timedelta(milliseconds=line["ms"])
+                    delays.append((received - covered).total_seconds())
         except (ValueError, KeyError, TypeError):
             broken += 1
-    return Restored(book, requests, failures, broken)
+    return Restored(book, requests, failures, broken, tuple(delays))
 
 
 def compress(settings: Settings, day: date) -> Path | None:

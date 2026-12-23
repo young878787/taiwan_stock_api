@@ -20,6 +20,8 @@ kstock 看盤終端的常駐行程怎麼裝、怎麼看、壞了怎麼辦。設�
 | `app.sqlite3` | 自選股、版面、線條 | 是（無法重建） |
 | `run/ops.sqlite3` | 工作紀錄、告警、維運狀態 | 是 |
 | `universe/` | 宇宙清單與下市 manifest | 是 |
+| `raw/mis/` | 盤中行情留檔（每次請求一行，收盤入庫後壓縮） | 選擇性（刪了就不能重做那天的分K） |
+| `quality/` | 盤中分K 每日核對報告 | 否 |
 | `serve/` | 服務層分塊 | 否（`ops rerun serving_rebuild` 重建） |
 | `quarantine/` | 閘門擋下的批次 | 否 |
 | `logs/`、`logs/payloads/` | 分類日誌、失敗時的原始回應 | 選擇性 |
@@ -98,6 +100,53 @@ curl -sI -u "$U" -H 'Accept-Encoding: br' $B/serve/bars/daily/$NAME   # 200、Co
 curl -s -o /dev/null -w '%{http_code}\n' -u "$U" $B/serve/manifest.json   # 404
 curl -s -o /dev/null -w '%{http_code}\n' -u "$U" $B/metrics               # 404
 ```
+
+### 2.4 盤中即時行情（選配）
+
+預設關閉。來源是證交所盤中行情網站（MIS），其使用條款禁止未經同意以自動程式下載；這裡**限單人自用、低頻，不得公開或轉送**。
+理由見 [ADR 0012](../decisions/0012-intraday-in-api-process.md)。在正式機的 `.env` 設定後重啟 API（collector 不必重啟）：
+
+```bash
+KSTOCK_LIVE_SOURCE=mis            # 只在一台機器開；開發機保持 off，免得兩邊各查各的
+sudo systemctl restart kstock-api
+```
+
+- 只在交易日 08:59～13:35 查詢，最多 100 檔：正在看的 → 自選股 → 市值前段補滿。
+- 報價通常落後數十秒到一兩分鐘，狀態列顯示「行情即時／延遲 N 秒／中斷／已收盤」。
+- 自動放慢、連續失敗暫停、每日 4,000 次上限都是內建的。來源長期穩定（狀態多半是「即時」）再把
+  `KSTOCK_LIVE_INTERVAL_S` 調短，最小 5。
+- 分K 從開啟那天起累積。15 分K 在 `prices`（14:30）成功後由 `intraday_bars` 入庫；**分K 只供看盤，不得用於回測**。
+- 瀏覽器要重新整理一次才有 15 分、1 時、4 時的按鈕。退回舊版前後端時，存成這三個週期的版面會讀不出來。
+
+**補歷史（選配）**：在 `.env` 填 `FUGLE_API_KEY`（視同金鑰）後，可補 2023-05-23 起的 15 分K。會寫正本，要先停 collector：
+
+```bash
+.venv/bin/python -m kstock.backfill_intraday --dry-run     # 不連網；列檔數與請求數
+sudo systemctl stop kstock-collector
+.venv/bin/python -m kstock.backfill_intraday               # 每分鐘約 55 次；中斷後同一指令即接續
+sudo systemctl start kstock-collector
+```
+
+每個檔日先與官方日K 核對，不同的不寫入並列出。依官方文件實作，**撰寫時沒有金鑰，沒有對真實端點跑過**；第一次先用 `--symbols 2330` 試一檔。
+
+#### 盤中驗收（開啟後第一個完整交易日）
+
+開盤前就要開著，中途不要重啟 API。`intraday_bars` 跑完後看當天的報告：
+
+```bash
+python3 - data/quality/intraday-<日期>.json <<'PY'
+import json, sys
+r = json.load(open(sys.argv[1]))
+whole, bars = r["whole_days"], r["bars"]
+print("請求", r["requests"], "失敗", r["failures"], "（上限 4,000）")
+print("延遲秒數", r["delay_s"])
+print("不完整的 K 棒", f"{r['incomplete_bars']}/{bars}")
+print("全程無缺漏且與官方日K 相符", f"{r['whole_matched']}/{whole}", "（門檻 95%）")
+print("不符", [x["symbol"] for x in r["rejected"]])
+PY
+```
+
+相符率未達 95%、或全程無缺漏的檔數很少時，先關閉並回報，不要調短間隔。相符率**測不出** K 棒內部高低點的遺漏。
 
 ## 3. 首次啟動順序
 
@@ -223,6 +272,7 @@ zcat data/logs/payloads/<run_id>/<檔名>.json.gz | python3 -m json.tool | head 
 | `quarantine_open` | 紅 | `data/quarantine/` 有批次 | §8.5 |
 | `disk_low` | 黃／紅 | 剩餘 < 10 GB／< 2 GB | §8.4 |
 | `quality_mismatch` | 黃 | `cross_check` 有跨來源不一致 | `ops logs --category quality --since 3d`；下次比對無差異即解除 |
+| `live_daily_limit` | 只告警 | 盤中行情到達當日請求上限，當天停止查詢，隔天自動恢復 | 不用處理；常發生就查是否有人調短間隔 |
 | `rate_limited` | 黃 | 同一工作 1 小時內被限流 3 次以上 | §8.3 |
 
 告警（`KSTOCK_ALERT_WEBHOOK`）同一事件只送一次，解除時送「恢復」；解除最多比工作成功晚約 60 秒。
@@ -243,7 +293,7 @@ zcat data/logs/payloads/<run_id>/<檔名>.json.gz | python3 -m json.tool | head 
 | `bug` | 不重試，紅燈 | `ops logs --run` 看 traceback，回報開發；「daemon 重啟時中斷」會自動補跑 |
 
 截止時間（[`contracts/jobs.json`](../../contracts/jobs.json)）：`prices` 16:00、`prices_final` 19:30、
-`institutional` 19:00、`margin` 23:30、`corporate` 23:45、`cross_check` 12:00。
+`institutional` 19:00、`margin` 23:30、`corporate` 23:45、`cross_check` 12:00；`intraday_bars` 接在 `prices` 之後，30 分鐘內要完成。
 
 ## 8. 常見情境
 
@@ -343,6 +393,26 @@ curl -N -u <帳號> https://<網域>/api/v2/user/events                         
 
 前者正常、後者卡住：中間有會緩衝的代理。Caddy 的 `reverse_proxy` 對 `text/event-stream` 會立即送出，範本不需額外設定（尚未在部署環境實測）。
 重啟 `kstock-api` 時會先結束這些連線，瀏覽器約 2 秒後自動重連並補取一次。
+
+### 8.8 盤中行情中斷或分K 沒有入庫
+
+中斷不影響日K 與盤後工作，**不要反覆重啟 API**，它會自己放慢再恢復。
+
+```bash
+curl -s -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8010/api/v2/live/quotes?symbols=2330'   # status.reason
+.venv/bin/python -m kstock.ops logs --category api --since 1d --level WARNING                       # live_* 事件
+```
+
+| `status.reason` | 意思 |
+|---|---|
+| `starting` | 剛開盤或剛啟動，還沒收到第一份快照 |
+| `failures` | 連續失敗 10 次，暫停 5 分鐘 |
+| `stale` | 查得到，但快照落後超過 5 分鐘 |
+| `daily_limit` | 到達當日上限 |
+
+- 全天沒有行情：先查 `.env` 是否為 `mis`、日誌有沒有 `live_already_running`（另一個 API 程序占著鎖）。
+- 分K 沒入庫：留檔還在 `data/raw/mis/<日期>.jsonl` 就代表還沒處理，日K 補齊後 `ops rerun intraday_bars --date <日期>`。
+- 某檔某天沒有分K：看 `data/quality/intraday-<日期>.json` 的 `rejected`，有列出與官方日K 不同的欄位。
 
 ## 9. 演練紀錄（2026-12-22）
 

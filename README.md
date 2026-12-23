@@ -352,6 +352,9 @@ store.write_feature("ml_daily_v1", feat)   # -> data/features/ml_daily_v1.parque
 
 ### 小時K線（Yahoo Finance）
 
+> 看盤終端的 15 分／1 小時／4 小時 K 線不用這張表，來源是盤中行情與選配的 Fugle 回補，
+> 見[維運手冊](docs/guides/operations.md#24-盤中即時行情選配)。
+
 FinMind 免費等級無盤中資料（tick / KBar / 5 秒指標皆需 VIP），
 小時K 改用 Yahoo Finance（`interval=60m`，歷史上限約 **730 天**）：
 
