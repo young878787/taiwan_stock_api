@@ -107,7 +107,7 @@ def test_cost_schedule_periods_contiguous_from_2008_and_open_ended():
 
 
 def test_cost_schedule_current_rates_match_agents_rules():
-    """與 AGENTS 評估規則一致：股票來回 0.585%、ETF 證交稅 0.1%、債券 ETF 2017–2026 停徵。"""
+    """與 AGENTS 評估規則一致：股票來回 0.585%、ETF 證交稅 0.1%、債券 ETF 2017–2036 停徵。"""
     doc = load_json(CONTRACTS / "cost_schedule.json")
 
     def rate(cat: str, day: str) -> dict:
@@ -126,7 +126,9 @@ def test_cost_schedule_current_rates_match_agents_rules():
     assert rate("bond_etf", "2020-06-01")["sell_tax_rate"] == 0.0
     assert rate("bond_etf", "2016-06-01")["sell_tax_rate"] == 0.001
     assert rate("day_trade_stock", "2026-12-21")["sell_tax_rate"] == 0.0015
-    assert rate("bond_etf", "2027-01-02")["status"] == "pending_legislation"
+    # 2026-12-22 三讀：停徵延長至 2036-12-31；期滿後的稅率仍是假設
+    assert (rate("bond_etf", "2027-01-02")["sell_tax_rate"], rate("bond_etf", "2027-01-02")["status"]) == (0.0, "enacted")
+    assert rate("bond_etf", "2037-01-02")["status"] == "pending_legislation"
 
 
 def test_backtest_engine_defaults_match_stock_cost_schedule():
@@ -194,7 +196,15 @@ def test_jobs_prices_two_phase_per_adr_0008():
     prices, final = jobs["prices"], jobs["prices_final"]
     assert prices["trigger"]["at"] < "15:00", "S2：價格須在 15:00 前可見"
     assert final["trigger"]["at"] >= "18:00", "TWSE 鉅額交易約 17:36 才併入成交量（ADR 0008 背景）"
-    assert set(jobs["serving_rebuild"]["trigger"]["after"]) == {"prices", "prices_final"}
+    assert {"prices", "prices_final"} <= set(jobs["serving_rebuild"]["trigger"]["after"])
+
+
+def test_every_job_that_changes_chart_data_rebuilds_serving():
+    """改寫 daily 或 adj_event 的工作都要重建服務層，否則畫面停在舊值；兩個方向的宣告須一致。"""
+    jobs = {j["name"]: j for j in load_json(CONTRACTS / "jobs.json")["jobs"]}
+    writers = {"prices", "prices_final", "corporate", "cross_check"}
+    assert set(jobs["serving_rebuild"]["trigger"]["after"]) == writers
+    assert {name for name, j in jobs.items() if "serving_rebuild" in j["on_success"]} == writers
 
 
 # ---------------------------------------------------------------- 指標目錄
@@ -207,7 +217,7 @@ def _catalog() -> dict:
 def test_indicator_catalog_semantics():
     ids = [i["id"] for i in _catalog()["indicators"]]
     assert len(ids) == len(set(ids))
-    assert set(ids) == {"sma", "ema", "boll", "macd", "rsi", "kd", "vol_ma"}
+    assert set(ids) == {"sma", "ema", "boll", "macd", "rsi", "kd", "vol_ma", "bias", "wr", "atr", "dmi", "obv"}
     for ind in _catalog()["indicators"]:
         outs = [o["name"] for o in ind["outputs"]]
         assert sorted(ind["warmup"]) == sorted(outs), ind["id"]

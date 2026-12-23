@@ -85,8 +85,10 @@ def clean_daily(df: pl.DataFrame) -> pl.DataFrame:
 def _check_ohlc(sub: pl.DataFrame, symbol: str, tolerance_abs: float = 0.06, tolerance_rel: float = 0.002) -> list[QualityIssue]:
     """OHLC 一致性檢查帶容差：小幅四捨五入雜訊（≤ max(0.06元, 0.2%×價格)）不算違規。"""
     issues: list[QualityIssue] = []
+    # 開高低收全空＝官方無成交（或只有零股成交），是合法列；部分缺值仍要報
+    blank = pl.all_horizontal(pl.col(c).is_null() for c in ("open", "high", "low", "close"))
     for col in ("open", "high", "low", "close"):
-        bad = sub.filter(pl.col(col).is_null() | (pl.col(col) <= 0))
+        bad = sub.filter(~blank & (pl.col(col).is_null() | (pl.col(col) <= 0)))
         for r in bad.iter_rows(named=True):
             issues.append(QualityIssue(symbol=symbol, check="ohlc_nonpositive", date=_as_iso(r["date"]), message=f"{col}={r[col]}"))
     tol = pl.max_horizontal(
@@ -114,7 +116,7 @@ def _check_dates(sub: pl.DataFrame, symbol: str, max_gap_days: int) -> list[Qual
 
 def _check_returns(sub: pl.DataFrame, symbol: str, max_move: float) -> list[QualityIssue]:
     issues: list[QualityIssue] = []
-    prev = sub["close"].shift(1)
+    prev = sub["close"].forward_fill().shift(1)  # 跨過無成交列比對前一個收盤價
     moved = sub.filter((sub["close"] / prev - 1).abs() > max_move)
     for r in moved.iter_rows(named=True):
         issues.append(QualityIssue(symbol=symbol, check="price_jump", date=_as_iso(r["date"]), message=f"close={r['close']}"))

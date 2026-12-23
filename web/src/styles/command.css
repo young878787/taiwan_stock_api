@@ -1,0 +1,264 @@
+/* 指令面板、資料視窗、外殼的小元件（骨架、首次提示、選單說明）。 */
+
+/* ── 指令面板 ── */
+.cmd-palette {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(560px, 76dvh);
+  margin: 11vh auto auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+/* 關著時要維持瀏覽器的 display: none */
+.cmd-palette[open] {
+  display: flex;
+  flex-direction: column;
+}
+.cmd-palette::backdrop {
+  background: rgb(10 12 20 / 35%);
+}
+.cmd-field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.cmd-field input {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+}
+.cmd-field input:focus-visible {
+  outline: none;
+}
+.cmd-field input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.cmd-close {
+  display: none;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+}
+.cmd-results {
+  min-height: 0;
+  padding: 0 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.cmd-results:not(:empty) {
+  padding-bottom: 6px;
+}
+.cmd-results p {
+  margin: 0;
+  padding: 8px 8px 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cmd-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: var(--radius-s);
+  /* 標題列不會蓋住捲動後的選取列 */
+  scroll-margin: 30px 0 6px;
+  cursor: pointer;
+}
+.cmd-option[aria-selected="true"] {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+.cmd-option .symbol-text {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cmd-option .symbol-text .muted {
+  flex: none;
+}
+.cmd-name {
+  flex: 1;
+  min-width: 0;
+}
+.cmd-option kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+}
+.cmd-none {
+  margin: 0;
+  padding: 22px 16px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ── 資料視窗 ── */
+.cmd-data h3 {
+  margin: 10px 0 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.cmd-data-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: calc(100% + 12px);
+  min-height: 26px;
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border: 0;
+  background: transparent;
+}
+.cmd-data-row:disabled {
+  opacity: 1;
+}
+.cmd-data-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+.cmd-data-name i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.cmd-data-value {
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+.cmd-data-value.up {
+  color: var(--up);
+}
+.cmd-data-value.down {
+  color: var(--down);
+}
+
+/* ── 載入骨架：超過 150 ms 才出現 ── */
+.shell-skeleton {
+  align-items: stretch;
+  justify-content: flex-end;
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 100% 72px, 160px 100%;
+  animation: shell-appear 0.2s 0.15s both;
+}
+.shell-skeleton svg {
+  height: 62%;
+  margin: 0 72px 12% 0;
+  fill: var(--border-strong);
+  opacity: 0.55;
+}
+.shell-skeleton span {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  color: var(--muted);
+}
+@keyframes shell-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── 首次提示 ── */
+.shell-tips {
+  position: absolute;
+  z-index: 7;
+  bottom: 44px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.shell-tips li + li {
+  margin-top: 4px;
+}
+.shell-tips button {
+  align-self: flex-start;
+}
+
+/* ── 小元件 ── */
+.shell-primary {
+  border-color: transparent;
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+.shell-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.shell-menu-note {
+  margin: 0;
+  padding: 2px 10px 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.shell-mobile {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .cmd-palette {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .cmd-close {
+    display: block;
+    min-height: 40px;
+    margin-right: -10px;
+  }
+  .cmd-option {
+    min-height: 44px;
+  }
+  .cmd-option kbd {
+    display: none;
+  }
+  .cmd-data-row {
+    min-height: 40px;
+  }
+  .shell-mobile {
+    display: inline-flex;
+  }
+  .shell-skeleton svg {
+    margin-right: 56px;
+  }
+}

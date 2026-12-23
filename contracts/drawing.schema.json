@@ -1,16 +1,19 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kstock.local/contracts/drawing.schema.json",
-  "title": "單一標的的線條集合（D7）",
-  "description": "PUT/GET /api/v2/user/drawings/{symbol} 的本體。錨點一律存原始價（price_raw）＋交易日：前復權顯示時依錨點日期的因子換算，除息後舊線條不漂移。",
+  "title": "單一標的的線條集合 v2（D7）",
+  "description": "GET/PUT /api/v2/user/drawings/{symbol} 的本體。錨點一律存原始價（price_raw）＋交易日：前復權顯示時依錨點日期的因子換算，除息後舊線條不漂移。v2（2026-12-22）：逐條同步（rev）、更多工具、非整根位置（offset）；v1 的線條內容不變即為合法的 v2 線條。",
   "type": "object",
   "required": ["schema_version", "symbol", "interval", "items"],
   "additionalProperties": false,
   "properties": {
-    "schema_version": {"const": 1},
+    "schema_version": {"const": 2},
     "symbol": {"type": "string", "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$"},
-    "interval": {"const": "1d", "description": "v1 只有日K；分K（M3）時間格式另行升版"},
+    "interval": {"const": "1d", "description": "只有日K；分K 的時間格式另行升版"},
     "updated_at": {"type": "string", "format": "date-time"},
+    "rev": {"type": "integer", "minimum": 0, "description": "這份內容對應的版本號（每檔單調遞增）；回應必有，PUT 本體不需要"},
+    "since_rev": {"type": "integer", "minimum": 0, "description": "有此欄＝增量：items 只含這個版本之後改過的線、deleted 為之後刪除的 id。沒有＝全量，未列出的線一律視為不存在"},
+    "deleted": {"type": "array", "items": {"type": "string", "format": "uuid"}, "description": "增量回應專用"},
     "items": {"type": "array", "maxItems": 500, "items": {"$ref": "#/$defs/item"}}
   },
   "$defs": {
@@ -20,7 +23,8 @@
       "additionalProperties": false,
       "properties": {
         "time": {"type": "string", "format": "date", "description": "交易日 YYYY-MM-DD；可為最後資料日之後的日期（延伸到未來的線）"},
-        "price_raw": {"type": "number", "exclusiveMinimum": 0, "description": "原始價（元，未復權）"}
+        "price_raw": {"type": "number", "exclusiveMinimum": 0, "description": "原始價（元，未復權）"},
+        "offset": {"type": "number", "minimum": -0.5, "maximum": 0.5, "description": "相對該日 K 棒中心的位移（單位：日K 一根的寬度）；手繪工具用，省略＝0"}
       }
     },
     "style": {
@@ -28,9 +32,10 @@
       "additionalProperties": false,
       "properties": {
         "color": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"},
-        "width": {"type": "number", "minimum": 0.5, "maximum": 10},
+        "width": {"type": "number", "minimum": 0.5, "maximum": 40},
         "dash": {"enum": ["solid", "dashed", "dotted"]},
-        "fill": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"}
+        "fill": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$", "description": "填色；末兩碼為透明度"},
+        "font_size": {"type": "number", "minimum": 8, "maximum": 72}
       }
     },
     "item": {
@@ -39,31 +44,43 @@
       "additionalProperties": false,
       "properties": {
         "id": {"type": "string", "format": "uuid"},
-        "tool": {"enum": ["trend_line", "horizontal_line", "ray", "parallel_channel", "fib_retracement", "rectangle", "text", "long_position", "short_position"]},
-        "points": {"type": "array", "minItems": 1, "maxItems": 3, "items": {"$ref": "#/$defs/point"}},
+        "tool": {
+          "enum": [
+            "trend_line", "ray", "horizontal_line", "horizontal_ray", "vertical_line", "cross_line", "arrow",
+            "parallel_channel", "rectangle", "ellipse", "triangle", "polyline", "brush", "highlighter",
+            "fib_retracement", "fib_extension", "fib_channel", "long_position", "short_position",
+            "text", "callout", "price_label", "measure", "limit_price"
+          ]
+        },
+        "points": {"type": "array", "minItems": 1, "maxItems": 500, "items": {"$ref": "#/$defs/point"}},
         "created_mode": {"enum": ["raw", "forward"], "description": "建立時的顯示模式（僅供稽核；錨點永遠是原始價）"},
         "style": {"$ref": "#/$defs/style"},
         "text": {"type": "string", "maxLength": 500},
         "locked": {"type": "boolean", "default": false},
         "visible": {"type": "boolean", "default": true},
+        "z": {"type": "integer", "minimum": -1000000, "maximum": 1000000, "default": 0, "description": "圖層順序，大的在上；相同時後建立的在上"},
         "params": {
           "type": "object",
           "additionalProperties": false,
-          "description": "工具專屬參數：fib_retracement 的 levels；long/short_position 的 qty_lots（張，1 張 = 1000 股）",
+          "description": "工具專屬參數：費波系列的 levels；long/short_position 的 qty_lots（張，1 張 = 1000 股）；線與通道的左右延伸、通道中線",
           "properties": {
             "levels": {"type": "array", "items": {"type": "number"}, "minItems": 1, "maxItems": 20},
-            "qty_lots": {"type": "number", "exclusiveMinimum": 0}
+            "qty_lots": {"type": "number", "exclusiveMinimum": 0},
+            "extend_left": {"type": "boolean", "default": false},
+            "extend_right": {"type": "boolean", "default": false},
+            "middle_line": {"type": "boolean", "default": true}
           }
         },
         "created_at": {"type": "string", "format": "date-time"},
         "updated_at": {"type": "string", "format": "date-time"}
       },
       "allOf": [
-        {"if": {"properties": {"tool": {"enum": ["horizontal_line", "text"]}}}, "then": {"properties": {"points": {"maxItems": 1}}}},
-        {"if": {"properties": {"tool": {"enum": ["trend_line", "ray", "fib_retracement", "rectangle"]}}}, "then": {"properties": {"points": {"minItems": 2, "maxItems": 2}}}},
-        {"if": {"properties": {"tool": {"const": "parallel_channel"}}}, "then": {"properties": {"points": {"minItems": 3, "maxItems": 3}}}},
+        {"if": {"properties": {"tool": {"enum": ["horizontal_line", "horizontal_ray", "vertical_line", "cross_line", "text", "price_label", "limit_price"]}}}, "then": {"properties": {"points": {"maxItems": 1}}}},
+        {"if": {"properties": {"tool": {"enum": ["trend_line", "ray", "arrow", "fib_retracement", "rectangle", "ellipse", "callout", "measure"]}}}, "then": {"properties": {"points": {"minItems": 2, "maxItems": 2}}}},
+        {"if": {"properties": {"tool": {"enum": ["parallel_channel", "triangle", "fib_extension", "fib_channel"]}}}, "then": {"properties": {"points": {"minItems": 3, "maxItems": 3}}}},
         {"if": {"properties": {"tool": {"enum": ["long_position", "short_position"]}}}, "then": {"properties": {"points": {"minItems": 3, "maxItems": 3}}, "$comment": "points 依序為進場、停利、停損"}},
-        {"if": {"properties": {"tool": {"const": "text"}}}, "then": {"required": ["text"]}}
+        {"if": {"properties": {"tool": {"enum": ["polyline", "brush", "highlighter"]}}}, "then": {"properties": {"points": {"minItems": 2}}}},
+        {"if": {"properties": {"tool": {"enum": ["text", "callout"]}}}, "then": {"required": ["text"]}}
       ]
     }
   }

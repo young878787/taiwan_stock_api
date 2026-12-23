@@ -1,0 +1,515 @@
+/* 繪圖工具列、浮動列、設定面板、物件清單、右鍵選單、快捷鍵說明（A2）。色彩用 tokens.css。 */
+
+/* ── 工具列 ── */
+.tool-rail .icon-button {
+  color: var(--text);
+  transition: background-color 0.12s, color 0.12s;
+}
+.tool-rail button[aria-pressed="true"] {
+  color: var(--accent-text);
+}
+.flyout {
+  opacity: 0.55;
+  border-radius: 4px;
+}
+.tool-group:hover .flyout:not(:disabled),
+.flyout:focus-visible,
+.flyout[aria-expanded="true"] {
+  opacity: 1;
+}
+.tool-section + .tool-section {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.tool-section h3 {
+  margin: 0;
+  padding: 4px 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.tool-row {
+  display: flex;
+  align-items: center;
+  min-width: 232px;
+  border-radius: var(--radius-s);
+}
+.tool-row:hover {
+  background: var(--hover);
+}
+.tool-row .menu-item {
+  flex: 1;
+}
+.tool-row .menu-item:hover:not([aria-checked="true"]) {
+  background: transparent;
+}
+.star {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  opacity: 0;
+}
+.tool-row:hover .star,
+.tool-row:focus-within .star,
+.star[aria-checked="true"] {
+  opacity: 1;
+}
+.star:hover,
+.star[aria-checked="true"] {
+  color: var(--warn);
+}
+.star[aria-checked="true"] {
+  background: transparent;
+}
+.star[aria-checked="true"] svg {
+  fill: #f0b429;
+}
+.menu-item svg {
+  flex: none;
+}
+.menu-item.armed {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+/* ── 浮動列與面板 ── */
+.drawing-overlay {
+  grid-area: chart;
+  position: relative;
+  z-index: 6;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+.drawing-overlay > * {
+  pointer-events: auto;
+}
+.floating-bar,
+.settings-panel {
+  position: absolute;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.floating-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  height: 40px;
+  padding: 0 4px;
+}
+.floating-bar .icon-button,
+.floating-bar .text-button {
+  height: 32px;
+}
+.floating-bar .bar-text {
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.floating-bar .divider {
+  margin: 0 4px;
+}
+.floating-bar .danger:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.floating-bar .bar-close {
+  width: 22px;
+  color: var(--muted);
+}
+.grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+.grip:active,
+.settings-panel > header:active {
+  cursor: grabbing;
+}
+.color-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 26px;
+  padding-bottom: 5px;
+}
+.color-icon::after {
+  content: "";
+  position: absolute;
+  inset: auto 3px 1px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--swatch);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 24px);
+  gap: 8px;
+  padding: 6px;
+}
+.swatch {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 14%, transparent);
+}
+.swatch,
+.swatch:hover:not(:disabled),
+.swatch[aria-pressed="true"] {
+  background: var(--swatch);
+}
+.swatch:hover {
+  transform: scale(1.12);
+}
+.swatch[aria-pressed="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.custom-color,
+.opacity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  font-size: 12px;
+}
+.custom-color {
+  justify-content: space-between;
+}
+.opacity input {
+  flex: 1;
+  width: 80px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.opacity output {
+  width: 34px;
+  text-align: right;
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  width: 288px;
+  max-height: calc(100% - 16px);
+}
+.settings-panel > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 10px 10px 0 0;
+  cursor: grab;
+  touch-action: none;
+}
+.settings-panel h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.settings-panel > .segmented {
+  padding: 0 8px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+}
+.settings-body p {
+  margin: 0;
+  font-size: 12px;
+}
+textarea {
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-s);
+  resize: vertical;
+}
+.field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+.field input[type="number"] {
+  width: 88px;
+}
+.checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.reset {
+  align-self: flex-start;
+}
+.levels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 8px;
+}
+.level {
+  display: flex;
+  align-items: center;
+}
+.level input {
+  width: 0;
+  flex: 1;
+}
+.level .icon-button {
+  width: 24px;
+  color: var(--muted);
+}
+.levels > .text-button {
+  justify-content: flex-start;
+  color: var(--accent-text);
+}
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.point {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.point > span {
+  flex: none;
+  width: 32px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.point input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+}
+.point input[type="date"] {
+  flex: 1.4;
+}
+
+/* ── 右鍵選單 ── */
+.context-menu {
+  min-width: 208px;
+}
+.popover-content hr {
+  height: 1px;
+  margin: 6px 0;
+  border: 0;
+  background: var(--border);
+}
+
+/* ── 物件清單 ── */
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+.panel-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.panel-head .armed {
+  width: auto;
+  padding: 0 8px;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.drawings .hint {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-s);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 12px;
+}
+.drawings .rows li {
+  position: relative;
+  align-items: center;
+  margin-bottom: 2px;
+}
+.drawings .rows li:hover {
+  background: var(--hover);
+}
+.drawings .row-main {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+}
+.drawings .row-main:hover:not([aria-pressed="true"]) {
+  background: transparent;
+}
+.drawings .row-main svg {
+  flex: none;
+}
+.row-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.row-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row-text .muted {
+  font-size: 11px;
+}
+.drawings li.off .row-main {
+  opacity: 0.5;
+}
+/* 蓋在摘要上，不佔寬度；已隱藏、已鎖定的圖示一直看得到 */
+.row-actions {
+  position: absolute;
+  right: 4px;
+  display: flex;
+  border-radius: var(--radius-s);
+}
+.drawings li:hover .row-actions,
+.drawings li:focus-within .row-actions {
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--border);
+}
+.row-actions .icon-button {
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  color: var(--muted);
+}
+.row-actions .icon-button:not(.on) {
+  display: none;
+}
+.drawings li:hover .icon-button,
+.drawings li:focus-within .icon-button {
+  display: inline-flex;
+}
+.drawings li.drop-above {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+.drawings li.drop-below {
+  box-shadow: 0 2px 0 var(--accent);
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 40px 16px;
+  text-align: center;
+}
+.empty svg {
+  color: var(--muted);
+}
+.empty p {
+  margin: 0;
+}
+
+/* ── 快捷鍵說明 ── */
+.shortcuts {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.shortcuts::backdrop {
+  background: rgb(16 18 26 / 0.45);
+}
+.shortcuts-body {
+  padding: 16px 20px 20px;
+}
+.shortcuts header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.shortcuts h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.shortcuts h3 {
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.shortcut-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 0 24px;
+}
+.shortcuts dl {
+  margin: 0;
+}
+.shortcuts dl > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  border-bottom: 1px solid var(--border);
+}
+.shortcuts dd {
+  margin: 0;
+}
+kbd {
+  white-space: nowrap;
+}
+.shortcuts kbd {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
+  font: inherit;
+  font-size: 12px;
+}
+
+/* 窄螢幕只看不畫 */
+@media (max-width: 760px) {
+  .drawing-overlay {
+    display: none;
+  }
+}

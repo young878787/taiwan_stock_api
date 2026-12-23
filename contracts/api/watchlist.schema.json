@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kstock.local/contracts/api/watchlist.schema.json",
   "title": "/api/v2/user/watchlists[/{id}]",
-  "description": "自選股；PUT 本體與 GET 單筆相同。",
+  "description": "自選股；PUT 本體與 GET 單筆相同。symbols 是成員與順序的唯一依據；sections 只替成員分組，舊資料可以沒有。",
   "type": "object",
   "required": [
     "id",
@@ -27,6 +27,43 @@
       "uniqueItems": true,
       "items": {
         "$ref": "common.schema.json#/$defs/symbol"
+      }
+    },
+    "sections": {
+      "type": "array",
+      "maxItems": 50,
+      "description": "可收合的分組，依陣列順序顯示在未分組的成員之後。組內順序依 symbols；列了但不在 symbols 裡的代碼忽略，同一代碼出現在多組時以第一組為準——只認得 symbols 的舊前端增刪、排序後仍一致。",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "symbols"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "collapsed": {
+            "type": "boolean",
+            "default": false
+          },
+          "symbols": {
+            "type": "array",
+            "maxItems": 500,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "common.schema.json#/$defs/symbol"
+            }
+          }
+        }
       }
     },
     "updated_at": {

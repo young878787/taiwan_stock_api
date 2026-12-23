@@ -33,11 +33,18 @@ class DuckStore:
                 )
                 return
             glob = str(single[0]).replace("\\", "/")
+        # union_by_name：各年度檔型別可能不同（舊檔的全空欄是 Null 型別），依欄名對齊並升型
         self._con.execute(
-            f"CREATE OR REPLACE VIEW {table} AS SELECT * FROM read_parquet('{glob}')"
+            f"CREATE OR REPLACE VIEW {table} AS SELECT * FROM read_parquet('{glob}', union_by_name=true)"
         )
 
-    def register_views(self, tables: tuple[str, ...] = ("daily", "hourly", "minute", "tick", "instrument", "institutional", "margin")) -> None:
+    def register_views(
+        self,
+        tables: tuple[str, ...] = (
+            "daily", "hourly", "minute", "tick", "instrument", "institutional", "margin",
+            "adj_event", "calendar", "index_daily", "issued_shares",
+        ),
+    ) -> None:
         for t in tables:
             self.register_view(t)
 

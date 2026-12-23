@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 TRADING_DAYS = 252
@@ -31,6 +32,16 @@ def _floats(values) -> list[float]:
     return [float(v) for v in values]
 
 
+def _rates(value: float | Iterable[float], n: int, name: str) -> list:
+    """純量 → 每根同值（保留原物件，算式逐位元不變）；序列 → 長度須等於 close。"""
+    if not isinstance(value, Iterable):
+        return [value] * n
+    rates = _floats(value)
+    if len(rates) != n:
+        raise ValueError(f"{name} 序列與 close 長度必須一致（{len(rates)} != {n}）")
+    return rates
+
+
 def _mean(xs: list[float]) -> float:
     return sum(xs) / len(xs) if xs else 0.0
 
@@ -45,20 +56,23 @@ def _std(xs: list[float]) -> float:
 def run_backtest(
     signals,
     close,
-    fee_rate: float = 0.001425,
+    fee_rate: float | Iterable[float] = 0.001425,
     slippage_rate: float = 0.0,
     freq: int = TRADING_DAYS,
-    tax_rate: float = 0.003,
+    tax_rate: float | Iterable[float] = 0.003,
 ) -> BacktestResult:
     """訊號向量化回測。
 
     參數:
         signals: 每日收盤後的訊號（1=做多、0=空手、-1=放空），長度 = close 長度。
         close: 每日收盤價序列。
-        fee_rate: 單邊手續費率（台股預設 0.1425%）。
+        fee_rate: 單邊手續費率（台股預設 0.1425%）。純量，或與 close 等長的逐根序列。
         slippage_rate: 單邊滑價比例（於換倉日按換手量扣除，持有期間不計）。
         freq: 年化交易日數（預設 252）。
-        tax_rate: 賣出證交稅率（股票 0.3%、ETF 0.1%；依部位減少量計收）。
+        tax_rate: 賣出證交稅率（股票 0.3%、ETF 0.1%；依部位減少量計收）。純量或逐根序列。
+
+    逐根序列的第 i 個值套用在第 i 根記帳的成本。第 i 根的部位變動是以第 i−1 根收盤成交的，
+    依「成交日」查稅率表的呼叫端須用第 i−1 根的日期（第 0 根不計成本）。
     """
     if not close:
         raise ValueError("close 不可以為空")
@@ -66,6 +80,9 @@ def run_backtest(
     sig = [int(s) for s in signals]
     if len(sig) != len(prices):
         raise ValueError(f"signals 與 close 長度必須一致（{len(sig)} != {len(prices)}）")
+
+    fees = _rates(fee_rate, len(prices), "fee_rate")
+    taxes = _rates(tax_rate, len(prices), "tax_rate")
 
     positions = [0] * len(prices)
     for i in range(1, len(sig)):
@@ -79,7 +96,7 @@ def run_backtest(
         turnover = abs(positions[i] - positions[i - 1])
         sold = max(0, positions[i - 1] - positions[i])  # 部位減少＝賣出（平多或放空）
         # 成本只在換倉日扣除：fee 與滑價按換手量（單邊費率），證交稅只按賣出量
-        strat[i] = positions[i] * raw_return - turnover * (fee_rate + slippage_rate) - sold * tax_rate
+        strat[i] = positions[i] * raw_return - turnover * (fees[i] + slippage_rate) - sold * taxes[i]
 
     equity: list[float] = [1.0]
     for r in strat[1:]:

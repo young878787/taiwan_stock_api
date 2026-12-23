@@ -30,6 +30,17 @@ class Settings:
     openrouter_api_key: str = field(default="")
     openrouter_base_url: str = field(default="https://openrouter.ai/api/v1")
     openrouter_model: str = field(default="deepseek/deepseek-chat-v3-0324")
+    # 服務層路徑：未指定時跟著 data_dir（contracts_dir 跟著 project_root），初始化後一定是 Path
+    log_dir: Path | None = field(default=None)  # KSTOCK_LOG_DIR
+    serve_dir: Path | None = field(default=None)  # 衍生服務層，可刪掉重建
+    run_dir: Path | None = field(default=None)  # ops.sqlite3、collector.lock
+    app_db_path: Path | None = field(default=None)  # 使用者狀態
+    contracts_dir: Path | None = field(default=None)
+    # 可觀測性與 API
+    log_level: str = field(default="INFO")  # KSTOCK_LOG_LEVEL
+    log_levels: str = field(default="")  # KSTOCK_LOG_LEVELS，例 "ingest:DEBUG,api:WARNING"
+    alert_webhook: str = field(default="", repr=False)  # KSTOCK_ALERT_WEBHOOK
+    api_token: str = field(default="", repr=False)  # KSTOCK_API_TOKEN
 
     def __post_init__(self) -> None:
         env = os.environ
@@ -37,6 +48,25 @@ class Settings:
             object.__setattr__(self, "data_dir", Path(env["KSTOCK_DATA_DIR"]))
         object.__setattr__(self, "raw_dir", Path(env.get("KSTOCK_RAW_DIR") or self.data_dir / "raw"))
         object.__setattr__(self, "normalized_dir", Path(env.get("KSTOCK_NORMALIZED_DIR") or self.data_dir / "normalized"))
+        if env.get("KSTOCK_LOG_DIR"):
+            object.__setattr__(self, "log_dir", Path(env["KSTOCK_LOG_DIR"]))
+        for name, default in (
+            ("log_dir", self.data_dir / "logs"),
+            ("serve_dir", self.data_dir / "serve"),
+            ("run_dir", self.data_dir / "run"),
+            ("app_db_path", self.data_dir / "app.sqlite3"),
+            ("contracts_dir", self.project_root / "contracts"),
+        ):
+            if getattr(self, name) is None:
+                object.__setattr__(self, name, default)
+        if env.get("KSTOCK_LOG_LEVEL"):
+            object.__setattr__(self, "log_level", env["KSTOCK_LOG_LEVEL"])
+        if env.get("KSTOCK_LOG_LEVELS"):
+            object.__setattr__(self, "log_levels", env["KSTOCK_LOG_LEVELS"])
+        if env.get("KSTOCK_ALERT_WEBHOOK"):
+            object.__setattr__(self, "alert_webhook", env["KSTOCK_ALERT_WEBHOOK"])
+        if env.get("KSTOCK_API_TOKEN"):
+            object.__setattr__(self, "api_token", env["KSTOCK_API_TOKEN"])
         if env.get("FINMIND_TOKEN"):
             object.__setattr__(self, "finmind_token", env["FINMIND_TOKEN"])
         if env.get("FINMIND_BASE_URL"):

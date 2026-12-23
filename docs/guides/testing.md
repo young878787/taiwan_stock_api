@@ -22,7 +22,7 @@ uv run pytest --collect-only -q | tail -1     # 測試數量（以此為準，�
 
 ## 規則
 
-- 測試全部離線，不需網路或 `FINMIND_TOKEN`；勿在測試打真實 API。**由 `tests/conftest.py` 的 autouse fixture 強制**（HB-12）：連往非本機位址或解析外部網域即 `RuntimeError`，請改用 `httpx.MockTransport` 或錄製的 fixture。
+- 測試全部離線，不需網路或 `FINMIND_TOKEN`；勿在測試打真實 API。**由 `tests/conftest.py` 的 autouse fixture 強制**（HB-12）：連往非本機位址或解析外部網域即 `RuntimeError`（含 yfinance 用的 `curl_cffi`），請改用 `httpx.MockTransport` 或錄製的 fixture。
 - 測試依領域分資料夾（資料夾直接底下的程式檔上限 10）：`adapters/`、`api/`、`contracts/`（契約完整性，HB-15；共用函式在 `contracts_support.py`。子資料夾**不得再放 `conftest.py`**：沒有 `__init__.py` 時它會以同名模組蓋掉根層 `conftest`，其他測試的 `from conftest import …` 會失敗）、`docs/`（文件一致性，HB-13）、`features/`、`pipeline/`、`qlab/`、`storage/`、`universe/`；根層只放 `conftest.py` 與 `test_settings.py`。不加 `__init__.py`，因此**不同資料夾不得有同名測試檔**。
 - 共用 fixture 在 `tests/conftest.py`：`make_daily_bars()`、`test_settings`（tmp_path 隔離）、`store`、`duck`。
 - 修 bug 先寫能重現的測試；不得為了過關弱化或跳過有效測試。

@@ -1,0 +1,65 @@
+{
+ "endpoint": "tpex/ex_daily_q",
+ "files": [
+  {
+   "file": "2008.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate=2008/01/01&endDate=2008/12/31&response=json",
+   "fetched_at": "2026-12-22T07:47:48+08:00",
+   "http_status": 200,
+   "original_rows": [
+    396
+   ],
+   "kept_rows": [
+    15
+   ],
+   "trimmed": true,
+   "trim_rule": "保留 12-18／12-21 事件、固定代表代號、每種權/息類別前 4 筆、前 4 筆",
+   "synthetic": false
+  },
+  {
+   "file": "2025.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate=2025/01/01&endDate=2025/12/31&response=json",
+   "fetched_at": "2026-12-22T07:47:34+08:00",
+   "http_status": 200,
+   "original_rows": [
+    1250
+   ],
+   "kept_rows": [
+    88
+   ],
+   "trimmed": true,
+   "trim_rule": "保留 12-18／12-21 事件、固定代表代號、每種權/息類別前 4 筆、前 4 筆",
+   "synthetic": false
+  },
+  {
+   "file": "2026.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate=2026/01/01&endDate=2026/12/31&response=json",
+   "fetched_at": "2026-12-22T07:47:41+08:00",
+   "http_status": 200,
+   "original_rows": [
+    1349
+   ],
+   "kept_rows": [
+    105
+   ],
+   "trimmed": true,
+   "trim_rule": "保留 12-18／12-21 事件、固定代表代號、每種權/息類別前 4 筆、前 4 筆",
+   "synthetic": false
+  },
+  {
+   "file": "2011.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ?startDate=2011/01/01&endDate=2011/12/31&response=json",
+   "fetched_at": "2026-12-22T11:30:59+08:00",
+   "http_status": 200,
+   "original_rows": [
+    419
+   ],
+   "kept_rows": [
+    1
+   ],
+   "trimmed": true,
+   "trim_rule": "保留缺參考價（前收 0、參考價負值）的 3454",
+   "synthetic": false
+  }
+ ]
+}

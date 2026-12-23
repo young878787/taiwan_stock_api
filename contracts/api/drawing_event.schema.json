@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/drawing_event.schema.json",
+  "title": "GET /api/v2/user/events 的 drawings 事件（SSE data）",
+  "description": "text/event-stream；每 25 秒一則註解心跳。事件只通知「哪一檔改到第幾版」，內容由前端以 since_rev 取增量；重連後也要取一次，斷線期間的事件不補送。",
+  "type": "object",
+  "required": ["symbol", "rev", "client_id"],
+  "additionalProperties": false,
+  "properties": {
+    "symbol": {"$ref": "common.schema.json#/$defs/symbol"},
+    "rev": {"type": "integer", "minimum": 0},
+    "client_id": {"type": ["string", "null"], "description": "造成改動的分頁；整組覆寫或刪除時為 null"}
+  }
+}

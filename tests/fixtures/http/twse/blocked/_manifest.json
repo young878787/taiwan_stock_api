@@ -1,0 +1,17 @@
+{
+ "endpoint": "twse/blocked",
+ "files": [
+  {
+   "file": "security_page_synthetic.html",
+   "url": null,
+   "fetched_at": null,
+   "http_status": 200,
+   "original_rows": [],
+   "kept_rows": [],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": true,
+   "note": "合成樣本：HTTP 200 HTML 封鎖頁；parser 只能依 content-type／非 JSON 判定 rate_limited，不得依內文字串"
+  }
+ ]
+}

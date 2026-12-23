@@ -158,6 +158,50 @@ uv sync                # 建立虛擬環境並安裝依賴（含 dev: pytest）
 uv run pytest          # 執行測試（全部離線運行，不需網路/金鑰）
 ```
 
+## 看盤終端（K 線、繪圖、回測）
+
+本機試用（前端 http://localhost:5173，API http://127.0.0.1:8010）。`data/normalized` 要先有日 K；`.env` 不要設 `KSTOCK_API_TOKEN`，
+設了之後開發用前端會收到 401（要帶 token 的用法走 Caddy）：
+
+```bash
+uv run python -m kstock.ops rerun serving_rebuild     # 由正本建服務層 data/serve/
+uv run python -m kstock.server --dev                  # API v2
+corepack enable pnpm && pnpm -C web install && pnpm -C web dev
+```
+
+| 指令 | 用途 |
+|---|---|
+| `uv run python -m kstock.daemon` | 常駐採集：依 `contracts/jobs.json` 每日抓官方資料、重建服務層 |
+| `uv run python -m kstock.ops status` | 燈號、各工作最近一次結果；另有 `jobs`、`logs`、`payload`、`rerun`、`alerts` |
+| `uv run python -m kstock.backfill --official --dry-run` | 官方全市場歷史回補的請求量與時間預估（見[回補指南](docs/guides/backfill.md)） |
+| `pnpm -C web lint && pnpm -C web test && pnpm -C web build` | 前端檢查；`pnpm -C web test:e2e` 跑 Playwright |
+
+操作習慣比照常見的圖表終端。在圖上按 `?` 看全部快捷鍵，常用的有：
+
+| 操作 | 按鍵 |
+|---|---|
+| 換標的、週期 | 直接打字（`2317`、`1w`），或 `Ctrl+K` |
+| 新增指標 | `/` |
+| 跳到日期、重設圖表 | `Alt+G`、`Alt+R` |
+| 趨勢線、水平線、垂直線 | `Alt+T`、`Alt+H`、`Alt+V` |
+| 復原、重做 | `Ctrl+Z`、`Ctrl+Y` |
+
+三大法人與融資融券在指標對話框的「籌碼」；比較、K 棒重播在頂欄。比較用收盤價計算，未含息。
+
+### 市值前 100 名企業
+
+```bash
+curl "http://127.0.0.1:8010/api/v2/universe/market-cap?limit=100"                    # 最新
+curl "http://127.0.0.1:8010/api/v2/universe/market-cap?date=2015-06-30&market=OTC"   # 指定日期、只看上櫃
+```
+
+- 上市櫃普通股（不含 ETF、特別股、存託憑證），市值＝收盤價（原始價）× 同一天的發行股數，單位新臺幣元。
+- `date` 取該日（含）以前最近的快照，實際日期看回應的 `as_of`；歷史快照每月一個（月底交易日）。`limit` 1～500，`market` 為 `all`／`TSE`／`OTC`。
+- 資料要先回補（`kstock.backfill --official`，含 `issued_shares`）；行情不完整時回 503，不給殘缺的名單。
+- 回測請用 `membership()` 的逐時點名單，不要拿最新名單回測過去（[ADR 0009](docs/decisions/0009-market-cap-universe.md)）。
+
+正式部署（systemd、Caddy、帳密）、備份還原與除錯見[維運手冊](docs/guides/operations.md)。
+
 ## 目錄結構
 
 | 路徑 | 說明 |
@@ -169,6 +213,8 @@ uv run pytest          # 執行測試（全部離線運行，不需網路/金鑰
 | `src/kstock/features/` | 技術指標（回報率、MA、RSI 等） |
 | `src/kstock/backtest/` | 向量化回測引擎 |
 | `src/kstock/pipeline/` | 資料更新管道（下載 → 標準化 → 寫入） |
+| `src/kstock/{obs,ingest,serving,indicators,userstate,server,daemon,ops}/` | 看盤終端的後端，職責見 [ARCHITECTURE.md](ARCHITECTURE.md) |
+| `web/`、`contracts/`、`deploy/` | 前端、跨語言契約、部署範本 |
 | `datasets/` | 作業繳交用的單一 TWSE 原始 JSON |
 | `docs/` | 架構與作業分析、OpenAPI、HTTP 實測、AI 開發紀錄 |
 | `tests/` | 研究流程與 API 測試（全部離線，mock HTTP） |
@@ -195,6 +241,7 @@ uv run pytest          # 執行測試（全部離線運行，不需網路/金鑰
 | `TWSE_BASE_URL` | TWSE OpenAPI（公開，無需金鑰） |
 | `SHIOAJI_KEY` / `SHIOAJI_SECRET` | 第二階段使用，先保留 |
 | `KSTOCK_DATA_DIR` | 資料根目錄（預設 `./data`） |
+| `KSTOCK_API_TOKEN` | API v2 的 Bearer token；其餘部署用變數見 `deploy/env.example` |
 
 ## AI 因子研究（qlab 子專案：Qlib + RD-Agent）
 

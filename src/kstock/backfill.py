@@ -15,6 +15,8 @@ ParquetStore 寫入（(symbol, date) unique keep=last，重跑冪等）。
   失敗/缺漏段，成功段不重打（省 FinMind 額度）。副作用：上市前空年每次
   重跑會再試一次（回空列，無害）。
 - 停牌/未上市期間 FinMind 回空列 → 該年 0 列屬正常，不視為錯誤。
+- **官方模式**（`--official`，`kstock.backfill_official`，操作說明 docs/guides/backfill.md）：
+  以證交所／櫃買官方逐日表回補全市場；下列 FinMind 設計不適用。
 
 用法::
 
@@ -22,11 +24,14 @@ ParquetStore 寫入（(symbol, date) unique keep=last，重跑冪等）。
     uv run python -m kstock.backfill --start 2008-01-01  # 回填到 2008
     uv run python -m kstock.backfill --symbols 2330,2454 --tables daily
     uv run python -m kstock.backfill --dry-run           # 只列計畫不抓
+    uv run python -m kstock.backfill --official --dry-run    # 官方全市場回補的計畫
+    uv run python -m kstock.backfill --official --until 07:50
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import time
 from dataclasses import dataclass, field
@@ -36,8 +41,13 @@ from pathlib import Path
 import httpx
 import polars as pl
 
+from kstock import backfill_official
 from kstock.adapters.finmind import FinMindAdapter
+from kstock.backfill_units import DEFAULT_START as OFFICIAL_START
+from kstock.backfill_units import MARKETS
+from kstock.backfill_units import TABLES as OFFICIAL_TABLES
 from kstock.config.settings import settings
+from kstock.obs import setup_logging, shutdown_logging
 from kstock.storage.parquet import ParquetStore
 
 DEFAULT_START = "2012-01-01"
@@ -186,8 +196,13 @@ def run_backfill(
     dry_run: bool = False,
     adapter: FinMindAdapter | None = None,
     store: ParquetStore | None = None,
+    resume_finmind: bool = False,
 ) -> BackfillStats:
-    """執行回填主流程（adapter/store 可注入，測試用）。"""
+    """執行回填主流程（adapter/store 可注入，測試用）。
+
+    `resume_finmind`：跳過判定只看 [start, end] 內 source='finmind' 的列——庫裡已有官方列時，
+    用 FinMind 補官方沒有的期間（上櫃法人 2014-12 以前）才不會整年被跳過。
+    """
     store = store or ParquetStore()
     adapter = adapter or FinMindAdapter()
     end = end or date.today().isoformat()
@@ -206,7 +221,8 @@ def run_backfill(
 
     # 每個 (symbol, 年) 段只要 normalized 已有該檔該年的任何資料就跳過：
     # 重跑 = 只補失敗/缺漏段，成功段不重打（省 FinMind 額度）
-    existing_years = _existing_symbol_years(store, tables)
+    window = (date.fromisoformat(start), date.fromisoformat(end)) if resume_finmind else None
+    existing_years = _existing_symbol_years(store, tables, window)
 
     total = len(symbols) * len(tables) * len(segments)
     done = 0
@@ -242,17 +258,20 @@ def run_backfill(
     return stats
 
 
-def _existing_symbol_years(store: ParquetStore, tables: tuple[str, ...]) -> dict[str, set]:
-    """各表既有 (symbol, year) 集合，供斷點續傳跳過。"""
+def _existing_symbol_years(
+    store: ParquetStore, tables: tuple[str, ...], finmind_window: tuple[date, date] | None = None
+) -> dict[str, set]:
+    """各表既有 (symbol, year) 集合，供斷點續傳跳過；給 `finmind_window` 時只算範圍內的 FinMind 列。"""
     out: dict[str, set] = {}
     for table in tables:
         files = store.normalized_files(table)
         if not files:
             out[table] = set()
             continue
-        df = pl.read_parquet(files, columns=["symbol", "date"]).with_columns(
-            pl.col("date").dt.year().cast(str).alias("year")
-        )
+        df = pl.read_parquet(files, columns=["symbol", "date", "source"])
+        if finmind_window:
+            df = df.filter((pl.col("source") == "finmind") & pl.col("date").is_between(*finmind_window))
+        df = df.with_columns(pl.col("date").dt.year().cast(str).alias("year"))
         out[table] = set(zip(df["symbol"], df["year"]))
     return out
 
@@ -350,20 +369,79 @@ def run_delisted_backfill(
     return stats
 
 
+_OFFICIAL_ONLY = (
+    "markets", "max_requests", "until", "refetch", "status", "accept_quarantine", "finmind_symbols",
+)
+_FINMIND_ONLY = ("symbols", "sleep", "write_raw", "delisted_csv", "resume_finmind")
+
+
+def _csv(value: str | None, default: tuple[str, ...]) -> tuple[str, ...]:
+    if value is None:
+        return default
+    return tuple(part.strip() for part in value.split(",") if part.strip())
+
+
+def _official_options(ns: argparse.Namespace) -> backfill_official.Options:
+    tables, markets = _csv(ns.tables, OFFICIAL_TABLES), _csv(ns.markets, MARKETS)
+    if not tables or set(tables) - set(OFFICIAL_TABLES):
+        raise ValueError(f"--tables 只接受 {','.join(OFFICIAL_TABLES)}")
+    if not markets or set(markets) - set(MARKETS):
+        raise ValueError(f"--markets 只接受 {','.join(MARKETS)}")
+    if ns.until and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", ns.until):
+        raise ValueError("--until 格式為 HH:MM")
+    if ns.max_requests is not None and ns.max_requests <= 0:
+        raise ValueError("--max-requests 必須大於 0")
+    return backfill_official.Options(
+        start=date.fromisoformat(ns.start) if ns.start else OFFICIAL_START,
+        end=date.fromisoformat(ns.end) if ns.end else None,
+        tables=tables, markets=markets, max_requests=ns.max_requests, until=ns.until,
+        refetch=ns.refetch, dry_run=ns.dry_run,
+    )
+
+
+def _official_main(ns: argparse.Namespace) -> int:
+    if ns.finmind_symbols:  # 給 shell 的 $(...) 用：只印代碼
+        print(",".join(backfill_official.finmind_symbols(settings)))
+        return 0
+    if ns.status:
+        print("\n".join(backfill_official.status_lines(settings)))
+        return 0
+    try:
+        options = _official_options(ns)
+    except ValueError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    if options.dry_run:  # dry-run 連日誌檔都不寫
+        if ns.accept_quarantine:
+            print("--accept-quarantine 會寫入正本，不能與 --dry-run 併用", file=sys.stderr)
+            return 1
+        return backfill_official.run_official(options, settings=settings)
+    setup_logging(settings, stream=sys.stderr)  # 進度走 stdout，結構化日誌走 stderr 與 data/logs/
+    try:
+        if ns.accept_quarantine:
+            return backfill_official.accept_quarantine(ns.accept_quarantine, settings=settings)
+        return backfill_official.run_official(options, settings=settings)
+    finally:
+        shutdown_logging()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="kstock.backfill",
-        description="把 daily/institutional/margin 回填到更早年份（按年分段 + 節流 + 冪等寫入）",
+        description="把 daily/institutional/margin 回填到更早年份（按年分段 + 節流 + 冪等寫入）；--official 改用官方逐日表",
     )
-    parser.add_argument("--start", default=DEFAULT_START, help=f"回填起點 YYYY-MM-DD（預設 {DEFAULT_START}）")
-    parser.add_argument("--end", default=None, help="回填終點 YYYY-MM-DD（預設為既有資料起點前一天）")
+    parser.add_argument(
+        "--start", default=None, help=f"回填起點 YYYY-MM-DD（預設 {DEFAULT_START}；--official 為 {OFFICIAL_START}）"
+    )
+    parser.add_argument("--end", default=None, help="回填終點 YYYY-MM-DD（預設今天；--official 為昨天）")
     parser.add_argument(
         "--symbols", default=None, help="逗號分隔代碼（預設讀 data/universe/top_liquidity_300.txt）"
     )
     parser.add_argument(
-        "--tables", default=",".join(DEFAULT_TABLES), help=f"逗號分隔資料表（預設 {','.join(DEFAULT_TABLES)}）"
+        "--tables", default=None,
+        help=f"逗號分隔資料表（預設 {','.join(DEFAULT_TABLES)}；--official 為 {','.join(OFFICIAL_TABLES)}）",
     )
-    parser.add_argument("--sleep", type=float, default=0.5, help="每請求間隔秒數（預設 0.5，FinMind 限流保護）")
+    parser.add_argument("--sleep", type=float, default=None, help="每請求間隔秒數（預設 0.5，FinMind 限流保護）")
     parser.add_argument("--write-raw", action="store_true", help="同時寫 raw 層（預設只寫 normalized）")
     parser.add_argument("--dry-run", action="store_true", help="只列計畫不發請求")
     parser.add_argument(
@@ -374,9 +452,34 @@ def main(argv: list[str] | None = None) -> int:
             "逐檔回填 daily 並以 delist_date 裁切（防代碼重用污染）；與 --symbols 互斥"
         ),
     )
+    parser.add_argument(
+        "--resume-finmind", action="store_true",
+        help="跳過判定只看範圍內 source=finmind 的列（用 FinMind 補官方沒有的期間時使用）",
+    )
+    group = parser.add_argument_group("官方模式")
+    group.add_argument("--official", action="store_true", help="以官方逐日表回補全市場")
+    group.add_argument("--markets", default=None, help=f"逗號分隔市場（預設 {','.join(MARKETS)}）")
+    group.add_argument("--max-requests", type=int, default=None, help="本次最多發幾個請求")
+    group.add_argument("--until", default=None, help="到台北時間 HH:MM 停止")
+    group.add_argument("--refetch", action="store_true", help="範圍內已完成的單位也重抓")
+    group.add_argument("--status", action="store_true", help="看 checkpoint 進度（唯讀）")
+    group.add_argument(
+        "--accept-quarantine", action="append", metavar="日期|表:市場:日期", help="人工放行隔離批次（可重複）"
+    )
+    group.add_argument("--finmind-symbols", action="store_true", help="印出 FinMind 要補上櫃法人的代碼（唯讀）")
     ns = parser.parse_args(argv)
 
-    tables = tuple(t.strip() for t in ns.tables.split(",") if t.strip())
+    foreign = _FINMIND_ONLY if ns.official else _OFFICIAL_ONLY
+    if used := [name for name in foreign if (value := getattr(ns, name)) is not None and value is not False]:
+        flags = "、".join("--" + name.replace("_", "-") for name in used)
+        print(f"{flags} {'不適用於' if ns.official else '需搭配'} --official", file=sys.stderr)
+        return 1
+    if ns.official:
+        return _official_main(ns)
+
+    ns.start = ns.start or DEFAULT_START
+    ns.sleep = 0.5 if ns.sleep is None else ns.sleep
+    tables = _csv(ns.tables, DEFAULT_TABLES)
     unknown = [t for t in tables if t not in ("daily", "institutional", "margin")]
     if unknown:
         print(f"不支援的資料表：{unknown}", file=sys.stderr)
@@ -410,7 +513,6 @@ def main(argv: list[str] | None = None) -> int:
             print(f"找不到宇宙檔：{universe}（用 --symbols 指定代碼）", file=sys.stderr)
             return 1
         symbols = load_universe_symbols(universe)
-    tables = tuple(t.strip() for t in ns.tables.split(",") if t.strip())
     print(f"回填 {len(symbols)} 檔 × {tables}，{ns.start} 起（write_raw={ns.write_raw}）")
     stats = run_backfill(
         symbols=symbols,
@@ -420,6 +522,7 @@ def main(argv: list[str] | None = None) -> int:
         sleep_seconds=ns.sleep,
         write_raw=ns.write_raw,
         dry_run=ns.dry_run,
+        resume_finmind=ns.resume_finmind,
     )
     print(stats)
     return 1 if stats.failures else 0

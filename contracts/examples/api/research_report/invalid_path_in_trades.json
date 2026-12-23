@@ -1,0 +1,7 @@
+{
+  "name": "backtest_report.md",
+  "markdown": "",
+  "trades": [
+    "../secret.csv"
+  ]
+}

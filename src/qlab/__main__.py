@@ -1,4 +1,4 @@
-"""qlab CLI：uv run python -m qlab <export|ic|rdagent|factor-report|backtest>"""
+"""qlab CLI：uv run python -m qlab <export|export-h5|export-mcap100|ic|rdagent|factor-report|backtest>"""
 
 from __future__ import annotations
 
@@ -44,7 +44,17 @@ def _add_backtest_args(p: argparse.ArgumentParser) -> None:
         "--top-symbols",
         type=int,
         default=None,
-        help="只取前 N 檔（依代碼排序）當宇宙，因子值會在該子集上重跑（例：--top-symbols 100）（宇宙 spec：code_first_n）",
+        help="舊口徑：只取前 N 檔（依代碼排序）當宇宙，因子值會在該子集上重跑（供重現舊報告；宇宙 spec：code_first_n）",
+    )
+    p.add_argument(
+        "--mcap-top-n",
+        type=int,
+        default=None,
+        metavar="N",
+        help=(
+            "市值前 N 名（建議口徑；逐日用嚴格早於當日的最近一期快照，spec：market_cap；"
+            "與 --top-symbols、--pit-top-n 互斥）"
+        ),
     )
     p.add_argument(
         "--pit-top-n",
@@ -70,6 +80,23 @@ def _add_backtest_args(p: argparse.ArgumentParser) -> None:
     )
 
 
+def _universe_spec(parser: argparse.ArgumentParser, ns: argparse.Namespace):
+    """``--mcap-top-n``／``--pit-top-n`` → UniverseSpec；都沒給回 None（由 ``--top-symbols`` 決定）。"""
+    from qlab.universe import UniverseSpec
+
+    if ns.mcap_top_n is not None:
+        if ns.top_symbols is not None or ns.pit_top_n is not None:
+            parser.error("--mcap-top-n 與 --top-symbols、--pit-top-n 互斥")
+        if ns.mcap_top_n < 1:
+            parser.error("--mcap-top-n 必須是正整數")
+        return UniverseSpec.market_cap(ns.mcap_top_n)
+    if ns.pit_top_n is not None:
+        return UniverseSpec.pit_liquidity(
+            top_n=ns.pit_top_n, lookback_days=ns.pit_lookback, min_listed_days=ns.pit_min_listed
+        )
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="qlab",
@@ -88,8 +115,11 @@ def main(argv: list[str] | None = None) -> int:
     p_rd.add_argument(
         "--universe",
         default="full",
-        choices=["full", "tw100", "debug"],
-        help="因子演化資料宇宙：full=台股全市場（預設）、tw100=代碼前 100 檔（與回測口徑一致）、debug=20 檔",
+        choices=["full", "mcap100", "tw100", "debug"],
+        help=(
+            "因子演化資料宇宙：mcap100=市值前 100 的期間聯集（建議口徑，先跑 export-mcap100）、"
+            "full=台股全市場（預設）、tw100=代碼前 100 檔（舊口徑）、debug=20 檔"
+        ),
     )
     p_rd.add_argument(
         "--guidance",
@@ -117,6 +147,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_rdt.add_argument("--output", default=None, help="報告輸出路徑（預設 <data>/qlab/factor_report.md）")
     p_rdt.add_argument("--fwd-days", type=int, default=5, help="IC 評估的前瞻報酬天數（預設 5）")
+    p_rdt.add_argument(
+        "--data",
+        default=None,
+        help="IC 用的價格 h5（資料夾含 membership.csv 時套用逐日市值名單，例：factor_source_data_mcap100/daily_pv.h5）",
+    )
 
     p_h5 = sub.add_parser(
         "export-h5", help="台股日K → RD-Agent fin_factor 資料格式（daily_pv.h5，取代內建 A 股資料）"
@@ -125,17 +160,27 @@ def main(argv: list[str] | None = None) -> int:
     p_h5.add_argument("--no-adjust", action="store_true", help="不做復權（$factor=1.0，跳過抓取）")
     p_h5.add_argument(
         "--adjust-source",
-        default="finmind",
-        choices=["finmind", "yfinance"],
-        help="復權因子來源：finmind=除權息事件自算（預設、事件覆蓋完整）；yfinance=Adj Close/Close",
+        default="official",
+        choices=["official", "finmind", "yfinance"],
+        help=(
+            "復權因子來源：official=正本 adj_event（預設；含減資、面額變更、分割；涵蓋不足即報錯）；"
+            "finmind=FinMind 除權息事件自算、yfinance=Adj Close/Close（舊來源）"
+        ),
     )
 
     p_tw100 = sub.add_parser(
         "export-tw100",
-        help="從既有正式版 daily_pv.h5 切出前 N 檔（依 instrument 代碼排序，正式口徑）→ factor_source_data_twN/（不重抓、零誤差）",
+        help="舊口徑：從既有正式版 daily_pv.h5 切出前 N 檔（依 instrument 代碼排序）→ factor_source_data_twN/（不重抓、零誤差）",
     )
     p_tw100.add_argument("--top", type=int, default=100, help="宇宙檔數（預設 100）")
     p_tw100.add_argument("--src", default=None, help="來源 h5（預設 factor_source_data_tw/daily_pv.h5）")
+
+    p_mcap = sub.add_parser(
+        "export-mcap100",
+        help="從正式版 daily_pv.h5 切出期間內曾入選市值前 N 的聯集 → factor_source_data_mcapN/（含 membership.csv）",
+    )
+    p_mcap.add_argument("--top", type=int, default=100, help="市值名次（預設 100）")
+    p_mcap.add_argument("--src", default=None, help="來源 h5（預設 factor_source_data_tw/daily_pv.h5）")
 
     p_bt = sub.add_parser(
         "backtest", help="fin_factor 因子 → 台股橫截面投組回測（data/qlab/backtest_report.md）"
@@ -194,6 +239,16 @@ def main(argv: list[str] | None = None) -> int:
         print(f"已切出：{rep.path}（{rep.n_rows:,} 列 / {rep.n_symbols} 標的 / {rep.start}~{rep.end}）")
         return 0
 
+    if ns.command == "export-mcap100":
+        from qlab.dataset.export_mcap import slice_market_cap
+
+        rep = slice_market_cap(top_n=ns.top, src=Path(ns.src) if ns.src else None)
+        print(f"已切出：{rep.path}（{rep.n_rows:,} 列 / {rep.n_symbols} 標的 / {rep.start}~{rep.end}）")
+        print(f"復權來源：{rep.note}")
+        if rep.missing:
+            print(f"⚠️ 名單中 {len(rep.missing)} 檔在來源 h5 找不到（倖存者偏差風險）：{'、'.join(rep.missing[:20])}")
+        return 0
+
     if ns.command == "export-h5":
         from qlab.dataset.export_h5 import export_daily_pv
 
@@ -202,12 +257,19 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"正式版：{full.path}（{full.n_rows:,} 列 / {full.n_symbols} 標的 / {full.start}~{full.end} / 復權 {full.n_adjusted} 檔）")
         print(f"debug 版：{debug.path}（{debug.n_rows:,} 列 / {debug.n_symbols} 標的 / 復權 {debug.n_adjusted} 檔）")
+        print(f"復權來源：{full.note}")
+        if full.failed:
+            print(f"⚠️ 抓取失敗 {len(full.failed)} 檔（$factor=1.0）：{'、'.join(full.failed)}")
         return 0
 
     if ns.command == "factor-report":
         from qlab.factor_report import export_report
 
-        out = export_report(output=Path(ns.output) if ns.output else None, fwd_days=ns.fwd_days)
+        out = export_report(
+            output=Path(ns.output) if ns.output else None,
+            fwd_days=ns.fwd_days,
+            data=Path(ns.data) if ns.data else None,
+        )
         print(f"報告已輸出：{out}")
         return 0
 
@@ -215,13 +277,7 @@ def main(argv: list[str] | None = None) -> int:
         from qlab.backtest.runners import run_backtest_report, run_oos_report
 
         factor_names = tuple(f.strip() for f in ns.factors.split(",")) if ns.factors else None
-        universe_spec = None
-        if ns.pit_top_n is not None:
-            from qlab.universe import UniverseSpec
-
-            universe_spec = UniverseSpec.pit_liquidity(
-                top_n=ns.pit_top_n, lookback_days=ns.pit_lookback, min_listed_days=ns.pit_min_listed
-            )
+        universe_spec = _universe_spec(parser, ns)
         common = dict(
             factor_names=factor_names,
             top_n=ns.top_n,
@@ -258,13 +314,7 @@ def main(argv: list[str] | None = None) -> int:
         from qlab.backtest.runners import run_execution_timing_report
 
         factor_names = tuple(f.strip() for f in ns.factors.split(",")) if ns.factors else None
-        universe_spec = None
-        if ns.pit_top_n is not None:
-            from qlab.universe import UniverseSpec
-
-            universe_spec = UniverseSpec.pit_liquidity(
-                top_n=ns.pit_top_n, lookback_days=ns.pit_lookback, min_listed_days=ns.pit_min_listed
-            )
+        universe_spec = _universe_spec(parser, ns)
         out = run_execution_timing_report(
             factor_names=factor_names,
             top_n=ns.top_n,

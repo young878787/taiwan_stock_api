@@ -181,6 +181,11 @@ def build_report(
     ``gross_results``／``gross_combined``：同訊號零成本對照（量化成本侵蝕）；
     ``ic_stability_map``：{因子: (IS IC, OOS IC, OOS t 值)}（檢驗 auto 方向的穩健性）。
     """
+    adjust_gap = (
+        "官方查不到的期間仍可能有復權跳動，見參數「復權來源」"
+        if params.get("復權來源", "").startswith("official")
+        else "殘留減資/分割復權跳動為已知限制"
+    )
     lines = [
         "# fin_factor 台股投組回測報告",
         "",
@@ -190,7 +195,7 @@ def build_report(
         "（台股預設來回 0.585% = 0.1425%×2 + 0.3%；借貸成本不計）",
         "- 無前視偏差：t 日收盤後訊號，t+1 日才開始計損益（kstock 回測引擎保證）",
         "- 報酬口徑：**復權價**（$close × $factor，向後調整、含股息；除權息不再視為虧損；"
-        "殘留減資/分割復權跳動為已知限制）",
+        f"{adjust_gap}）",
     ]
     if any("（auto" in str(v) for v in direction_used.values()):
         lines.append(

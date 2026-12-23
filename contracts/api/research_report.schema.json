@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/research_report.schema.json",
+  "title": "GET /api/v2/research/reports/{name}",
+  "description": "單篇 qlab 報告：Markdown 原文與交易明細 CSV 檔名清單；CSV 內容由 GET /api/v2/research/reports/{name}/trades/{file} 以 text/csv 取得。",
+  "type": "object",
+  "required": [
+    "name",
+    "markdown",
+    "trades"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+$"
+    },
+    "markdown": {
+      "type": "string"
+    },
+    "trades": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_.-]+\\.csv$"
+      }
+    }
+  }
+}

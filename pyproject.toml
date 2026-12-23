@@ -15,6 +15,7 @@ dependencies = [
   "python-dotenv>=1.0.0",
   "yfinance>=1.7.0",
   "uvicorn>=0.30.0",
+  "brotli>=1.1.0",
 ]
 
 [dependency-groups]
@@ -27,6 +28,7 @@ ai = [
 dev = [
   "jsonschema>=4.20.0",  # contracts/ 的 JSON Schema（Draft 2020-12）驗證，僅測試用
   "pytest>=8.0.0",
+  "rfc3339-validator>=0.1.4",
 ]
 
 [tool.pytest.ini_options]

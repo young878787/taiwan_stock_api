@@ -1,0 +1,75 @@
+/* K 棒重播：圖例旁徽章、圖表框線、下緣控制列。琥珀色＝畫面不是最新資料。 */
+.replay-badge {
+  align-self: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chart-area[data-replay]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border: 2px solid color-mix(in srgb, var(--warn) 55%, transparent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.replay-bar {
+  position: absolute;
+  z-index: 8;
+  bottom: 36px;
+  /* 不用 transform 置中：會讓裡面固定定位的浮層改以控制列為基準 */
+  inset-inline: 0;
+  width: max-content;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100% - 16px);
+  padding: 5px 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+.replay-bar .divider {
+  margin: 0 3px;
+}
+.replay-bar .primary:not(:disabled) {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+  border-color: transparent;
+}
+.replay-hint {
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.replay-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.replay-bar .popover-content .replay-date {
+  display: flex;
+  padding: 2px 4px 8px;
+}
+.replay-bar .popover-content .replay-date input {
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .replay-bar {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .replay-bar .icon-button {
+    width: 34px;
+    height: 36px;
+  }
+  .replay-bar .divider {
+    display: none;
+  }
+}

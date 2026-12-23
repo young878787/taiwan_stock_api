@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/drawing_ops_request.schema.json",
+  "title": "POST /api/v2/user/drawings/{symbol}/ops 請求",
+  "description": "逐條寫入。同一請求內每條線最多一個操作；op_id 由前端產生，重送同一個 op_id 不會重複套用。",
+  "type": "object",
+  "required": ["client_id", "ops"],
+  "additionalProperties": false,
+  "properties": {
+    "client_id": {"type": "string", "format": "uuid", "description": "分頁識別；事件會帶回，讓發送端略過自己的改動"},
+    "ops": {"type": "array", "minItems": 1, "maxItems": 200, "items": {"$ref": "#/$defs/op"}}
+  },
+  "$defs": {
+    "op": {
+      "type": "object",
+      "required": ["op_id", "type", "base_rev"],
+      "additionalProperties": false,
+      "properties": {
+        "op_id": {"type": "string", "format": "uuid"},
+        "type": {"enum": ["put", "delete"]},
+        "item": {"$ref": "https://kstock.local/contracts/drawing.schema.json#/$defs/item", "description": "put 必填：整條線的新內容"},
+        "id": {"type": "string", "format": "uuid", "description": "delete 必填"},
+        "base_rev": {"type": "integer", "minimum": 0, "description": "前端編輯這條線時所知的版本號；線在此之後被改過即為衝突"}
+      },
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "put"}}}, "then": {"required": ["item"], "properties": {"id": false}}},
+        {"if": {"properties": {"type": {"const": "delete"}}}, "then": {"required": ["id"], "properties": {"item": false}}}
+      ]
+    }
+  }
+}

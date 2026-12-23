@@ -1,0 +1,7 @@
+{
+  "name": "backtest_report.md",
+  "markdown": "# fin_factor 台股投組回測報告\n",
+  "trades": [
+    "trades_volume_change_5d.csv"
+  ]
+}

@@ -7,7 +7,7 @@
     "calendar=trading_day：休市日記 skipped_holiday；every_day：每天都跑。",
     "deadline 過後仍未成功 → failed 並告警；上游尚未公告（交易日但回應為空）在截止前不告警。",
     "時間皆為台北時間 HH:MM；跨日截止不存在（所有截止與觸發同日）。",
-    "chained.after 列多個上游時，任一上游成功即觸發一次（serving_rebuild 在 prices 與 prices_final 後各跑一次）。",
+    "chained.after 列多個上游時，任一上游成功即觸發一次（serving_rebuild 在 prices、prices_final、corporate、cross_check 後各跑一次；輸入沒變的標的會略過）。",
     "啟動補跑過去的交易日時，prices 直接取最終值，prices_final 記 success 不重抓（ADR 0008 第 3 條）。"
   ],
   "jobs": [
@@ -53,13 +53,13 @@
       "trigger": {"type": "daily", "at": "21:45", "calendar": "trading_day"},
       "retry": {"interval_min": 30},
       "deadline": {"at": "23:45"},
-      "on_success": [],
+      "on_success": ["serving_rebuild"],
       "freshness": []
     },
     {
       "name": "serving_rebuild",
       "description": "重建服務層分塊與 meta（D4）",
-      "trigger": {"type": "chained", "after": ["prices", "prices_final"]},
+      "trigger": {"type": "chained", "after": ["prices", "prices_final", "corporate", "cross_check"]},
       "retry": {"max_attempts": 1},
       "deadline": {"after_trigger_min": 30},
       "on_success": [],
@@ -69,6 +69,15 @@
       "name": "cross_check",
       "description": "先重抓前一交易日官方價量與法人表，與正本不同時以官方新值覆寫（記 audit、data_conflict），再與 FinMind 校驗（ADR 0008 第 5 條）",
       "trigger": {"type": "next_trading_day", "at": "08:00"},
+      "retry": {"interval_min": 30},
+      "deadline": {"at": "12:00"},
+      "on_success": ["serving_rebuild"],
+      "freshness": []
+    },
+    {
+      "name": "issued_shares",
+      "description": "前一交易日上市櫃發行股數（市值排名用）；上市 MI_QFIIS、上櫃行情表附帶欄位",
+      "trigger": {"type": "next_trading_day", "at": "08:20"},
       "retry": {"interval_min": 30},
       "deadline": {"at": "12:00"},
       "on_success": [],

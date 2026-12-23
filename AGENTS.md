@@ -1,7 +1,7 @@
 
 # AGENTS.md
 
-台股量化研究資料管道（套件名 `kstock`）。架構全貌見 `docs/design/taiwan_stock_api_architecture_summary.md`，API 用法見 `README.md`。
+台股量化研究資料管道與看盤終端（套件名 `kstock`、前端 `web/`）。模組職責見 `ARCHITECTURE.md`，研究管道全貌見 `docs/design/taiwan_stock_api_architecture_summary.md`，API 用法見 `README.md`。
 
 ## 溝通角色（不變量）
 
@@ -43,8 +43,25 @@ adapters（FinMind/TWSE/yfinance）→ normalizers → models/schema.py
   → features（技術指標）/ backtest（向量化引擎）
 ```
 
-- 寫入邏輯會讀舊檔合併，依 `(symbol, date)` unique `keep="last"`——同一天重跑是冪等更新而非 append。
+- 寫入邏輯會讀舊檔合併，鍵見 `models/schema.py` 的 `TABLE_KEYS`（多為 `(symbol, date)`）；同鍵依來源優先序 `twse = tpex > finmind > shioaji > 其他`，同級才 last-wins，低級只能補洞。同一天重跑是冪等更新而非 append，內容沒變不重寫檔案；`write_normalized` 回傳 `WriteStats`（新增／更新／被擋列數與前後雜湊）供 audit。
 - **無 date 參考表**（instrument）用 `ParquetStore.write_reference_table(table, df, subset)`：單檔 upsert、以 `subset`（instrument 用 `["symbol"]`）為冪等鍵；入庫 CLI：`uv run python -m kstock.instruments`。
+
+## 看盤終端（daemon／API v2／web）
+
+```bash
+uv run python -m kstock.daemon                  # 常駐採集（依 contracts/jobs.json）
+uv run python -m kstock.server --dev            # API v2，127.0.0.1:8010
+uv run python -m kstock.server.openapi --check  # contracts/openapi.v2.json 是否最新
+uv run python -m kstock.ops status              # 燈號；另有 jobs/logs/payload/rerun/alerts
+uv run python -m kstock.backfill --official --dry-run   # 官方全市場回補（docs/guides/backfill.md）
+pnpm -C web lint && pnpm -C web test && pnpm -C web build    # 動到 web/ 必跑；E2E 為 pnpm -C web test:e2e
+```
+
+- **單一寫入者**：`data/normalized` 與 `data/serve` 只能在持有 collector 鎖時寫。不帶 `--official` 的 FinMind 回補與 `kstock.update` 不拿鎖，執行前先停 daemon。
+- **契約先行**：Schema、排程、指標、OpenAPI 改動先改 `contracts/`，前端型別由它產生，不手寫。
+- **認證**：由 Caddy 帳密統一負責並注入 API token；前端不保管 token。只公開 `serve/bars/daily/` 的分塊，`/metrics` 不對外。
+- 部署、備份、燈號與錯誤處置見 `docs/guides/operations.md`。
+- **研究宇宙**：正式口徑為市值前 100 名企業（見「評估規則」）。全市場回補完成、舊 h5 備份之前，不要重跑任何 `qlab export*`；順序見 `docs/guides/backfill.md`「回補後重建 qlab 資料」。
 
 ## 設定與環境
 
@@ -57,12 +74,13 @@ adapters（FinMind/TWSE/yfinance）→ normalizers → models/schema.py
 
 ```bash
 uv run python -m qlab export-h5                    # 台股日K → daily_pv.h5（debug 20 檔 / 正式版全市場）
-uv run python -m qlab export-tw100                 # 從正式版切前 N 檔子集（不重抓；固定代碼序 code_first_n）
+uv run python -m qlab export-mcap100               # 正式版切出「曾入選市值前 100」的聯集＋逐時點名單 membership.csv
+uv run python -m qlab export-tw100                 # 舊口徑（代碼序前 100），只供重現舊報告
 uv run python -m qlab export                       # daily parquet → Qlib bin 格式（calendars/instruments/features）
 uv run python -m qlab ic                           # Qlib 原生路徑：Alpha158 + LightGBM 因子 IC 分析
 uv run python -m qlab rdagent fin_factor           # LLM 因子演化迴圈（需金鑰；工作區 data/qlab/rdagent_workspace/）
 uv run python -m qlab factor-report --fwd-days 5   # 因子清單 + 截面 Rank IC → data/qlab/factor_report.md
-uv run python -m qlab backtest                     # 因子投組回測 → data/qlab/backtest_report.md
+uv run python -m qlab backtest --mcap-top-n 100    # 因子投組回測（正式宇宙）→ data/qlab/backtest_report.md
 uv run python -m qlab backtest --trades            # 額外輸出實際進出倉明細 CSV（trades_<因子>.csv）
 uv run python -m qlab exec-timing                  # 執行時點對照（t收盤/t+1開盤/t+1收盤）→ exec_timing_report.md
 uv run python -m qlab backtest --gross             # 免成本對照（僅訊號驗證用）
@@ -84,7 +102,8 @@ uv run python -m qlab rdatest                      # LLM 結構化輸出實測�
 - LLM 因子的 `result.h5` index 不可信（見過 3 層重複名稱如 `(instrument, datetime, instrument)`）——讀取一律經 `_normalize_factor_frame` 正規化，壞 index 靜默跳過。
 - 因子值與價格壞資料：`$factor` 跳變造成 `inf`（殘留案例多為減資/分割/面額變更）；close=0 為 FinMind 停牌日全零列，**已於 `FinMindAdapter.get_daily_bars` 源頭過濾**（2026-08 清理存量 112 筆），qlab 載入端仍保留非正值→缺價防禦；新增分析記得防禦 `inf`。
 - 目前因子跑在 20 檔 debug 子集 → 回測僅供**管線驗證**；正式結論須以全市場資料（`export-h5` 正式版）重跑因子。
-- **tw100 宇宙口徑 = 代碼前 100 檔**（正式口徑，勿改）。2026-08-31 對照實驗（`export-tw100 --order turnover`，成交金額前 100）：`volume_change_5d` 訊號在流動性前 100 失效（OOS IC -0.0178 t=-2.65 → +0.0002 t=0.03，2022 空年防禦也消失）——量能反轉 edge 綁定傳產/低覆蓋股，故維持代碼序宇宙。**`--order` 參數已移除**（2026-09-12 收斂），宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`（backtest `--top-symbols` = `code_first_n` 別名；rdagent `--universe tw100` 同義）。
+- **正式研究宇宙 = 市值前 100 名企業，逐時點（PIT）**（2026-12-22 使用者拍板，[ADR 0009](docs/decisions/0009-market-cap-universe.md)）：上市櫃普通股，市值＝快照日收盤 × 同日發行股數，日期 t 只用早於 t 的快照。不得拿今天的名單回測過去。
+- **舊口徑 tw100 = 代碼前 100 檔，只用來重現 2026-12-22 以前的報告**；其結論不能直接套到新宇宙。2026-08-31 對照實驗（`export-tw100 --order turnover`，成交金額前 100）：`volume_change_5d` 訊號在流動性前 100 失效（OOS IC -0.0178 t=-2.65 → +0.0002 t=0.03，2022 空年防禦也消失）——量能反轉 edge 綁定傳產/低覆蓋股，故維持代碼序宇宙。**`--order` 參數已移除**（2026-09-12 收斂），宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`（backtest `--top-symbols` = `code_first_n` 別名；rdagent `--universe tw100` 同義）。
 - **回測宇宙 ≠ 採集清單**（2026-09-12 分層收斂）：`data/universe/*.txt|csv` 是採集範圍 manifest（backfill 圈範圍用，如 top_liquidity_300.txt＝2026-08 近 5 日成交金額快照），**不是**回測宇宙；回測宇宙一律由 `UniverseSpec` 定義並記錄在報告 params 的「宇宙」鍵。設計全貌與幸存者偏差處理見 `docs/design/layering_and_universe_design.md`。
 - **PIT 宇宙（2026-09-13 起）**：`qlab backtest --pit-top-n N`（+`--pit-lookback/--pit-min-listed`）＝逐日以滾動流動性排名判定資格（無前視、下市退場、新上市股滿 min_listed 日入場）；靜態宇宙（`--top-symbols`）保留但報告固定標註倖存者偏差風險。2026-09-13 實測（444 檔、FinMind 除權息復權）：volume_change_5d（bottom，20 日再平衡）PIT 淨年化 +6.7% vs 靜態 +8.0%——**長期回測結論一律以 PIT（或 OOS）為準**，靜態宇宙數字僅供對照。
 - **下市清單/存在區間 manifest**：`data/universe/manifests/`（`kstock.universe_history` 產出）——官方「終止上市」清單（權威 delist_date）+ MI_INDEX 月抽樣存在區間；下市股回補用 `kstock.backfill --delisted-csv <manifest> --start 2008-01-01 --tables daily`（以 delist_date 裁切防代碼重用污染）。

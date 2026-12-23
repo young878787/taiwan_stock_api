@@ -1,0 +1,327 @@
+/* 指標對話框、設定對話框與側欄總覽 */
+.ind-add {
+  width: min(640px, calc(100vw - 32px));
+  height: min(560px, calc(100dvh - 48px));
+}
+.ind-add .dialog-body {
+  flex: 1;
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+}
+.ind-browse {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.ind-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.ind-search input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 14px;
+}
+.ind-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  margin: 0;
+  padding: 2px 8px 2px 16px;
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+.ind-banner button {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ind-main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.ind-main nav {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 112px;
+  padding: 8px;
+  border-right: 1px solid var(--border);
+}
+.ind-main nav button {
+  min-height: 34px;
+  border: 0;
+  text-align: left;
+}
+.ind-main nav button:not([aria-pressed="true"]) {
+  background: transparent;
+}
+.ind-main nav button:hover:not([aria-pressed="true"]) {
+  background: var(--hover);
+}
+.ind-list {
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  overflow-y: auto;
+}
+.ind-list h3,
+.ind-settings h3 {
+  margin: 12px 8px 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.ind-rows li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ind-row {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  white-space: normal;
+}
+.ind-row > .muted {
+  font-size: 12px;
+}
+.ind-row .ind-added {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-text);
+  font-size: 12px;
+}
+.ind-row .ind-added.muted {
+  color: var(--muted);
+}
+.ind-star {
+  color: var(--muted);
+}
+.ind-star.on {
+  background: transparent;
+  color: #d99a00;
+}
+.ind-star.on svg {
+  fill: currentColor;
+}
+.ind-note {
+  margin: 4px 8px 8px;
+  font-size: 12px;
+}
+.ind-none {
+  margin: 48px 16px;
+  text-align: center;
+}
+.ind-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin: 12px 8px 4px;
+}
+.ind-save label {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.ind-save label > span {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ind-save p {
+  width: 100%;
+  margin: 0;
+}
+.ind-ask {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* 只給讀屏 */
+.ind-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* 預設蓋在側欄上，不擋圖；側欄收合時靠左，讓出最新的 K 棒 */
+.ind-settings {
+  width: min(340px, calc(100vw - 32px));
+  margin: 60px 12px auto auto;
+}
+body:has(.workspace.collapsed) .ind-settings {
+  margin: 60px auto auto 64px;
+}
+.ind-settings .dialog-body {
+  padding: 4px 8px 12px;
+}
+.ind-primary,
+.ind-primary:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--accent-text);
+  color: var(--bg);
+}
+.ind-params {
+  display: grid;
+  gap: 6px;
+  padding: 0 8px;
+}
+.ind-params label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ind-params input,
+.ind-params select {
+  width: 132px;
+}
+.ind-params p {
+  margin: 4px 0 0;
+  font-size: 12px;
+  text-align: right;
+}
+.ind-styles li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 8px;
+}
+.ind-styles li > :first-child {
+  flex: 1;
+}
+.ind-styles .text-button {
+  font-size: 12px;
+}
+.ind-color {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 18%, transparent);
+}
+.ind-hex {
+  width: 88px;
+}
+.ind-settings details {
+  margin: 12px 8px 0;
+}
+.ind-settings summary {
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.ind-settings details p {
+  margin: 8px 0 0;
+}
+.ind-formula {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ind-panel li {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-s);
+}
+.ind-panel li:hover {
+  background: var(--hover);
+}
+.ind-panel li.off .ind-item {
+  opacity: 0.5;
+}
+.ind-panel li.drop-above {
+  box-shadow: 0 -2px 0 var(--accent);
+}
+.ind-panel li.drop-below {
+  box-shadow: 0 2px 0 var(--accent);
+}
+.ind-item,
+.ind-item:hover:not(:disabled) {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+}
+.ind-item .muted {
+  font-size: 11px;
+}
+.ind-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ind-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.ind-panel .icon-button {
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  color: var(--muted);
+}
+
+@media (width <= 760px) {
+  .ind-add {
+    width: 100vw;
+    height: 100dvh;
+  }
+  .ind-main {
+    flex-direction: column;
+  }
+  .ind-main nav {
+    flex-direction: row;
+    width: auto;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  /* 留著上方的圖看預覽 */
+  .ind-settings,
+  body:has(.workspace.collapsed) .ind-settings {
+    width: 100vw;
+    height: auto;
+    max-height: 60dvh;
+    margin: auto 0 0;
+    border-radius: 14px 14px 0 0;
+    box-shadow: var(--shadow);
+  }
+}

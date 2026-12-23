@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>圖表示範頁（E2E 用，不在正式建置內）</title>
+    <link rel="icon" href="data:," />
+    <style>
+      html, body, #app { margin: 0; height: 100%; font: 13px sans-serif; }
+      .demo { display: flex; flex-direction: column; height: 100%; }
+      .bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px; }
+      .bar input[type="text"] { width: 7em; }
+      .chart { flex: 1; min-height: 0; }
+      .status { height: 18px; flex: none; padding: 0 4px; white-space: nowrap; overflow: hidden; }
+      button[aria-pressed="true"] { font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/chart/demo.tsx"></script>
+  </body>
+</html>

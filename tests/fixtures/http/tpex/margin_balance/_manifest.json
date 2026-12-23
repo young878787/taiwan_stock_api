@@ -1,0 +1,66 @@
+{
+ "endpoint": "tpex/margin_balance",
+ "files": [
+  {
+   "file": "20080102.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/margin/balance?date=2008/01/02&response=json",
+   "fetched_at": "2026-12-22T07:46:53+08:00",
+   "http_status": 200,
+   "original_rows": [
+    408
+   ],
+   "kept_rows": [
+    10
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261218.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/margin/balance?date=2026/12/18&response=json",
+   "fetched_at": "2026-12-22T07:44:01+08:00",
+   "http_status": 200,
+   "original_rows": [
+    930
+   ],
+   "kept_rows": [
+    37
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261221.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/margin/balance?date=2026/12/21&response=json",
+   "fetched_at": "2026-12-22T07:43:54+08:00",
+   "http_status": 200,
+   "original_rows": [
+    930
+   ],
+   "kept_rows": [
+    37
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號與當日價量樣本的代號＋前 5 列；摘要數字保留原值",
+   "synthetic": false
+  },
+  {
+   "file": "20261222.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/margin/balance?date=2026/12/22&response=json",
+   "fetched_at": "2026-12-22T08:04:27+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0
+   ],
+   "kept_rows": [
+    0
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "交易日盤前：尚未公告"
+  }
+ ]
+}

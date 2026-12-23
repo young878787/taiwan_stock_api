@@ -1,0 +1,35 @@
+{
+ "endpoint": "twse/mi_5mins_hist",
+ "files": [
+  {
+   "file": "200801.json",
+   "url": "https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST?date=20080101&response=json",
+   "fetched_at": "2026-12-22T07:54:11+08:00",
+   "http_status": 200,
+   "original_rows": [
+    22
+   ],
+   "kept_rows": [
+    22
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false
+  },
+  {
+   "file": "202612.json",
+   "url": "https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST?date=20261201&response=json",
+   "fetched_at": "2026-12-22T07:48:08+08:00",
+   "http_status": 200,
+   "original_rows": [
+    15
+   ],
+   "kept_rows": [
+    15
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false
+  }
+ ]
+}

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kstock.local/contracts/api/symbol_list.schema.json",
   "title": "GET /api/v2/symbols",
-  "description": "全部標的清單（含已下市，供搜尋與回測宇宙）。URL 帶內容雜湊、immutable 快取。",
+  "description": "全部標的清單（含已下市，供搜尋與回測宇宙）。URL 固定，以 ETag 驗證是否更新（設計文件 §6.1）。",
   "type": "object",
   "required": [
     "schema_version",

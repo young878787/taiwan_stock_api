@@ -89,5 +89,5 @@ uv run pytest
 - `data/`、`uv.lock`、`*.parquet`、`*.duckdb`、`.env` 不入版控；金鑰不得出現在程式、日誌、對話。
 - 工具箱同步檔（`lint-sync.sha256` 列出的 `ruff.base.toml`、部分 `rules/`、`rule-tests/`、`scripts/check_*.py`）不得直接修改。
 - `.my/`、`CLAUDE.local.md`，以及 `.claude/skills/`、`.agents/skills/` 裡指向個人工具箱的連結：不要改成實體檔、不要刪。
-- tw100 宇宙口徑（代碼前 100 檔）為正式口徑，勿改；`data/universe/*.txt|csv` 是採集清單，不是回測宇宙。
+- 正式研究宇宙是市值前 100 名企業（逐時點，ADR 0009）；tw100（代碼前 100 檔）只用來重現舊報告，語意勿改；`data/universe/*.txt|csv` 是採集清單，不是回測宇宙。
 - commit 訊息比照既有風格（繁中、一句話摘要後條列重點），**不加 AI 共同作者行**。只在使用者要求時 commit 或 push。

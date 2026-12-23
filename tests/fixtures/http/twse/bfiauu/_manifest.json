@@ -1,0 +1,66 @@
+{
+ "endpoint": "twse/bfiauu",
+ "files": [
+  {
+   "file": "20261217.json",
+   "url": "https://www.twse.com.tw/rwd/zh/block/BFIAUU?date=20261217&selectType=S&response=json",
+   "fetched_at": "2026-12-22T07:59:59+08:00",
+   "http_status": 200,
+   "original_rows": [
+    37
+   ],
+   "kept_rows": [
+    37
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false
+  },
+  {
+   "file": "20261217_M.json",
+   "url": "https://www.twse.com.tw/rwd/zh/block/BFIAUU?date=20261217&selectType=M&response=json",
+   "fetched_at": "2026-12-22T08:00:05+08:00",
+   "http_status": 200,
+   "original_rows": [
+    2
+   ],
+   "kept_rows": [
+    2
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false
+  },
+  {
+   "file": "20261221.json",
+   "url": "https://www.twse.com.tw/rwd/zh/block/BFIAUU?date=20261221&selectType=S&response=json",
+   "fetched_at": "2026-12-22T07:48:21+08:00",
+   "http_status": 200,
+   "original_rows": [
+    26
+   ],
+   "kept_rows": [
+    26
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false
+  },
+  {
+   "file": "20261222.json",
+   "url": "https://www.twse.com.tw/rwd/zh/block/BFIAUU?date=20261222&selectType=S&response=json",
+   "fetched_at": "2026-12-22T08:04:40+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0
+   ],
+   "kept_rows": [
+    0
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "交易日盤前：尚未公告仍回 stat=OK 加空 data"
+  }
+ ]
+}

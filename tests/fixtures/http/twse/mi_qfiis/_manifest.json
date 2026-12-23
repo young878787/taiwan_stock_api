@@ -1,0 +1,78 @@
+{
+ "endpoint": "twse/mi_qfiis",
+ "files": [
+  {
+   "file": "20080102.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/MI_QFIIS?date=20080102&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T20:35:09+08:00",
+   "http_status": 200,
+   "original_rows": [
+    713
+   ],
+   "kept_rows": [
+    31
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、封閉式基金）＋各代碼類別前 2 檔；total 保留原值，與裁切後列數不符",
+   "synthetic": false
+  },
+  {
+   "file": "20120502.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/MI_QFIIS?date=20120502&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T20:35:09+08:00",
+   "http_status": 200,
+   "original_rows": [
+    851
+   ],
+   "kept_rows": [
+    37
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、封閉式基金）＋各代碼類別前 2 檔；total 保留原值，與裁切後列數不符",
+   "synthetic": false
+  },
+  {
+   "file": "20260101.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/MI_QFIIS?date=20260101&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T20:35:09+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0
+   ],
+   "kept_rows": [
+    0
+   ],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "休市日：stat=OK、空表"
+  },
+  {
+   "file": "20261221.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/MI_QFIIS?date=20261221&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T20:35:09+08:00",
+   "http_status": 200,
+   "original_rows": [
+    1386
+   ],
+   "kept_rows": [
+    59
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、封閉式基金）＋各代碼類別前 2 檔；total 保留原值，與裁切後列數不符",
+   "synthetic": false
+  },
+  {
+   "file": "20261222.json",
+   "url": "https://www.twse.com.tw/rwd/zh/fund/MI_QFIIS?date=20261222&selectType=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T20:35:09+08:00",
+   "http_status": 200,
+   "original_rows": [],
+   "kept_rows": [],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "交易日尚未公布：stat 為「查詢日期大於可查詢最大日期」、沒有 date／data"
+  }
+ ]
+}

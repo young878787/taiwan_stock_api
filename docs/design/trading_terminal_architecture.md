@@ -1,6 +1,6 @@
 # 設計文件：台股看盤／繪圖／回測 Web 終端——目標架構定案
 
-- 狀態：**定案（2026-12-21）**：使用者 2026-12-21 確認 §13 全部採建議值，並追加「常駐採集服務＋監控」與「日誌分類保存的除錯架構」（D10–D12）；決策理由見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。**WP0 契約已實作（2026-12-21）**：`contracts/`、`tests/contracts/`；待使用者確認後其他 WP 開工（§10.1 第 1 條）。**歷史回補改以官方全市場表為主（2026-12-21，[ADR 0008](../decisions/0008-official-history-sources.md)）**：D1、D10（價量拆兩段）、WP-A0／A4、§12 已同步。
+- 狀態：**定案（2026-12-21）**：使用者 2026-12-21 確認 §13 全部採建議值，並追加「常駐採集服務＋監控」與「日誌分類保存的除錯架構」（D10–D12）；決策理由見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。**WP0 契約已實作（2026-12-21）**：`contracts/`、`tests/contracts/`；其餘 WP 的程式已於 2026-12-22 完成（[實作計畫](../plans/completed/2026-12-21-trading-terminal-implementation.md)；M1、M2 尚未驗收），看盤前端兩期改版於 2026-12-23 完成（[ADR 0010](../decisions/0010-terminal-ui-upgrade.md)、[ADR 0011](../decisions/0011-terminal-ux-phase2.md)）。**歷史回補改以官方全市場表為主（2026-12-21，[ADR 0008](../decisions/0008-official-history-sources.md)）**：D1、D10（價量拆兩段）、WP-A0／A4、§12 已同步。
 - 建立日期：2026-12-21
 - 定位：鎖定**目標、邊界、契約、交付物、工作分解**。實作細節由各 WP 的 agent 依本檔契約自行決定；契約（§6）改動須回到本檔並經使用者同意。
 - 相關：[總體架構](taiwan_stock_api_architecture_summary.md)、[分層與宇宙治理](layering_and_universe_design.md)、[盤中資料計畫](../plans/active/2026-12-17-realtime-update-plan.md)
@@ -11,7 +11,7 @@
 
 > 在自有伺服器上，做一個**載入極快**、可**看盤＋畫線＋即時重算指標＋規劃交易＋檢視回測**的台股 Web 終端；資料由伺服器每日從證交所／櫃買中心官方端點自動入庫，**全市場、至少 10 年（目標 2008 起）**，以 FastAPI 統一對外，讓後續回測與指標擴充只需「加一個模組、掛一條路由」。
 
-本專案是同類型產品（圖表終端）的自有實作，**不複製任何既有產品的名稱、品牌、介面外觀或專有圖表函式庫**。
+本專案是同類型產品（圖表終端）的自有實作。版面配置、操作方式與快捷鍵可對齊業界習慣；**不使用任何既有產品的名稱、標誌、圖示、配色或專有圖表函式庫**（[ADR 0010](../decisions/0010-terminal-ui-upgrade.md)）。
 
 ---
 
@@ -79,7 +79,7 @@ uv run pytest --collect-only -q | tail -1
 - **常駐採集服務**（內建排程、啟動補跑、看門狗）、交易日曆、品質閘門、交叉校驗。
 - **監控與告警**（狀態頁、`/metrics`、webhook）、**分類結構化日誌**與除錯工具 `kstock.ops`。
 - 服務層（預建二進位分塊 + 快取策略）、FastAPI v2。
-- Web 終端：K 線、週月重採樣、復權切換、§2.1 列出的指標與繪圖工具、自選股、版面、線條持久化。
+- Web 終端：K 線、週月重採樣、復權切換、§2.1 列出的指標與繪圖工具、自選股、版面、線條持久化與多裝置同步、K 棒重播（日K 歷史練盤，[ADR 0010](../decisions/0010-terminal-ui-upgrade.md)）。
 - 回測：單標的 StrategySpec 模板回測（伺服器執行）、qlab 結果檢視。
 
 ### 3.2 v1 不做（明確排除）
@@ -193,9 +193,10 @@ adapters / normalizers / models.schema / storage（既有）
 
 ### D2 儲存：Parquet 正本 + 衍生服務層 + SQLite 使用者狀態
 
-- **Parquet 仍是唯一正本**（qlab、回測、因子研究都讀它）；新增表：`adj_event`（除權息事件）、`calendar`（交易日）。依 AGENTS 規則同步 `TABLES`、`TABLE_DTYPES`、`DuckStore.register_views`。
+- **Parquet 仍是唯一正本**（qlab、回測、因子研究都讀它）；新增表：`adj_event`（除權息事件，鍵 `(symbol, ex_date)`，`kind` 值域同 `symbol_meta.schema.json`）、`calendar`（交易日，鍵 `(date, market)`）、`index_daily`（指數日K，鍵 `(index_id, date)`；加權／櫃買含開高低收，報酬指數只有收盤；ADR 0008 第 6 條的報酬指數存這裡）。依 AGENTS 規則同步 `TABLES`、`TABLE_DTYPES`、`DuckStore.register_views`。
+- 市值排名另加 `issued_shares` 表（發行股數，單位股，鍵 `(symbol, date)`；上市 `MI_QFIIS`、上櫃 `dailyQuotes`）。
 - **服務層** `data/serve/` 是可隨時刪掉重建的衍生物（D4）。
-- **使用者狀態**（自選、版面、線條、回測紀錄）放 `data/app.sqlite3`（API 寫）；**維運狀態**（工作執行紀錄 `job_run`、告警 `alert`）放 `data/run/ops.sqlite3`（collector 寫、API 只讀）。兩者與作業用 `kstock.sqlite3` 分開，各自單一寫入者。
+- **使用者狀態**（自選、版面、線條、回測紀錄）放 `data/app.sqlite3`（API 寫）；**維運狀態**（工作執行紀錄 `job_run`、告警 `alert`）放 `data/run/ops.sqlite3`（collector 寫、API 只讀）。`alert` 表由 WP-J（`kstock.obs.alerts`）擁有、`job_run` 由 WP-K 擁有；兩個元件各自遷移，版本記在 `schema_version(component, version)` 表（單一 `user_version` 無法表達兩個元件）。兩者與作業用 `kstock.sqlite3` 分開，各自單一寫入者。
 - 放棄：PostgreSQL/TimescaleDB。理由：單機單人、日K 全市場約 600 萬列（約 150 MB Parquet），DuckDB 掃描綽綽有餘；多一套 DB 只增加維運面。
 
 ### D3 復權：正本只存原始價，因子分開提供
@@ -241,6 +242,7 @@ adapters / normalizers / models.schema / storage（既有）
 
 - 線條錨點存 `(timestamp, raw_price)` 與建立時的顯示模式；在前復權模式下顯示時，依錨點日期的因子換算。
 - 理由：前復權序列每逢除息就整段改變，若存復權座標，舊線條會漂移。
+- 手繪工具的點可帶 `offset`（相對當日 K 棒中心 −0.5～0.5 根），避免只能落在整根而呈鋸齒。
 
 ### D8 回測：模板 StrategySpec（JSON）+ 背景工作
 
@@ -252,13 +254,15 @@ adapters / normalizers / models.schema / storage（既有）
   |---|---|---|---|
   | 股票 | 0.1425% | 0.3% | 來回 0.585%（AGENTS 預設） |
   | ETF（股票型等） | 0.1425% | 0.1% | 來回 0.385% |
-  | 債券 ETF | 0.1425% | 停徵 | 原定 2026-12-31 屆期；延長至 2036-12-31 的修正案 2026-11-11 立法院財委會初審通過，三讀待確認 → 成本表 2027 起暫以 0.1% 保守計（見下），WP-H 開工時再查證 |
+  | 債券 ETF | 0.1425% | 停徵 | 至 2036-12-31（延長 10 年的修正案 2026-12-22 立法院三讀通過；見下） |
   | ETN | 0.1425% | 0.1% | 同 ETF（櫃買中心 ETN 說明） |
   | 現股當沖 | 0.1425% | 0.15% | 至 2027-12-31；v1 模板為 t+1 生效，不會產生當沖，僅列備查 |
 
   類別判定依 instrument 表 `industry`（`ETF`／`上櫃ETF`／`上櫃指數股票型基金(ETF)` → ETF，其中代碼尾碼 `B` → 債券 ETF；`ETN`／`指數投資證券(ETN)` → ETN），判定不出時以股票稅率計（保守）。只看尾碼會誤判：特別股 `2882B` 國泰金乙特也以 B 結尾；槓桿／反向債券 ETF 尾碼為 L／R，不適用停徵。受益證券（REITs）稅率待查證，暫以股票計。
-  債券 ETF 2027-01-01 起在成本表暫以恢復課徵 0.1% 計（`status: pending_legislation`，2026-12-21 WP0 定案）；延長案完成三讀後改為停徵並標 `enacted`。
+  債券 ETF 停徵延長案於 2026-12-22 三讀通過，成本表依 ADR 0007 第 6 條改為 2027-01-01～2036-12-31 停徵（`enacted`；查證當日尚未見總統公布）。同案把**主動式債券 ETF**（尾碼 `D`）自 2027-01-01 起納入停徵，v1 未另立類別，仍以 0.1% 保守計；槓桿／反向債券 ETF 不適用。
 - 結果固定附：`data_version`（資料最後日期 + 正本雜湊）、spec hash、執行指令等效參數 → 可重現（S6）。
+- **同標的買進持有對照**（2026-12-22 使用者同意）：`metrics.buy_and_hold`、`equity.buy_and_hold` 以同一個引擎、部位恆為 1 計算——同期間、同價格序列、同成本表與滑價；第一個可交易日收盤買進、損益自次日起；期末不賣出、不計出場成本（與策略期末持倉的處理一致）。兩欄為選填，舊版結果沒有；主數字仍是策略淨績效。
+- 口徑不成立時明講：基準從缺時 `conventions.benchmark` 為 `unavailable`；正本沒有任何復權事件資料時 `conventions.returns` 為 `unadjusted_price_return`，畫面不得稱為復權含息。
 - 已知未建模，結果頁固定標註：漲跌停無法成交、手續費最低 20 元、零股與流動性衝擊。
 - 執行：程序內工作佇列（`ProcessPoolExecutor`，同時 1–2 個），狀態存 `app.sqlite3`；不引入 Celery/Redis。
 - qlab 因子投組回測 v1 只做**結果檢視**（讀既有報告與 trades CSV），不從前端觸發長時間 RD-Agent。
@@ -292,9 +296,10 @@ adapters / normalizers / models.schema / storage（既有）
 | `prices_final`（最終成交量、金額、筆數覆寫暫值） | 18:00 | 每 10 min | 19:30 | `serving_rebuild` |
 | `institutional`（三大法人） | 16:30 | 每 15 min | 19:00 | — |
 | `margin`（融資融券） | 21:30 | 每 15 min | 23:30 | — |
-| `corporate`（除權息、減資） | 21:45 | 每 30 min | 23:45 | 有新事件 → 重建因子 |
-| `serving_rebuild` | 連鎖觸發（`prices`、`prices_final` 成功後各一次） | 1 次 | 觸發後 30 min | — |
-| `cross_check`（重抓前一交易日官方表覆寫更正，再與 FinMind 校驗） | 次一交易日 08:00 | 每 30 min | 12:00 | — |
+| `corporate`（除權息、減資） | 21:45 | 每 30 min | 23:45 | `serving_rebuild` |
+| `serving_rebuild` | 連鎖觸發（`prices`、`prices_final`、`corporate`、`cross_check` 成功後各一次；輸入沒變的標的略過） | 1 次 | 觸發後 30 min | — |
+| `cross_check`（重抓前一交易日官方表覆寫更正，再與 FinMind 校驗） | 次一交易日 08:00 | 每 30 min | 12:00 | `serving_rebuild` |
+| `issued_shares`（抓前一交易日發行股數） | 次一交易日 08:20 | 每 30 min | 12:00 | — |
 | `weekly_refresh`（instrument、下市清單、覆蓋率） | 週日 10:00 | 每 1 h | 週日 18:00 | — |
 | `maintenance`（日誌壓縮與保留、磁碟檢查） | 每日 03:00 | 1 次 | 04:00 | — |
 
@@ -333,6 +338,8 @@ adapters / normalizers / models.schema / storage（既有）
 | `quarantine_open > 0` 或任一工作 `failed` | 🔴 |
 | `quality_mismatch > 0`、`disk_free_gb < 10`、同一工作 1 h 內被限流 ≥ 3 次 | 🟡 |
 | `disk_free_gb < 2` | 🔴 |
+
+燈號補充定義（2026-12-22，WP-J）：lag 的基準是「今天以前最近的交易日，今天是交易日就含今天」；交易日未到截止前容許落後 1 日，其餘（含休市日）落後即紅；整點算已到截止；表沒有資料或從未收到心跳也判紅。
 
 **對外介面**：`/api/v2/system/status`（總覽與燈號）、`/api/v2/system/jobs`、`/api/v2/system/alerts`、`/metrics`（Prometheus 文字格式，手寫、不加依賴；接 Grafana 不在 v1 範圍）。
 
@@ -405,31 +412,48 @@ uv run python -m kstock.ops alerts --open
 
 ## 6. 契約（WP0 產出，所有 WP 的共同依據）
 
+官方端點的欄位對照、版式差異、代碼篩選規則見[附錄：官方端點欄位對照](trading_terminal_endpoints.md)（WP-A0）。
+
 契約檔集中在 repo 根 `contracts/`（機器可讀，程式與測試直接引用；文件只放說明）。
 
 ### 6.1 API v2 端點（初版）
 
 | Method | Path | 用途 | 快取 |
 |---|---|---|---|
-| GET | `/api/v2/symbols` | 全部標的清單（代碼、名稱、市場、類別、產業、上下市日），雜湊版本 | 內容雜湊 + immutable |
+| GET | `/api/v2/symbols` | 全部標的清單（代碼、名稱、市場、類別、產業、上下市日） | ETag（固定 URL，前端無從預知雜湊） |
 | GET | `/api/v2/symbols/{symbol}/meta` | 分塊 URL、復權因子、最後資料日、最後一根成交量是否為暫值（`provisional_volume_date`） | ETag |
 | GET | `/serve/bars/daily/{symbol}.{tail\|hist}.{hash}.kbr` | KBR1 分塊（靜態檔） | immutable |
 | GET | `/api/v2/bars/{symbol}?interval=1d&start&end&adjust=none\|forward&format=json\|kbr` | 任意區間查詢（第三方、除錯） | ETag |
-| GET | `/api/v2/chips/{symbol}?kind=institutional\|margin&start&end` | 籌碼副圖 | ETag |
+| GET | `/api/v2/chips/{symbol}?kind=institutional\|margin&start&end` | 籌碼副圖、詳情卡 | ETag |
+| GET | `/api/v2/quotes?symbols=2330,2317` | 多檔最後交易日行情（收盤口徑，最多 500 檔，2026-12-22 新增）；除權息日以參考價為漲跌基準，查無的代碼列在 `missing`、不讓整批失敗 | ETag |
+| GET | `/api/v2/universe/market-cap?date&limit&market=all\|TSE\|OTC` | 市值前 N 名普通股（收盤原始價 × 同日發行股數；無可用快照 503、早於第一個快照 404） | ETag |
 | GET | `/api/v2/indicators` | 指標目錄（即 `indicators.json`） | ETag |
 | POST | `/api/v2/indicators/compute` | 後端計算（給不想在前端算的呼叫端） | — |
 | GET | `/api/v2/strategies` | 可用模板與 JSON Schema | ETag |
 | POST | `/api/v2/backtests` | 送出回測 → `202 {job_id}` | — |
 | GET | `/api/v2/backtests/{job_id}` | 狀態與結果（指標、淨值序列、交易明細） | — |
-| GET | `/api/v2/research/reports` 、`/{name}` | qlab 報告與交易明細檢視 | ETag |
-| GET/PUT/DELETE | `/api/v2/user/watchlists[/{id}]` | 自選股 | — |
-| GET/PUT/DELETE | `/api/v2/user/layouts[/{id}]` | 版面（指標組合與參數、週期、復權模式） | — |
-| GET/PUT/DELETE | `/api/v2/user/drawings/{symbol}` | 線條（D7 座標） | — |
+| GET | `/api/v2/research/reports` 、`/{name}`、`/{name}/trades/{file}` | qlab 報告清單、單篇、交易明細 CSV（`text/csv`） | ETag |
+| GET/PUT/DELETE | `/api/v2/user/watchlists[/{id}]` | 自選股；`sections`（選填）為可收合分組，`symbols` 仍是成員與順序的唯一依據，舊文件與舊前端不受影響 | — |
+| GET/PUT/DELETE | `/api/v2/user/layouts[/{id}]` | 版面（指標組合與參數、週期、復權模式、圖型、價格座標與反轉、副圖高度、籌碼副圖、比較標的、事件標記） | — |
+| GET | `/api/v2/user/drawings/{symbol}?since_rev=N` | 線條（D7 座標）與目前版本 `rev`；沒有資料時回 200 與空 `items`。帶 `since_rev` 回增量（含已刪除的 id）；版本太舊或比伺服器新時回全量 | — |
+| POST | `/api/v2/user/drawings/{symbol}/ops` | 逐條寫入：每筆回 `applied`／`duplicate`／`conflict`（見下） | — |
+| PUT/DELETE | `/api/v2/user/drawings/{symbol}?base_rev=N` | 整組取代（`base_rev` 必填，與目前版本不符回 409）／整組刪除（不必帶） | — |
+| GET | `/api/v2/user/events` | SSE：線條改動通知 `{symbol, rev, client_id}`，25 秒心跳 | no-store |
 | GET | `/api/v2/system/status` | 燈號、各表最後日期、心跳、資料版本（D11） | no-store |
 | GET | `/api/v2/system/jobs?since&state&job` | 工作執行紀錄 | no-store |
 | GET | `/api/v2/system/alerts?open=true` | 告警 | no-store |
-| GET | `/api/v2/system/logs?run_id&category&level&since&limit` | 日誌查詢（系統頁點 `run_id` 用；只對內網） | no-store |
+| GET | `/api/v2/system/logs?run_id&job&category&level&since&limit` | 日誌查詢（系統頁點 `run_id` 用；只對內網） | no-store |
 | GET | `/metrics` | Prometheus 文字格式指標 | no-store |
+
+**線條逐條同步**（2026-12-22）：每檔有單調遞增的版本號 `rev`，每次有效寫入加 1，並記在被改的那條線上。
+
+- 寫入帶 `base_rev`（前端編輯那條線時所知的版本）。線在 `base_rev` 之後被改過或刪除 → `conflict`，不寫入，回傳伺服器上的內容；不同的線互不影響。
+- `op_id` 等於該線最後一次套用的操作 → `duplicate`，不重複套用（回應遺失後可放心重送）。
+- 對已刪除的線 `put`，且 `base_rev` 不早於刪除 → 復活（復原刪除用）。
+- 刪除是軟刪除，保留 30 天供增量同步；清掉之後，`since_rev` 早於清除點的請求改回全量。
+- SSE 只通知「哪一檔到第幾版」。假設 API 只有一個程序；多程序時事件不會跨程序送達。
+
+使用者資料端點：`PUT` 回 200 與存檔後的本體、`DELETE` 回 204、單筆不存在回 404；清單回應為 `{"watchlists": [...]}`、`{"layouts": [...]}`。
 
 錯誤格式沿用 v1 的 `{"detail": ...}`；日期一律 ISO `YYYY-MM-DD`；量一律**股**，前端顯示時才換算張。
 
@@ -464,10 +488,12 @@ offset  型別         內容
 | `contracts/fixtures/indicators/` | 黃金樣本（輸入 OHLCV + 各指標預期輸出；含漲停跳空、停牌缺口、平盤、長度不足） |
 | `contracts/fixtures/kbr/` | KBR1 位元組樣本與 `manifest.json`（含違規檔與錯誤代碼） |
 | `contracts/fixtures/adjust/` | 復權樣本（前／向後復權因子、線條錨點換算，D3／D7） |
+| `contracts/fixtures/resample/` | 週／月 K 重採樣樣本（2026-12-22 新增，計畫 P5）：週＝ISO 週、月＝曆月，桶日期＝桶內最後交易日，無成交列不參與價格，先復權再重採樣，暫值量加總並標示 |
+| `contracts/fixtures/quotes/` | 最後交易日行情樣本（2026-12-22 新增）：除權息、停牌後復牌、當日無成交、首日上市、暫值、30 日均量視窗；後端 `kstock.serving.quotes` 與前端 `quoteOf` 共用 |
 | `contracts/tools/` | 參考實作（標準庫）與樣本產生腳本 `gen_fixtures.py`；正式程式不得 import（HB-14） |
 | `contracts/strategy_spec.schema.json` | 回測模板參數 Schema（D8；v1 只做多） |
 | `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |
-| `contracts/drawing.schema.json` | 線條持久化格式（D7），含 `schema_version` |
+| `contracts/drawing.schema.json` | 線條格式 v2（D7）：24 種工具、版本號 `rev`、增量欄位、非整根位置 `offset`；v1 線條內容不變即合法 |
 | `contracts/api/` | API v2 請求／回應 Schema（§6.1）與共用定義 |
 | `contracts/examples/` | 每個 Schema 的 `valid_*`／`invalid_*` 範例 |
 | `contracts/openapi.v2.json` | 由程式產生（D9，WP-D）；須與 `contracts/api/` 一致 |
@@ -486,7 +512,7 @@ offset  型別         內容
 | 冷啟動到 K 線可見（區網、無快取） | ≤ 1.0 s | Playwright + `performance.mark` |
 | 熱切換標的（IndexedDB 命中） | ≤ 150 ms | 同上 |
 | 冷切換標的（區網） | ≤ 300 ms | 同上 |
-| 單檔 18 年日K 分塊（br 壓縮後） | ≤ 60 KB | 建置腳本統計 |
+| 單檔日K 分塊（2008 年起全部歷史，br 壓縮後） | ≤ 80 KB（2026-12-22 由 60 KB 放寬：回補滿 18 年後 2330、2454 推估 65～68 KB） | 建置結果的 `largest_chunks` |
 | 5,000 根改指標參數重算 + 重繪 | ≤ 16 ms（一幀） | Vitest bench + Playwright |
 | 5,000 根拖曳縮放 | 穩定 60 fps | Playwright trace |
 | 每日分塊重建（全市場） | ≤ 5 min | 排程 log |
@@ -498,6 +524,7 @@ offset  型別         內容
 ## 8. 資料品質與驗證
 
 - **入庫閘門**（每日、阻擋式）：當日筆數 ≥ 前一交易日 × 0.95；`close > 0`；`low ≤ min(open, close) ≤ max(open, close) ≤ high`（open 依 AGENTS 已知異常允許例外清單）；量 ≥ 0；同鍵唯一。不通過 → 寫入 `data/quarantine/`、告警、正本不動。
+- **無成交與有量無價**（2026-12-22，WP-A0 實測）：官方價格欄為缺值符號或 `0.00` 時，開高低收一律寫 null、成交量照實保留（只有零股成交的證券會有量無價）。下游（指標、圖表、重採樣、回測）先剔除 null 價列再計算。停牌股不在官方價量表上，不補列。
 - **跨來源校驗**（每日、非阻擋）：先重抓前一交易日官方表，官方更正以新值覆寫並記 `audit`（D1）；再比 TWSE/TPEx vs FinMind vs Shioaji（M3）；收盤價與成交股數須**完全相同**，差異寫入 `data_quality` 報告並在 `/system/status` 顯示件數。
 - **覆蓋率報告**（每週）：各市場 × 各年 應有／實有檔數，對照 instrument 與下市 manifest（含代碼重用的存在區間切割，沿用 `universe_history`）。
 - **服務層一致性**：KBR1 分塊解碼後與 DuckDB 查詢逐列相同（WP-B 的驗收測試）。
@@ -644,7 +671,7 @@ flowchart TD
 | R10 | 時區與時鐘 | 排程觸發錯時 | 一律以 `Asia/Taipei` 計算；主機需開 NTP，`maintenance` 檢查時鐘偏移 |
 | R11 | 日誌量（DEBUG 長開） | 磁碟耗盡 | 分類保留期 + gzip + 磁碟燈號；DEBUG 僅分類短期開啟 |
 | R12 | 交易制度變更（2026-12-07 盤中零股 9:00 開盤；2026-08-10 處置股改約每 2 分鐘撮合、處置期 5 日；**2027-07-05 千元以上股票升降單位 5 元 → 1 元**、盤中零股撮合 5 秒 → 1 秒） | 升降單位、成交可行性相關邏輯若寫死會在生效日後出錯 | 升降單位、漲跌幅、處置規則一律做成「生效區間」表；KBR1 以「分」存價不受影響（最小跳動仍 ≥ 0.01 元）。制度時間軸維護在 skill `tw-market-quant` |
-| R13 | 稅制期限（當沖減半至 2027-12-31；債券 ETF 停徵延長案待三讀） | 成本模型過期 | `cost_schedule.json` 帶生效區間；每年底由 `weekly_refresh` 提醒查證 |
+| R13 | 稅制期限（當沖減半至 2027-12-31；債券 ETF 停徵至 2036-12-31） | 成本模型過期 | `cost_schedule.json` 帶生效區間；每年底由 `weekly_refresh` 提醒查證 |
 | R14 | 官方值發布後更正（成交量已證實分段補齊；三大法人疑似更正，2026-12-17 抽樣 24／299 檔與 FinMind 不同） | 正本留下早期版本 | `prices_final` 與 `cross_check` 次日重抓覆寫並記 `audit`；WP-A0 監測法人表更正時點 |
 
 ---

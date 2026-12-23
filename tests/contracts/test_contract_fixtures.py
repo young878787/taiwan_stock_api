@@ -12,6 +12,7 @@ import adjust_ref  # noqa: E402  （以下為 contracts/tools 的參考實作）
 import gen_fixtures  # noqa: E402
 import indicators_ref  # noqa: E402
 import kbr1  # noqa: E402
+import resample_ref  # noqa: E402
 
 FIXTURES = CONTRACTS / "fixtures"
 
@@ -156,6 +157,39 @@ def test_macd_hist_is_dif_minus_signal_without_doubling():
             assert h == pytest.approx(d - s, abs=1e-12)
 
 
+def test_bias_and_wr_hand_computed():
+    assert indicators_ref.bias([10.0, 11.0, 12.0], 2) == [None, pytest.approx(100 / 21), pytest.approx(100 / 23)]
+    high, low = [10.0, 12.0, 11.0], [8.0, 9.0, 9.0]
+    # 收在最高 → 0、收在最低 → −100；窗內全距 8～12
+    assert indicators_ref.wr(high, low, [9.0, 12.0, 9.0], 2) == [None, 0.0, pytest.approx(-100.0)]
+    assert indicators_ref.wr([5.0] * 3, [5.0] * 3, [5.0] * 3, 2) == [None, -50.0, -50.0]
+
+
+def test_atr_uses_previous_close_gap_in_both_smoothings():
+    # 第 2 根跳空：高 14、低 13，昨收 10 → TR = 4；TR 序列為 2、4、1
+    bars = ([11.0, 14.0, 14.0], [9.0, 13.0, 13.0], [10.0, 13.5, 13.5])
+    assert indicators_ref.atr(*bars, 2, "sma") == [None, 3.0, 2.5]
+    assert indicators_ref.atr(*bars, 2, "wilder") == [None, 3.0, 2.0]
+    assert indicators_ref.atr(*bars, 1, "wilder") == [2.0, 4.0, 1.0]
+
+
+def test_dmi_hand_computed_and_flat():
+    # +DM = 2、0；−DM = 0、3；TR = 3、4（昨收 9、11）
+    out = indicators_ref.dmi([10.0, 12.0, 11.0], [8.0, 9.0, 6.0], [9.0, 11.0, 7.0], 1, 1)
+    assert out["plus_di"] == [None, pytest.approx(200 / 3), 0.0]
+    assert out["minus_di"] == [None, 0.0, pytest.approx(60.0)]
+    assert out["adx"] == [None, pytest.approx(100.0), pytest.approx(100.0)]
+    flat = indicators_ref.dmi([5.0] * 4, [5.0] * 4, [5.0] * 4, 2, 2)
+    assert flat == {"plus_di": [None, None, 0.0, 0.0], "minus_di": [None, None, 0.0, 0.0], "adx": [None, None, None, 0.0]}
+    # 上移與下移相等時兩邊都不算
+    tie = indicators_ref.dmi([10.0, 11.0], [8.0, 7.0], [9.0, 9.0], 1, 1)
+    assert (tie["plus_di"][1], tie["minus_di"][1]) == (0.0, 0.0)
+
+
+def test_obv_starts_from_zero_and_ignores_unchanged_close():
+    assert indicators_ref.obv([10.0, 11.0, 11.0, 9.0], [100.0, 200.0, 300.0, 50.0]) == [0.0, 200.0, 200.0, 150.0]
+
+
 @pytest.mark.parametrize("bad", [[1.0, None, 3.0], [1.0, float("nan"), 3.0]], ids=["none", "nan"])
 def test_indicators_reject_missing_input(bad):
     with pytest.raises(ValueError):
@@ -208,3 +242,72 @@ def test_anchor_on_halt_day_and_future_converts():
     assert by_time["2026-07-01"]["display_price"] == 95.0  # 所有事件之後 → 因子 1
     halt = by_time["2026-06-09"]  # 停牌日（無 K 棒），只受 2026-06-11 事件影響
     assert halt["display_price"] == pytest.approx(100.0 * 90.91 / 100.0)
+
+
+# ---------------------------------------------------------------- 週／月重採樣
+
+
+def _resample_fixture() -> dict:
+    return load_json(FIXTURES / "resample" / "weekly_monthly.json")
+
+
+def test_resample_weekly_hand_computed():
+    """手算：跨年同一 ISO 週（12-29、12-31、01-02）、整週無成交、未走完的當週。"""
+    w = _resample_fixture()["expected"]["none"]["1w"]
+    i = w["first_date"].index("2025-12-29")
+    assert (w["date"][i], w["open"][i], w["high"][i], w["low"][i], w["close"][i]) == ("2026-01-02", 51.0, 54.0, 50.6, 52.4)
+    assert w["volume_shares"][i] == 950000 + 1100000 + 700123
+    j = w["date"].index("2026-01-20")
+    assert [w[c][j] for c in ("open", "high", "low", "close")] == [None] * 4
+    assert w["volume_shares"][j] == 0.0 and w["turnover_twd"][j] is None
+    assert w["date"][w["first_date"].index("2026-01-26")] == "2026-01-30"  # 無成交日仍決定桶尾日期
+    assert w["close"][w["first_date"].index("2026-01-26")] == 47.3
+    assert w["provisional"] == [False] * (len(w["date"]) - 1) + [True]
+
+
+def test_resample_monthly_splits_week_at_month_boundary():
+    m = _resample_fixture()["expected"]["none"]["1mo"]
+    assert m["date"] == ["2025-12-31", "2026-01-30", "2026-02-03"]
+    assert (m["open"][0], m["close"][0], m["open"][1], m["close"][1]) == (50.0, 53.0, 53.0, 47.3)
+
+
+def test_resample_must_adjust_before_bucketing():
+    """除息落在週中：先復權再重採樣，與「先重採樣再乘桶尾因子」的高點不同。"""
+    fx = _resample_fixture()
+    fwd, raw = fx["expected"]["forward"]["1w"], fx["expected"]["none"]["1w"]
+    k = raw["first_date"].index("2026-01-05")
+    assert raw["high"][k] == 53.0
+    assert fwd["high"][k] == pytest.approx(50.8)  # 53.0 × 49.9/52.4 = 50.47 < 除息後高點 50.8
+    assert fwd["volume_shares"] == raw["volume_shares"]
+
+
+def test_resample_conserves_volume_and_rejects_unsorted():
+    fx = _resample_fixture()
+    for interval in ("1w", "1mo"):
+        assert sum(fx["expected"]["none"][interval]["volume_shares"]) == sum(fx["bars"]["volume_shares"])
+    bad = {k: v[::-1] for k, v in fx["bars"].items()}
+    with pytest.raises(ValueError):
+        resample_ref.resample(bad, "1w")
+
+
+# ---------------------------------------------------------------- 最後交易日行情
+
+
+def test_quotes_hand_computed():
+    cases = {c["name"]: c["expected"] for c in load_json(FIXTURES / "quotes" / "daily_quotes.json")["cases"]}
+
+    def pick(name, *keys):
+        return tuple(cases[name][k] for k in keys)
+
+    # 31 個先前交易日的第 2～31 列：1,010,000～1,300,000 等差，平均 1,155,000
+    assert pick("normal_up", "close", "base", "change", "avg_volume_30d_shares") == (115.5, 115.0, 0.5, 1_155_000.0)
+    assert pick("exactly_29_prior", "avg_volume_30d_shares") == (None,)
+    assert pick("volume_missing_in_window", "avg_volume_30d_shares") == (None,)
+    assert pick("ex_dividend", "base", "change", "ex_dividend") == (95.0, 1.0, True)
+    assert pick("ex_dividend_yesterday", "base", "change", "ex_dividend") == (96.0, 1.0, False)
+    assert pick("resumed_after_halt", "base", "change", "ex_dividend") == (26.0, 1.5, True)
+    assert pick("resumed_after_no_trade_rows", "base", "change") == (30.0, 1.5)
+    assert pick("no_trade_today", "date", "close", "base", "change", "volume_shares") == ("2026-12-17", None, 31.0, None, 0.0)
+    assert pick("first_listing_day", "base", "change", "change_pct") == (None, None, None)
+    assert pick("provisional_volume", "change", "volume_shares", "provisional") == (0.0, None, True)
+    assert pick("delisted", "date", "change") == ("2022-08-02", -0.06)

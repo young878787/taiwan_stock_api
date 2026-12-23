@@ -312,3 +312,20 @@ def test_main_delisted_csv_mode(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert rc == 0
     assert "下市回填 2 檔" in out
+
+
+def test_resume_finmind_only_counts_finmind_rows_inside_range(store: ParquetStore):
+    """官方列（範圍外的月份、或轉上市後的列）不得讓 FinMind 補洞整年被跳過。"""
+    existing = make_daily_bars("8069", ["2014-12-01", "2013-03-01"], [50.0, 40.0])
+    store.write_normalized("daily", existing.with_columns(pl.lit("tpex").alias("source")))
+    bars = make_daily_bars("8069", ["2013-02-01", "2014-02-05"], [39.0, 45.0])
+    adapter = FakeBackfillAdapter(bars.with_columns(pl.lit("finmind").alias("source")))
+    kwargs = {"start": "2013-01-01", "end": "2014-11-30", "tables": ("daily",), "sleep_seconds": 0}
+
+    run_backfill(["8069"], adapter=adapter, store=store, **kwargs)
+    assert adapter.calls == []  # 預設行為不變：該年有任何資料就跳過
+
+    run_backfill(["8069"], adapter=adapter, store=store, resume_finmind=True, **kwargs)
+    assert [c[2] for c in adapter.calls] == ["2013-01-01", "2014-01-01"]
+    run_backfill(["8069"], adapter=adapter, store=store, resume_finmind=True, **kwargs)
+    assert len(adapter.calls) == 2  # 續跑：已補的段不重打

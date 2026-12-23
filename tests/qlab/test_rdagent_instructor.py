@@ -6,14 +6,17 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any
 
+import polars as pl
 import pytest
 from pydantic import BaseModel
 
 import qlab.agent.rdagent_instructor as ri
 from conftest import make_daily_bars
 from kstock.config.settings import Settings
+from kstock.models.schema import TABLE_DTYPES
 
 
 class _Factor(BaseModel):
@@ -283,6 +286,15 @@ def test_export_h5_writes_tw_daily_pv(store, test_settings, monkeypatch, tmp_pat
         "daily", make_daily_bars("0050", ["2024-01-02"], [30.0])
     )
 
+    store.write_normalized(
+        "adj_event",
+        pl.DataFrame(
+            [("2330", date(2024, 1, 3), 590.0, 585.0, "cash_dividend", "twse")],
+            schema=TABLE_DTYPES["adj_event"],
+            orient="row",
+        ),
+    )
+
     # 把 kstock settings 指到 test_settings（tmp_path 隔離輸出）
     monkeypatch.setattr(eh, "kstock_settings", test_settings)
 
@@ -295,7 +307,7 @@ def test_export_h5_writes_tw_daily_pv(store, test_settings, monkeypatch, tmp_pat
     assert list(df.columns) == ["$open", "$close", "$high", "$low", "$volume", "$factor"]
     assert df.index.names == ["datetime", "instrument"]
     assert df.index.get_level_values("instrument").unique().tolist() == ["TSE0050", "TSE2330"]  # market+symbol
-    assert (df["$factor"] > 0).all()  # 復權因子為正（可能是 yfinance 實際值或 fallback 1.0）
+    assert df.xs("TSE2330", level="instrument")["$factor"].tolist() == pytest.approx([1.0, 590 / 585])
     assert df["$volume"].iloc[0] == 1_000_000  # 股
     assert str(df.index.get_level_values("datetime").min().date()) == "2024-01-02"
 

@@ -1,0 +1,547 @@
+/* 看盤畫面：頂欄；左繪圖工具、中圖表、右側欄與直軌；下緣狀態列。寬度以 1920、1280、390 為準。 */
+html {
+  overscroll-behavior: none;
+}
+.app {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  background: var(--panel);
+}
+main {
+  min-height: 0;
+  min-width: 0;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 12px;
+  background: var(--bg);
+}
+.brand {
+  font-weight: 700;
+  font-size: 15px;
+  text-decoration: none;
+  color: var(--accent-text);
+  margin-right: 4px;
+}
+.chart-controls {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.global-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+.layout-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search svg {
+  position: absolute;
+  left: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search input {
+  width: 200px;
+  height: 32px;
+  padding-left: 32px;
+  border-color: transparent;
+  background: var(--hover);
+}
+.search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.code {
+  font-weight: 600;
+}
+
+.workspace {
+  display: grid;
+  grid-template-areas:
+    "rail chart side tabs"
+    "rail range side tabs";
+  grid-template-columns: 52px minmax(0, 1fr) 300px 52px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  column-gap: 6px;
+  height: 100%;
+  padding-top: 6px;
+}
+.workspace.collapsed {
+  grid-template-areas:
+    "rail chart tabs"
+    "rail range tabs";
+  grid-template-columns: 52px minmax(0, 1fr) 52px;
+}
+.named-menu {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.named-menu select {
+  max-width: 130px;
+}
+.tool-rail,
+.side-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  background: var(--bg);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.tool-rail {
+  grid-area: rail;
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.tool-rail .divider {
+  width: 24px;
+  height: 1px;
+  margin: 6px 0;
+}
+.tool-group {
+  position: relative;
+  display: flex;
+  width: 48px;
+  justify-content: center;
+}
+.tool-rail .icon-button {
+  width: 34px;
+  height: 34px;
+}
+.flyout {
+  position: absolute;
+  right: 0;
+  top: 6px;
+  display: grid;
+  place-items: center;
+  width: 12px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+.side-rail {
+  grid-area: tabs;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.side-rail button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 44px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+}
+.side-rail button[aria-selected="true"] {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+
+.legend {
+  position: absolute;
+  z-index: 5;
+  top: 8px;
+  left: 10px;
+  max-width: calc(100% - 90px);
+  pointer-events: none;
+  font-size: 12px;
+}
+.legend-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+.legend h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.legend dl {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  white-space: nowrap;
+}
+.legend dt {
+  color: var(--muted);
+}
+.legend dd {
+  margin: 0 4px 0 0;
+}
+.legend .change {
+  white-space: nowrap;
+}
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 22px;
+  padding: 0 4px;
+  margin-left: -4px;
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  pointer-events: auto;
+}
+.legend-row:hover,
+.legend-row:focus-within {
+  background: color-mix(in srgb, var(--hover) 85%, transparent);
+}
+.legend-name {
+  color: var(--muted);
+}
+.legend-row.off .legend-name {
+  text-decoration: line-through;
+}
+.legend-actions {
+  display: inline-flex;
+  opacity: 0;
+}
+.legend-row:hover .legend-actions,
+.legend-row:focus-within .legend-actions,
+.legend-row.off .legend-actions {
+  opacity: 1;
+}
+.legend-actions .icon-button {
+  width: 22px;
+  height: 20px;
+  min-height: 20px;
+}
+
+.range-bar {
+  grid-area: range;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  background: var(--bg);
+  border-radius: 0 0 var(--radius) var(--radius);
+  font-size: 12px;
+}
+.ranges {
+  display: flex;
+  gap: 2px;
+}
+.ranges button {
+  border: 0;
+  background: transparent;
+  padding: 0 8px;
+  color: var(--muted);
+}
+.ranges button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.chart-area {
+  grid-area: chart;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.chart-area .chart {
+  position: absolute;
+  inset: 0;
+}
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+.overlay.error {
+  background: var(--bg);
+}
+
+.side {
+  grid-area: side;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  background: var(--bg);
+  border-radius: var(--radius);
+}
+.side .named-menu {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.wide {
+  width: 100%;
+  margin-bottom: 6px;
+}
+.rows li {
+  display: flex;
+  gap: 2px;
+  border-radius: var(--radius-s);
+  padding: 1px 0;
+}
+.rows .row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  white-space: normal;
+}
+
+.position {
+  width: 100%;
+}
+.position table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 6px;
+}
+.position caption {
+  text-align: left;
+  font-weight: 600;
+}
+.position th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--muted);
+}
+.position td {
+  text-align: right;
+}
+.position p {
+  margin: 0 0 4px;
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 2px 12px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  min-height: 24px;
+}
+.status-bar a {
+  text-decoration: none;
+  color: var(--text);
+}
+.status-bar .reason,
+.status-bar .notice {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.status-bar .notice {
+  margin-left: auto;
+  color: var(--warn);
+}
+/* 朗讀區平常是空的，但不能用 display: none，否則內容出現時不會念 */
+.status-bar .notice:empty {
+  position: absolute;
+}
+
+/* 中等寬度：側欄收窄 */
+@media (max-width: 1400px) {
+  .workspace:not(.collapsed) {
+    grid-template-columns: 52px minmax(0, 1fr) 260px 52px;
+  }
+  .topbar .search input {
+    width: 160px;
+  }
+}
+@media (max-width: 1100px) {
+  .layout-name {
+    display: none;
+  }
+}
+
+/* 手機：只看不畫；側欄改為底部抽屜，直軌改為底部一列 */
+@media (max-width: 760px) {
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .brand,
+  .tool-rail,
+  .desktop {
+    display: none;
+  }
+  .search {
+    flex: 1;
+    min-width: 0;
+  }
+  .topbar .search input {
+    width: 100%;
+  }
+  .chart-controls {
+    order: 3;
+    flex-basis: 100%;
+  }
+  .workspace,
+  .workspace.collapsed {
+    position: relative;
+    grid-template-areas:
+      "chart"
+      "range"
+      "tabs";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    padding-top: 0;
+  }
+  .workspace:not(.collapsed) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .chart-area,
+  .range-bar {
+    border-radius: 0;
+  }
+  .range-bar {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .side {
+    position: absolute;
+    z-index: 20;
+    inset: auto 0 54px;
+    height: 60%;
+    border-radius: 14px 14px 0 0;
+    box-shadow: var(--shadow);
+  }
+  .side-rail {
+    flex-direction: row;
+    justify-content: space-around;
+    padding: 4px 0;
+    border-radius: 0;
+  }
+  .side-rail button {
+    width: 72px;
+  }
+  .legend {
+    max-width: calc(100% - 70px);
+  }
+  /* 指標橫排：少蓋住幾根 K 棒 */
+  .legend:has(.legend-main) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 10px;
+  }
+  .legend-main {
+    width: 100%;
+  }
+  /* 手指點不準小圖示：隱藏、設定、移除改在「指標」分頁 */
+  .legend-actions {
+    display: none;
+  }
+  /* 長按看數值：圖例固定成頂端一行 */
+  .chart-area[data-inspecting] .legend:has(.legend-main) {
+    z-index: 7;
+    inset: 0 0 auto;
+    max-width: none;
+    padding: 6px 8px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .chart-area[data-inspecting] .legend-main {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0 4px;
+    font-size: 11px;
+  }
+  .chart-area[data-inspecting] .legend-main ~ *,
+  .chart-area[data-inspecting] .legend-main > :is(h1, .badge, .replay-badge, h1 + .muted) {
+    display: none;
+  }
+  .chart-area[data-inspecting] .legend :is(dl, dd) {
+    gap: 2px;
+    margin-right: 0;
+  }
+
+  /* 點擊區至少 40×40 */
+  .app :is(.icon-button, .text-button, .segmented > *, .ranges button, .menu-item, .row-remove, .section-toggle, .watch-columns button),
+  .app :is(.side, .overlay, .shell-tips, .popover-content, .replay-bar, .status-bar, .dialog, .backtest, .system) button,
+  .app :is(.side, .popover-content, .dialog, .backtest, .system) :is(input:not([type="checkbox"], [type="radio"]), select) {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .topbar .search input {
+    height: 40px;
+  }
+  .segmented > * {
+    justify-content: center;
+  }
+  .range-bar {
+    height: 44px;
+  }
+
+  /* 通知在狀態列裡放不下：改成浮在分頁列上方 */
+  .status-bar .notice:not(:empty) {
+    position: fixed;
+    z-index: 30;
+    inset: auto 12px 104px;
+    margin: 0;
+    padding: 10px 14px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    box-shadow: var(--shadow);
+    white-space: normal;
+  }
+  .status-bar {
+    gap: 10px;
+  }
+  .status-bar a,
+  .system a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .app .system td {
+    vertical-align: middle;
+  }
+}

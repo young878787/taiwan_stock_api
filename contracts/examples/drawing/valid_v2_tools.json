@@ -1,0 +1,306 @@
+{
+  "schema_version": 2,
+  "symbol": "2330",
+  "interval": "1d",
+  "rev": 16,
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "tool": "horizontal_ray",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        }
+      ],
+      "created_mode": "raw",
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "tool": "vertical_line",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        }
+      ],
+      "created_mode": "raw",
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "tool": "cross_line",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        }
+      ],
+      "created_mode": "raw",
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "tool": "arrow",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        }
+      ],
+      "created_mode": "raw",
+      "style": {
+        "color": "#4c6ef5",
+        "width": 2
+      },
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "tool": "parallel_channel",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        },
+        {
+          "time": "2026-10-01",
+          "price_raw": 880.0
+        }
+      ],
+      "created_mode": "raw",
+      "style": {
+        "fill": "#4c6ef520"
+      },
+      "params": {
+        "extend_right": true,
+        "middle_line": false
+      },
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "tool": "ellipse",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        }
+      ],
+      "created_mode": "raw",
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "tool": "triangle",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        },
+        {
+          "time": "2026-10-01",
+          "price_raw": 880.0
+        }
+      ],
+      "created_mode": "raw",
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "tool": "polyline",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        },
+        {
+          "time": "2026-10-01",
+          "price_raw": 880.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        }
+      ],
+      "created_mode": "raw",
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "tool": "brush",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0,
+          "offset": -0.5
+        },
+        {
+          "time": "2026-08-05",
+          "price_raw": 906.5,
+          "offset": 0.25
+        },
+        {
+          "time": "2026-08-06",
+          "price_raw": 908.0,
+          "offset": 0.5
+        }
+      ],
+      "created_mode": "raw",
+      "style": {
+        "width": 3
+      },
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000010",
+      "tool": "highlighter",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        }
+      ],
+      "created_mode": "raw",
+      "style": {
+        "color": "#ffd54f80",
+        "width": 16
+      },
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000011",
+      "tool": "fib_extension",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        },
+        {
+          "time": "2026-10-01",
+          "price_raw": 880.0
+        }
+      ],
+      "created_mode": "raw",
+      "params": {
+        "levels": [
+          0,
+          0.618,
+          1,
+          1.618
+        ]
+      },
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000012",
+      "tool": "fib_channel",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        },
+        {
+          "time": "2026-10-01",
+          "price_raw": 880.0
+        }
+      ],
+      "created_mode": "raw",
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000013",
+      "tool": "callout",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        }
+      ],
+      "created_mode": "raw",
+      "text": "跳空缺口",
+      "style": {
+        "font_size": 14
+      },
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000014",
+      "tool": "price_label",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        }
+      ],
+      "created_mode": "raw",
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000015",
+      "tool": "measure",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        },
+        {
+          "time": "2026-11-20",
+          "price_raw": 1060.0
+        }
+      ],
+      "created_mode": "raw",
+      "created_at": "2026-12-22T21:05:00+08:00"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000016",
+      "tool": "limit_price",
+      "points": [
+        {
+          "time": "2026-08-05",
+          "price_raw": 905.0
+        }
+      ],
+      "created_mode": "raw",
+      "z": -3,
+      "created_at": "2026-12-22T21:05:00+08:00"
+    }
+  ]
+}

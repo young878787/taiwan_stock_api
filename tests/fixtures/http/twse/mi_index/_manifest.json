@@ -1,0 +1,227 @@
+{
+ "endpoint": "twse/mi_index",
+ "files": [
+  {
+   "file": "20040211.json",
+   "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20040211&type=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:44:24+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    17,
+    0,
+    711,
+    0
+   ],
+   "kept_rows": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    17,
+    0,
+    38,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符",
+   "synthetic": false
+  },
+  {
+   "file": "20080102.json",
+   "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20080102&type=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:44:31+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    17,
+    0,
+    717,
+    0
+   ],
+   "kept_rows": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    17,
+    0,
+    34,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符",
+   "synthetic": false
+  },
+  {
+   "file": "20150601.json",
+   "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20150601&type=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:44:38+08:00",
+   "http_status": 200,
+   "original_rows": [
+    49,
+    0,
+    0,
+    42,
+    0,
+    0,
+    17,
+    5,
+    919,
+    0
+   ],
+   "kept_rows": [
+    3,
+    0,
+    0,
+    3,
+    0,
+    0,
+    17,
+    5,
+    45,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符",
+   "synthetic": false
+  },
+  {
+   "file": "20260101.json",
+   "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20260101&type=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:44:51+08:00",
+   "http_status": 200,
+   "original_rows": [],
+   "kept_rows": [],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "休市日"
+  },
+  {
+   "file": "20261217.json",
+   "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261217&type=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:44:44+08:00",
+   "http_status": 200,
+   "original_rows": [
+    56,
+    47,
+    37,
+    47,
+    48,
+    35,
+    17,
+    5,
+    1401,
+    0
+   ],
+   "kept_rows": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    17,
+    5,
+    84,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符",
+   "synthetic": false
+  },
+  {
+   "file": "20261218.json",
+   "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261218&type=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:42:50+08:00",
+   "http_status": 200,
+   "original_rows": [
+    56,
+    47,
+    37,
+    47,
+    48,
+    35,
+    17,
+    5,
+    1405,
+    0
+   ],
+   "kept_rows": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    17,
+    5,
+    84,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符；12-18 與 12-21 用同一組代號（兩日聯集；自動挑選只取兩日都有的代號）",
+   "synthetic": false
+  },
+  {
+   "file": "20261221.json",
+   "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261221&type=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:42:43+08:00",
+   "http_status": 200,
+   "original_rows": [
+    56,
+    47,
+    37,
+    47,
+    48,
+    35,
+    17,
+    5,
+    1405,
+    0
+   ],
+   "kept_rows": [
+    3,
+    3,
+    3,
+    3,
+    3,
+    3,
+    17,
+    5,
+    84,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "保留固定代表代號（4 碼股、ETF 各尾碼、特別股、TDR、受益證券、ETN、權證、除權息與停牌個股）＋各代碼類別前 2 檔＋無成交前 3 列＋僅零股成交（有量無價）前 3 列；指數表保留前 3 列與發行量加權股價指數；total／totalCount／summary／subtitle 等摘要保留原值，與裁切後列數不符；12-18 與 12-21 用同一組代號（兩日聯集；自動挑選只取兩日都有的代號）",
+   "synthetic": false
+  },
+  {
+   "file": "20261222.json",
+   "url": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261222&type=ALLBUT0999&response=json",
+   "fetched_at": "2026-12-22T07:44:57+08:00",
+   "http_status": 200,
+   "original_rows": [],
+   "kept_rows": [],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "交易日盤前：尚未公告"
+  }
+ ]
+}
