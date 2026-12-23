@@ -30,6 +30,8 @@ uv run python -m kstock.update             # 補到今天（可重複執行）
 
 ### A. 盤中 tick／分鐘級（卡在憑證）
 
+> 2026-12-23：本節由[分K＋盤中即時行情計畫](2026-12-23-intraday-realtime.md)取代（已定案，尚未實作）；以下保留為需求來源。
+
 阻塞項：
 1. `.env` 的 `SHIOAJI_KEY`、`SHIOAJI_SECRET` 為空，需自行填入（勿貼到對話或 commit）。
 2. 環境未安裝 `shioaji`，需同意加入依賴。
