@@ -59,6 +59,7 @@ _SECRET_SETTINGS = (
     "openai_api_key",
     "deepseek_api_key",
     "openrouter_api_key",
+    "fugle_api_key",
 )
 _RECORD_ATTRS = frozenset(vars(logging.makeLogRecord({}))) | {
     "message",

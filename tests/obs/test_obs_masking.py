@@ -29,6 +29,7 @@ def capture(tmp_path, monkeypatch):
         shioaji_secret="sj-secret-8888",
         alert_webhook=WEBHOOK,
         api_token="api-bearer-5555",
+        fugle_api_key="fugle-key-3333",
     )
     stream = io.StringIO()
     setup_logging(settings, clock=lambda: datetime(2026, 12, 22, 9, 0, tzinfo=TAIPEI), stream=stream)
@@ -58,6 +59,7 @@ def capture(tmp_path, monkeypatch):
         ("proxy http://user:hunter2pw@proxy.test:8080", "hunter2pw"),
         (f"literal {TOKEN} in text", TOKEN),
         (f"webhook {WEBHOOK} failed", "my-private-topic-991"),
+        ("X-API-KEY fugle-key-3333", "fugle-key-3333"),
         ("shioaji sj-key-7777 / sj-secret-8888 / api-bearer-5555", "sj-secret-8888"),
     ],
 )
