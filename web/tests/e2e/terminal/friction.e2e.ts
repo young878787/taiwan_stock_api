@@ -143,3 +143,17 @@ test("狀態列用白話說明採集停止", async ({ page }) => {
   await openShell(page);
   await expect(page.getByLabel("系統狀態")).toContainText("已有的資料照常可看，但不會自動更新");
 });
+
+test("跳到日期：區間預設的起日是畫面上看得到的第一根", async ({ page }) => {
+  await mockShell(page);
+  await openShell(page);
+  const waiting = page.waitForEvent("download");
+  await page.getByRole("button", { name: "匯出" }).click();
+  await page.getByRole("menuitem", { name: "下載 CSV（畫面範圍）" }).click();
+  const first = readFileSync(await (await waiting).path(), "utf-8").split("\r\n")[1]?.split(",")[0];
+  expect(first).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await page.keyboard.press("Alt+g");
+  const dialog = page.getByRole("dialog", { name: "跳到日期" });
+  await dialog.getByText("區間", { exact: false }).first().click();
+  await expect(dialog.getByLabel("起日")).toHaveValue(first as string);
+});

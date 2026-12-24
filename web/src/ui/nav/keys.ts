@@ -48,13 +48,7 @@ export function navKey(event: KeyInput, services: Services): boolean {
   const layout = services.layouts.current.peek();
   // 圖還沒好也算處理過：⌘+← 不能變成離開頁面
   if (!port || !layout || services.chart.load.peek().kind !== "ready") return true;
-  const half = (): number => {
-    const view = port.getViewport();
-    const bars = port.getBars();
-    if (!view) return 1;
-    const visible = bars.findIndex(({ date }) => date === view.to) - bars.findIndex(({ date }) => date === view.from) + 1;
-    return Math.max(1, Math.round(visible / 2));
-  };
+  const half = (): number => Math.max(1, Math.round(port.getRows("visible").length / 2));
   switch (action) {
     case "older":
       port.scrollBars(-1);

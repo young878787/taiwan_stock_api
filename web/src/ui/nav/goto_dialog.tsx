@@ -36,11 +36,12 @@ function DateField(props: { label: string; value: string; onInput: (value: strin
 
 export function GotoDialog({ services, onClose }: { services: Services; onClose: () => void }) {
   const port = services.chart.port.value;
-  const [view] = useState(() => port?.getViewport());
+  const [rows] = useState(() => port?.getRows("visible") ?? []);
+  const last = dayOf(rows.at(-1)?.bar.date ?? "");
   const [page, setPage] = useState<"date" | "range">("date");
-  const [date, setDate] = useState(dayOf(view?.to ?? ""));
-  const [from, setFrom] = useState(dayOf(view?.from ?? ""));
-  const [to, setTo] = useState(dayOf(view?.to ?? ""));
+  const [date, setDate] = useState(last);
+  const [from, setFrom] = useState(dayOf(rows[0]?.bar.date ?? ""));
+  const [to, setTo] = useState(last);
   const problem = page === "range" ? rangeProblem(from, to) : "";
   const incomplete = page === "date" ? date === "" : from === "" || to === "";
 

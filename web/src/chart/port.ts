@@ -262,7 +262,7 @@ export interface ChartPortOptions {
 }
 
 export interface Viewport {
-  /** 可見範圍的第一根與最後一根 K 棒日期。 */
+  /** 可見範圍的第一根與最後一根 K 棒日期；from 可能在畫面左緣外幾根，要真正看得到的用 getRows("visible")。 */
   from: string;
   to: string;
   /** 每根 K 棒佔的像素寬。 */
