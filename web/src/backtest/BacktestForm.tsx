@@ -135,7 +135,7 @@ export function BacktestForm({ templates, values, errors, busy, onChange, onErro
       {input("slippageBps", "單邊滑價（基點）", "number")}
       {input("capital", "本金（元，僅換算用）", "number")}
       <div class="bt-wide">
-        <button type="submit" disabled={busy}>
+        <button type="submit" class="bt-primary" disabled={busy}>
           {busy ? "回測中…" : "執行回測"}
         </button>
         {errors.form && (

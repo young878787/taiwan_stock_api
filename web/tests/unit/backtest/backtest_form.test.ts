@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { errorsFromServer, initialValues, paramsForm, validate, withTemplate, type FormValues } from "../../../src/backtest/form";
+import { errorsFromServer, followPreset, initialValues, paramsForm, validate, withTemplate, type FormValues } from "../../../src/backtest/form";
 import { TEMPLATES } from "./backtest_support";
 
 const [ema, macd, rsi] = TEMPLATES as [(typeof TEMPLATES)[number], (typeof TEMPLATES)[number], (typeof TEMPLATES)[number]];
@@ -26,6 +26,20 @@ describe("由 params_schema 產生欄位", () => {
     expect(values.template).toBe("rsi_band");
     expect(values.params).toEqual({ n: "14", buy_below: "30", sell_above: "70" });
     expect(values.symbol).toBe("2330");
+  });
+});
+
+describe("跟著看盤頁帶入標的與期間", () => {
+  const last = { symbol: "2330", start: "2024-01-02", end: "2024-12-31" };
+  const next = { symbol: "2454", start: "2025-01-02", end: "2025-12-31" };
+  it("沒改過的欄位跟著變，改過的留著", () => {
+    expect(followPreset(base(), last, next)).toMatchObject(next);
+    expect(followPreset(base({ symbol: "0050" }), last, next)).toMatchObject({ ...next, symbol: "0050" });
+    expect(followPreset(base({ start: "2020-01-02" }), last, next)).toMatchObject({ ...next, start: "2020-01-02" });
+  });
+  it("新值還沒有或沒變時原樣傳回", () => {
+    const values = base();
+    expect(followPreset(values, last, { symbol: "2330", start: "", end: "" })).toBe(values);
   });
 });
 

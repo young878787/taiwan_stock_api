@@ -1,4 +1,5 @@
 /** 日常操作的順手度：移除可復原、滑鼠與鍵盤接得上、網址記住標的、一鍵加自選、回測表單帶入。 */
+import { readFileSync, readdirSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
 
@@ -108,4 +109,30 @@ test("詳情卡的星號與指令面板：把目前標的加入、移出自選",
   await expect(page.getByRole("dialog", { name: "指令面板" }).getByRole("option").first()).toHaveText("把 2317 加入自選");
   await page.keyboard.press("Enter");
   await expect.poll(() => saved(mock)).toEqual(["2330", "2317"]);
+});
+
+test("回測表單帶入目前標的與近 5 年；改過的欄位不再跟著變", async ({ page }) => {
+  await mockShell(page);
+  const folder = new URL("../../../../contracts/examples/api/strategies/", import.meta.url);
+  const file = readdirSync(folder).find((name) => name.startsWith("valid_")) as string;
+  await page.route("**/api/v2/strategies", (route) => route.fulfill({ json: JSON.parse(readFileSync(new URL(file, folder), "utf-8")) as object }));
+  await openShell(page);
+  const goto = (name: string) => page.getByRole("link", { name, exact: true }).click();
+  await goto("回測");
+  const [code, start, end] = ["股票代碼", "起始日", "結束日"].map((name) => page.getByLabel(name));
+  if (!code || !start || !end) throw new Error("找不到欄位");
+  await expect(code).toHaveValue("2330");
+  const last = await end.inputValue();
+  expect(last).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await expect(start).toHaveValue(`${Number(last.slice(0, 4)) - 5}${last.slice(4)}`);
+
+  await goto("看盤");
+  await switchTo(page, "2317", "2317");
+  await goto("回測");
+  await expect(code).toHaveValue("2317");
+  await code.fill("2303");
+  await goto("看盤");
+  await switchTo(page, "2330", "2330");
+  await goto("回測");
+  await expect(code).toHaveValue("2303");
 });

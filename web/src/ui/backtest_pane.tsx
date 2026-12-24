@@ -2,12 +2,18 @@
 import { useEffect, useState } from "preact/hooks";
 
 import type { Services } from "./services";
+import { rangeStart } from "./state/ranges";
+
+/** 預設期間：到最後交易日為止的近幾年。 */
+const YEARS = 5;
 
 type Page = (typeof import("../backtest"))["BacktestPage"];
 
 export function BacktestPane({ services, active }: { services: Services; active: boolean }) {
   const [Page, setPage] = useState<Page | null>(null);
   const [failed, setFailed] = useState(false);
+  const status = services.status.value;
+  const last = status.kind === "ok" ? status.status.tables.find(({ table }) => table === "daily")?.last_date : null;
 
   useEffect(() => {
     if (!active || Page) return;
@@ -25,7 +31,8 @@ export function BacktestPane({ services, active }: { services: Services; active:
           api={services.api}
           loader={services.backtestLoader}
           theme={services.theme.value}
-          initialSymbol={services.chart.requested.peek()}
+          symbol={services.chart.requested.value}
+          {...(last && { start: rangeStart(last, YEARS * 12), end: last })}
         />
       ) : (
         <p role={failed ? "alert" : "status"}>{failed ? "回測頁載入失敗，請重新整理" : "載入回測頁…"}</p>

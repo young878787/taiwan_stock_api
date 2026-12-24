@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { createChartPort, type ThemeName } from "../chart";
 import { ApiError, type ApiClient, type BacktestJob, type BarsLoader, type StrategySpec } from "../data";
 import { BacktestForm } from "./BacktestForm";
-import { errorsFromServer, initialValues, type Errors, type FormValues, type Template } from "./form";
+import { errorsFromServer, followPreset, initialValues, type Errors, type FormValues, type Preset, type Template } from "./form";
 import { describeError, runBacktest, type JobApi } from "./job";
 import { ReportsView, type ReportsApi } from "./report/ReportsView";
 import { ResultView } from "./ResultView";
@@ -19,7 +19,10 @@ export interface BacktestPageProps {
   loader?: BarsLoader;
   createChart?: CreateChart;
   theme?: ThemeName;
-  initialSymbol?: string;
+  /** 目前看的標的與預設期間；使用者改過的欄位不再跟著變。 */
+  symbol?: string;
+  start?: string;
+  end?: string;
   /** 工作狀態輪詢間隔（毫秒）。 */
   pollMs?: number;
 }
@@ -28,7 +31,7 @@ type Status = { phase: "idle" } | { phase: "running"; job: BacktestJob | null } 
 
 const STATE_LABELS: Record<string, string> = { queued: "排隊中", running: "執行中" };
 
-export function BacktestPage({ api, loader, createChart = createChartPort, theme = "light", initialSymbol = "", pollMs }: BacktestPageProps) {
+export function BacktestPage({ api, loader, createChart = createChartPort, theme = "light", symbol = "", start = "", end = "", pollMs }: BacktestPageProps) {
   const [tab, setTab] = useState<"run" | "reports">("run");
   const [templates, setTemplates] = useState<Template[] | null>(null);
   const [values, setValues] = useState<FormValues | null>(null);
@@ -36,18 +39,26 @@ export function BacktestPage({ api, loader, createChart = createChartPort, theme
   const [status, setStatus] = useState<Status>({ phase: "idle" });
   const [loadError, setLoadError] = useState("");
   const running = useRef<AbortController | null>(null);
+  const preset = useRef<Preset>({ symbol, start, end });
 
   useEffect(() => {
     const controller = new AbortController();
     api.getStrategies(controller.signal).then(
       (response) => {
         setTemplates(response.templates);
-        setValues(initialValues(response.templates, { symbol: initialSymbol }));
+        setValues(initialValues(response.templates, preset.current));
       },
       (reason: unknown) => controller.signal.aborted || setLoadError(describeError(reason)),
     );
     return () => controller.abort();
   }, [api]);
+
+  useEffect(() => {
+    const last = preset.current;
+    const next = { symbol: symbol || last.symbol, start: start || last.start, end: end || last.end };
+    preset.current = next;
+    setValues((current) => current && followPreset(current, last, next));
+  }, [symbol, start, end]);
 
   // 離開頁面就停止輪詢（伺服器上的工作照常跑完）
   useEffect(() => () => running.current?.abort(), []);

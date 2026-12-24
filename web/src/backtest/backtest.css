@@ -49,6 +49,11 @@
   gap: 8px;
   margin: 8px 0;
 }
+.bt-root .bt-primary {
+  border-color: transparent;
+  background: var(--accent-bg, var(--bt-c-net));
+  color: var(--accent-text, #ffffff);
+}
 .bt-field {
   display: flex;
   flex-direction: column;

@@ -103,6 +103,15 @@ export function initialValues(templates: readonly Template[], preset: Partial<Fo
   };
 }
 
+/** 由外面帶進來的欄位：目前看的標的、預設期間。 */
+export type Preset = Pick<FormValues, "symbol" | "start" | "end">;
+
+/** 外面的值變了：只更新使用者沒改過的欄位（仍等於上次帶入的值）；新值是空的就不動。 */
+export function followPreset(values: FormValues, last: Preset, next: Preset): FormValues {
+  const changed = (["symbol", "start", "end"] as const).filter((key) => next[key] !== "" && next[key] !== values[key] && values[key] === last[key]);
+  return changed.length === 0 ? values : { ...values, ...Object.fromEntries(changed.map((key) => [key, next[key]])) };
+}
+
 export const withTemplate = (values: FormValues, template: Template): FormValues => ({
   ...values,
   template: template.id,

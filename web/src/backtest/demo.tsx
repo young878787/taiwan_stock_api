@@ -28,7 +28,7 @@ if (root) {
       loader={loader}
       createChart={createChart}
       theme={(params.get("theme") as ThemeName | null) ?? "light"}
-      initialSymbol={params.get("symbol") ?? ""}
+      symbol={params.get("symbol") ?? ""}
       pollMs={Number(params.get("poll") ?? 700)}
     />,
     root,
