@@ -15,7 +15,7 @@ from jsonschema import Draft202012Validator
 
 from kstock.ingest.audit import write_audited
 from kstock.ingest.daily_prices import prices
-from kstock.ingest.gate import FLOORS, check_frame
+from kstock.ingest.gate import FLOORS, check_frame, count_problems
 from kstock.obs import QualityGateFailed, setup_logging, shutdown_logging
 
 SCHEMA = Path(__file__).resolve().parents[2] / "contracts" / "log_event.schema.json"
@@ -94,6 +94,16 @@ def test_row_count_against_previous_official_day(env):
     env.replay.overrides.clear()
     prices(env.ctx())
     assert env.rows("daily").height > 0
+
+
+@pytest.mark.parametrize(("table", "rows", "blocked"), [
+    ("institutional", 375, False),  # 2014-12-02 上櫃實際值：只列有法人買賣的證券，檔數會起伏
+    ("institutional", 300, True),  # 回應被截斷仍要擋
+    ("daily", 408, True),
+    ("margin", 408, True),
+])
+def test_row_count_ratio_depends_on_the_table(table, rows, blocked):
+    assert bool(count_problems(table, "OTC", rows, 430)) is blocked
 
 
 @pytest.mark.parametrize(("column", "value"), [

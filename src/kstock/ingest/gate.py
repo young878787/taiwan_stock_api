@@ -1,6 +1,7 @@
 """入正本前的品質閘門（設計文件 §8）：以「市場×表」為單位，任一項不過 → 整批隔離、正本不動。
 
-列數門檻：該市場前一個有官方來源資料的日期（往前 14 天內）列數 × 0.95；
+列數門檻：該市場前一個有官方來源資料的日期（往前 14 天內）列數 × 0.95
+（法人 × 0.7：官方只列當日有法人買賣的證券，檔數隨交易起伏，2014-12-02 上櫃 430 → 375）；
 沒有官方資料可比時（現況正本只有 FinMind 上市資料、沒有上櫃）用絕對下限。
 下限依 A0 樣本實際檔數（裁切至宇宙後，2026-12：上市行情約 1,400、上櫃行情約 1,020、
 上市法人約 1,350、上櫃法人約 890、上市融資券約 1,320、上櫃融資券約 930）保守訂定；
@@ -28,6 +29,7 @@ FLOORS: Mapping[tuple[str, str], int] = {
     ("margin", "OTC"): 700,
 }
 RATIO = 0.95
+TABLE_RATIOS: Mapping[str, float] = {"institutional": 0.7}  # 其餘表用 RATIO
 _OFFICIAL_SOURCE = {"TSE": "twse", "OTC": "tpex"}
 _LOOKBACK = timedelta(days=14)
 _PRICES = ("open", "high", "low", "close")
@@ -92,8 +94,9 @@ def count_problems(
     if (table, market) not in FLOORS:
         return [] if rows else ["沒有任何列"]
     if baseline:
-        if rows < baseline * RATIO:
-            return [f"列數 {rows} 低於前一交易日 {baseline} 的 {RATIO} 倍"]
+        ratio = TABLE_RATIOS.get(table, RATIO)
+        if rows < baseline * ratio:
+            return [f"列數 {rows} 低於前一交易日 {baseline} 的 {ratio} 倍"]
         return []
     floor = {**FLOORS, **(floors or {})}[(table, market)]
     return [] if rows >= floor else [f"列數 {rows} 低於下限 {floor}"]

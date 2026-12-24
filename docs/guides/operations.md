@@ -349,7 +349,7 @@ df -h data; du -sh data/* | sort -h
 
 ### 8.5 隔離批次
 
-閘門不過（列數 < 前一交易日 × 0.95、價格關係不合等）→ 整批寫到 `data/quarantine/<表>/<run_id>.parquet`，
+閘門不過（列數 < 前一交易日 × 0.95（法人 × 0.7）、價格關係不合等）→ 整批寫到 `data/quarantine/<表>/<run_id>.parquet`，
 正本不動、該工作**不重試**。同一工作後面的步驟（如上櫃、指數）也沒有執行。
 
 ```bash
