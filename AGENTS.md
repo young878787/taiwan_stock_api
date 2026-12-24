@@ -32,6 +32,7 @@ uv run pytest -k backtest                     # 依名稱挑選
 - 所有 Adapter 輸出必須符合 `models/schema.py` 的 Normalized Schema。要新增資料表/欄位時，需同步改該檔的 `TABLES` + `TABLE_DTYPES`，並把表名加進 `DuckStore.register_views` 的預設 tuple。
 - 成交量一律標準化成**股**（`volume_shares`）；張→股轉換（×1000）只發生在 Adapter 層，策略端只讀 `volume_shares`。
 - 型別慣例：`daily.date` 是 `pl.Date`；`hourly.date` 是「naive 台北時間、小時開頭」的 `Datetime("us")`。
+- **併發與排程**：預設寫同步函式，async 只在 `daemon`／`server`／`api`。要寫背景工作、輪詢、佇列或批次抓取時，先查 `docs/guides/concurrency.md` 第 1 節的對照表，不自創寫法。
 
 ## 架構與儲存
 

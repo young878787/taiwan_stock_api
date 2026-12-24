@@ -1,0 +1,20 @@
+id: routes-must-be-sync
+language: python
+severity: error
+message: API 路由一律用 def，不得用 async def（硬邊界 HB-19）
+note: |
+  為什麼：路由會讀 SQLite、Parquet 與 DuckDB，全是同步 I/O。def 路由由 FastAPI 放到執行緒池；
+  寫成 async def 就直接在事件迴圈上跑，一個慢查詢會卡住所有請求與 SSE 推播。
+  正確做法：拿掉 async。只有 SSE 這類本體完全不做 I/O 的端點可以壓制，須寫理由並登錄 docs/guides/testing.md。
+files:
+  - "src/kstock/server/**/*.py"
+  - "src/kstock/api/**/*.py"
+rule:
+  kind: decorated_definition
+  all:
+    - has:
+        kind: decorator
+        regex: ^@\w+\.(get|post|put|patch|delete|head|options|api_route)\(
+    - has:
+        field: definition
+        regex: ^async\s

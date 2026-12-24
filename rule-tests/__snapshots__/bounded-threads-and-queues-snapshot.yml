@@ -1,0 +1,84 @@
+id: bounded-threads-and-queues
+snapshots:
+  "ThreadPoolExecutor()\n":
+    labels:
+    - source: ThreadPoolExecutor()
+      style: primary
+      start: 0
+      end: 20
+    - source: ThreadPoolExecutor
+      style: secondary
+      start: 0
+      end: 18
+  "asyncio.Queue()\n":
+    labels:
+    - source: asyncio.Queue()
+      style: primary
+      start: 0
+      end: 15
+    - source: asyncio.Queue
+      style: secondary
+      start: 0
+      end: 13
+    - source: ()
+      style: secondary
+      start: 13
+      end: 15
+  "asyncio.Queue[str]()\n":
+    labels:
+    - source: asyncio.Queue[str]()
+      style: primary
+      start: 0
+      end: 20
+    - source: asyncio.Queue[str]
+      style: secondary
+      start: 0
+      end: 18
+    - source: ()
+      style: secondary
+      start: 18
+      end: 20
+  "concurrent.futures.ProcessPoolExecutor(mp_context=ctx)\n":
+    labels:
+    - source: concurrent.futures.ProcessPoolExecutor(mp_context=ctx)
+      style: primary
+      start: 0
+      end: 54
+    - source: concurrent.futures.ProcessPoolExecutor
+      style: secondary
+      start: 0
+      end: 38
+  "queue.Queue(maxsize=0)\n":
+    labels:
+    - source: queue.Queue(maxsize=0)
+      style: primary
+      start: 0
+      end: 22
+    - source: queue.Queue
+      style: secondary
+      start: 0
+      end: 11
+    - source: (maxsize=0)
+      style: secondary
+      start: 11
+      end: 22
+  "threading.Thread(target=run).start()\n":
+    labels:
+    - source: threading.Thread(target=run)
+      style: primary
+      start: 0
+      end: 28
+    - source: threading.Thread
+      style: secondary
+      start: 0
+      end: 16
+  "threading.Thread(target=run, daemon=False)\n":
+    labels:
+    - source: threading.Thread(target=run, daemon=False)
+      style: primary
+      start: 0
+      end: 42
+    - source: threading.Thread
+      style: secondary
+      start: 0
+      end: 16

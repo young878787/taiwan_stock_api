@@ -44,7 +44,8 @@ python3 scripts/check_file_lines.py && python3 scripts/check_dir_files.py && pyt
 
 - `src/qlab/factor_analysis.py` 的 `os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", …)`：MLflow 只從 `os.environ` 讀此旗標、無程式介面可傳（`# ast-grep-ignore: no-environ-write`）。
 - `src/qlab/agent/rdagent_runner.py` 的 `run_rdagent` 提供 `timeout` 參數與 `qlab rdagent --timeout`，**預設不設限**：RD-Agent 演化迴圈常跑數小時，預設中斷會浪費 LLM 費用。要限制時間須明確指定。
+- `src/kstock/server/routers/user/events.py` 的 `user_events`：SSE 端點，本體只建立串流、不做 I/O（`# ast-grep-ignore: routes-must-be-sync`）。
 
-專案硬邊界（ast-grep HB-01～HB-11、pytest HB-12／HB-13）的完整清單與範圍見 [hard-boundaries.md](hard-boundaries.md)。
+專案硬邊界的完整清單與範圍見 [hard-boundaries.md](hard-boundaries.md)。
 
 CI 只跑 lint，**不跑 pytest**（把 pytest 加進 CI 已列入規劃，使用者 2026-12-21 決定暫不實作，見 [hard-boundaries.md](hard-boundaries.md) 第三節）；CI 綠燈不代表測試通過，commit 前仍須在本機跑 L2。

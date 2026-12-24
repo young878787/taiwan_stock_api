@@ -1,0 +1,40 @@
+id: routes-must-be-sync
+snapshots:
+  "@app.post(\"/bars\", status_code=201)\nasync def create(bar: Bar):\n    store.create(bar)\n":
+    labels:
+    - source: |-
+        @app.post("/bars", status_code=201)
+        async def create(bar: Bar):
+            store.create(bar)
+      style: primary
+      start: 0
+      end: 85
+    - source: "@app.post(\"/bars\", status_code=201)"
+      style: secondary
+      start: 0
+      end: 35
+    - source: |-
+        async def create(bar: Bar):
+            store.create(bar)
+      style: secondary
+      start: 36
+      end: 85
+  "@router.get(\"/bars\")\nasync def bars(store: Store):\n    return store.read()\n":
+    labels:
+    - source: |-
+        @router.get("/bars")
+        async def bars(store: Store):
+            return store.read()
+      style: primary
+      start: 0
+      end: 74
+    - source: "@router.get(\"/bars\")"
+      style: secondary
+      start: 0
+      end: 20
+    - source: |-
+        async def bars(store: Store):
+            return store.read()
+      style: secondary
+      start: 21
+      end: 74

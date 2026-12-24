@@ -12,7 +12,7 @@ ADR 只記「為什麼」。**現行規則看 `docs/guides/coding-style.md`、`d
 | [0002](0002-docs-reorganize.md) | docs 根層文件歸類 | 採用 | 文件 | 修改 0001 後果段 | — |
 | [0003](0003-qlab-structure.md) | qlab 與 tests 的結構與依賴方向 | 採用 | 結構 | — | `script:scripts/check_file_lines.py`、`script:scripts/check_dir_files.py`、`test:tests/qlab/test_qlab_rdagent_env.py` |
 | [0004](0004-trading-terminal-architecture.md) | 看盤／繪圖／回測 Web 終端目標架構 | 採用 | 架構 | 後果段「禁 print 規則」由 0005 提前落地；第 1 條由 0008 修改、第 9 條由 0008 補充；分K 來源與 D10「隔離」由 0012 修改 | — |
-| [0005](0005-hard-boundaries.md) | 共通硬邊界 | 採用 | 結構 | — | `rule:kstock-no-pandas`、`rule:parquet-write-via-store`、`rule:duckdb-in-memory-only`、`rule:service-no-print`、`rule:service-taipei-clock`、`rule:kstock-no-silent-except`、`rule:logging-setup-only-in-obs`、`rule:kstock-no-qlab-import`、`rule:top-layer-import-direction`、`rule:obs-no-business-import`、`rule:http-via-httpx`、`test:tests/conftest.py`、`test:tests/docs/test_docs_consistency.py` |
+| [0005](0005-hard-boundaries.md) | 共通硬邊界 | 採用 | 結構 | 第 1 條由 0013 補充 | `rule:kstock-no-pandas`、`rule:parquet-write-via-store`、`rule:duckdb-in-memory-only`、`rule:service-no-print`、`rule:service-taipei-clock`、`rule:kstock-no-silent-except`、`rule:logging-setup-only-in-obs`、`rule:kstock-no-qlab-import`、`rule:top-layer-import-direction`、`rule:obs-no-business-import`、`rule:http-via-httpx`、`test:tests/conftest.py`、`test:tests/docs/test_docs_consistency.py` |
 | [0006](0006-cost-by-security-type.md) | 成本依證券類別計、制度參數依生效區間查表 | 採用 | 評估 | 補充 0004 第 7 條；類別由 0007 擴充 | `test:tests/contracts/test_contract_schemas.py` |
 | [0007](0007-wp0-contracts.md) | WP0 契約定案：參考實作獨立、API 以 Schema 為規格、v1 只做多 | 採用 | 架構 | — | `rule:contract-tools-not-imported`、`test:tests/contracts/` |
 | [0008](0008-official-history-sources.md) | 歷史回補改以官方全市場表為主，FinMind 降為校驗與補洞 | 採用 | 資料 | 修改 0004 第 1 條、補充第 9 條 | `test:tests/contracts/test_contract_schemas.py` |
@@ -20,6 +20,7 @@ ADR 只記「為什麼」。**現行規則看 `docs/guides/coding-style.md`、`d
 | [0010](0010-terminal-ui-upgrade.md) | 看盤前端改版：版面參考範圍、線條逐條同步、K 棒重播、字型與圖示依賴 | 採用 | 前端 | 改寫設計文件 §0 的介面外觀限制 | `test:web/tests/unit/chart/replay/replay_no_lookahead.test.ts` |
 | [0011](0011-terminal-ux-phase2.md) | 看盤前端第二期：鍵盤入口、比較的算法、版面欄位、本機偏好 | 採用 | 前端 | 接續 0010 | `test:web/tests/unit/extras/replay.test.ts`、`test:web/tests/e2e/terminal/extras.e2e.ts` |
 | [0012](0012-intraday-in-api-process.md) | 盤中即時行情放在 API 程序內，來源用證交所 MIS | 採用 | 架構 | 修改 0004 第 1 條的分K 來源與 D10「隔離」 | `test:tests/live/test_live_throttle.py`、`test:tests/live/test_live_settle.py`、`test:tests/storage/test_storage_priority.py` |
+| [0013](0013-concurrency-boundaries.md) | 併發與排程的硬邊界 | 採用 | 結構 | 補充 0005 第 1 條 | `rule:async-only-in-entrypoints`、`rule:no-loose-async-task`、`rule:routes-must-be-sync`、`rule:bounded-threads-and-queues` |
 
 ## 引用寫法
 

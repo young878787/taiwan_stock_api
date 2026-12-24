@@ -1,0 +1,28 @@
+id: async-only-in-entrypoints
+language: python
+severity: error
+message: 只有 daemon／server／api 能寫 async 或 import asyncio，其他模組一律寫同步函式（硬邊界 HB-17）
+note: |
+  為什麼：ingest／serving／backtest／storage 由工作執行緒呼叫，Polars、SQLite、檔案鎖都是同步的；
+  async 往下層擴散，會讓同步 I/O 卡住事件迴圈，也讓 CLI 與測試被迫起迴圈。
+  正確做法：寫一般函式，由 daemon（start_thread）或 FastAPI（def 路由）放到執行緒執行。
+  選法見 docs/guides/concurrency.md 第 1 節。
+files:
+  - "src/**/*.py"
+ignores:
+  - "src/kstock/daemon/**"
+  - "src/kstock/server/**"
+  - "src/kstock/api/**"
+rule:
+  any:
+    - kind: function_definition
+      regex: ^async\s
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        regex: ^(asyncio|anyio|trio)(\.|$)
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: ^(asyncio|anyio|trio)(\.|$)

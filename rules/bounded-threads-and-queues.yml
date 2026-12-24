@@ -1,0 +1,42 @@
+id: bounded-threads-and-queues
+language: python
+severity: error
+message: Thread 要寫 daemon=True、Executor 要寫 max_workers=、Queue 要給大於 0 的上限（硬邊界 HB-20）
+note: |
+  為什麼：非 daemon 執行緒卡住時行程關不掉；沒寫上限的池與佇列會在尖峰吃光記憶體或打爆上游。
+  正確做法：threading.Thread(..., daemon=True)、ThreadPoolExecutor(max_workers=N)、asyncio.Queue(N)，
+  並決定滿載時怎麼辦（拒收或斷線重連）。範例見 docs/guides/concurrency.md 第 1 節。
+files:
+  - "src/**/*.py"
+rule:
+  any:
+    - kind: call
+      all:
+        - has:
+            field: function
+            regex: ^(threading\.)?Thread$
+        - not:
+            has:
+              field: arguments
+              has:
+                kind: keyword_argument
+                regex: ^daemon\s*=\s*True$
+    - kind: call
+      all:
+        - has:
+            field: function
+            regex: (^|\.)(ThreadPoolExecutor|ProcessPoolExecutor)$
+        - not:
+            has:
+              field: arguments
+              has:
+                kind: keyword_argument
+                has: { field: name, regex: ^max_workers$ }
+    - kind: call
+      all:
+        - has:
+            field: function
+            regex: ^((asyncio|queue)\.)?(Queue|LifoQueue|PriorityQueue)(\[.*\])?$
+        - has:
+            field: arguments
+            regex: ^\(\s*((maxsize\s*=\s*)?0\s*)?,?\s*\)$

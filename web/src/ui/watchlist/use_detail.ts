@@ -26,7 +26,7 @@ export function useChips(api: Pick<ApiClient, "getChips">, symbol: string, last:
   useEffect(() => {
     const controller = new AbortController();
     const query = { start, ...(end !== undefined && { end }) };
-    const timer = setTimeout(async () => {
+    const load = async (): Promise<void> => {
       const [institutional, margin] = await Promise.allSettled([
         api.getChips(symbol, "institutional", query, controller.signal),
         api.getChips(symbol, "margin", query, controller.signal),
@@ -40,7 +40,8 @@ export function useChips(api: Pick<ApiClient, "getChips">, symbol: string, last:
           state: institutional.status === "fulfilled" && margin.status === "fulfilled" ? "ready" : "failed",
         },
       });
-    }, SETTLE_MS);
+    };
+    const timer = setTimeout(() => void load(), SETTLE_MS);
     return () => {
       clearTimeout(timer);
       controller.abort();

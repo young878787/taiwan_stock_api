@@ -1,0 +1,25 @@
+id: bounded-threads-and-queues
+valid:
+  - |
+    threading.Thread(target=run, name="x", daemon=True).start()
+  - |
+    ThreadPoolExecutor(max_workers=4)
+  - |
+    asyncio.Queue[str | None](256)
+  - |
+    queue.Queue(maxsize=8)
+invalid:
+  - |
+    threading.Thread(target=run).start()
+  - |
+    threading.Thread(target=run, daemon=False)
+  - |
+    ThreadPoolExecutor()
+  - |
+    concurrent.futures.ProcessPoolExecutor(mp_context=ctx)
+  - |
+    asyncio.Queue()
+  - |
+    asyncio.Queue[str]()
+  - |
+    queue.Queue(maxsize=0)

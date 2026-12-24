@@ -22,6 +22,12 @@ export default tseslint.config(
   ...tseslint.configs.strict,
   { rules: { "no-console": "error" } },
   { files: ["src/**/*.{ts,tsx}"], rules: { "no-restricted-syntax": ["error", ...HTML_SINKS] } },
+  // 沒人接的 Promise 會讓錯誤無聲消失（硬邊界 HB-22）；刻意不等時寫 `void f()`，且 f 自己要處理錯誤
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    rules: { "@typescript-eslint/no-floating-promises": "error", "@typescript-eslint/no-misused-promises": "error" },
+  },
   { files: ["scripts/**/*.mjs"], languageOptions: { globals: { process: "readonly", URL: "readonly" } } },
   {
     files: ["src/**/*.{ts,tsx}"],

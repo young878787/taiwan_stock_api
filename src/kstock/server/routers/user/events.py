@@ -94,6 +94,7 @@ _STREAM = {
 }
 
 
+# ast-grep-ignore: routes-must-be-sync  # 理由：本體只建立 SSE 串流、不做 I/O，串流本來就在事件迴圈上跑
 @router.get("/events", response_class=StreamingResponse, responses=_STREAM | errors())
 async def user_events(hub: Hub) -> StreamingResponse:
     """`X-Accel-Buffering` 讓中間的代理不要緩衝；Caddy 對 text/event-stream 本來就即時送出。"""

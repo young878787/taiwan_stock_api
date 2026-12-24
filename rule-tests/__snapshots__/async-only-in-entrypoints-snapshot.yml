@@ -1,0 +1,40 @@
+id: async-only-in-entrypoints
+snapshots:
+  "async def fetch(client):\n    return await client.get(URL)\n":
+    labels:
+    - source: |-
+        async def fetch(client):
+            return await client.get(URL)
+      style: primary
+      start: 0
+      end: 57
+  "from asyncio import Queue\n":
+    labels:
+    - source: from asyncio import Queue
+      style: primary
+      start: 0
+      end: 25
+    - source: asyncio
+      style: secondary
+      start: 5
+      end: 12
+  "import anyio\n":
+    labels:
+    - source: import anyio
+      style: primary
+      start: 0
+      end: 12
+    - source: anyio
+      style: secondary
+      start: 7
+      end: 12
+  "import asyncio\n":
+    labels:
+    - source: import asyncio
+      style: primary
+      start: 0
+      end: 14
+    - source: asyncio
+      style: secondary
+      start: 7
+      end: 14

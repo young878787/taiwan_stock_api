@@ -1,0 +1,25 @@
+id: no-loose-async-task
+language: python
+severity: error
+message: 不得用 create_task／ensure_future／gather／to_thread／run_in_executor 開背景工作（硬邊界 HB-18）
+note: |
+  為什麼：裸任務沒有人收例外，也沒有上限；to_thread／run_in_executor 的執行緒池在行程結束時會 join，
+  卡住的工作會讓停機永遠等下去。
+  正確做法：排程工作走 contracts/jobs.json＋daemon 的 start_thread；回測走 BacktestQueue；
+  一定要在迴圈內並行時用 async with asyncio.TaskGroup()。選法見 docs/guides/concurrency.md 第 1 節。
+files:
+  - "src/**/*.py"
+rule:
+  any:
+    - kind: call
+      has:
+        field: function
+        regex: ^(asyncio|loop)\.(create_task|ensure_future|gather|to_thread)$|\.run_in_executor$
+    - kind: import_from_statement
+      all:
+        - has:
+            field: module_name
+            regex: ^asyncio$
+        - has:
+            field: name
+            regex: ^(create_task|ensure_future|gather|to_thread)\b

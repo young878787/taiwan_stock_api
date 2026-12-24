@@ -1,0 +1,24 @@
+id: no-loose-async-task
+valid:
+  - |
+    async with asyncio.TaskGroup() as group:
+        group.create_task(work())
+  - |
+    await asyncio.wait_for(event.wait(), 5)
+  - |
+    table.gather(indices)
+invalid:
+  - |
+    asyncio.create_task(work())
+  - |
+    asyncio.ensure_future(work())
+  - |
+    await asyncio.gather(*jobs)
+  - |
+    await asyncio.to_thread(work)
+  - |
+    loop.create_task(work())
+  - |
+    await asyncio.get_running_loop().run_in_executor(None, work)
+  - |
+    from asyncio import gather

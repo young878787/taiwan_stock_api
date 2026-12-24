@@ -1,6 +1,6 @@
 # 共通硬邊界
 
-現行規則以此為準；理由見 [ADR 0005](../decisions/0005-hard-boundaries.md)（HB-14／HB-15 見 [ADR 0007](../decisions/0007-wp0-contracts.md)），架構背景見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。
+現行規則以此為準；理由見 [ADR 0005](../decisions/0005-hard-boundaries.md)（HB-14／HB-15 見 [ADR 0007](../decisions/0007-wp0-contracts.md)，HB-17～HB-22 見 [ADR 0013](../decisions/0013-concurrency-boundaries.md)），架構背景見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。
 
 **硬邊界**＝違反時會被機器擋下來的規則。所有人與所有 agent（含多 agent 平行實作）共用同一套，commit 前必須全綠：
 
@@ -37,6 +37,14 @@ uv run pytest                                               # 含 HB-12 禁連�
 | HB-14 | 正式程式不得 import `contracts/tools` 的參考實作（黃金樣本的裁判必須獨立） | `src` | `rule:contract-tools-not-imported` |
 | HB-15 | 契約完整性：Schema 合法（Draft 2020-12）、`valid_*`／`invalid_*` 範例對錯分明、樣本可由腳本逐位元組重產、設計文件 §6.3 與契約檔一致、回測引擎預設成本＝成本表股票類別 | `contracts`、設計文件 §6 | `test:tests/contracts/` |
 | HB-16 | 同鍵來源優先序 `twse = tpex > finmind > shioaji > 其他`（分K 為 `fugle > mis`）：低優先序只能補洞，不得覆寫 | `src/kstock/storage` | `test:tests/storage/test_storage_priority.py` |
+| HB-17 | async 只能寫在 `daemon`／`server`／`api`，其他模組一律同步 | `src`（三者除外） | `rule:async-only-in-entrypoints` |
+| HB-18 | 不得用 `create_task`／`ensure_future`／`gather`／`to_thread`／`run_in_executor` 開背景工作 | `src` | `rule:no-loose-async-task` |
+| HB-19 | API 路由一律用 `def`（SSE 端點例外，見 [testing.md](testing.md)） | `src/kstock/{server,api}` | `rule:routes-must-be-sync` |
+| HB-20 | `Thread` 須 `daemon=True`、Executor 須 `max_workers=`、Queue 須有上限 | `src` | `rule:bounded-threads-and-queues` |
+| HB-21 | async 函式內不得呼叫阻塞式 I/O，不得用 sleep 迴圈輪詢 | 全部 Python | `ruff.toml` 的 `ASYNC110`、`ASYNC2` |
+| HB-22 | 前端不得有沒人接的 Promise，不得把 async 函式當一般回呼 | `web/src` | `web/eslint.config.js`（不在 CI） |
+
+HB-17～HB-22 的正確寫法見 [併發與排程使用手冊](concurrency.md)。
 
 前端（`web/`，不在 CI，commit 前本機必跑 `pnpm -C web lint && pnpm -C web test && pnpm -C web build`）：TypeScript strict、禁 `console`、`web/src/data` 以外不得連網或存取 IndexedDB、`web/src/chart/kline` 以外不得 import klinecharts（`web/eslint.config.js`）；契約型別與提交版一致（`web/scripts/gen-types.mjs --check`）；首屏 JS+CSS gzip ≤ 200 KB（`web/scripts/check-size.mjs`）。動到圖表或 UI 時另跑 `pnpm -C web test:e2e`（Playwright，離線；首次需 `pnpm -C web exec playwright install chromium`）。
 

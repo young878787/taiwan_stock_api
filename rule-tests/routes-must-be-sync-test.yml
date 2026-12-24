@@ -1,0 +1,19 @@
+id: routes-must-be-sync
+valid:
+  - |
+    @router.get("/bars")
+    def bars(store: Store):
+        return store.read()
+  - |
+    @app.exception_handler(ValueError)
+    async def on_error(request, exc):
+        return error(422)
+invalid:
+  - |
+    @router.get("/bars")
+    async def bars(store: Store):
+        return store.read()
+  - |
+    @app.post("/bars", status_code=201)
+    async def create(bar: Bar):
+        store.create(bar)
