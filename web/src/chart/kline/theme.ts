@@ -9,6 +9,8 @@ export interface Palette {
   flat: string;
   text: string;
   grid: string;
+  /** 主圖與副圖、副圖之間的分隔線；要比格線明顯。 */
+  separator: string;
   background: string;
   /** 線條的預設色。 */
   drawing: string;
@@ -23,6 +25,7 @@ export const PALETTES: Record<ThemeName, Palette> = {
     flat: "#666d80",
     text: "#2b2f3a",
     grid: "#f0f1f5",
+    separator: "#a3abbd",
     background: "#ffffff",
     drawing: "#4c6ef5",
     lines: ["#e8890c", "#2f7ed8", "#a44bc4", "#0c8599", "#d6458b", "#8d6243"],
@@ -33,6 +36,7 @@ export const PALETTES: Record<ThemeName, Palette> = {
     flat: "#9aa2b6",
     text: "#e4e7ef",
     grid: "#20242f",
+    separator: "#5d667d",
     background: "#14161d",
     drawing: "#6f8bff",
     lines: ["#ffa94d", "#5fb0f7", "#cf8bea", "#45c9d8", "#f78fc0", "#b98a63"],
@@ -91,7 +95,7 @@ export function chartStyles(theme: ThemeName, type: ChartType): DeepPartial<Styl
     indicator: { tooltip: { legend: { color: p.text, family }, title: { color: p.text, family } } },
     xAxis: axis,
     yAxis: axis,
-    separator: { color: p.grid },
+    separator: { size: 2, color: p.separator },
     crosshair: { horizontal: cross, vertical: cross },
   };
 }

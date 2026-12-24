@@ -58,6 +58,12 @@ describe.each([
       drawing: t.accent,
     });
   });
+
+  it("副圖分隔線對底色的對比 ≥ 2:1，且比格線明顯", () => {
+    const { separator, grid, background } = PALETTES[theme];
+    expect(contrast(separator, background)).toBeGreaterThanOrEqual(2);
+    expect(contrast(separator, background)).toBeGreaterThan(contrast(grid, background));
+  });
 });
 
 it("canvas 字型與頁面相同", () => {
