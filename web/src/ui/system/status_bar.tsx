@@ -1,5 +1,6 @@
 /** 狀態列：燈號、資料日期、暫值量、通知。燈號判定在後端，這裡只呈現。 */
 import type { SyncStatus } from "../../chart";
+import { keyText } from "../drawing/shortcuts";
 import { LIGHTS, toolName } from "../format/labels";
 import { LiveBadge } from "../live/badge";
 import type { Services } from "../services";
@@ -27,7 +28,7 @@ function Conflict({ services }: { services: Services }) {
 
 export function StatusBar({ services }: { services: Services }) {
   const state = services.status.value;
-  const { text, alert } = services.notice.value;
+  const { text, alert, undo } = services.notice.value;
   const status = state.kind === "ok" ? state.status : null;
   const daily = status?.tables.find((t) => t.table === "daily");
   const provisional = services.chart.shown.value?.meta.provisional_volume_date;
@@ -65,8 +66,13 @@ export function StatusBar({ services }: { services: Services }) {
       )}
       <Conflict services={services} />
       {/* 朗讀區要先在畫面上，內容換了才會念；錯誤則是出現就念 */}
-      <span class="notice" role="status">
+      <span class={undo ? "notice toast" : "notice"} role="status">
         {!alert && text}
+        {undo && (
+          <button type="button" title={keyText("Ctrl+Z")} onClick={() => services.undoNotice()}>
+            復原
+          </button>
+        )}
       </span>
       {alert && text && (
         <span class="notice" role="alert">

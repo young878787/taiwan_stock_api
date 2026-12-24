@@ -1,5 +1,5 @@
 /** 目前標的的詳情卡。數字一律出自 detail.ts；asOf 有值時不顯示之後的資料。缺值顯示「—」並標資料日期。 */
-import { ChevronDown, ChevronUp } from "lucide-preact";
+import { ChevronDown, ChevronUp, Star } from "lucide-preact";
 import { useMemo } from "preact/hooks";
 
 import { ICON, IconButton } from "../common/icon_button";
@@ -139,6 +139,7 @@ export function DetailCard({ services, asOf }: { services: Services; asOf: strin
   const name = ready?.meta.name ?? listed?.name ?? "";
   const industry = ready?.meta.industry ?? listed?.industry;
   const market = ready?.meta.market ?? listed?.market;
+  const watched = services.watchlists.current.value?.symbols.includes(symbol) ?? false;
 
   return (
     <section class="detail" aria-label="標的詳情">
@@ -150,6 +151,14 @@ export function DetailCard({ services, asOf }: { services: Services; asOf: strin
           </span>
           <span class="muted">{[market && MARKETS[market], industry, listed?.status === "delisted" && "已下市"].filter(Boolean).join("・")}</span>
         </span>
+        <IconButton
+          label={watched ? "移出自選" : "加入自選"}
+          class={watched ? "watched" : ""}
+          disabled={services.watchlists.state.value !== "ready"}
+          onClick={() => services.toggleWatched(symbol)}
+        >
+          <Star {...ICON} />
+        </IconButton>
         <IconButton label={open ? "收合詳情" : "展開詳情"} aria-expanded={open} onClick={() => services.watchPrefs.set({ detailOpen: !open })}>
           {open ? <ChevronDown {...ICON} /> : <ChevronUp {...ICON} />}
         </IconButton>

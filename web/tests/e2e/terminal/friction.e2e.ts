@@ -1,0 +1,59 @@
+/** 日常操作的順手度：移除可復原、滑鼠與鍵盤接得上、網址記住標的、一鍵加自選、回測表單帶入。 */
+
+import { expect, test, type Page } from "@playwright/test";
+
+import type { Watchlist } from "../../../src/data";
+import { drawTrendLine, drawingRows, mockShell, openShell, switchTo, type ShellMock } from "../shell/shell_mock";
+
+const LIST = "11111111-1111-4111-8111-111111111111";
+const seed = (mock: ShellMock) =>
+  mock.watchlists.set(LIST, { id: LIST, name: "自選", symbols: ["2330", "2317", "2303"], updated_at: "2026-12-18T00:00:00.000Z" } satisfies Watchlist);
+const saved = (mock: ShellMock) => mock.watchlists.get(LIST)?.symbols;
+const legend = (page: Page) => page.getByLabel("最新行情");
+const undo = (page: Page) => page.getByRole("status").getByRole("button", { name: "復原" });
+
+test("移除自選與指標：通知裡可復原，Ctrl+Z 也行；之後又畫了線就先復原線條", async ({ page }) => {
+  const mock = await mockShell(page);
+  seed(mock);
+  await openShell(page);
+  await page.locator('li[data-symbol="2317"]').hover();
+  await page.getByRole("button", { name: "移除 2317" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "已從「自選」移除 2317" })).toBeVisible();
+  await expect.poll(() => saved(mock)).toEqual(["2330", "2303"]);
+  await undo(page).click();
+  await expect.poll(() => saved(mock)).toEqual(["2330", "2317", "2303"]);
+  await expect(undo(page)).toHaveCount(0);
+
+  const remove = async () => {
+    await legend(page).getByText("SMA 20").hover();
+    await legend(page).getByRole("button", { name: "移除 SMA 20" }).click();
+    await expect(legend(page)).not.toContainText("SMA 20");
+  };
+  await remove();
+  await page.keyboard.press("Control+z");
+  await expect(legend(page)).toContainText("SMA 20");
+
+  await remove();
+  await drawTrendLine(page);
+  await page.keyboard.press("Control+z");
+  await expect(drawingRows(page)).toHaveCount(0);
+  await expect(legend(page)).not.toContainText("SMA 20");
+  expect(mock.pageErrors).toEqual([]);
+});
+
+test("詳情卡的星號與指令面板：把目前標的加入、移出自選", async ({ page }) => {
+  const mock = await mockShell(page);
+  mock.watchlists.set(LIST, { id: LIST, name: "自選", symbols: ["2330"], updated_at: "2026-12-18T00:00:00.000Z" });
+  await openShell(page);
+  await switchTo(page, "2317", "2317");
+  const detail = page.getByRole("region", { name: "標的詳情" });
+  await detail.getByRole("button", { name: "加入自選" }).click();
+  await expect.poll(() => saved(mock)).toEqual(["2330", "2317"]);
+  await detail.getByRole("button", { name: "移出自選" }).click();
+  await expect.poll(() => saved(mock)).toEqual(["2330"]);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("自選");
+  await expect(page.getByRole("dialog", { name: "指令面板" }).getByRole("option").first()).toHaveText("把 2317 加入自選");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => saved(mock)).toEqual(["2330", "2317"]);
+});

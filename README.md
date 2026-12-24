@@ -184,7 +184,7 @@ corepack enable pnpm && pnpm -C web install && pnpm -C web dev
 | 新增指標 | `/` |
 | 跳到日期、重設圖表 | `Alt+G`、`Alt+R` |
 | 趨勢線、水平線、垂直線 | `Alt+T`、`Alt+H`、`Alt+V` |
-| 復原、重做 | `Ctrl+Z`、`Ctrl+Y` |
+| 復原、重做（線條；剛移除的自選、指標、副圖也能復原） | `Ctrl+Z`、`Ctrl+Y` |
 
 三大法人與融資融券在指標對話框的「籌碼」；比較、K 棒重播在頂欄。比較用收盤價計算，未含息。
 

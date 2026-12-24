@@ -392,6 +392,29 @@ main {
   position: absolute;
 }
 
+/* 可以復原的通知：浮在圖表下緣，看得到也按得到 */
+.status-bar .toast {
+  position: fixed;
+  z-index: 30;
+  bottom: 72px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 13px;
+  transform: translateX(-50%);
+}
+.status-bar .toast button {
+  color: var(--accent);
+}
+
 /* 只在手機出現 */
 .phone {
   display: none;
@@ -536,6 +559,10 @@ main {
   }
 
   /* 通知在狀態列裡放不下：改成浮在分頁列上方 */
+  .status-bar .toast {
+    justify-content: space-between;
+    transform: none;
+  }
   .status-bar .notice:not(:empty) {
     position: fixed;
     z-index: 30;

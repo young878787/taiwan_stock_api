@@ -11,6 +11,20 @@ export const MAX_COMPARE = 3;
 /** 藍、棕、橘：深淺色底都看得清楚，且與漲跌的紅綠分得開。 */
 export const COMPARE_COLORS = ["#4c6ef5", "#8d6243", "#e8890c"] as const;
 
+export const removeChips =
+  (kind: ChipsKind): Edit =>
+  (layout) => ({ ...layout, chips: (layout.chips ?? []).filter((item) => item.kind !== kind) });
+
+/** 放回第 at 個位置（復原移除）；已經又加回來時不動。 */
+export const insertChips =
+  (item: ChipsItem, at: number): Edit =>
+  (layout) => {
+    const chips = [...(layout.chips ?? [])];
+    if (chips.some(({ kind }) => kind === item.kind)) return layout;
+    chips.splice(at, 0, item);
+    return { ...layout, chips };
+  };
+
 /** 已開就關、沒開就開（第一個序列）。 */
 export const toggleChips =
   (kind: ChipsKind): Edit =>

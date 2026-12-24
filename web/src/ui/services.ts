@@ -21,13 +21,15 @@ import { createLiveFeed } from "./live/feed";
 import { overlayQuotes } from "./live/today";
 import { createExporter } from "./shell/exporter";
 import { createCollection } from "./state/collection";
-import { DEFAULT_SYMBOL, newLayout } from "./state/defaults";
+import { DEFAULT_SYMBOL, MAX_SYMBOLS, newLayout } from "./state/defaults";
 import { rangeStart, type Range } from "./state/ranges";
+import { createRemovals } from "./state/removals";
 import { createJsonStore, createSession, isSymbol } from "./state/session";
 import { createStatusPoller, type StatusState } from "./state/status";
 import type { SymbolItem } from "./state/symbol_search";
 import { createRecents } from "./topbar/recents";
 import { arrange, neighbour } from "./watchlist/arrange";
+import { addToWatchlist } from "./watchlist/edit";
 import { createPrefs } from "./watchlist/prefs";
 import { createQuotes } from "./watchlist/quotes";
 import { createMarketCap } from "./watchlist/use_detail";
@@ -47,19 +49,35 @@ export function parseRoute(hash: string): Route {
 
 const NOTICE_MS = 8000;
 
+interface Notice {
+  text: string;
+  alert: boolean;
+  /** drawn：通知出現時線條的復原步數。 */
+  undo: { run: () => void; drawn: number } | null;
+}
+
 export function createServices() {
   const api = createApiClient();
   const cache = createIdbCache();
   const session = createSession();
   const pointers = session.load();
 
-  const notice = signal<{ text: string; alert: boolean }>({ text: "", alert: false });
+  const NO_NOTICE: Notice = { text: "", alert: false, undo: null };
+  const notice = signal<Notice>(NO_NOTICE);
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-  /** alert＝錯誤：讀屏會立刻念出來。 */
-  const notify = (message: string, alert = false) => {
-    notice.value = { text: message, alert };
+  /** alert＝錯誤：讀屏會立刻念出來。undo＝通知旁的「復原」。 */
+  const notify = (message: string, alert = false, undo?: () => void): void => {
+    notice.value = { text: message, alert, undo: undo ? { run: undo, drawn: chart.history.peek().undo } : null };
     clearTimeout(noticeTimer);
-    noticeTimer = setTimeout(() => (notice.value = { text: "", alert: false }), NOTICE_MS);
+    noticeTimer = setTimeout(() => (notice.value = NO_NOTICE), NOTICE_MS);
+  };
+  /** 執行通知裡的復原；沒有可復原的回傳 false。之後又畫了線時，Ctrl+Z 要先復原線條。 */
+  const undoNotice = (): boolean => {
+    const { undo } = notice.peek();
+    if (!undo || undo.drawn !== chart.history.peek().undo) return false;
+    notice.value = NO_NOTICE;
+    undo.run();
+    return true;
   };
 
   const preferred: ThemeName = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -153,6 +171,14 @@ export function createServices() {
     layouts.update((doc) =>
       Object.entries(changes).every(([key, value]) => doc[key as keyof Layout] === value) ? doc : { ...doc, ...changes },
     );
+  const removals = createRemovals({ layouts, watchlists, notify });
+  /** 目前清單加入或移出一檔。 */
+  const toggleWatched = (symbol: string) => {
+    const symbolsIn = watchlists.current.peek()?.symbols ?? [];
+    if (symbolsIn.includes(symbol)) removals.symbol(symbol);
+    else if (symbolsIn.length >= MAX_SYMBOLS) notify(`一份清單最多 ${MAX_SYMBOLS} 檔`, true);
+    else addToWatchlist(watchlists, symbol);
+  };
   /** 換週期；分K 不支援重播，要先離開（新畫的線會問去留）。 */
   const showInterval = (interval: Layout["interval"]) => {
     if (isIntraday(interval) && chart.replay.date.peek() !== null) chart.replay.leave(() => patchLayout({ interval }));
@@ -272,6 +298,7 @@ export function createServices() {
     api,
     notice,
     notify,
+    undoNotice,
     theme,
     toggleTheme() {
       theme.value = theme.value === "dark" ? "light" : "dark";
@@ -294,6 +321,8 @@ export function createServices() {
     backtestLoader: createBarsLoader({ api, cache }),
     openSymbol,
     stepSymbol,
+    removals,
+    toggleWatched,
     quotes,
     /** 自選清單的行情：收盤資料，盤中以即時行情覆蓋。 */
     listed,

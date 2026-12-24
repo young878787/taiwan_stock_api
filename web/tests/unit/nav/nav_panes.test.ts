@@ -5,7 +5,7 @@ import type { ChartHost, PaneEntry } from "../../../src/chart/kline/host";
 import { createPanes, paneScale } from "../../../src/chart/kline/viewport/panes";
 import type { PaneSize } from "../../../src/chart/port";
 import type { Layout } from "../../../src/data";
-import { neighbours, removePane, resizePane, swapPanes, type SubKey } from "../../../src/ui/nav/pane_edit";
+import { neighbours, resizePane, swapPanes, type SubKey } from "../../../src/ui/nav/pane_edit";
 
 const indicator = (index: number): SubKey => ({ kind: "indicator", index });
 const INSTITUTIONAL: SubKey = { kind: "chips", chips: "institutional" };
@@ -37,10 +37,6 @@ describe("版面的修改", () => {
     expect(swapPanes(layout, indicator(2), indicator(1))(layout).indicators).toEqual([layout.indicators[0], { ...layout.indicators[2], color_index: 2 }, { ...layout.indicators[1], color_index: 1 }]);
     expect(swapPanes(layout, MARGIN, INSTITUTIONAL)(layout).chips?.map(({ kind }) => kind)).toEqual(["margin", "institutional"]);
     expect(swapPanes(layout, indicator(2), INSTITUTIONAL)(layout)).toBe(layout);
-  });
-  it("移除", () => {
-    expect(removePane(layout, indicator(1))(layout).indicators.map(({ id }) => id)).toEqual(["sma", "rsi"]);
-    expect(removePane(layout, INSTITUTIONAL)(layout).chips?.map(({ kind }) => kind)).toEqual(["margin"]);
   });
   it("相鄰的副圖只在同一組裡找", () => {
     const panes = [indicator(1), indicator(2), INSTITUTIONAL, MARGIN].map((key, i) => ({ key, top: 300 + i * 100, height: 100 }));

@@ -73,7 +73,7 @@ function Row({ services, item, index, color, drop, ...drag }: RowProps) {
       <IconButton label={`設定 ${name}`} onClick={settings}>
         <Settings2 {...SMALL} />
       </IconButton>
-      <IconButton label={`移除 ${name}`} onClick={() => layouts.update(replaceIndicator(item, null, index))}>
+      <IconButton label={`移除 ${name}`} onClick={() => services.removals.indicator(item, index, name)}>
         <Trash2 {...SMALL} />
       </IconButton>
     </li>
@@ -100,7 +100,7 @@ function ChipsRows({ services }: { services: Services }) {
             <IconButton label={`${visible ? "隱藏" : "顯示"} ${name}`} onClick={() => extras.patchChips(item.kind, { visible: !visible })}>
               {visible ? <Eye {...SMALL} /> : <EyeOff {...SMALL} />}
             </IconButton>
-            <IconButton label={`移除 ${name}`} onClick={() => extras.toggleChips(item.kind)}>
+            <IconButton label={`移除 ${name}`} onClick={() => services.removals.chips(item.kind, name)}>
               <Trash2 {...SMALL} />
             </IconButton>
           </li>

@@ -41,6 +41,16 @@ export const replaceIndicator =
     return { ...layout, indicators: keepColors(layout.indicators, indicators) };
   };
 
+/** 放回第 at 個位置（復原移除）；已滿時不加。 */
+export const insertIndicator =
+  (item: Item, at: number) =>
+  (layout: Layout): Layout => {
+    if (layout.indicators.length >= MAX_INDICATORS) return layout;
+    const indicators = [...layout.indicators];
+    indicators.splice(at, 0, item);
+    return { ...layout, indicators: keepColors(layout.indicators, indicators) };
+  };
+
 export const appendIndicator =
   (item: Item) =>
   (layout: Layout): Layout =>

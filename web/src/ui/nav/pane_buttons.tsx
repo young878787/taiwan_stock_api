@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { PaneView } from "../../chart";
 import { IconButton } from "../common/icon_button";
 import type { Services } from "../services";
-import { neighbours, paneSize, removePane, resizePane, samePane, swapPanes, type SubKey } from "./pane_edit";
+import { neighbours, paneSize, resizePane, samePane, swapPanes, type SubKey } from "./pane_edit";
 import { useViewState } from "./use_view";
 
 const SMALL = { size: 14, strokeWidth: 1.75, "aria-hidden": true } as const;
@@ -46,6 +46,11 @@ export function PaneButtons({ services, pane, name }: { services: Services; pane
   const collapsed = (paneSize(layout, key).collapsed ?? false) && !maximized;
   const { up, down } = neighbours(chart.legend.value.panes, key);
   const move = (other: SubKey | null) => other && layouts.update(swapPanes(layout, key, other));
+  const remove = () => {
+    if (key.kind === "chips") return services.removals.chips(key.chips, name);
+    const item = layout.indicators[key.index];
+    if (item) services.removals.indicator(item, key.index, name);
+  };
   const box = { top: `${top}px`, height: `${height}px` };
   return (
     <>
@@ -82,7 +87,7 @@ export function PaneButtons({ services, pane, name }: { services: Services; pane
         >
           {maximized ? <Minimize2 {...SMALL} /> : <Maximize2 {...SMALL} />}
         </IconButton>
-        <IconButton label={`移除 ${name}`} onClick={() => layouts.update(removePane(layout, key))}>
+        <IconButton label={`移除 ${name}`} onClick={remove}>
           <X {...SMALL} />
         </IconButton>
       </div>

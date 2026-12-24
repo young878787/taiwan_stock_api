@@ -95,7 +95,7 @@ export const ChipsLegend: FunctionComponent<{ services: Services; pane: PaneView
             <IconButton label={`${visible ? "隱藏" : "顯示"} ${name}`} onClick={() => extras.patchChips(kind, { visible: !visible })}>
               {visible ? <Eye {...SMALL} /> : <EyeOff {...SMALL} />}
             </IconButton>
-            <IconButton label={`移除 ${name}`} onClick={() => extras.toggleChips(kind)}>
+            <IconButton label={`移除 ${name}`} onClick={() => services.removals.chips(kind, name)}>
               <X {...SMALL} />
             </IconButton>
           </span>

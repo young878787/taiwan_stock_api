@@ -10,7 +10,7 @@ import type { ListedQuote } from "../live/today";
 import type { Services } from "../services";
 import type { SymbolItem } from "../state/symbol_search";
 import { nextSort, visibleQuote, type SortKey } from "./arrange";
-import { collapseSection, moveSection, remove, removeSection, renameSection, type Group } from "./edit";
+import { collapseSection, moveSection, removeSection, renameSection, type Group } from "./edit";
 import { NameForm } from "./name_form";
 
 const SMALL = { ...ICON, size: 14 };
@@ -132,7 +132,7 @@ export function Row({ services, symbol, item, quote: raw, latest, asOf, section,
         aria-label={`移除 ${symbol}`}
         title="從清單移除"
         onPointerDown={(event) => event.stopPropagation()}
-        onClick={() => services.watchlists.update(remove(symbol))}
+        onClick={() => services.removals.symbol(symbol)}
       >
         <X {...SMALL} />
       </button>

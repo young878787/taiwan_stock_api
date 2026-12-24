@@ -25,6 +25,8 @@ export function commandsOf(services: Services, { openIndicators, narrow }: Optio
   const { replay } = chart;
   const layout = services.layouts.current.peek();
   const chips = layout?.chips ?? [];
+  const symbol = chart.requested.peek();
+  const watched = services.watchlists.current.peek()?.symbols.includes(symbol) ?? false;
   const comparing = (layout?.compare?.length ?? 0) > 0;
   const inverted = layout?.invert_scale ?? false;
   const replaying = replay.picking.peek() || replay.date.peek() !== null;
@@ -36,17 +38,23 @@ export function commandsOf(services: Services, { openIndicators, narrow }: Optio
       id: `template:${name}`,
       name: `套用「${name}」`,
       keywords: "指標樣版 template",
-      run: () => {
-        patchLayout({ indicators });
-        services.notify(`已套用「${name}」，取代原本的指標`);
-      },
+      run: () => services.removals.template(name, indicators),
     })),
-    ...CHIPS.map((kind) => ({
-      id: `chips:${kind}`,
-      name: `${chips.some((item) => item.kind === kind) ? "移除" : "加入"}${CHIPS_NAMES[kind]}副圖`,
-      keywords: CHIPS_WORDS[kind],
-      run: () => services.extras.toggleChips(kind),
-    })),
+    ...CHIPS.map((kind) => {
+      const added = chips.some((item) => item.kind === kind);
+      return {
+        id: `chips:${kind}`,
+        name: `${added ? "移除" : "加入"}${CHIPS_NAMES[kind]}副圖`,
+        keywords: CHIPS_WORDS[kind],
+        run: () => (added ? services.removals.chips(kind, CHIPS_NAMES[kind]) : services.extras.toggleChips(kind)),
+      };
+    }),
+    {
+      id: "watch",
+      name: watched ? `把 ${symbol} 移出自選` : `把 ${symbol} 加入自選`,
+      keywords: "自選 觀察清單 watchlist",
+      run: () => services.toggleWatched(symbol),
+    },
     { id: "compare", name: "比較標的", keywords: "疊圖 相對強弱 compare", run: () => (dialog.value = { kind: "compare" }) },
     { id: "goto", name: "跳到日期", keywords: "區間 go to date", keys: keyText("Alt+G"), run: () => (dialog.value = { kind: "goto" }) },
     { id: "reset", name: "重設圖表", keywords: "縮放 還原 reset", keys: keyText("Alt+R"), run: () => chart.port.peek()?.resetView() },

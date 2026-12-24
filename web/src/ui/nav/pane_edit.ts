@@ -37,14 +37,6 @@ export const resizePane =
     return item ? replaceIndicator(item, { ...item, pane: { ...item.pane, ...changes } })(layout) : layout;
   };
 
-export const removePane =
-  (shown: Layout, key: SubKey): Edit =>
-  (layout) => {
-    if (key.kind === "chips") return { ...layout, chips: (layout.chips ?? []).filter(({ kind }) => kind !== key.chips) };
-    const item = shown.indicators[key.index];
-    return item ? replaceIndicator(item, null)(layout) : layout;
-  };
-
 /** 兩個副圖對調；不同組（指標、籌碼）不能對調。 */
 export const swapPanes =
   (shown: Layout, a: SubKey, b: SubKey): Edit =>

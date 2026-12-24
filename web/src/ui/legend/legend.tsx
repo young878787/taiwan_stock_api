@@ -99,13 +99,12 @@ function Headline({ services, info }: { services: Services; info: CrosshairInfo 
 
 type Item = Layout["indicators"][number];
 
-function IndicatorRow(props: { services: Services; item: Item; values: CrosshairInfo["indicators"][number] | undefined; onSettings: () => void }) {
-  const { services, item, values } = props;
+function IndicatorRow(props: { services: Services; item: Item; index: number; values: CrosshairInfo["indicators"][number] | undefined; onSettings: () => void }) {
+  const { services, item, index, values } = props;
   const spec = catalog.indicators.find((s) => s.id === item.id);
   const visible = item.visible ?? true;
   const name = indicatorName(item);
-  const edit = (next: Item | null) => services.layouts.update(replaceIndicator(item, next));
-  return (
+    return (
     <div class={visible ? "legend-row" : "legend-row off"}>
       {/* 單擊只選取（焦點停在這一列，操作鈕就留著），雙擊才開設定 */}
       {isNarrow() ? (
@@ -123,13 +122,13 @@ function IndicatorRow(props: { services: Services; item: Item; values: Crosshair
           </span>
         ))}
       <span class="legend-actions">
-        <IconButton label={`${visible ? "隱藏" : "顯示"} ${name}`} onClick={() => edit({ ...item, visible: !visible })}>
+        <IconButton label={`${visible ? "隱藏" : "顯示"} ${name}`} onClick={() => services.layouts.update(replaceIndicator(item, { ...item, visible: !visible }, index))}>
           {visible ? <Eye {...SMALL} /> : <EyeOff {...SMALL} />}
         </IconButton>
         <IconButton label={`設定 ${name}`} onClick={props.onSettings}>
           <Settings2 {...SMALL} />
         </IconButton>
-        <IconButton label={`移除 ${name}`} onClick={() => edit(null)}>
+        <IconButton label={`移除 ${name}`} onClick={() => services.removals.indicator(item, index, name)}>
           <X {...SMALL} />
         </IconButton>
       </span>
@@ -147,6 +146,7 @@ export function Legend({ services }: { services: Services }) {
       key={`${index}-${item.id}`}
       services={services}
       item={item}
+      index={index}
       values={info?.indicators.find((i) => i.index === index)}
       onSettings={() => openIndicatorSettings(services, index)}
     />

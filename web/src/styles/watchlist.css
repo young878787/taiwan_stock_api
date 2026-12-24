@@ -355,6 +355,12 @@
   background: transparent;
   color: var(--muted);
 }
+.detail > header .watched {
+  color: var(--accent);
+}
+.detail > header .watched svg {
+  fill: currentColor;
+}
 .detail-body {
   flex: 1;
   min-height: 0;
