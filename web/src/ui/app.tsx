@@ -16,7 +16,7 @@ import { DrawingOverlay } from "./drawing/drawing_overlay";
 import { DrawingPanel } from "./drawing/drawing_panel";
 import { SideRail, TABS, type Tab } from "./rail/side_rail";
 import { ToolRail } from "./rail/tool_rail";
-import { CONTROL, quickKey } from "./topbar/quick_keys";
+import { CONTROL, quickKey, releaseFocus } from "./topbar/quick_keys";
 import { Topbar } from "./topbar/topbar";
 import { WatchlistPanel } from "./watchlist/watchlist_panel";
 import { ChartArea } from "./workspace/chart_area";
@@ -75,7 +75,11 @@ export function App({ services }: { services: Services }) {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("click", releaseFocus);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("click", releaseFocus);
+    };
   }, [chart, drawing, covered, services]);
 
   const onIndicators = () => openIndicators(services);

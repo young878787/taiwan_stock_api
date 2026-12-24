@@ -60,6 +60,8 @@ test.describe("指令面板", () => {
 
     await page.getByRole("button", { name: "週", exact: true }).click();
     await expect(area(page)).toHaveAttribute("data-interval", "1w");
+    // 滑鼠點過的按鈕不留焦點，用鍵盤移到按鈕上
+    await page.getByRole("button", { name: "週", exact: true }).focus();
     await page.keyboard.type("1d");
     await expect(field(page)).toHaveValue("1d");
     await expect(current(page)).toContainText("切換到日 K");

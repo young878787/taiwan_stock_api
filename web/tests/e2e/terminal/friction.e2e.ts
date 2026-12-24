@@ -3,7 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import type { Watchlist } from "../../../src/data";
-import { drawTrendLine, drawingRows, mockShell, openShell, switchTo, type ShellMock } from "../shell/shell_mock";
+import { area, drawTrendLine, drawingRows, mockShell, openShell, switchTo, waitForChart, type ShellMock } from "../shell/shell_mock";
 
 const LIST = "11111111-1111-4111-8111-111111111111";
 const seed = (mock: ShellMock) =>
@@ -39,6 +39,23 @@ test("移除自選與指標：通知裡可復原，Ctrl+Z 也行；之後又畫�
   await expect(drawingRows(page)).toHaveCount(0);
   await expect(legend(page)).not.toContainText("SMA 20");
   expect(mock.pageErrors).toEqual([]);
+});
+
+test("滑鼠點過工具列後，↑↓ 與空白鍵仍切換標的", async ({ page }) => {
+  seed(await mockShell(page));
+  await openShell(page);
+  await page.getByRole("button", { name: "週", exact: true }).click();
+  await page.keyboard.press("ArrowDown");
+  await waitForChart(page, "2317");
+  await page.getByRole("button", { name: "前復權" }).click();
+  await page.keyboard.press("Space");
+  await waitForChart(page, "2303");
+  await expect(area(page)).toHaveAttribute("data-interval", "1w");
+  await expect(area(page)).toHaveAttribute("data-adjust", "forward");
+  // 展開浮層的按鈕留著焦點：Esc 收得起來
+  await page.getByRole("button", { name: "加入標的" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("textbox", { name: "要加入的標的" })).toHaveCount(0);
 });
 
 test("詳情卡的星號與指令面板：把目前標的加入、移出自選", async ({ page }) => {
