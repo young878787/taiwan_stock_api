@@ -8,7 +8,7 @@ import { SymbolLine } from "../common/symbol_line";
 import { useSymbolPicker } from "../common/symbol_picker";
 import { keyText } from "../drawing/shortcuts";
 import { MARKETS } from "../format/labels";
-import type { Services } from "../services";
+import { chartHash, type Services } from "../services";
 import type { SymbolItem } from "../state/symbol_search";
 
 type Scope = "all" | SymbolItem["market"];
@@ -24,13 +24,16 @@ export function SearchBox({ services }: { services: Services }) {
   const symbols = !open || scope === "all" ? all : all.filter((s) => s.market === scope);
   const recents = open ? services.recents.list.value.flatMap((code) => symbols.find((s) => s.symbol === code && code !== requested) ?? []) : [];
 
+  const choose = (symbol: string) => {
+    services.openSymbol(symbol);
+    // 系統頁看不到標的，選了就帶去看盤；回測頁由表單接手
+    if (services.route.peek().page === "system") location.hash = chartHash(symbol);
+    input.current?.blur();
+  };
   const picker = useSymbolPicker({
     symbols: open ? symbols : [],
     suggested: recents,
-    onPick: (symbol) => {
-      services.openSymbol(symbol);
-      input.current?.blur();
-    },
+    onPick: (symbol) => choose(symbol),
   });
   const { items, index } = picker;
   const empty = picker.query.trim() === "";
@@ -73,10 +76,7 @@ export function SearchBox({ services }: { services: Services }) {
                 ref={(node) => {
                   if (i === index) node?.scrollIntoView({ block: "nearest" });
                 }}
-                onClick={() => {
-                  services.openSymbol(item.symbol);
-                  input.current?.blur();
-                }}
+                onClick={() => choose(item.symbol)}
                 onMouseMove={() => i !== index && picker.setActive(i)}
               >
                 <SymbolLine item={item} />

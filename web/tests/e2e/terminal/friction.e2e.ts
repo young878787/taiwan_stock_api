@@ -58,6 +58,41 @@ test("滑鼠點過工具列後，↑↓ 與空白鍵仍切換標的", async ({ p
   await expect(page.getByRole("textbox", { name: "要加入的標的" })).toHaveCount(0);
 });
 
+test("網址與標題記住標的：上一頁、重新整理、直接開網址；逐檔翻看不塞滿上一頁", async ({ page }) => {
+  const mock = await mockShell(page);
+  seed(mock);
+  await openShell(page);
+  await expect(page).toHaveURL(/#\/\?symbol=2330$/);
+  await switchTo(page, "2303", "2303");
+  await expect(page).toHaveTitle(/^2303 .+ - kstock$/);
+  await page.goBack();
+  await waitForChart(page, "2330");
+  await page.goForward();
+  await waitForChart(page, "2303");
+
+  // 別的分頁改了「上次看的標的」，重新整理仍是這一頁自己的
+  await page.evaluate(() => localStorage.setItem("kstock.session", '{"symbol":"2330"}'));
+  await page.reload();
+  await waitForChart(page, "2303");
+
+  await page.keyboard.press("ArrowUp");
+  await waitForChart(page, "2317");
+  await expect(page).toHaveURL(/symbol=2317$/);
+  await page.goBack();
+  await waitForChart(page, "2330");
+
+  await page.getByRole("link", { name: "系統", exact: true }).click();
+  await expect(page).toHaveTitle("系統 - kstock");
+  await page.getByRole("combobox", { name: "搜尋代碼或名稱" }).fill("2317");
+  await page.keyboard.press("Enter");
+  await expect(area(page)).toBeVisible();
+  await waitForChart(page, "2317");
+  await page.getByRole("link", { name: "系統", exact: true }).click();
+  await page.getByRole("link", { name: "看盤" }).click();
+  await expect(page).toHaveURL(/#\/\?symbol=2317$/);
+  expect(mock.pageErrors).toEqual([]);
+});
+
 test("詳情卡的星號與指令面板：把目前標的加入、移出自選", async ({ page }) => {
   const mock = await mockShell(page);
   mock.watchlists.set(LIST, { id: LIST, name: "自選", symbols: ["2330"], updated_at: "2026-12-18T00:00:00.000Z" });

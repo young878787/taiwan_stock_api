@@ -1,8 +1,9 @@
-/** 移除後的復原：回到原位、顏色不變、套回原本那一份。 */
+/** 移除後的復原：回到原位、顏色不變、套回原本那一份；以及網址。 */
 import { computed, signal } from "@preact/signals";
 import { describe, expect, it } from "vitest";
 
 import type { Layout, Watchlist } from "../../../src/data";
+import { chartHash, parseRoute } from "../../../src/ui/services";
 import { createRemovals } from "../../../src/ui/state/removals";
 
 function collection<T extends { id: string; name: string; updated_at: string }>(...docs: T[]) {
@@ -115,5 +116,14 @@ describe("移除後復原", () => {
     const t = setup();
     t.removals.symbol("9999");
     expect(t.notices).toEqual([]);
+  });
+});
+
+describe("網址", () => {
+  it("看盤頁網址帶標的；不合格式的忽略", () => {
+    expect(parseRoute(chartHash("00981A"))).toEqual({ page: "chart", runId: "", symbol: "00981A" });
+    expect(parseRoute("#/?symbol=00981a").symbol).toBe("00981A");
+    expect(parseRoute("#/?symbol=<script>").symbol).toBe("");
+    expect(parseRoute("#/system?run=r-1&symbol=2330")).toEqual({ page: "system", runId: "r-1", symbol: "" });
   });
 });

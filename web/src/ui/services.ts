@@ -39,13 +39,19 @@ export interface Route {
   page: "chart" | "backtest" | "system";
   /** 系統頁要看的執行紀錄。 */
   runId: string;
+  /** 看盤頁網址指定的標的；沒有或不合格式時為空字串。 */
+  symbol: string;
 }
 
 export function parseRoute(hash: string): Route {
   const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
   const page = path === "/system" ? "system" : path === "/backtest" ? "backtest" : "chart";
-  return { page, runId: new URLSearchParams(query).get("run") ?? "" };
+  const params = new URLSearchParams(query);
+  const symbol = params.get("symbol")?.toUpperCase();
+  return { page, runId: params.get("run") ?? "", symbol: page === "chart" && isSymbol(symbol) ? symbol : "" };
 }
+
+export const chartHash = (symbol: string): string => `#/?symbol=${symbol}`;
 
 const NOTICE_MS = 8000;
 
@@ -148,10 +154,18 @@ export function createServices() {
     symbol: computed(() => chart.shown.value?.symbol ?? null),
     notify,
   });
-  const openSymbol = (symbol: string) => {
+  /** 網址記住標的：重新整理、書籤、多開分頁各看各的。push＝留一筆「上一頁」。 */
+  const syncHash = (symbol: string, push: boolean) => {
+    const hash = chartHash(symbol);
+    if (route.peek().page !== "chart" || location.hash === hash) return;
+    history[push ? "pushState" : "replaceState"](null, "", hash);
+    route.value = parseRoute(hash);
+  };
+  const openSymbol = (symbol: string, push = true) => {
     if (!isSymbol(symbol)) return;
     const open = () => {
       session.save({ symbol });
+      syncHash(symbol, push && symbol !== chart.requested.peek());
       recents.push(symbol);
       void chart.open(symbol);
     };
@@ -164,7 +178,8 @@ export function createServices() {
     const asOf = chart.replay.date.peek();
     const list = watchlists.current.peek();
     const next = list && neighbour(arrange(list, watchPrefs.value.peek().sort, listed.peek(), asOf), chart.requested.peek(), delta);
-    if (next && next !== chart.requested.peek()) openSymbol(next);
+    // 逐檔翻看不留「上一頁」，否則要按很多次才退得出去
+    if (next && next !== chart.requested.peek()) openSymbol(next, false);
   };
 
   const patchLayout = (changes: Partial<Layout>) =>
@@ -238,7 +253,14 @@ export function createServices() {
   const layoutReady = layouts.load();
 
   const start = () => {
-    const onHash = () => (route.value = parseRoute(location.hash));
+    const onHash = () => {
+      route.value = parseRoute(location.hash);
+      const { page, symbol } = route.value;
+      if (page !== "chart") return;
+      if (symbol && symbol !== chart.requested.peek()) openSymbol(symbol, false);
+      // 沒指定標的，或重播中的線還沒決定去留：網址跟著畫面
+      syncHash(chart.requested.peek(), false);
+    };
     const onHidden = () => {
       layouts.park();
       watchlists.park();
@@ -262,6 +284,12 @@ export function createServices() {
       chart.setTheme(theme.value);
     });
 
+    const stopTitle = effect(() => {
+      const symbol = chart.requested.value;
+      const name = symbols.value.find((s) => s.symbol === symbol)?.name ?? "";
+      const { page } = route.value;
+      document.title = `${page === "chart" ? `${symbol} ${name}`.trim() : page === "backtest" ? "回測" : "系統"} - kstock`;
+    });
     const stopWatching = effect(() => {
       watching.value = chart.requested.value;
       live.want(watchlists.current.value?.symbols ?? []);
@@ -278,7 +306,7 @@ export function createServices() {
     poller.start();
     void watchlists.load();
     void loadSymbols();
-    openSymbol(pointers.symbol ?? DEFAULT_SYMBOL);
+    openSymbol(route.peek().symbol || (pointers.symbol ?? DEFAULT_SYMBOL), false);
 
     return () => {
       window.removeEventListener("hashchange", onHash);
@@ -287,6 +315,7 @@ export function createServices() {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOnline);
       stopTheme();
+      stopTitle();
       stopWatching();
       stopLive();
       closeFeed();
