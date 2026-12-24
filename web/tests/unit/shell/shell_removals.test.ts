@@ -1,8 +1,9 @@
-/** 移除後的復原：回到原位、顏色不變、套回原本那一份；以及網址。 */
+/** 移除後的復原：回到原位、顏色不變、套回原本那一份；以及網址與狀態說明。 */
 import { computed, signal } from "@preact/signals";
 import { describe, expect, it } from "vitest";
 
 import type { Layout, Watchlist } from "../../../src/data";
+import { reasonText } from "../../../src/ui/format/labels";
 import { chartHash, parseRoute } from "../../../src/ui/services";
 import { createRemovals } from "../../../src/ui/state/removals";
 
@@ -119,11 +120,16 @@ describe("移除後復原", () => {
   });
 });
 
-describe("網址", () => {
+describe("網址與狀態說明", () => {
   it("看盤頁網址帶標的；不合格式的忽略", () => {
     expect(parseRoute(chartHash("00981A"))).toEqual({ page: "chart", runId: "", symbol: "00981A" });
     expect(parseRoute("#/?symbol=00981a").symbol).toBe("00981A");
     expect(parseRoute("#/?symbol=<script>").symbol).toBe("");
     expect(parseRoute("#/system?run=r-1&symbol=2330")).toEqual({ page: "system", runId: "r-1", symbol: "" });
+  });
+  it("燈號原因用白話；沒有對應的照後端說明", () => {
+    expect(reasonText({ rule: "heartbeat_stale", detail: "collector 心跳已 354 秒未更新" })).not.toContain("collector");
+    expect(reasonText({ rule: "freshness_lag", detail: "daily 資料至 2026-12-18，落後 1 個交易日" })).toBe("日K 資料至 2026-12-18，落後 1 個交易日");
+    expect(reasonText({ rule: "disk_low", detail: "資料磁碟剩 1.0 GB" })).toBe("資料磁碟剩 1.0 GB");
   });
 });

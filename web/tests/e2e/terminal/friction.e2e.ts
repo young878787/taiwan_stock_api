@@ -136,3 +136,10 @@ test("回測表單帶入目前標的與近 5 年；改過的欄位不再跟著�
   await goto("回測");
   await expect(code).toHaveValue("2303");
 });
+
+test("狀態列用白話說明採集停止", async ({ page }) => {
+  const mock = await mockShell(page);
+  mock.status = { ...mock.status, overall: "red", reasons: [{ rule: "heartbeat_stale", light: "red", detail: "collector 心跳已 354 秒未更新" }] };
+  await openShell(page);
+  await expect(page.getByLabel("系統狀態")).toContainText("已有的資料照常可看，但不會自動更新");
+});

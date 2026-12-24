@@ -22,6 +22,19 @@ export const TRIGGERS: Record<string, string> = { schedule: "排程", catch_up: 
 const TABLES: Record<string, string> = { daily: "日K", institutional: "三大法人", margin: "融資融券" };
 export const tableName = (table: string): string => TABLES[table] ?? table;
 
+type Reason = SystemStatus["reasons"][number];
+/** 燈號原因的白話；沒有對應的照後端的說明顯示。 */
+export function reasonText({ rule, detail }: Pick<Reason, "rule" | "detail">): string {
+  if (rule === "heartbeat_stale") return "資料採集沒有在執行：已有的資料照常可看，但不會自動更新";
+  // 後端的說明以資料表代號開頭，例如「daily 資料至 2026-12-18…」
+  if (rule === "freshness_lag") return detail.replace(/^\w+/, tableName);
+  return detail;
+}
+/** 看到這個原因時可以做什麼。 */
+export const REASON_HINTS: Record<string, string> = {
+  heartbeat_stale: "正在回補歷史資料時採集會先停下，屬正常，完成後再啟動；其他情況請啟動 kstock-collector 服務（維運手冊）。",
+};
+
 export const MARKETS = { TSE: "上市", OTC: "上櫃", EMG: "興櫃" } as const;
 
 export const INTERVALS = [

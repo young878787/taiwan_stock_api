@@ -1,5 +1,5 @@
 /** 燈號總覽：原因、各表最新日期、各工作最近一次結果。 */
-import { JOB_STATES, LIGHTS, tableName, timeText } from "../format/labels";
+import { JOB_STATES, LIGHTS, REASON_HINTS, tableName, timeText } from "../format/labels";
 import type { Services } from "../services";
 import { RunLink } from "./run_link";
 
@@ -31,7 +31,10 @@ export function Overview({ services }: { services: Services }) {
             <li key={i}>
               <span class={`light ${reason.light}`}>{LIGHTS[reason.light]}</span>
               <code>{reason.rule}</code>
-              <span>{reason.detail}</span>
+              <span>
+                {reason.detail}
+                {REASON_HINTS[reason.rule] && <span class="muted"> {REASON_HINTS[reason.rule]}</span>}
+              </span>
             </li>
           ))}
         </ul>

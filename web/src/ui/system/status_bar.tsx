@@ -1,7 +1,7 @@
 /** 狀態列：燈號、資料日期、暫值量、通知。燈號判定在後端，這裡只呈現。 */
 import type { SyncStatus } from "../../chart";
 import { keyText } from "../drawing/shortcuts";
-import { LIGHTS, toolName } from "../format/labels";
+import { LIGHTS, reasonText, toolName } from "../format/labels";
 import { LiveBadge } from "../live/badge";
 import type { Services } from "../services";
 
@@ -60,7 +60,7 @@ export function StatusBar({ services }: { services: Services }) {
       {provisional && !replaying && <span class="badge warn">成交量為暫值（{provisional}）</span>}
       {reason && !replaying && (
         <span class="reason" title={status?.reasons.map((r) => r.detail).join("\n")}>
-          {reason.detail}
+          {reasonText(reason)}
           {status && status.reasons.length > 1 && ` 等 ${status.reasons.length} 項`}
         </span>
       )}
