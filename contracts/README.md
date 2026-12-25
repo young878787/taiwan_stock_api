@@ -24,7 +24,8 @@
 | `fixtures/adjust/` | 復權樣本：前／向後復權因子、線條錨點換算 | WP-B、WP-F1、WP-F3 |
 | `fixtures/resample/` | 週／月重採樣樣本：分桶、無成交、先復權再重採樣、暫值標示 | WP-F2、WP-D |
 | `fixtures/quotes/` | 最後交易日行情樣本：漲跌基準（除權息、停牌、首日上市）、均量視窗、缺值與暫值 | `kstock.serving.quotes`、前端 `quoteOf` |
-| `tools/` | 參考實作（`kbr1.py`、`indicators_ref.py`、`adjust_ref.py`、`resample_ref.py`、`quotes_ref.py`）與樣本產生腳本 `gen_fixtures.py` | 只給樣本產生與 `tests/contracts/` 使用 |
+| `fixtures/backtest/` | 回測撮合與記帳樣本：每例標明涵蓋計畫書 2.4 的哪幾條規則（B1～B20），含完整交易、權益與指標 | `kstock.backtest` |
+| `tools/` | 參考實作（`kbr1.py`、`indicators_ref.py`、`adjust_ref.py`、`resample_ref.py`、`quotes_ref.py`、`backtest_ref.py`）、回測案例 `backtest_cases.py` 與樣本產生腳本 `gen_fixtures.py` | 只給樣本產生與 `tests/contracts/` 使用 |
 | `openapi.v2.json` | 由程式產生（`uv run python -m kstock.server.openapi`） | 前端型別產生 |
 
 ## 使用規則

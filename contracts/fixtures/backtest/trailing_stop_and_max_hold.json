@@ -1,0 +1,163 @@
+{
+  "case": "trailing_stop_and_max_hold",
+  "covers": ["B11"],
+  "description": "移動停損用前一日為止的最高價；最長持有天數到期後次日開盤賣出。",
+  "market": {
+    "sessions": ["2021-01-04", "2021-01-05", "2021-01-06", "2021-01-07", "2021-01-08", "2021-01-11", "2021-01-12", "2021-01-13"],
+    "symbols": [
+      {
+        "symbol": "1101",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2021-01-04", 100.0, 100.0, 100.0, 100.0, "twse"],
+          ["2021-01-05", 100.0, 104.0, 100.0, 104.0, "twse"],
+          ["2021-01-06", 105.0, 112.0, 104.0, 110.0, "twse"],
+          ["2021-01-07", 110.0, 111.0, 100.0, 101.0, "twse"],
+          ["2021-01-08", 101.0, 101.0, 101.0, 101.0, "twse"],
+          ["2021-01-11", 101.0, 101.0, 101.0, 101.0, "twse"],
+          ["2021-01-12", 101.0, 101.0, 101.0, 101.0, "twse"],
+          ["2021-01-13", 101.0, 101.0, 101.0, 101.0, "twse"]
+        ],
+        "events": []
+      },
+      {
+        "symbol": "1102",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2021-01-04", 20.0, 20.0, 20.0, 20.0, "twse"],
+          ["2021-01-05", 20.5, 20.5, 20.5, 20.5, "twse"],
+          ["2021-01-06", 21.0, 21.0, 21.0, 21.0, "twse"],
+          ["2021-01-07", 21.5, 21.5, 21.5, 21.5, "twse"],
+          ["2021-01-08", 22.0, 22.0, 22.0, 22.0, "twse"],
+          ["2021-01-11", 22.5, 22.5, 22.5, 22.5, "twse"],
+          ["2021-01-12", 23.0, 23.0, 23.0, 23.0, "twse"],
+          ["2021-01-13", 23.5, 23.5, 23.5, 23.5, "twse"]
+        ],
+        "events": []
+      }
+    ]
+  },
+  "signals": {
+    "entry": [
+      [1, 0, 0, 0, 0, 0, 0, 0],
+      [1, 0, 0, 0, 0, 0, 0, 0]
+    ],
+    "exit": [
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0]
+    ],
+    "allow": [
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "pool": [
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "score": [
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    ],
+    "signal_day": [1, 1, 1, 1, 1, 1, 1, 1]
+  },
+  "settings": {
+    "capital_twd": 1000000.0,
+    "max_positions": 2,
+    "reentry": "after_reset",
+    "execution": "next_open",
+    "lot": 1,
+    "slippage": 0.0,
+    "commission_discount": 1.0,
+    "min_commission_twd": 20.0,
+    "stop_loss": null,
+    "take_profit": null,
+    "trailing_stop": 0.08,
+    "max_hold": 4,
+    "rank_out": null
+  },
+  "expected": {
+    "excluded": {},
+    "anomalies": [],
+    "final": [
+      [],
+      []
+    ],
+    "equity": [1000000.0, 1018545.1695625, 1060674.6695625, 1035831.7371785, 1048009.2371785, 1060186.7371785, 1069885.5070535, 1069885.5070535],
+    "cash": [1000000.0, 99.6695625000284, 99.6695625000284, 512199.2371785001, 512199.2371785001, 512199.2371785001, 1069885.5070535, 1069885.5070535],
+    "trades": [
+      {
+        "symbol": "1101",
+        "status": "closed",
+        "signal_date": "2021-01-04",
+        "entry_date": "2021-01-05",
+        "entry_price": 100.0,
+        "entry_shares": 4992,
+        "entry_amount": 499200.0,
+        "entry_cost": 711.36,
+        "exit_date": "2021-01-07",
+        "exit_price": 103.04,
+        "exit_shares": 4992.0,
+        "exit_amount": 514375.68000000005,
+        "exit_cost": 2276.112384,
+        "exit_reason": "trailing_stop",
+        "last_price": 103.04,
+        "holding_days": 2,
+        "net_profit_twd": 12188.207616000087,
+        "net_return": 0.024380737449135156
+      },
+      {
+        "symbol": "1102",
+        "status": "closed",
+        "signal_date": "2021-01-04",
+        "entry_date": "2021-01-05",
+        "entry_price": 20.5,
+        "entry_shares": 24355,
+        "entry_amount": 499277.5,
+        "entry_cost": 711.4704375,
+        "exit_date": "2021-01-12",
+        "exit_price": 23.0,
+        "exit_shares": 24355.0,
+        "exit_amount": 560165.0,
+        "exit_cost": 2478.730125,
+        "exit_reason": "max_hold",
+        "last_price": 23.0,
+        "holding_days": 5,
+        "net_profit_twd": 57697.29943750001,
+        "net_return": 0.11539714443503377
+      }
+    ],
+    "unfilled": [],
+    "metrics": {
+      "total_return": 0.06988550705350005,
+      "annual_return": 14.509778921055942,
+      "sharpe": 8.028379258911935,
+      "sortino": 17.67834755322176,
+      "volatility": 0.3094465875505248,
+      "max_drawdown": 0.02342182112659197,
+      "longest_drawdown_days": 5,
+      "calmar": 619.4983234921157
+    },
+    "orders": {
+      "closed_trades": 2,
+      "open_positions": 0,
+      "buy_orders": 2,
+      "sell_orders": 2,
+      "unfilled_cash": 0,
+      "unfilled_lot": 0,
+      "win_rate": 1.0,
+      "profit_factor": null,
+      "avg_win_twd": 34942.75352675005,
+      "avg_loss_twd": null,
+      "avg_return": 0.06988894094208446,
+      "avg_holding_days": 3.5
+    },
+    "yearly": [
+      {"period": "2021", "net_profit_twd": 69885.50705350004, "net_return": 0.06988550705350005, "max_drawdown": 0.02342182112659197}
+    ],
+    "monthly": [
+      {"period": "2021-01", "net_profit_twd": 69885.50705350004, "net_return": 0.06988550705350005, "max_drawdown": 0.02342182112659197}
+    ]
+  }
+}

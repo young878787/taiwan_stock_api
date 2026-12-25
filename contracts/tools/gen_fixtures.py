@@ -1,4 +1,4 @@
-"""產生 contracts/fixtures/ 的黃金樣本（KBR1 位元組、指標、復權、週月重採樣）。只用標準庫，輸出逐位元組可重現。
+"""產生 contracts/fixtures/ 的黃金樣本（KBR1 位元組、指標、復權、週月重採樣、回測）。只用標準庫，輸出逐位元組可重現。
 
     uv run python contracts/tools/gen_fixtures.py           # 重產並寫入
     uv run python contracts/tools/gen_fixtures.py --check   # 只比對，不一致則列出並以 1 結束
@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import adjust_ref
+import backtest_cases
 import indicators_ref
 import kbr1
 import quotes_ref
@@ -374,6 +375,8 @@ def build_all() -> dict[str, bytes]:
     out["adjust/dividend_and_stock_dividend.json"] = _json_bytes(adjust_case())
     out["resample/weekly_monthly.json"] = _json_bytes(resample_case())
     out["quotes/daily_quotes.json"] = _json_bytes(quotes_case())
+    for name, document in backtest_cases.build().items():
+        out[f"backtest/{name}.json"] = _json_bytes(document)
     return out  # NaN 由 json.dumps(allow_nan=False) 擋下
 
 

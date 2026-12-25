@@ -1,0 +1,159 @@
+{
+  "case": "same_close_execution",
+  "covers": ["B1", "B14"],
+  "description": "當日收盤（盤後定價）成交：訊號當天以收盤價先賣後買。",
+  "market": {
+    "sessions": ["2024-01-01", "2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05", "2024-01-08"],
+    "symbols": [
+      {
+        "symbol": "1101",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2024-01-01", 30.0, 30.0, 30.0, 30.0, "twse"],
+          ["2024-01-02", 31.0, 31.0, 31.0, 31.0, "twse"],
+          ["2024-01-03", 32.0, 32.0, 32.0, 32.0, "twse"],
+          ["2024-01-04", 33.0, 33.0, 33.0, 33.0, "twse"],
+          ["2024-01-05", 32.0, 32.0, 32.0, 32.0, "twse"],
+          ["2024-01-08", 31.0, 31.0, 31.0, 31.0, "twse"]
+        ],
+        "events": []
+      },
+      {
+        "symbol": "1102",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2024-01-01", 50.0, 50.0, 50.0, 50.0, "twse"],
+          ["2024-01-02", 51.0, 51.0, 51.0, 51.0, "twse"],
+          ["2024-01-03", 52.0, 52.0, 52.0, 52.0, "twse"],
+          ["2024-01-04", 53.0, 53.0, 53.0, 53.0, "twse"],
+          ["2024-01-05", 54.0, 54.0, 54.0, 54.0, "twse"],
+          ["2024-01-08", 55.0, 55.0, 55.0, 55.0, "twse"]
+        ],
+        "events": []
+      }
+    ]
+  },
+  "signals": {
+    "entry": [
+      [1, 1, 0, 0, 0, 0],
+      [0, 0, 1, 1, 1, 1]
+    ],
+    "exit": [
+      [0, 0, 1, 0, 0, 0],
+      [0, 0, 0, 0, 0, 1]
+    ],
+    "allow": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1]
+    ],
+    "pool": [
+      [1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1]
+    ],
+    "score": [
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    ],
+    "signal_day": [1, 1, 1, 1, 1, 1]
+  },
+  "settings": {
+    "capital_twd": 1000000.0,
+    "max_positions": 1,
+    "reentry": "after_reset",
+    "execution": "same_close",
+    "lot": 1,
+    "slippage": 0.0,
+    "commission_discount": 1.0,
+    "min_commission_twd": 20.0,
+    "stop_loss": null,
+    "take_profit": null,
+    "trailing_stop": null,
+    "max_hold": null,
+    "rank_out": null
+  },
+  "expected": {
+    "excluded": {},
+    "anomalies": [],
+    "final": [
+      [],
+      []
+    ],
+    "equity": [998577.06625, 1031862.06625, 1058925.0119499997, 1079288.0119499997, 1099651.0119499997, 1115058.1668249997],
+    "cash": [27.066250000032596, 27.066250000032596, 49.01194999972358, 49.01194999972358, 49.01194999972358, 1115058.1668249997],
+    "trades": [
+      {
+        "symbol": "1101",
+        "status": "closed",
+        "signal_date": "2024-01-01",
+        "entry_date": "2024-01-01",
+        "entry_price": 30.0,
+        "entry_shares": 33285,
+        "entry_amount": 998550.0,
+        "entry_cost": 1422.9337500000001,
+        "exit_date": "2024-01-03",
+        "exit_price": 32.0,
+        "exit_shares": 33285.0,
+        "exit_amount": 1065120.0,
+        "exit_cost": 4713.156,
+        "exit_reason": "signal",
+        "last_price": 32.0,
+        "holding_days": 2,
+        "net_profit_twd": 60433.91025000007,
+        "net_return": 0.060435546013597366
+      },
+      {
+        "symbol": "1102",
+        "status": "closed",
+        "signal_date": "2024-01-03",
+        "entry_date": "2024-01-03",
+        "entry_price": 52.0,
+        "entry_shares": 20363,
+        "entry_amount": 1058876.0,
+        "entry_cost": 1508.8983,
+        "exit_date": "2024-01-08",
+        "exit_price": 55.0,
+        "exit_shares": 20363.0,
+        "exit_amount": 1119965.0,
+        "exit_cost": 4955.845125,
+        "exit_reason": "signal",
+        "last_price": 55.0,
+        "holding_days": 3,
+        "net_profit_twd": 54624.25657500001,
+        "net_return": 0.05151361233319444
+      }
+    ],
+    "unfilled": [],
+    "metrics": {
+      "total_return": 0.1150581668249997,
+      "annual_return": 292.70894663963657,
+      "sharpe": 49.92523802917657,
+      "sortino": null,
+      "volatility": 0.1112451689036821,
+      "max_drawdown": 0.0014229337500000216,
+      "longest_drawdown_days": 0,
+      "calmar": 205708.06380805298
+    },
+    "orders": {
+      "closed_trades": 2,
+      "open_positions": 0,
+      "buy_orders": 2,
+      "sell_orders": 2,
+      "unfilled_cash": 0,
+      "unfilled_lot": 0,
+      "win_rate": 1.0,
+      "profit_factor": null,
+      "avg_win_twd": 57529.08341250004,
+      "avg_loss_twd": null,
+      "avg_return": 0.055974579173395905,
+      "avg_holding_days": 2.5
+    },
+    "yearly": [
+      {"period": "2024", "net_profit_twd": 115058.16682499973, "net_return": 0.1150581668249997, "max_drawdown": 0.0014229337500000216}
+    ],
+    "monthly": [
+      {"period": "2024-01", "net_profit_twd": 115058.16682499973, "net_return": 0.1150581668249997, "max_drawdown": 0.0014229337500000216}
+    ]
+  }
+}

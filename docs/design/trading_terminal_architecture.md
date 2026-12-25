@@ -533,6 +533,7 @@ offset  型別         內容
 | `contracts/fixtures/adjust/` | 復權樣本（前／向後復權因子、線條錨點換算，D3／D7） |
 | `contracts/fixtures/resample/` | 週／月 K 重採樣樣本（2026-12-22 新增，計畫 P5）：週＝ISO 週、月＝曆月，桶日期＝桶內最後交易日，無成交列不參與價格，先復權再重採樣，暫值量加總並標示 |
 | `contracts/fixtures/quotes/` | 最後交易日行情樣本（2026-12-22 新增）：除權息、停牌後復牌、當日無成交、首日上市、暫值、30 日均量視窗；後端 `kstock.serving.quotes` 與前端 `quoteOf` 共用 |
+| `contracts/fixtures/backtest/` | 回測樣本（2026-12-25 新增）：價格整理、撮合順序、記帳與指標，涵蓋 D8 第二版的成交規則 B1～B20 |
 | `contracts/tools/` | 參考實作（標準庫）與樣本產生腳本 `gen_fixtures.py`；正式程式不得 import（HB-14） |
 | `contracts/strategy_spec.schema.json` | 回測請求 v2（D8）：宇宙、期間、週期、五種積木、投組、成交、成本、資金 |
 | `contracts/strategy_spec_v1.schema.json` | 第一版回測請求；新執行路徑接手後移除 |
