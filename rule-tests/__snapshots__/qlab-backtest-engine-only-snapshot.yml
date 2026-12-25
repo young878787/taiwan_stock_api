@@ -1,0 +1,70 @@
+id: qlab-backtest-engine-only
+snapshots:
+  "from kstock import backtest as bt\n":
+    labels:
+    - source: from kstock import backtest as bt
+      style: primary
+      start: 0
+      end: 33
+    - source: kstock
+      style: secondary
+      start: 5
+      end: 11
+    - source: backtest as bt
+      style: secondary
+      start: 19
+      end: 33
+  "from kstock import config, backtest\n":
+    labels:
+    - source: from kstock import config, backtest
+      style: primary
+      start: 0
+      end: 35
+    - source: kstock
+      style: secondary
+      start: 5
+      end: 11
+    - source: backtest
+      style: secondary
+      start: 27
+      end: 35
+  "from kstock.backtest import engine\n":
+    labels:
+    - source: from kstock.backtest import engine
+      style: primary
+      start: 0
+      end: 34
+    - source: kstock.backtest
+      style: secondary
+      start: 5
+      end: 20
+  "from kstock.backtest.sim.core import simulate\n":
+    labels:
+    - source: from kstock.backtest.sim.core import simulate
+      style: primary
+      start: 0
+      end: 45
+    - source: kstock.backtest.sim.core
+      style: secondary
+      start: 5
+      end: 29
+  "import kstock.backtest\n":
+    labels:
+    - source: import kstock.backtest
+      style: primary
+      start: 0
+      end: 22
+    - source: kstock.backtest
+      style: secondary
+      start: 7
+      end: 22
+  "import kstock.backtest.panel.build as build\n":
+    labels:
+    - source: import kstock.backtest.panel.build as build
+      style: primary
+      start: 0
+      end: 43
+    - source: kstock.backtest.panel.build
+      style: secondary
+      start: 7
+      end: 34

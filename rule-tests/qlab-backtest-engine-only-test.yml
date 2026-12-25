@@ -1,0 +1,23 @@
+id: qlab-backtest-engine-only
+valid:
+  - |
+    from kstock.backtest.engine import TRADING_DAYS, run_backtest
+  - |
+    import kstock.backtest.engine
+  - |
+    from kstock import serving
+  - |
+    from qlab.backtest.portfolio import portfolio_backtest
+invalid:
+  - |
+    from kstock.backtest.sim.core import simulate
+  - |
+    from kstock.backtest import engine
+  - |
+    from kstock import config, backtest
+  - |
+    from kstock import backtest as bt
+  - |
+    import kstock.backtest.panel.build as build
+  - |
+    import kstock.backtest

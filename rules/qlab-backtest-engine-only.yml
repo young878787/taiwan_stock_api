@@ -1,0 +1,39 @@
+id: qlab-backtest-engine-only
+language: python
+severity: error
+message: qlab 只能 import kstock.backtest.engine，不得用網頁回測的其他模組（硬邊界 HB-25）
+note: |
+  為什麼：網頁回測（傳統策略）與 qlab（因子驗證）的成交時點、記帳與指標定義不同，各自演進（ADR 0016）；
+  qlab 一旦用到網頁回測的模組，改這邊就會悄悄改變研究報告的數字。
+  正確做法：qlab 沿用凍結的 kstock.backtest.engine；兩邊都要用的邏輯放到下層（kstock.serving.adjust、kstock.universe、kstock.storage）。
+files:
+  - "src/qlab/**/*.py"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        all:
+          - regex: ^kstock\.backtest(\.|$)
+          - not:
+              regex: ^kstock\.backtest\.engine$
+    - kind: import_from_statement
+      has:
+        field: module_name
+        all:
+          - regex: ^kstock\.backtest(\.|$)
+          - not:
+              regex: ^kstock\.backtest\.engine$
+    - kind: import_from_statement
+      all:
+        - has:
+            field: module_name
+            regex: ^kstock$
+        - any:
+            - has:
+                kind: dotted_name
+                regex: ^backtest$
+            - has:
+                kind: aliased_import
+                regex: ^backtest\s

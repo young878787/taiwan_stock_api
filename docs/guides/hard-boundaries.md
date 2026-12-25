@@ -1,6 +1,6 @@
 # 共通硬邊界
 
-現行規則以此為準；理由見 [ADR 0005](../decisions/0005-hard-boundaries.md)（HB-14／HB-15 見 [ADR 0007](../decisions/0007-wp0-contracts.md)，HB-17～HB-22 見 [ADR 0013](../decisions/0013-concurrency-boundaries.md)，HB-23／HB-24 見 [ADR 0014](../decisions/0014-single-release-postgres.md)），架構背景見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。
+現行規則以此為準；理由見 [ADR 0005](../decisions/0005-hard-boundaries.md)（HB-14／HB-15 見 [ADR 0007](../decisions/0007-wp0-contracts.md)，HB-17～HB-22 見 [ADR 0013](../decisions/0013-concurrency-boundaries.md)，HB-23／HB-24 見 [ADR 0014](../decisions/0014-single-release-postgres.md)，HB-25 見 [ADR 0016](../decisions/0016-backtest-v2.md)），架構背景見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。
 
 **硬邊界**＝違反時會被機器擋下來的規則。所有人與所有 agent（含多 agent 平行實作）共用同一套，commit 前必須全綠：
 
@@ -45,6 +45,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 | HB-22 | 前端不得有沒人接的 Promise，不得把 async 函式當一般回呼 | `web/src` | `web/eslint.config.js`（不在 CI） |
 | HB-23 | `src` 不得使用 sqlite3：狀態一律存 PostgreSQL | `src` | `rule:no-sqlite` |
 | HB-24 | `kstock.db` 是最底層：只依賴標準庫、psycopg 與 `kstock.config` | `src/kstock/db` | `rule:db-is-lowest-layer` |
+| HB-25 | qlab 只能用 `kstock.backtest.engine`，不得 import 網頁回測的其他模組 | `src/qlab` | `rule:qlab-backtest-engine-only` |
 
 HB-17～HB-22 的正確寫法見 [併發與排程使用手冊](concurrency.md)。
 

@@ -34,6 +34,7 @@ deploy/install.sh                                     # 建置前端、安裝使
 | 指令 | 用途 |
 |---|---|
 | `uv run python -m kstock.daemon` | 常駐採集：依 `contracts/jobs.json` 每日抓官方資料、重建服務層 |
+| `uv run python -m kstock.backtest.worker` | 回測服務：從佇列一次取一件計算（正式版由 systemd 常駐） |
 | `uv run python -m kstock.ops status` | 燈號、各工作最近一次結果；另有 `jobs`、`logs`、`payload`、`rerun`、`alerts` |
 | `uv run python -m kstock.backfill --dry-run` | 官方全市場歷史回補的請求量與時間預估（見[回補指南](docs/guides/backfill.md)） |
 | `pnpm -C web lint && pnpm -C web test && pnpm -C web build` | 前端檢查；`pnpm -C web test:e2e` 跑 Playwright |

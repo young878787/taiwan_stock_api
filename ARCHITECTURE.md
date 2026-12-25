@@ -6,7 +6,7 @@
 adapters（TWSE／TPEx／ISIN 一覽表）→ normalizers → models/schema.py
   → MarketStore：PostgreSQL market schema（正本）＋ data/normalized/<table>/year=YYYY/data.parquet（快取）
   → DuckStore：view 直接 read_parquet(glob)，不落 .db 檔
-  → features（技術指標）／ backtest（向量化引擎）
+  → features（技術指標）／ backtest（網頁投組回測；engine.py 只給 qlab）
 ```
 
 看盤終端（三個常駐行程加 PostgreSQL；collector 是行情與 `serve/` 的唯一寫入者）：

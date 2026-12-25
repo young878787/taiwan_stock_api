@@ -10,8 +10,9 @@
 | [intraday_live.md](intraday_live.md) | 流程檔 | 盤中行情：輪詢、推送、收盤後入庫 | F |
 | [frontend_modules.md](frontend_modules.md) | 結構檔 | 前端模組，以及「功能 ↔ 前端 ↔ API ↔ 後端 ↔ 資料」對應表 | G |
 | [frontend_open_symbol.md](frontend_open_symbol.md) | 流程檔 | 開啟一檔標的：快取、分塊、離線退回 | H |
+| [backtest_run.md](backtest_run.md) | 流程檔 | 回測與最佳化：送出、排隊、計算、取消與逾時 | I |
 
-下一個可用字母：I
+下一個可用字母：J
 
 圖例：藍＝步驟或程式、黃菱形＝判斷、灰圓筒＝資料、綠＝外部服務；虛線＝背景或非同步。節點裡的路徑省略 `src/kstock/`（後端）與 `web/src/`（前端檔的圖）。
 

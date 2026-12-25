@@ -35,7 +35,7 @@ uv run pytest --collect-only -q | tail -1
 | TWSE | `TWSEAdapter`（逐檔逐月）、`WholeMarketQuotes`（MI_INDEX 一日全市場）、`STOCK_DAY_ALL` | MI_INDEX 可直接升格為每日主路徑 |
 | TPEx | **已解（2026-12-21 實測）**：新版網站 `www/zh-tw/afterTrading/dailyQuotes` 等免金鑰端點，行情 2007-04-23 起（[ADR 0008](../decisions/0008-official-history-sources.md)） | 尚無 adapter；WP-A0 錄製樣本 |
 | 指標 | `features/technical.py`（SMA、RSI 以 ewm 近似且補 50、量比） | **定義與看盤慣例不同**，不能直接拿來對齊前端（見 D6） |
-| 回測 | `kstock/backtest/engine.py`（向量化、t 收盤訊號 t+1 生效）、`qlab/backtest/`（因子投組、淨績效、TAIEX TRI 基準、PIT） | 回測核心已具備，缺「參數化入口 + 結果 API」 |
+| 回測 | `kstock/backtest/engine.py`（向量化、t 收盤訊號 t+1 生效）、`qlab/backtest/`（因子投組、淨績效、TAIEX TRI 基準、PIT） | 網頁回測已於 2026-12-25 另寫投組引擎（D8），`engine.py` 只給 qlab |
 | FastAPI | 只有作業支線的日K 增刪改查（v1；2026-12-25 已刪除） | **不擴充**，新服務另起 v2（見 D9） |
 | 前端 | 無 | 全新 |
 | Shioaji | 設定欄位保留、無實作、未安裝、憑證空 | 輔助來源，需使用者提供憑證與同意加依賴 |
@@ -53,7 +53,7 @@ uv run pytest --collect-only -q | tail -1
 4. 加 EMA、SMA、MACD、RSI、KD、BOLL、VOL；改參數**當下**重算重繪。
 5. 畫趨勢線、水平線、射線、平行通道、費波納契回撤、矩形、文字、**多空部位規劃工具**（進場／停損／目標＋風險報酬比、以張計的部位與金額）。線條自動存檔、跨裝置還原。
 6. 自選股清單、多版面。
-7. 選一個策略模板（例：EMA 交叉、MACD 翻正）設定參數 → 送出回測 → 看淨值曲線 vs TAIEX 含息報酬指數、MDD、換倉、**含成本**年化，以及 K 線上的進出場標記。
+7. 用積木組出策略（宇宙、進場、過濾、排名、出場）→ 送出回測 → 看淨值曲線 vs TAIEX 含息報酬指數、每年盈利、MDD、Sharpe、逐筆損益，以及 K 線上的進出場標記；也可以最佳化參數，並用樣本外驗證。
 8. 檢視既有 qlab 因子回測結果（報告與交易明細）。
 
 ### 2.2 可量測的成功標準
@@ -80,7 +80,7 @@ uv run pytest --collect-only -q | tail -1
 - **監控與告警**（狀態頁、`/metrics`、webhook）、**分類結構化日誌**與除錯工具 `kstock.ops`。
 - 服務層（預建二進位分塊 + 快取策略）、FastAPI v2。
 - Web 終端：K 線、週月重採樣、復權切換、§2.1 列出的指標與繪圖工具、自選股、版面、線條持久化與多裝置同步、K 棒重播（日K 歷史練盤，[ADR 0010](../decisions/0010-terminal-ui-upgrade.md)）。
-- 回測：單標的 StrategySpec 模板回測（伺服器執行）、qlab 結果檢視。
+- 回測：積木式投組回測與參數最佳化（獨立服務執行，D8）、qlab 結果檢視。
 
 ### 3.2 v1 不做（明確排除）
 
@@ -256,7 +256,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 
 ### D8 回測：積木式 StrategySpec（JSON）+ 獨立回測服務
 
-> 2026-12-25 改為第二版，取代單檔模板回測；做法與理由見[計畫書](../plans/active/2026-12-25-backtest-v2.md)。
+> 2026-12-25 改為第二版，取代單檔模板回測；理由見 [ADR 0016](../decisions/0016-backtest-v2.md)，規則細節見[計畫書](../plans/active/2026-12-25-backtest-v2.md) §2。
 
 - 策略由五種積木組成：宇宙、進場、過濾、排名、出場（`contracts/strategy_spec.schema.json`，`schema_version: 2`）。積木目錄 `contracts/strategy_blocks.json` 由程式的登錄產生，前端表單與最佳化範圍都以它為準。
 - 成交：策略觸發就成交，預設次日開盤；不模擬漲跌停與單量。每個欄位登錄可得時點，成交量、法人、融資券最早次日成交，選太早回 422。
@@ -726,6 +726,6 @@ flowchart TD
 | Q6 | 部署 | 單機自架，uvicorn + systemd，預設只綁本機；2026-12-25 起 API 直接送出前端並負責登入（ADR 0014） |
 | Q7 | Shioaji | M3 才接；需你自行填 `.env` 憑證並同意加入 `shioaji` 依賴 |
 | Q8 | 新聞來源 | 公開資訊觀測站重大訊息（官方，`ajax_t51sb10`／OpenAPI `t187ap04_L`）；媒體新聞無官方來源，舊資料商新聞資料集選配、只存標題與連結；Shioaji 經確認有新聞 API 再併入 |
-| Q9 | 回測 v1 範圍 | 單標的模板回測 + qlab 結果檢視；投組參數化延至 M4 |
+| Q9 | 回測 v1 範圍 | 單標的模板回測 + qlab 結果檢視；投組參數化延至 M4（2026-12-25 由 ADR 0016 改為投組回測） |
 | Q10 | 採集服務形態（使用者追加） | 常駐 daemon + 內建排程 + 啟動補跑 + systemd 看門狗（D10）；監控燈號與告警（D11） |
 | Q11 | 日誌（使用者追加） | 分類 JSONL、依日切檔與保留期、`run_id` 串連、錯誤分類、現場保存、`kstock.ops` 除錯 CLI（D12） |

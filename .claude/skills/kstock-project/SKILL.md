@@ -30,7 +30,7 @@ src/qlab                               ← 研究層：可依賴 kstock；kstock
 contracts/                             ← 跨語言契約（WP0 已建立；索引見 contracts/README.md）
 ```
 
-- 服務層 = `daemon`、`ingest`、`serving`、`server`、`obs`、`indicators`、`userstate`：禁 `print`、取時間須帶台北時區、日誌經 `kstock.obs`。
+- 服務層 = `daemon`、`ingest`、`serving`、`server`、`obs`、`indicators`、`userstate`、`backtest/worker`：禁 `print`、取時間須帶台北時區、日誌經 `kstock.obs`。
 - **新增服務層資料夾**時，同一個 commit 要把它加進 `rules/service-no-print.yml`、`rules/service-taipei-clock.yml` 的 `files`，若是新的組裝層或業務層，也要更新 `top-layer-import-direction`／`obs-no-business-import` 的正則，並更新 `hard-boundaries.md`（ADR 0005 後果段）。
 - 結構上限：程式檔 ≤ 800 行；資料夾直接底下 ≤ 10 個程式檔。需要新增模組檔才拆得開時，先寫計畫書並經使用者確認。
 
@@ -60,6 +60,13 @@ contracts/                             ← 跨語言契約（WP0 已建立；索
 2. `uv run python contracts/tools/gen_fixtures.py` 重產黃金樣本，樣本 diff 與定義同一個 commit；正式實作不得 import 參考實作（HB-14）。
 3. 後端 `kstock.indicators` 與前端 `web/src/indicators` 各自實作，都要通過黃金樣本（≤ 1e-9）。
 4. **不要改**既有的 `features/technical.py`，因為 qlab 依賴它的行為。
+
+### 新增策略積木（網頁回測）
+1. 在 `src/kstock/backtest/blocks/library/` 加一個函式並用 `@block(...)` 登錄；輸入、輸出都是「交易日 × 標的」矩陣，第 t 列只能用 t 以前的資料。
+2. 用到新欄位時，先在 `src/kstock/backtest/panel/fields.py` 登錄它**何時可得**，最早成交時點由此推算。
+3. `uv run python -m kstock.backtest.blocks` 重產 `contracts/strategy_blocks.json`；前端表單與最佳化範圍都由它產生，不用改前端。
+4. `tests/backtest/portfolio/test_blocks.py` 會自動對每個積木做截斷測試（擋偷看未來）；另補這個積木自己的數值測試。
+5. 改成交或記帳規則：同時改 `contracts/tools/backtest_ref.py`、重產黃金樣本，並把 `RULES_VERSION` 加 1。`backtest/engine.py` 只給 qlab 用，不要改。
 
 ### 新增 API 路由
 1. 路由放 `src/kstock/server/routers/`，只呼叫下層模組的公開函式。

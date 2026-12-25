@@ -11,10 +11,10 @@ ADR 只記「為什麼」。**現行規則看 `docs/guides/coding-style.md`、`d
 | [0001](0001-docs-structure.md) | 文件結構 | 採用 | 文件 | 後果段被 0002 修改 | — |
 | [0002](0002-docs-reorganize.md) | docs 根層文件歸類 | 採用 | 文件 | 修改 0001 後果段 | — |
 | [0003](0003-qlab-structure.md) | qlab 與 tests 的結構與依賴方向 | 採用 | 結構 | — | `script:scripts/check_file_lines.py`、`script:scripts/check_dir_files.py`、`test:tests/qlab/test_qlab_rdagent_env.py` |
-| [0004](0004-trading-terminal-architecture.md) | 看盤／繪圖／回測 Web 終端目標架構 | 採用 | 架構 | 後果段「禁 print 規則」由 0005 提前落地；第 1 條由 0008 修改、第 9 條由 0008 補充；分K 來源與 D10「隔離」由 0012 修改；第 2 條的儲存與 D2、D9 由 0014 修改 | — |
-| [0005](0005-hard-boundaries.md) | 共通硬邊界 | 採用 | 結構 | 第 1 條由 0013、0014 補充 | `rule:kstock-no-pandas`、`rule:parquet-write-via-store`、`rule:duckdb-in-memory-only`、`rule:service-no-print`、`rule:service-taipei-clock`、`rule:kstock-no-silent-except`、`rule:logging-setup-only-in-obs`、`rule:kstock-no-qlab-import`、`rule:top-layer-import-direction`、`rule:obs-no-business-import`、`rule:http-via-httpx`、`test:tests/conftest.py`、`test:tests/docs/test_docs_consistency.py` |
+| [0004](0004-trading-terminal-architecture.md) | 看盤／繪圖／回測 Web 終端目標架構 | 採用 | 架構 | 後果段「禁 print 規則」由 0005 提前落地；第 1 條由 0008 修改、第 9 條由 0008 補充；分K 來源與 D10「隔離」由 0012 修改；第 2 條的儲存與 D2、D9 由 0014 修改；第 7 條與 D8 由 0016 修改 | — |
+| [0005](0005-hard-boundaries.md) | 共通硬邊界 | 採用 | 結構 | 第 1 條由 0013、0014、0016 補充 | `rule:kstock-no-pandas`、`rule:parquet-write-via-store`、`rule:duckdb-in-memory-only`、`rule:service-no-print`、`rule:service-taipei-clock`、`rule:kstock-no-silent-except`、`rule:logging-setup-only-in-obs`、`rule:kstock-no-qlab-import`、`rule:top-layer-import-direction`、`rule:obs-no-business-import`、`rule:http-via-httpx`、`test:tests/conftest.py`、`test:tests/docs/test_docs_consistency.py` |
 | [0006](0006-cost-by-security-type.md) | 成本依證券類別計、制度參數依生效區間查表 | 採用 | 評估 | 補充 0004 第 7 條；類別由 0007 擴充 | `test:tests/contracts/test_contract_schemas.py` |
-| [0007](0007-wp0-contracts.md) | WP0 契約定案：參考實作獨立、API 以 Schema 為規格、v1 只做多 | 採用 | 架構 | — | `rule:contract-tools-not-imported`、`test:tests/contracts/` |
+| [0007](0007-wp0-contracts.md) | WP0 契約定案：參考實作獨立、API 以 Schema 為規格、v1 只做多 | 採用 | 架構 | 第 7 條的適用範圍由 0016 修改 | `rule:contract-tools-not-imported`、`test:tests/contracts/` |
 | [0008](0008-official-history-sources.md) | 歷史回補改以官方全市場表為主，舊資料商降為校驗與補洞 | 採用 | 資料 | 修改 0004 第 1 條、補充第 9 條；舊資料商校驗與補洞由 0015 移除 | `test:tests/contracts/test_contract_schemas.py` |
 | [0009](0009-market-cap-universe.md) | 研究宇宙改為市值前 100 名企業（逐時點） | 採用 | 評估 | 取代 `AGENTS.md` 的「代碼前 100 檔」口徑 | — |
 | [0010](0010-terminal-ui-upgrade.md) | 看盤前端改版：版面參考範圍、線條逐條同步、K 棒重播、字型與圖示依賴 | 採用 | 前端 | 改寫設計文件 §0 的介面外觀限制 | `test:web/tests/unit/chart/replay/replay_no_lookahead.test.ts` |
@@ -23,6 +23,7 @@ ADR 只記「為什麼」。**現行規則看 `docs/guides/coding-style.md`、`d
 | [0013](0013-concurrency-boundaries.md) | 併發與排程的硬邊界 | 採用 | 結構 | 補充 0005 第 1 條 | `rule:async-only-in-entrypoints`、`rule:no-loose-async-task`、`rule:routes-must-be-sync`、`rule:bounded-threads-and-queues` |
 | [0014](0014-single-release-postgres.md) | 單一正式版、使用者帳號，狀態與行情改存 PostgreSQL | 採用 | 架構 | 修改 0004 第 2 條、設計文件 §3.2、D2、D9；修改 0012 第 1 條；補充 0005 第 1 條 | `rule:no-sqlite`、`rule:db-is-lowest-layer`、`rule:parquet-write-via-store`、`test:tests/server/`、`test:tests/storage/` |
 | [0015](0015-official-only-sources.md) | 移除第三方來源，資料只來自官方端點 | 採用 | 資料 | 修改 0008 | `test:tests/adapters/test_adapter_isin.py`、`test:tests/universe/test_weekly_refresh.py` |
+| [0016](0016-backtest-v2.md) | 網頁回測改為投組級引擎，獨立服務執行，與 qlab 隔離 | 採用 | 架構 | 修改 0004 第 7 條、設計文件 D8、0007 第 7 條；補充 0005 第 1 條 | `rule:qlab-backtest-engine-only`、`rule:contract-tools-not-imported`、`test:tests/backtest/` |
 
 ## 引用寫法
 
