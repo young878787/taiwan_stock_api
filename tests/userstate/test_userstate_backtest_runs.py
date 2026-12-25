@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import threading
 from datetime import datetime, timedelta, timezone
+from functools import partial
 
 import pytest
+from conftest import race_behind_row_lock
 from pydantic import ValidationError
 from userstate_support import example, open_store, schema_errors
 
@@ -159,25 +160,13 @@ def test_naive_clock_rejected(test_settings):
         state.create_backtest_run(_spec(), spec_hash=SPEC_HASH)
 
 
-def test_only_one_thread_can_claim_a_queued_run(state):
+def test_only_one_thread_can_claim_a_queued_run(state, test_settings):
     job_id = _create(state).job_id
-    barrier = threading.Barrier(8)
-    outcomes: list[str] = []
-
-    def claim():
-        barrier.wait(timeout=10)
-        try:
-            state.update_backtest_run(job_id, "running")
-            outcomes.append("ok")
-        except InvalidTransition:
-            outcomes.append("rejected")
-
-    threads = [threading.Thread(target=claim) for _ in range(8)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=30)
-    assert sorted(outcomes) == ["ok"] + ["rejected"] * 7
+    claim = partial(state.update_backtest_run, job_id, "running")
+    results = race_behind_row_lock(
+        test_settings, "SELECT 1 FROM app.backtest_runs WHERE job_id = %s FOR UPDATE", (job_id,), *[claim] * 4
+    )
+    assert sorted(type(result).__name__ for result in results) == ["BacktestRun"] + ["InvalidTransition"] * 3
 
 
 def test_runs_are_invisible_to_other_users(state, test_settings):

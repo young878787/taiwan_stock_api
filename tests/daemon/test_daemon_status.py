@@ -7,6 +7,7 @@ import logging
 from datetime import date, timedelta
 
 import pytest
+from conftest import race_behind_row_lock
 from daemon_support import CONTRACTS, FRI, MON, SAT, SUN, THU, TUE, WED, Harness, at, make_settings, write_calendar, write_daily
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
@@ -208,3 +209,17 @@ def test_rerun_confirmed_holiday_clears_the_failed_day(tmp_path, confirmed_at):
     assert status.last_state != "failed"
     alerts = AlertStore(harness.settings).list(open_only=True)
     assert ("job_failed", "prices") not in [(a["rule"], a["key"]) for a in alerts]
+
+
+def test_rerun_request_is_claimed_once(tmp_path):
+    settings = make_settings(tmp_path)
+    store = runstore.RunStore(settings)
+    request_id = store.add_rerun_request("prices", MON)
+    results = race_behind_row_lock(
+        settings,
+        "SELECT 1 FROM ops.rerun_request WHERE id = %s FOR UPDATE",
+        (request_id,),
+        *[lambda: store.claim_request(request_id)] * 4,
+    )
+    assert sorted(type(result).__name__ for result in results) == ["NoneType"] * 3 + ["str"]
+    assert len(store.list_runs()) == 1

@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import socket
+import threading
+import time
 import uuid
 from datetime import date
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
 import polars as pl
 import pytest
@@ -47,6 +49,39 @@ def make_daily_bars(
 
 
 USER_PASSWORD = "test-password-1"
+
+
+def race_behind_row_lock(settings: Settings, lock_sql: str, params: tuple, *targets: Callable) -> list:
+    """讓 `targets` 必定同時搶同一列，回傳各自的結果（例外也當結果）。
+
+    先占住 `lock_sql` 選到的列，等所有人都排在鎖後面才放行；不靠執行緒剛好撞在一起，拿掉程式裡的鎖就會失敗。
+    """
+    results: list = []
+
+    def run(target: Callable) -> None:
+        try:
+            results.append(target())
+        except Exception as exc:  # noqa: BLE001 （帶回主執行緒斷言）
+            results.append(exc)
+
+    waiting = "SELECT count(*) AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    threads = [threading.Thread(target=run, args=(target,)) for target in targets]
+    database = db.open_database(settings)
+    with database.transaction() as holder:
+        assert holder.execute(lock_sql, params).fetchone() is not None, "沒有列可鎖"
+        for thread in threads:
+            thread.start()
+        deadline = time.monotonic() + 4  # 等鎖上限是 5 秒
+        while True:
+            with database.connection() as conn:
+                queued = conn.execute(waiting).fetchone()["n"]
+            if queued == len(targets):
+                break
+            assert time.monotonic() < deadline, f"只有 {queued} 個在等鎖：{results}"
+            time.sleep(0.01)
+    for thread in threads:
+        thread.join(timeout=30)
+    return results
 
 
 def ensure_user(settings: Settings, username: str = "owner", role: str = "admin") -> User:

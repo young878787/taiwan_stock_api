@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from conftest import race_behind_row_lock
 from userstate_support import open_store, schema_errors
 
 from kstock.userstate import RevisionConflict, UserStateStore
@@ -94,6 +95,21 @@ def test_concurrent_writers_lose_nothing(state):
         t.join()
     assert errors == []
     assert len(items(state)) == 60 and state.get_drawings(SYMBOL).rev == 60
+
+
+def test_simultaneous_edits_of_one_line_conflict_instead_of_overwriting(state, test_settings):
+    """兩個分頁同時以第 1 版為基礎改同一條線：只能有一個成功，另一個要收到衝突。"""
+    apply(state, put(1, line(1, 100.0)))
+    results = race_behind_row_lock(
+        test_settings,
+        "SELECT 1 FROM app.drawing_revisions WHERE symbol = %s FOR UPDATE",
+        (SYMBOL,),
+        lambda: apply(state, put(2, line(1, 110.0), base=1))[0],
+        lambda: apply(state, put(3, line(1, 120.0), base=1))[0],
+    )
+    applied, conflict = sorted(results, key=lambda result: result["status"])
+    assert (applied["status"], conflict["status"]) == ("applied", "conflict")
+    assert items(state) == [conflict["item"]] and state.get_drawings(SYMBOL).rev == 2
 
 
 def test_resending_an_op_is_idempotent(state):
@@ -247,7 +263,8 @@ def test_purging_tombstones_leaves_other_users_alone(state, test_settings, clock
         apply(store, delete(2, 1, 1))
     clock.now = T0 + timedelta(days=31)
     apply(state, put(3, line(2)))
-    assert "since_rev" in other.get_drawings(SYMBOL, since_rev=1).to_contract(), "別人的刪除紀錄不該被清掉"
+    unchanged = other.get_drawings(SYMBOL, since_rev=1).to_contract()
+    assert unchanged["since_rev"] == 1 and unchanged["deleted"] == [uid(1)], "別人的刪除紀錄不該被清掉"
 
 
 def test_ids_keep_their_original_case(state):

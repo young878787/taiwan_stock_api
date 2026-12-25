@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from conftest import race_behind_row_lock
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
@@ -160,6 +161,19 @@ def test_concurrent_raise_sends_once(tmp_path):
         thread.join(timeout=30)
     assert sorted(results) == [False] * 7 + [True]
     assert len(env.sent) == 1
+
+
+def test_simultaneous_escalation_to_red_sends_once(tmp_path):
+    env = Env(tmp_path)
+    env.store.raise_alert("freshness_lag", "daily", "yellow", "x")
+    results = race_behind_row_lock(
+        env.settings,
+        "SELECT 1 FROM ops.alert WHERE state = 'open' AND rule = %s FOR UPDATE",
+        ("freshness_lag",),
+        *[lambda: env.store.raise_alert("freshness_lag", "daily", "red", "x")] * 4,
+    )
+    assert sorted(results) == [False] * 3 + [True]
+    assert len(env.sent) == 2  # 黃、紅各一則
 
 
 @pytest.fixture

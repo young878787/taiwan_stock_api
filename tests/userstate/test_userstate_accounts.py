@@ -61,3 +61,15 @@ def test_watched_symbols_are_per_user_and_skip_disabled_accounts(test_settings, 
                                  "updated_at": doc["updated_at"]})
     accounts.set_disabled(accounts.find("c").id, True)
     assert states.watched_symbols() == [["2330", "2317", "0050"], ["2330"]]
+
+
+@pytest.mark.parametrize(
+    "act", [lambda a, uid: a.set_disabled(uid, True), lambda a, uid: a.set_password(uid, USER_PASSWORD + "-new")]
+)
+def test_disabling_or_changing_password_only_signs_out_that_user(accounts, act):
+    owner, family = (accounts.create(name, USER_PASSWORD) for name in ("owner", "family"))
+    devices = [accounts.open_session(family.id) for _ in range(2)]
+    kept = accounts.open_session(owner.id)
+    act(accounts, family.id)
+    assert [accounts.session_user(token) for token in devices] == [None, None]
+    assert accounts.session_user(kept) == owner
