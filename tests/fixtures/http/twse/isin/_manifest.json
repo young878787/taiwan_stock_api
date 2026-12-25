@@ -1,0 +1,50 @@
+{
+ "endpoint": "twse/isin",
+ "files": [
+  {
+   "file": "2.html",
+   "url": "https://isin.twse.com.tw/isin/C_public.jsp?strMode=2",
+   "fetched_at": "2026-12-25T15:05:09+08:00",
+   "http_status": 200,
+   "original_rows": [
+    43773
+   ],
+   "kept_rows": [
+    18
+   ],
+   "trimmed": true,
+   "trim_rule": "保留表頭、全部分段列與代碼 1101, 2330, 030001, 030002, 1101B, 1312A, 2881A, 2237, 2254, 0050, 00878, 00710B, 020000, 02001L, 9103, 910322, 01001T, 01002T；其餘位元組照原樣（cp950）",
+   "synthetic": false
+  },
+  {
+   "file": "4.html",
+   "url": "https://isin.twse.com.tw/isin/C_public.jsp?strMode=4",
+   "fetched_at": "2026-12-25T15:05:18+08:00",
+   "http_status": 200,
+   "original_rows": [
+    14088
+   ],
+   "kept_rows": [
+    12
+   ],
+   "trimmed": true,
+   "trim_rule": "保留表頭、全部分段列與代碼 700019, 700020, 006201, 00679B, 00687C, 020001, 020025, 6488, 8069, 8349A, 01113S, 01114S；其餘位元組照原樣（cp950）",
+   "synthetic": false
+  },
+  {
+   "file": "5.html",
+   "url": "https://isin.twse.com.tw/isin/C_public.jsp?strMode=5",
+   "fetched_at": "2026-12-25T15:05:24+08:00",
+   "http_status": 200,
+   "original_rows": [
+    376
+   ],
+   "kept_rows": [
+    3
+   ],
+   "trimmed": true,
+   "trim_rule": "保留表頭、全部分段列與代碼 1260, 1269, 9957；其餘位元組照原樣（cp950）",
+   "synthetic": false
+  }
+ ]
+}
