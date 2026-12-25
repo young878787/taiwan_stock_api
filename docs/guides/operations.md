@@ -425,7 +425,7 @@ systemctl --user start kstock-collector
 
 ### 8.11 開發工具與正式服務共用資料
 
-`pnpm -C web dev`（5173，含改程式用的側欄工具）把請求轉給同一個 8010，也要登入。**登入誰，就改到誰的資料**；要試驗就另建一個帳號。5173 只綁本機，不得開放到區網。
+`pnpm -C web dev`（5173，含改程式用的側欄工具）把請求轉給同一個 8010，也要登入。**登入誰，就改到誰的資料**；要試驗就另建一個帳號，並用無痕視窗登入（同一個瀏覽器的 5173 與 8010 共用登入，換人會一起換）。5173 只綁本機，不得開放到區網。
 
 ## 9. 演練紀錄（2026-12-25）
 
@@ -477,7 +477,7 @@ API 在全市場服務層上 1,200 個請求、32 併發，峰值 452 MiB；逐�
 .venv/bin/python deploy/cutover/compare.py save --file ~/kstock-before.json
 # 2. 停服務（5173 的開發伺服器也要停），再更新程式
 systemctl --user stop kstock-api kstock-collector
-git pull && uv sync --all-groups
+git pull && uv sync --all-groups      # 說計畫書會被覆蓋時：那是未追蹤的舊草稿，移開再拉
 # 3. 建管理者帳號，先核對（不留下任何資料），全部相符再寫入（會先備份三個 SQLite 到 data/backups/）
 .venv/bin/python -m kstock.ops user add <名稱> --admin
 .venv/bin/python deploy/cutover/transfer.py --admin <名稱>
@@ -485,9 +485,10 @@ git pull && uv sync --all-groups
 # 4. 換上新版並比對
 deploy/install.sh
 .venv/bin/python deploy/cutover/compare.py check --file ~/kstock-before.json --username <名稱>
-# 5. 啟動 5173，用管理者帳號登入一次，把瀏覽器裡的偏好上傳；之後改用 http://localhost:8010
+# 5. 啟動 5173，用管理者帳號登入一次，把瀏覽器裡的偏好上傳；看到自選與版面都對了，才改用 http://localhost:8010
 ```
 
+- 第 5 步要**先開 5173**：舊偏好只存在那個網址底下，而伺服器已有的偏好不會被它覆蓋。
 - 第 4 步**之前**出錯可以中止：切回舊程式、`uv sync --all-groups`、照舊啟動，舊資料沒有動過。**之後**只往前修，新的資料只在 PostgreSQL。
 - 完整資料的核對約 1 分 46 秒（2026-12-25，正式資料的副本）。
 - 三個舊的 SQLite 檔（連同 `-wal`／`-shm`）驗收後移到 `data/backups/`，由使用者確認再刪。
