@@ -35,7 +35,7 @@ _LOCK_KEY = 0x6D6B74  # 「mkt」：同時只有一個寫入交易
 
 
 class CacheNotInDatabase(RuntimeError):
-    """``normalized/`` 有資料庫不認得的檔案（多半是還沒移轉）。直接寫會蓋掉它，所以拒絕。"""
+    """``normalized/`` 有資料庫不認得的檔案（不是由這裡寫入的）。直接寫會蓋掉它，所以拒絕。"""
 
 
 class ConcurrentWrite(RuntimeError):
@@ -224,7 +224,7 @@ class MarketStore(ParquetStore):
         unknown = sorted(set(partitions_on_disk(self.normalized_dir)) - set(states))
         if unknown:
             names = "、".join(map(str, unknown[:5]))
-            raise CacheNotInDatabase(f"{self.normalized_dir} 有 {len(unknown)} 個檔案不在資料庫裡（{names}）：先完成移轉再寫入")
+            raise CacheNotInDatabase(f"{self.normalized_dir} 有 {len(unknown)} 個檔案不在資料庫裡（{names}）：把這些檔案移走再重試")
         return [p for p, digest in sorted(states.items()) if not _matches(self.path_of(p), digest)]
 
     def _rebuild(self, partitions: Iterable[Partition]) -> None:

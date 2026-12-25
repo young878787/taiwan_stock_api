@@ -466,29 +466,3 @@ API 在全市場服務層上 1,200 個請求、32 併發，峰值 452 MiB；逐�
 
 沙箱限制：使用者層 unit 會略過 `ProtectSystem`、`ReadWritePaths` 等檔案系統選項，寫在範本裡只是記錄意圖。
 演練以 Landlock 模擬寫入限制、以 `strace` 稽核（`deploy/drills/audit_sandbox.py`，2026-12-22）：collector 與 API 只寫資料目錄，API 不寫 `normalized/` 與 `serve/`。
-
-## 10. 由 SQLite 版切換（一次性，驗收後刪除本節與 `deploy/cutover/`）
-
-時段避開交易日 08:59～23:45 與週日 10:00。切換工具在新版程式裡，第 1 步由 worktree 執行，其餘在正式的工作目錄。
-
-```bash
-# 0. 事前：建資料庫（§2.1）；.env 填 KSTOCK_DB_PASSWORD，並加一行 KSTOCK_LIVE_SOURCE=mis（原本寫在 unit 裡）
-# 1. 所有分頁確認「已儲存」後關閉；趁舊服務還在跑，存下它的回應
-.venv/bin/python deploy/cutover/compare.py save --file ~/kstock-before.json
-# 2. 停服務（5173 的開發伺服器也要停），再更新程式
-systemctl --user stop kstock-api kstock-collector
-git pull && uv sync --all-groups      # 說計畫書會被覆蓋時：那是未追蹤的舊草稿，移開再拉
-# 3. 建管理者帳號，先核對（不留下任何資料），全部相符再寫入（會先備份三個 SQLite 到 data/backups/）
-.venv/bin/python -m kstock.ops user add <名稱> --admin
-.venv/bin/python deploy/cutover/transfer.py --admin <名稱>
-.venv/bin/python deploy/cutover/transfer.py --admin <名稱> --apply
-# 4. 換上新版並比對
-deploy/install.sh
-.venv/bin/python deploy/cutover/compare.py check --file ~/kstock-before.json --username <名稱>
-# 5. 啟動 5173，用管理者帳號登入一次，把瀏覽器裡的偏好上傳；看到自選與版面都對了，才改用 http://localhost:8010
-```
-
-- 第 5 步要**先開 5173**：舊偏好只存在那個網址底下，而伺服器已有的偏好不會被它覆蓋。
-- 第 4 步**之前**出錯可以中止：切回舊程式、`uv sync --all-groups`、照舊啟動，舊資料沒有動過。**之後**只往前修，新的資料只在 PostgreSQL。
-- 完整資料的核對約 1 分 46 秒（2026-12-25，正式資料的副本）。
-- 三個舊的 SQLite 檔（連同 `-wal`／`-shm`）驗收後移到 `data/backups/`，由使用者確認再刪。

@@ -50,7 +50,7 @@ daemon 排程呼叫入庫與重建兩步；狀態寫 PostgreSQL ops schema，ser
 | `src/qlab/dataset/` | 資料集匯出與校驗：`export`（Qlib bin）、`export_h5`（daily_pv.h5）、`data_check` |
 | `contracts/` | 跨語言契約：Schema、工作排程、指標定義、黃金樣本、OpenAPI（索引見 `contracts/README.md`） |
 | `web/` | 前端（Preact + KLineChart）：`data/`（分塊解碼、快取、線條同步；`account/` 是每人一份的本機資料與偏好同步）、`indicators/`、`chart/`（繪圖、導覽、籌碼與比較疊圖、重播）、`ui/`、`backtest/`；只走 HTTP 契約 |
-| `deploy/` | 使用者層 systemd unit、`install.sh`（安裝與升級）、環境變數範本、部署演練；`cutover/` 是一次性移轉工具，切換驗收後刪除 |
+| `deploy/` | 使用者層 systemd unit、`install.sh`（安裝與升級）、環境變數範本、部署演練 |
 | `data/` | raw／normalized／features／serve／run／logs，由程式產生，不入版控；行情與使用者資料的正本在 PostgreSQL，不在這裡 |
 
 看盤終端的設計與決策見 `docs/design/trading_terminal_architecture.md`（[ADR 0004](docs/decisions/0004-trading-terminal-architecture.md)、[0014](docs/decisions/0014-single-release-postgres.md)）；部署、備份與除錯見 `docs/guides/operations.md`。

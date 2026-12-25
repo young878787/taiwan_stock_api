@@ -2,7 +2,7 @@
 
 - 狀態：採用（修改 [0004](0004-trading-terminal-architecture.md) 第 2 條的儲存、設計文件 §3.2「不做多使用者」、D2 與 D9 的認證；修改 [0012](0012-intraday-in-api-process.md) 第 1 條的使用範圍；補充 [0005](0005-hard-boundaries.md) 第 1 條）
 - 日期：2026-12-25
-- 來源：[計畫書](../plans/active/2026-12-25-single-release-postgres.md) §1；使用者 2026-12-25 的決定
+- 來源：[計畫書](../plans/completed/2026-12-25-single-release-postgres.md) §1；使用者 2026-12-25 的決定
 
 ## 背景
 
