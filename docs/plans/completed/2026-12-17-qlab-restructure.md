@@ -29,7 +29,7 @@
 - `rdagent_runner.py:82`、`:139` 把 `qlab.rdagent_instructor.InstructorLiteLLMBackend`、`qlab.short_factor_proposal.GuidedShortFactorHypothesisGen` 以**字串**寫進 RD-Agent 的環境變數，RD-Agent 於執行期動態匯入。現有測試只斷言字串相等（`test_rdagent_instructor.py:144,150`、`test_qlab.py:828`），搬檔後測試仍會全過，要真的跑 rdagent 才會壞。
 - `test_rdagent_instructor.py:324` 的 `monkeypatch.setattr("qlab.rdagent_runner.settings", …)` 是字串目標。
 - `__main__.py` 對 `qlab.factor_backtest` 有 3 處延遲匯入；`tests/` 有約 27 處 `from qlab.factor_backtest import …`，含 5 個底線私有函式（`_resolve_universe_spec`、`_ledger_summary_section`、`_price_wides`、`_open_exec_overrides`、`_resolve_directions`）。
-- 文件引用路徑：`AGENTS.md`、`docs/` 內有 `qlab/benchmark.py`、`tests/test_adapter_finmind.py`、`tests/test_qlab.py` 等。
+- 文件引用路徑：`AGENTS.md`、`docs/` 內有 `qlab/benchmark.py`、舊資料商 adapter 的測試、`tests/test_qlab.py` 等。
 - `tests/test_qlab.py` 內的 helper `_flat_close` 被多個測試共用，拆檔時要隨使用者歸位或移到 `conftest.py`。
 
 ## 1. 設計
@@ -53,7 +53,7 @@
 | 資料夾 | 內容 | 檔數 |
 |---|---|---|
 | `tests/`（根） | `conftest.py`、`test_settings.py` | 2 |
-| `tests/adapters/` | `test_adapter_finmind`、`test_adapter_twse`、`test_adapter_yfinance` | 3 |
+| `tests/adapters/` | `test_adapter_twse` 與兩個舊來源 adapter 的測試 | 3 |
 | `tests/storage/` | `test_storage_parquet`、`test_storage_duckdb` | 2 |
 | `tests/pipeline/` | `test_pipeline_daily`、`test_pipeline_hourly`、`test_validation`、`test_quality`、`test_update`、`test_backfill` | 6 |
 | `tests/universe/` | `test_universe`、`test_universe_history`、`test_instruments` | 3 |

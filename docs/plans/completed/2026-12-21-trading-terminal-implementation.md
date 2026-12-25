@@ -7,7 +7,7 @@
 ## 0. 現況（2026-12-21，`ad28ca7`）
 
 - **資料**：
-  - `daily`：444 檔，全是上市（`market='TSE'`），來源全是 FinMind，2008-01-02 ～ 2026-12-17，約 126 萬列。
+  - `daily`：444 檔，全是上市（`market='TSE'`），來源全是舊資料商，2008-01-02 ～ 2026-12-17，約 126 萬列。
   - `institutional`／`margin`：約 300 檔，2021 年起。
   - 沒有任何上櫃列，也沒有 `adj_event`、`calendar`、指數表。
   - `data/normalized` 41 MB，磁碟剩 278 GB。
@@ -15,7 +15,7 @@
   - 服務層 `kstock.{obs,ingest,serving,indicators,server,userstate,daemon}` 與 `kstock.ops`、`web/` 都還不存在。
   - 既有可用：`adapters/twse.py`、`universe/twse_whole_market.py`（MI_INDEX）、`backtest/engine.py`（已含證交稅，Sharpe 用全部交易日）、`kstock.api`（v1，不動）、`quality/checks.py`、`backfill.py`、`update.py`。
 - **已知缺口**（設計文件已記載，這裡列為動工時必修）：
-  - `ParquetStore.write_normalized` 是 `keep="last"`：FinMind 後寫會蓋掉官方值（WP-A1）。
+  - `ParquetStore.write_normalized` 是 `keep="last"`：舊資料商後寫會蓋掉官方值（WP-A1）。
   - `SYMBOL_RE = ^\d{4}$` 會漏掉 5 碼 ETF（`00878`）和帶字母的代碼（`00679B`）（WP-A2）。
   - 指標契約規定輸入不得含缺值，所以價量入庫不能寫空的成交量（ADR 0008 第 3 條）。
 - **工具鏈**：
@@ -85,7 +85,7 @@ M3（WP-I Shioaji）與 M4 不在本計畫內（見 §1.4）。
    → 每個檔案都能解析，`stat`／欄名與 skill `twse-api` 端點清單一致。
 2. 樣本脫敏：不得含 token、cookie。→ `grep -rniE "token|authorization|cookie" tests/fixtures/http` 為 0 筆。
 3. 欄位對照表：逐欄寫出官方欄名 → Normalized Schema 欄位、單位（股／張／元）、民國年與千分位處理方式、無成交與停牌的表示法。
-4. 與庫內 FinMind 值比對（上市 2015-06-01、2026-12-17 的價量；2026-08-26 的法人與融資券）→ 差異數寫進附錄；ADR 0008 已知 2026-12-17 法人 24 檔不同，要列出明細。
+4. 與庫內舊資料商值比對（上市 2015-06-01、2026-12-17 的價量；2026-08-26 的法人與融資券）→ 差異數寫進附錄；ADR 0008 已知 2026-12-17 法人 24 檔不同，要列出明細。
 5. **法人更正監測**：連續 3 個交易日，分別在 16:30、18:00、21:00 與次日 08:00 抓 T86 與 insti/dailyTrade，比對版本差異，找出最終值的穩定時點。→ 附錄記錄時點；若與 `jobs.json` 的 `institutional`（16:30 觸發、19:00 截止）不符，提出契約修改。
 
 完成定義：每個 WP-A2／A3／A4 會用到的端點都有錄製樣本與欄位對照；比對差異逐筆有解釋。
@@ -105,7 +105,7 @@ M3（WP-I Shioaji）與 M4 不在本計畫內（見 §1.4）。
 2. 先寫測試（`tests/obs/`）：
    - 每個分類寫到 `data/logs/<category>/<category>-YYYY-MM-DD.jsonl`；用假時鐘跨午夜時要切檔。
    - 每筆事件都要通過 `contracts/log_event.schema.json`（以 jsonschema 驗證），且 logger 第二段等於 category。
-   - 遮罩：FinMind token 出現在 URL query、`Authorization` header、webhook URL、例外訊息裡，都必須遮掉。
+   - 遮罩：舊資料商 token 出現在 URL query、`Authorization` header、webhook URL、例外訊息裡，都必須遮掉。
    - stdout 只收 WARNING 以上。
    - 告警以 `(rule, key)` 去重；解除時發一則恢復；webhook 送達失敗只記日誌、不拋例外。
    - 燈號：D11 每一列至少各有一個綠／黃／紅案例（表格驅動），包括 16:00、19:00、23:30 截止前後各一分鐘。
@@ -120,8 +120,8 @@ M3（WP-I Shioaji）與 M4 不在本計畫內（見 §1.4）。
    - `adj_event`：`symbol, ex_date, prev_close, ref_price, kind, source`，鍵為 `(symbol, ex_date)`。
    - `calendar`：`date, is_trading_day, market, note, source`。
    - `index_daily`：`index_id, date, close, source`。ADR 0008 第 6 條要入庫的報酬指數需要這張表，設計文件 D2 未列，閘門 G1 時補進設計文件。
-2. `write_normalized` 依 `source` 優先序合併：`twse = tpex > finmind > shioaji`；同優先序才 last-wins；低優先序只能補洞，不能覆寫。回傳寫入統計（新增／更新／因優先序被擋），供 audit 使用。
-   - 先寫的真值表測試：官方先寫再 FinMind 後寫；FinMind 先寫再官方後寫；同為官方時重寫；FinMind 補官方缺的鍵；混合批次。
+2. `write_normalized` 依 `source` 優先序合併：`twse = tpex > 舊資料商 > shioaji`；同優先序才 last-wins；低優先序只能補洞，不能覆寫。回傳寫入統計（新增／更新／因優先序被擋），供 audit 使用。
+   - 先寫的真值表測試：官方先寫再舊資料商後寫；舊資料商先寫再官方後寫；同為官方時重寫；舊資料商補官方缺的鍵；混合批次。
    → `uv run pytest tests/storage`
 3. 既有資料零變動：對現有 `data/normalized/daily` 的一個年度檔，以相同內容重寫一次，sha256 不變（在 tmp 複本上做）。→ R-A1
 4. V2：暫時把優先序改回 `keep="last"` → 真值表測試失敗，再還原。
@@ -192,7 +192,7 @@ M3（WP-I Shioaji）與 M4 不在本計畫內（見 §1.4）。
    - 閘門破壞測試會擋。
    - 每次寫入都有 audit 事件。
    → `uv run pytest tests/ingest`
-6. R-A2：在暫存資料目錄（`KSTOCK_DATA_DIR=<scratch>`）對最近一個交易日真實執行全部工作一次，與庫內 FinMind 列比對差異數。上市價量預期 0 差異；法人差異需逐筆歸因。
+6. R-A2：在暫存資料目錄（`KSTOCK_DATA_DIR=<scratch>`）對最近一個交易日真實執行全部工作一次，與庫內舊資料商列比對差異數。上市價量預期 0 差異；法人差異需逐筆歸因。
 
 #### WP-A3 除權息與復權（`ingest/corporate.py`、`serving/adjust.py`）
 
@@ -256,13 +256,13 @@ M3（WP-I Shioaji）與 M4 不在本計畫內（見 §1.4）。
    - 上市 MI_INDEX／T86（2012-05-02 前用三張分表）／MI_MARGN／TWT49U；上櫃對應四表。
    - 上市 ≤ 10 次/分；checkpoint 續跑；拿 collector 鎖。
    - 逐日名單即成員；下市日以官方終止上市清單為準；代碼重用依存在區間裁切。
-   - 2008-01 ～ 2014-11 的上櫃法人由 FinMind 補，保留 `source='finmind'`。
+   - 2008-01 ～ 2014-11 的上櫃法人由舊資料商補，保留舊資料商的來源標記。
 2. `--dry-run` 列出各表、各市場的請求數與預估時間。→ 數字與 ADR 0008 的估算（上市約 31 小時）相符。
 3. 執行前：備份 `data/normalized`（約 41 MB），記錄每個年度檔的 sha256 當基準。
 4. 真實執行（背景、可中斷續跑）。結束後：
    - 覆蓋率報告：各市場 × 各年，應有／實有檔數，對照下市 manifest（S1）。
-   - audit 統計：被官方覆寫的 FinMind 列數。
-   - 抽樣 10 個交易日，官方與 FinMind 的收盤價、成交股數 0 差異（S3）。
+   - audit 統計：被官方覆寫的舊資料商列數。
+   - 抽樣 10 個交易日，官方與舊資料商的收盤價、成交股數 0 差異（S3）。
 5. qlab 不受影響：`uv run python -m qlab verify-data` 通過。以回補前的 commit 為基準重跑 `qlab backtest`（預設參數），報告除產出時間外逐行相同；若不同，停下回報。
 
 #### WP-D API v2（`src/kstock/server/`）
@@ -337,9 +337,9 @@ M3（WP-I Shioaji）與 M4 不在本計畫內（見 §1.4）。
 
 | 項目 | 操作 | 通過標準 | 失敗時 |
 |---|---|---|---|
-| R-A0 | 錄製樣本並與 FinMind 比對 | 差異逐筆有解釋 | 停下回報 |
+| R-A0 | 錄製樣本並與舊資料商比對 | 差異逐筆有解釋 | 停下回報 |
 | R-A1 | 以相同內容重寫既有年度檔（tmp 複本） | sha256 不變 | 停下回報 |
-| R-A2 | 暫存資料目錄真實跑一日全部工作 | 上市價量與 FinMind 0 差異；其他差異逐筆歸因 | 停下回報 |
+| R-A2 | 暫存資料目錄真實跑一日全部工作 | 上市價量與舊資料商 0 差異；其他差異逐筆歸因 | 停下回報 |
 | R-A3 | 復權因子 vs qlab `$factor` | 相對差 > 1e-6 的事件逐筆解釋 | 停下回報 |
 | R-B | 全量重建服務層 | ≤ 5 分鐘；單檔分塊 br 後 ≤ 60 KB | 量測找瓶頸，不跳過 |
 | R-K | 前景跑完整一個交易日 | 全部工作 success、燈號綠 | 依 SOP 追 `run_id` |
@@ -414,7 +414,7 @@ M3（WP-I Shioaji）與 M4 不在本計畫內（見 §1.4）。
 | R-A0 | 完成 | 端點附錄 §8 |
 | R-A3 | 完成 | 對照 4,726 事件：一致 2,269、差異 2,457，歸因見端點附錄 §5；**15 件無法歸因** |
 | R-B | 部分 | 現有正本 444 檔 13.3 秒，最大分塊 54.3 KB。推估：2,000 檔約 58.5 秒；回補滿 18 年後 2330、2454 約 65～68 KB，**會超過 60 KB 預算** |
-| R-A2 | 完成 | 2026-12-22 21:35 以正本副本對 12-22 真實執行 5 項每日工作（`prices`、`prices_final`、`institutional`、`margin`、`refresh_calendar`），18 次請求，無失敗、無隔離。與庫內 FinMind 比對（只有上市可比）：日K 12-17 共 299 檔、融資券 08-26 共 298 檔，逐欄 0 差異；法人 12-17 共 299 檔，24 檔有差異，分類為外資買賣同增 11、投信 9、兩者皆有 4。上櫃沒有 FinMind 列可比 |
+| R-A2 | 完成 | 2026-12-22 21:35 以正本副本對 12-22 真實執行 5 項每日工作（`prices`、`prices_final`、`institutional`、`margin`、`refresh_calendar`），18 次請求，無失敗、無隔離。與庫內舊資料商比對（只有上市可比）：日K 12-17 共 299 檔、融資券 08-26 共 298 檔，逐欄 0 差異；法人 12-17 共 299 檔，24 檔有差異，分類為外資買賣同增 11、投信 9、兩者皆有 4。上櫃沒有舊資料商列可比 |
 | R-K | 進行中 | 2026-12-22 21:37～23:52 前景執行。`corporate` 三次補跑中兩次 `TWT49U` 逾時（進入 30 分鐘後重試）、一次成功（2,938 筆） |
 | R-A4 | 已排程 | 使用者 2026-12-22 同意，當晚 23:55 開始。dry-run：上市 16,961 次（28.3 小時）、上櫃 12,880 次（21.5 小時），合計約 1.5 個日曆天。加入 `issued_shares` 後重算：合計 30,297 次、約 28.6 小時 |
 | R-G | 完成 | 7 項全數通過（最終版，20:22～20:41）：`kill -9` 後 10.5 秒就緒（門檻 30 秒）；停機 2 個交易日後 2.1 秒補齊；上游改版 0.8 秒後紅燈，依 SOP 1.9 秒（腳本執行時間）查到原始回應。詳見[維運手冊](../../guides/operations.md) §9 |
