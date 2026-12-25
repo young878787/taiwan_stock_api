@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../../../src/data/api";
 import { ApiError } from "../../../src/data/http";
 import { contractJson } from "./fixtures";
-import type { StrategySpec } from "../../../src/data/types/research";
+import type { StrategySpecV2 } from "../../../src/data/types/backtest";
 import type { Layout, Watchlist } from "../../../src/data/types/user";
 
 interface Call {
@@ -29,7 +29,9 @@ function stub(respond: (call: Call) => Response = () => Response.json({})) {
 
 const watchlist = contractJson<Watchlist>("examples/api/watchlist/valid_core.json");
 const layout = contractJson<Layout>("examples/api/layout/valid_default.json");
-const spec = contractJson<StrategySpec>("examples/strategy_spec_v1/valid_ema_cross_minimal.json");
+const spec = contractJson<StrategySpecV2>("examples/strategy_spec/valid_portfolio_full.json");
+
+const JOB = "7e1d2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b";
 
 describe("API client 端點（§6.1）", () => {
   it("每個端點的方法、路徑與查詢字串", async () => {
@@ -46,7 +48,12 @@ describe("API client 端點（§6.1）", () => {
     await api.computeIndicators({ symbol: "2330", indicators: [{ id: "sma", params: { n: 5 } }] });
     await api.getStrategies();
     await api.submitBacktest(spec);
-    await api.getBacktest("7e1d2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b");
+    await api.listBacktests({ offset: 50, limit: 50 });
+    await api.getBacktest(JOB);
+    await api.getBacktestTrades(JOB, { symbol: "2330", limit: 5000 });
+    await api.updateBacktest(JOB, { pinned: true });
+    await api.cancelBacktest(JOB);
+    await api.deleteBacktest(JOB);
     await api.listResearchReports();
     await api.getResearchReport("backtest_report.md");
     await api.listWatchlists();
@@ -83,7 +90,12 @@ describe("API client 端點（§6.1）", () => {
       "POST /api/v2/indicators/compute",
       "GET /api/v2/strategies",
       "POST /api/v2/backtests",
-      "GET /api/v2/backtests/7e1d2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b",
+      "GET /api/v2/backtests?offset=50&limit=50",
+      `GET /api/v2/backtests/${JOB}`,
+      `GET /api/v2/backtests/${JOB}/trades?symbol=2330&limit=5000`,
+      `PATCH /api/v2/backtests/${JOB}`,
+      `POST /api/v2/backtests/${JOB}/cancel`,
+      `DELETE /api/v2/backtests/${JOB}`,
       "GET /api/v2/research/reports",
       "GET /api/v2/research/reports/backtest_report.md",
       "GET /api/v2/user/watchlists",
@@ -110,8 +122,9 @@ describe("API client 端點（§6.1）", () => {
       "PUT /api/v2/user/preferences/theme",
     ]);
     expect(calls.at(-1)?.body).toEqual({ value: "dark" });
-    expect(calls[15]?.body).toEqual(watchlist);
-    expect(calls[15]?.headers.get("content-type")).toBe("application/json");
+    const saved = calls.find((c) => c.method === "PUT");
+    expect(saved?.body).toEqual(watchlist);
+    expect(saved?.headers.get("content-type")).toBe("application/json");
   });
 
   it("baseUrl 可注入（尾端斜線不重複），路徑參數會編碼", async () => {

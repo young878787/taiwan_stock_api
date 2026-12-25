@@ -182,6 +182,8 @@ export interface ChartMarker {
   kind: "entry" | "exit";
   /** 成交價（原始價；前復權檢視時由圖表換算）。 */
   priceRaw: number;
+  /** 標記旁的說明（成交價、報酬、出場原因）；放得下才顯示，否則只寫「買」「賣」。 */
+  label?: string;
 }
 
 /** 標記在畫面上的現況（displayPrice 為成交價；x、y 為圖示錨點：買點在最低價、賣點在最高價）。 */

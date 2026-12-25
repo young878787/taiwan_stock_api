@@ -432,11 +432,11 @@ const overflow = (page: Page) =>
   page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth);
 
 for (const width of [1280, 1920]) {
-  test(`寬 ${width}：看盤、回測、系統頁都沒有水平捲動`, async ({ page }) => {
+  test(`寬 ${width}：看盤、回測、研究、系統頁都沒有水平捲動`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await mockShell(page);
     await openShell(page);
-    for (const hash of ["#/", "#/backtest", "#/system"]) {
+    for (const hash of ["#/", "#/backtest", "#/research", "#/system"]) {
       await page.evaluate((to) => (location.hash = to), hash);
       await page.waitForLoadState("networkidle");
       await page.waitForTimeout(100);
@@ -483,7 +483,7 @@ test.describe("手機 390×844", () => {
     await expect(page.getByRole("menuitem")).toHaveText(["比較", /下載圖片/, "複製圖片", "下載 CSV（畫面範圍）", "下載 CSV（全部）"]);
     await check("更多");
     await page.keyboard.press("Escape");
-    for (const hash of ["#/backtest", "#/system"]) {
+    for (const hash of ["#/backtest", "#/research", "#/system"]) {
       await page.evaluate((to) => (location.hash = to), hash);
       await page.waitForLoadState("networkidle"); // 分頁的程式是開了才下載
       await check(hash);

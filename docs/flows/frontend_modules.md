@@ -19,7 +19,7 @@ flowchart TD
   Services["ui/services.ts<br/>全部狀態與服務"]
   App["ui/app.tsx<br/>版面骨架、快捷鍵"]
   Panels["畫面元件<br/>ui/topbar、watchlist、rail、<br/>legend、drawing、indicators"]
-  BacktestPage["backtest/<br/>回測頁、研究報告"]
+  BacktestPage["backtest/、research/<br/>回測頁、量化研究頁<br/>（開啟時才下載）"]
   SystemPage["ui/system/<br/>燈號、工作、日誌"]
   Controller["ui/workspace/controller.ts<br/>圖表與資料的協調"]
   Chart["chart/<br/>圖表、線條、重播<br/>（KLineChart，延後載入）"]
@@ -80,8 +80,8 @@ flowchart TD
 | 市值 | `ui/watchlist/use_detail.ts` | `GET /universe/market-cap` | `universe/market_cap.py` | `normalized/issued_shares`、`daily`（快取） |
 | 自選清單、版面 | `ui/state/collection.ts` | `/user/watchlists`、`/user/layouts` | `server/routers/user/documents.py` | `app.watchlists`、`app.layouts` |
 | 畫線 | `chart/model/drawing/store.ts`、`data/outbox.ts` | `/user/drawings/{symbol}`、`…/ops` | `server/routers/user/drawings.py`、`userstate/drawing_ops.py` | `app.drawing_items` |
-| 回測 | `backtest/job.ts`、`backtest/BacktestPage.tsx` | `GET /strategies`、`/backtests` | `server/routers/backtest.py`、`backtest/worker/` | `normalized/`；結果存 `app.backtest_runs` |
-| 研究報告 | `backtest/report/` | `GET /research/reports` | `server/routers/research.py` | `qlab/*.md`、CSV |
+| 策略回測、歷史紀錄 | `backtest/`：`form/`（依積木目錄產生表單）、`result/`（結果與 K 線進出場）、`history/`、`use_job.ts`（送出與輪詢） | `GET /strategies`、`/backtests`（含 `…/trades`、`…/cancel`） | `server/routers/backtest.py`、`backtest/worker/` | `normalized/`；結果存 `app.backtest_runs` |
+| 量化研究（qlab 報告，唯讀） | `research/` | `GET /research/reports` | `server/routers/research.py` | `qlab/*.md`、CSV |
 | 燈號與系統頁 | `ui/state/status.ts`、`ui/system/` | `GET /system/status`、`jobs`、`alerts`、`logs` | `server/routers/system.py`、`obs/health.py` | `ops` schema、`logs/` |
 
 前後端的共同依據是 `contracts/`：`web/scripts/gen-types.mjs` 由它產生 `data/types/`，後端以測試驗證回應符合同一份 Schema。

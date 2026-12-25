@@ -39,16 +39,19 @@ import { createMarketCap } from "./watchlist/use_detail";
 import { createChartController } from "./workspace/controller";
 
 export interface Route {
-  page: "chart" | "backtest" | "system";
+  page: "chart" | "backtest" | "research" | "system";
   /** 系統頁要看的執行紀錄。 */
   runId: string;
   /** 看盤頁網址指定的標的；沒有或不合格式時為空字串。 */
   symbol: string;
 }
 
+const PATHS: Record<string, Route["page"]> = { "/system": "system", "/backtest": "backtest", "/research": "research" };
+const TITLES: Record<Exclude<Route["page"], "chart">, string> = { backtest: "回測", research: "量化研究", system: "系統" };
+
 export function parseRoute(hash: string): Route {
   const [path = "", query = ""] = hash.replace(/^#/, "").split("?");
-  const page = path === "/system" ? "system" : path === "/backtest" ? "backtest" : "chart";
+  const page = PATHS[path] ?? "chart";
   const params = new URLSearchParams(query);
   const symbol = params.get("symbol")?.toUpperCase();
   return { page, runId: params.get("run") ?? "", symbol: page === "chart" && isSymbol(symbol) ? symbol : "" };
@@ -315,7 +318,7 @@ export function createServices() {
       const symbol = chart.requested.value;
       const name = symbols.value.find((s) => s.symbol === symbol)?.name ?? "";
       const { page } = route.value;
-      document.title = `${page === "chart" ? `${symbol} ${name}`.trim() : page === "backtest" ? "回測" : "系統"} - kstock`;
+      document.title = `${page === "chart" ? `${symbol} ${name}`.trim() : TITLES[page]} - kstock`;
     });
     const stopWatching = effect(() => {
       watching.value = chart.requested.value;

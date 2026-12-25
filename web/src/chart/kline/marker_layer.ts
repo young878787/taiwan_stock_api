@@ -5,17 +5,18 @@
 import { registerOverlay, type Chart, type OverlayCreate, type OverlayTemplate } from "klinecharts";
 
 import type { AnchorContext } from "../model/drawing/drawings";
-import { placeMarkers, type PlacedMarker } from "../model/markers";
+import { markerGaps, markerText, placeMarkers, type PlacedMarker } from "../model/markers";
 import type { ChartBar, ChartMarker, MarkerView, ThemeName } from "../port";
-import { PALETTES } from "./theme";
+import { FONT_FAMILY, PALETTES } from "./theme";
 
 const GROUP = "ks_markers";
 const CANDLE = "candle_pane";
 const MARKER_OVERLAY = "ks_marker";
 
 interface MarkerData {
-  kind: "entry" | "exit";
-  text: string;
+  marker: ChartMarker;
+  /** 和同側最近的標記相距幾根。 */
+  gap: number;
   color: string;
 }
 
@@ -24,11 +25,12 @@ const marker: OverlayTemplate<MarkerData> = {
   name: MARKER_OVERLAY,
   totalStep: 2,
   needDefaultPointFigure: false,
-  createPointFigures: ({ overlay, coordinates, yAxis }) => {
+  createPointFigures: ({ chart, overlay, coordinates, yAxis }) => {
     const at = coordinates[0];
     if (!at) return [];
-    const { kind, text, color } = overlay.extendData;
-    const side = (kind === "entry") !== (yAxis?.reverse ?? false) ? 1 : -1;
+    const { marker, gap, color } = overlay.extendData;
+    const text = markerText(marker, gap * chart.getBarSpace().bar);
+    const side = (marker.kind === "entry") !== (yAxis?.reverse ?? false) ? 1 : -1;
     const tip = { x: at.x, y: at.y + 4 * side };
     return [
       {
@@ -37,12 +39,16 @@ const marker: OverlayTemplate<MarkerData> = {
         styles: { style: "fill", color },
         ignoreEvent: true,
       },
-      {
-        type: "text",
-        attrs: { x: at.x, y: at.y + 15 * side, text, align: "center", baseline: side > 0 ? "top" : "bottom" },
-        styles: { color: "#ffffff", backgroundColor: color, borderSize: 0, paddingLeft: 3, paddingRight: 3, paddingTop: 2 },
-        ignoreEvent: true,
-      },
+      ...(text
+        ? [
+            {
+              type: "text",
+              attrs: { x: at.x, y: at.y + 15 * side, text, align: "center", baseline: side > 0 ? "top" : "bottom" },
+              styles: { color: "#ffffff", family: FONT_FAMILY, backgroundColor: color, borderSize: 0, paddingLeft: 3, paddingRight: 3, paddingTop: 2 },
+              ignoreEvent: true,
+            },
+          ]
+        : []),
     ];
   },
 };
@@ -71,10 +77,11 @@ export function createMarkerLayer(chart: Chart, hooks: MarkerLayerHooks) {
     const ctx = hooks.context();
     placed = ctx ? placeMarkers(markers, ctx, hooks.bars()) : [];
     const palette = PALETTES[hooks.theme()];
+    const gaps = markerGaps(placed);
     placed.forEach(({ marker, dataIndex, anchor }, i) => {
-      const entry = marker.kind === "entry";
       // 台股慣例：買紅、賣綠
-      const extendData: MarkerData = { kind: marker.kind, text: entry ? "買" : "賣", color: entry ? palette.up : palette.down };
+      const color = marker.kind === "entry" ? palette.up : palette.down;
+      const extendData: MarkerData = { marker, gap: gaps[i] as number, color };
       chart.createOverlay({
         name: MARKER_OVERLAY,
         id: `${GROUP}_${i}`,

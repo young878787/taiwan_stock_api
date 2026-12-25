@@ -1,0 +1,58 @@
+/* 量化研究頁。只用 .rs- 前綴；顏色取自 styles/tokens.css。 */
+.rs-root {
+  padding: 8px 12px;
+}
+.rs-note {
+  color: var(--muted);
+  font-size: 0.92em;
+}
+.rs-toolbar,
+.rs-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.rs-list {
+  padding-left: 0;
+  list-style: none;
+}
+.rs-list li {
+  margin-bottom: 4px;
+}
+.rs-list button[aria-pressed="true"] {
+  background: var(--accent-bg);
+  color: var(--accent-text);
+}
+.rs-md {
+  overflow-x: auto;
+  font-variant-numeric: tabular-nums;
+}
+.rs-md table {
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.rs-md th,
+.rs-md td {
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+.rs-md th:first-child,
+.rs-md td:first-child {
+  text-align: left;
+}
+.rs-md pre {
+  overflow-x: auto;
+  padding: 8px;
+  border: 1px solid var(--border);
+}
+.rs-md .rs-md-depth-1 {
+  margin-left: 1.5em;
+}
+.rs-md .rs-md-depth-2 {
+  margin-left: 3em;
+}
+.rs-md .rs-md-depth-3 {
+  margin-left: 4.5em;
+}

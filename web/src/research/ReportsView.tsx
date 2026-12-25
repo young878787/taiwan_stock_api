@@ -1,20 +1,12 @@
-/** qlab 研究報告唯讀檢視。 */
+/** 量化研究頁：qlab 產出的報告，唯讀。和網頁回測是不同的引擎與口徑，所以放在獨立的入口。 */
 import { useEffect, useState } from "preact/hooks";
 
-import type { ApiClient, ResearchReport, ResearchReportsResponse } from "../../data";
-import { describeError } from "../job";
+import { saveCsv } from "../backtest/download";
+import { describeError, type ApiClient, type ResearchReport, type ResearchReportsResponse } from "../data";
 import { MarkdownView } from "./MarkdownView";
+import "./research.css";
 
 export type ReportsApi = Pick<ApiClient, "listResearchReports" | "getResearchReport" | "getResearchTradesCsv">;
-
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 export function ReportsView({ api }: { api: ReportsApi }) {
   const [reports, setReports] = useState<ResearchReportsResponse["reports"] | null>(null);
@@ -45,23 +37,24 @@ export function ReportsView({ api }: { api: ReportsApi }) {
 
   const save = (file: string) =>
     api.getResearchTradesCsv(name as string, file).then(
-      (text) => download(file, text),
+      (text) => saveCsv(file, text),
       (reason: unknown) => setError(describeError(reason)),
     );
 
   return (
-    <div class="bt-reports">
-      <p class="bt-note">qlab 因子研究報告（唯讀）。宇宙、期間與成本口徑以各報告內文為準，與本頁的單標的回測不同。</p>
+    <div class="rs-root">
+      <h2>量化研究</h2>
+      <p class="rs-note">qlab 因子研究報告（唯讀）。宇宙、期間、成交時點與成本口徑以各報告內文為準，和「回測」頁不同，數字不能直接比較。</p>
       {error && <p role="alert">{error}</p>}
       {reports === null && !error && <p>載入中…</p>}
       {reports?.length === 0 && <p>尚無研究報告。</p>}
-      <ul class="bt-report-list">
+      <ul class="rs-list">
         {reports?.map((item) => (
           <li key={item.name}>
             <button type="button" aria-pressed={item.name === name} onClick={() => setName(item.name)}>
               {item.title}
             </button>
-            <span class="bt-note">
+            <span class="rs-note">
               {item.name}｜更新於 {item.updated_at.slice(0, 16).replace("T", " ")}
             </span>
           </li>
@@ -70,7 +63,7 @@ export function ReportsView({ api }: { api: ReportsApi }) {
       {report && (
         <article aria-label={report.name}>
           {report.trades.length > 0 && (
-            <p class="bt-toolbar">
+            <p class="rs-toolbar">
               交易明細 CSV：
               {report.trades.map((file) => (
                 <button key={file} type="button" onClick={() => void save(file)}>

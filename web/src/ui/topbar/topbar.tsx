@@ -31,6 +31,7 @@ import { SearchBox } from "./search_box";
 const PAGES = [
   ["chart", "#/", "看盤"],
   ["backtest", "#/backtest", "回測"],
+  ["research", "#/research", "量化研究"],
   ["system", "#/system", "系統"],
 ] as const;
 

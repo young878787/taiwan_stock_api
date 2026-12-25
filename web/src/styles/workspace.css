@@ -543,8 +543,8 @@ main {
 
   /* 點擊區至少 40×40 */
   .app :is(.icon-button, .text-button, .segmented > *, .ranges button, .menu-item, .row-remove, .section-toggle, .watch-columns button),
-  .app :is(.side, .overlay, .shell-tips, .popover-content, .replay-bar, .status-bar, .dialog, .backtest, .system) button,
-  .app :is(.side, .popover-content, .dialog, .backtest, .system) :is(input:not([type="checkbox"], [type="radio"]), select) {
+  .app :is(.side, .overlay, .shell-tips, .popover-content, .replay-bar, .status-bar, .dialog, .backtest, .research, .system) button,
+  .app :is(.side, .popover-content, .dialog, .backtest, .research, .system) :is(input:not([type="checkbox"], [type="radio"]), select) {
     min-width: 40px;
     min-height: 40px;
   }

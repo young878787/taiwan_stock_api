@@ -114,4 +114,15 @@
   --bt-text: var(--text);
   --bt-muted: var(--muted);
   --bt-border: var(--border);
+  --bt-baseline: var(--border-strong);
+  --bt-warn-bg: var(--warn-bg);
+  --bt-danger: var(--danger);
+  --bt-up: var(--up);
+  --bt-down: var(--down);
+}
+
+/* 量化研究頁：內容樣式在 research.css。 */
+.research {
+  height: 100%;
+  overflow: auto;
 }

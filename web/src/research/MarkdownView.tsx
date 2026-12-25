@@ -37,7 +37,7 @@ function block(item: Block, key: number): JSX.Element {
       return (
         <Tag key={key}>
           {item.items.map((entry, i) => (
-            <li key={i} class={entry.depth > 0 ? `bt-md-depth-${entry.depth}` : undefined}>
+            <li key={i} class={entry.depth > 0 ? `rs-md-depth-${entry.depth}` : undefined}>
               {text(entry.text)}
             </li>
           ))}
@@ -71,5 +71,5 @@ function block(item: Block, key: number): JSX.Element {
 }
 
 export function MarkdownView({ markdown }: { markdown: string }) {
-  return <div class="bt-md">{parseMarkdown(markdown).map(block)}</div>;
+  return <div class="rs-md">{parseMarkdown(markdown).map(block)}</div>;
 }

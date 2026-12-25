@@ -1,139 +1,42 @@
-/** 回測前端測試共用：`GET /api/v2/strategies` 的樣子（與伺服器輸出同形）與一份回測結果。 */
-import type { BacktestJob, BacktestResult, StrategiesResponse, StrategySpec } from "../../../src/data";
+/** 回測前端測試共用：積木目錄與範例直接讀 contracts/，和伺服器的輸出同一份。 */
+import { readFileSync } from "node:fs";
 
-const period = (value: number) => ({ type: "integer", minimum: 1, maximum: 500, default: value });
+import type { BacktestJobV2, BacktestResultV2, StrategyCatalog, StrategySpecV2 } from "../../../src/data";
+import type { Trade } from "../../../src/backtest/format";
 
-export const TEMPLATES: StrategiesResponse["templates"] = [
-  {
-    id: "ema_cross",
-    title: "EMA 交叉",
-    description: "EMA(fast) > EMA(slow) 時持有",
-    params_schema: {
-      type: "object",
-      required: ["fast", "slow"],
-      additionalProperties: false,
-      properties: { fast: period(12), slow: period(26) },
-      "x-constraints": [["fast", "<", "slow"]],
-    },
-  },
-  {
-    id: "macd_cross",
-    title: "MACD 交叉",
-    description: "MACD",
-    params_schema: {
-      type: "object",
-      required: ["fast", "slow", "signal", "rule"],
-      properties: {
-        fast: { type: "integer", minimum: 1, maximum: 200, default: 12 },
-        slow: { type: "integer", minimum: 2, maximum: 500, default: 26 },
-        signal: { type: "integer", minimum: 1, maximum: 200, default: 9 },
-        rule: { enum: ["dif_above_signal", "dif_above_zero"], default: "dif_above_signal" },
-      },
-      "x-constraints": [["fast", "<", "slow"]],
-    },
-  },
-  {
-    id: "rsi_band",
-    title: "RSI 區間",
-    description: "RSI",
-    params_schema: {
-      type: "object",
-      required: ["n", "buy_below", "sell_above"],
-      properties: {
-        n: { type: "integer", minimum: 1, maximum: 200, default: 14 },
-        buy_below: { type: "number", exclusiveMinimum: 0, exclusiveMaximum: 100, default: 30 },
-        sell_above: { type: "number", exclusiveMinimum: 0, exclusiveMaximum: 100, default: 70 },
-      },
-      "x-constraints": [["buy_below", "<", "sell_above"]],
-    },
-  },
-];
+const CONTRACTS = new URL("../../../../contracts/", import.meta.url);
+export const contract = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, CONTRACTS), "utf-8")) as T;
 
-export const SPEC: StrategySpec = {
-  schema_version: 1,
-  template: "ema_cross",
-  params: { fast: 12, slow: 26 },
-  symbol: "2330",
-  start: "2024-01-02",
-  end: "2024-12-31",
+export const CATALOG = contract<StrategyCatalog>("strategy_blocks.json");
+export const FULL_SPEC = contract<StrategySpecV2>("examples/strategy_spec/valid_portfolio_full.json");
+export const RESULT = contract<BacktestResultV2>("examples/api/backtest_result/valid_open_position.json");
+export const TRADES = contract<{ items: Trade[] }>("examples/api/backtest_trades/valid_closed_and_open.json").items;
+
+export const PRESET = { symbol: "2330", start: "2021-12-24", end: "2026-12-24" };
+
+export const SPEC: StrategySpecV2 = {
+  schema_version: 2,
+  universe: { block: "symbols", params: { symbols: ["2330"] } },
+  period: { start: "2024-01-02", end: "2024-12-31" },
+  entry: { block: "ema_cross", params: { fast: 12, slow: 26 } },
 };
 
-const metrics = (total: number) => ({
-  total_return: total,
-  annual_return: total / 2,
-  sharpe: 0.5,
-  max_drawdown: 0.2,
-  volatility: 0.25,
-  trade_count: 4,
-  win_rate: 0.52,
-  exposure: 0.6,
-});
-
-export const RESULT: BacktestResult = {
-  schema_version: 1,
-  data_version: "2024-12-31+0123abcd",
-  spec_hash: "ab".repeat(32),
-  symbol: "2330",
-  category: "stock",
-  period: { start: "2024-01-02", end: "2024-01-08", bars: 5 },
-  conventions: {
-    execution: "signal_t_close_effective_t1",
-    returns: "backward_adjusted_total_return",
-    benchmark: "taiex_total_return",
-    direction: "long_only",
-  },
-  costs_applied: [
-    {
-      effective_from: "2017-04-28",
-      effective_to: null,
-      commission_rate: 0.001425,
-      sell_tax_rate: 0.003,
-      slippage_bps: 0,
-      status: "enacted",
-    },
-  ],
-  metrics: {
-    net: metrics(0.1),
-    gross: metrics(0.12),
-    buy_and_hold: metrics(0.08),
-    benchmark: metrics(0.05),
-    excess_annual_return_net: 0.025,
-  },
-  equity: {
-    date: ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05", "2024-01-08"],
-    net: [1, 1.02, 1.05, 1.04, 1.1],
-    gross: [1, 1.03, 1.06, 1.05, 1.12],
-    buy_and_hold: [1, 1.01, 1.04, 1.03, 1.08],
-    benchmark: [1, 1.01, null, 1.03, 1.05],
-  },
-  trades: [
-    {
-      entry_date: "2024-01-03",
-      entry_price_raw: 593,
-      exit_date: "2024-01-05",
-      exit_price_raw: 601,
-      holding_days: 2,
-      return_gross: 0.0135,
-      return_net: 0.0076,
-      status: "closed",
-    },
-    {
-      entry_date: "2024-01-08",
-      entry_price_raw: 605,
-      exit_date: null,
-      exit_price_raw: 605,
-      holding_days: 0,
-      return_gross: 0,
-      return_net: -0.001425,
-      status: "open",
-    },
-  ],
-  limitations: ["漲跌停無法成交未建模。"],
-};
-
-export const job = (state: BacktestJob["state"], extra: Partial<BacktestJob> = {}): BacktestJob => ({
+export const job = (state: BacktestJobV2["state"], extra: Partial<BacktestJobV2> = {}): BacktestJobV2 => ({
   job_id: "44444444-4444-4444-8444-444444444444",
+  kind: "backtest",
   state,
+  name: "",
+  legacy: false,
+  pinned: false,
+  submitted_at: "2026-12-25T10:00:00+08:00",
+  started_at: null,
+  finished_at: null,
+  request_id: null,
+  data_version: "2026-12-24+3f2a9c1d",
+  queue_position: state === "queued" ? 0 : null,
+  progress: null,
   spec: SPEC,
+  error: null,
+  result: null,
   ...extra,
 });
