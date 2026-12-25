@@ -256,7 +256,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 
 ### D8 回測：積木式 StrategySpec（JSON）+ 獨立回測服務
 
-> 2026-12-25 改為第二版，取代單檔模板回測；理由見 [ADR 0016](../decisions/0016-backtest-v2.md)，規則細節見[計畫書](../plans/active/2026-12-25-backtest-v2.md) §2。
+> 2026-12-25 改為第二版，取代單檔模板回測；理由見 [ADR 0016](../decisions/0016-backtest-v2.md)，規則細節見[計畫書](../plans/completed/2026-12-25-backtest-v2.md) §2。
 
 - 策略由五種積木組成：宇宙、進場、過濾、排名、出場（`contracts/strategy_spec.schema.json`，`schema_version: 2`）。積木目錄 `contracts/strategy_blocks.json` 由程式的登錄產生，前端表單與最佳化範圍都以它為準。
 - 成交：策略觸發就成交，預設次日開盤；不模擬漲跌停與單量。每個欄位登錄可得時點，成交量、法人、融資券最早次日成交，選太早回 422。

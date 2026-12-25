@@ -25,7 +25,21 @@ uv run kbt compare last 20261225-2101   # 編號打開頭幾碼就好，last 是
 
 `strategy/` 另有三個範例：`ema_cross`（指定股票）、`breakout_top100`（突破加停損）、`institutional_top100`（法人買超排名）。範例只示範寫法，不是投資建議。
 
-> 在 worktree 或其他沒有行情的地方執行時，先設定行情位置：`export KSTOCK_DATA_DIR=~/taiwan_stock_api/data`。結果也會存到那裡的 `backtests/`。
+> 在專案主目錄執行不必設定行情位置。在 worktree 或其他沒有行情的地方執行時，先設定：`export KSTOCK_DATA_DIR=~/taiwan_stock_api/data`。結果也會存到那裡的 `backtests/`。
+
+### 從想法到決定採用
+
+| 步驟 | 指令 | 看什麼 |
+|---|---|---|
+| 1 建立並改寫策略 | `kbt new my_idea`、`kbt fields` | 要用的資料何時可得 |
+| 2 檢查 | `kbt check my_idea` | 有沒有偷看未來，用到的欄位對不對 |
+| 3 回測 | `kbt run my_idea` | 超額、最大回撤、逐年表 |
+| 4 換股票範圍 | `kbt run my_idea --symbols top100` | 優勢是不是只來自自己挑的股票 |
+| 5 提高成本 | `kbt run my_idea --slippage-bps 30` | 成本變高還剩多少超額 |
+| 6 最佳化 | `kbt optimize my_idea` | 只看樣本外績效與 ✗ |
+| 7 比較 | `kbt compare last <編號>` | 口徑相同時才能比 |
+
+第 3 步就輸給大盤的策略，通常不值得進到第 6 步：最佳化只會找出最幸運的一組。
 
 ## 2. `config.toml`
 
@@ -139,7 +153,7 @@ uv run kbt fields
 ## 6. 看懂結果
 
 - **先看「超額」**：與 TAIEX 含息報酬指數相比。年化是正的但輸給大盤，不如買指數。
-- 報酬都已扣手續費、證交稅與滑價，以含息復權價計；交易明細的成交價是原始價。
+- 報酬都已扣手續費、證交稅與滑價，以含息復權價計；交易明細的成交價是原始價，已含滑價。
 - **「注意與限制」每次都會全部列出，不能關閉**。最重要的兩點：沒有模擬漲跌停買不到、賣不掉；沒有模擬單量，小型股會高估。保守一點就提高 `slippage_bps`。
 - 逐年表看穩定度：獲利是不是只來自其中一、兩年。
 
@@ -205,34 +219,90 @@ top = ta.cross_rank(momentum, data.members) <= 10              # 名單內前 10
 
 `rank()` 的結果由引擎只在名單內比較，不受影響。檢查通過不代表絕對沒有問題；績效好得不合理時，先懷疑這裡。
 
-## 9. 指令、選項與結束碼
+## 9. 指令用法
 
-| 指令 | 用途 |
-|---|---|
-| `kbt new <名稱> [--template single\|portfolio]` | 建立策略 |
-| `kbt list` | 列出策略與最近一次結果 |
-| `kbt fields` | 可用的欄位與函式 |
-| `kbt check <策略>` | 只檢查，不回測 |
-| `kbt run <策略>` | 回測並保存 |
-| `kbt optimize <策略>` | 參數最佳化 |
-| `kbt history [策略]` | 歷史結果 |
-| `kbt show <編號> [--trades] [--symbol 2330]` | 重看結果 |
-| `kbt compare <編號> <編號>…` | 並排比較；口徑不同會警告 |
-| `kbt status` | 行情位置、版本與涵蓋日期 |
+`<策略>` 是 `strategy/` 底下的名稱，或資料夾路徑。`<編號>` 打開頭幾碼即可，或用 `last`（最近一次）。每個指令都能加 `--help`。
 
-`<策略>` 是名稱或資料夾路徑。`<編號>` 打開頭幾碼即可，或用 `last`。
+### 9.1 總表
+
+| 指令 | 用途 | 會寫入 |
+|---|---|---|
+| `kbt new <名稱> [--template single\|portfolio]` | 建立策略 | `strategy/<名稱>/` |
+| `kbt list` | 列出策略與最近一次結果 | — |
+| `kbt fields` | 可用的欄位與函式 | — |
+| `kbt check <策略>` | 只檢查，不回測 | 檢查紀錄 |
+| `kbt run <策略>` | 回測並保存 | `data/backtests/` |
+| `kbt optimize <策略>` | 參數最佳化並保存 | `data/backtests/` |
+| `kbt history [策略]` | 歷史結果，新到舊 | — |
+| `kbt show <編號> [--trades] [--symbol 2330]` | 重看結果 | — |
+| `kbt compare <編號> <編號>…` | 並排比較，可以超過兩份 | — |
+| `kbt status` | 行情位置、版本與涵蓋日期 | — |
+
+### 9.2 `run`、`check`、`optimize` 的選項
 
 | 選項 | 用途 | 適用 |
 |---|---|---|
-| `--config <檔案>` | 換一份設定 | `run`、`check`、`optimize` |
-| `--symbols 2330 2317`、`--symbols top100` | 臨時換股票 | 同上 |
-| `--start`、`--end`、`--capital`、`--slippage-bps` | 臨時覆寫 | 同上 |
-| `--set entry_n=30` | 覆寫參數或出場設定，可重複；`--set stop_loss=false` 停用 | 同上 |
+| `--config <檔案>` | 換一份設定 | 三者 |
+| `--symbols 2330 2317`、`--symbols top100` | 臨時換股票，寫法同第 2 節 | 三者 |
+| `--start`、`--end` | 臨時換期間，`YYYY-MM-DD` | 三者 |
+| `--capital`、`--slippage-bps` | 臨時換期初資金（元）、單邊滑價（10 = 0.1%） | 三者 |
+| `--set entry_n=30` | 覆寫參數或出場設定，可重複；`--set stop_loss=false` 停用 | 三者 |
 | `--json` | 標準輸出只有 JSON，進度走標準錯誤 | `run`、`optimize` |
 | `--no-save` | 不保存 | `run`、`optimize` |
-| `--params`、`--workers N` | 要搜尋的參數、執行緒數（預設 8） | `optimize` |
+| `--params fast slow` | 只搜尋這些參數 | `optimize` |
+| `--workers N` | 執行緒數，預設 8；減少可以省記憶體 | `optimize` |
 
-結束碼：0 成功、1 內部錯誤、2 設定或資料有誤、130 使用者中斷。
+選項只影響這一次，不會改檔案；報告與 `run.json` 會記下完整指令。
+
+```bash
+uv run kbt run breakout_top100 --start 2020-01-01 --end 2024-12-31   # 只看一段期間
+uv run kbt run breakout_top100 --symbols liquid100                   # 換成成交金額前 100 名
+uv run kbt run breakout_top100 --set entry_n=30 --set stop_loss=0.15 # 一次改兩項
+uv run kbt optimize breakout_top100 --params entry_n exit_n          # 只搜尋兩個參數
+```
+
+### 9.3 先檢查再回測
+
+```
+$ uv run kbt check breakout_top100
+✓ breakout_top100（Breakout）通過檢查
+  參數：entry_n=20、surge=1.2、exit_n=10、first=momentum
+  出場設定：停損 10.0%
+  entry 用到的欄位：close、volume
+  exit 用到的欄位：close
+  rank 用到的欄位：close
+  期間：2016-01-04～2026-12-24；成交：次日開盤
+```
+
+`run` 與 `optimize` 本來就會先做同樣的檢查，通過的結果會沿用；策略、設定或行情變了才重做。
+
+### 9.4 找回與比較結果
+
+```bash
+uv run kbt history breakout_top100            # 找編號
+uv run kbt show 20261225-2054                 # 重看；對到多份時會要求多打幾碼
+uv run kbt show last --trades --symbol 2330   # 只看一檔的買賣；最佳化的結果沒有交易明細
+uv run kbt compare last 20261225-205430       # 左邊是 A，右邊是 B
+```
+
+`compare` 會列出期間、參數、股票、策略程式與資料版本。兩份口徑不同時會警告，這時績效差異不一定來自策略。最佳化的結果在 `history`、`compare` 顯示的是保留期數字，不能直接和整段期間的回測比。
+
+### 9.5 接到其他程式
+
+```bash
+uv run kbt run my_idea --json > result.json   # 進度仍顯示在畫面上
+uv run kbt run my_idea --json --no-save | python3 -c "import json, sys; print(json.load(sys.stdin)['run']['headline'])"
+uv run kbt show last --trades | head          # 可以接 head、less
+```
+
+JSON 的內容：`id`、`path`（沒有保存時是 `null`）、`run`（指令、版本與主要數字 `headline`）、`config`（完整設定）、`result`（完整結果，格式與網頁 API 相同）。
+
+| 結束碼 | 意思 |
+|---|---|
+| 0 | 成功 |
+| 1 | 內部錯誤，請保留訊息 |
+| 2 | 設定、策略或資料有誤，訊息會指出位置 |
+| 130 | 使用者中斷；`optimize` 仍會保存已完成的組合 |
 
 ## 10. 常見錯誤
 
@@ -244,6 +314,8 @@ top = ta.cross_rank(momentum, data.members) <= 10              # 名單內前 10
 | `用到一個檢查時沒有發現的參數` | 直接寫 `self.參數名稱`，不要用 `getattr` |
 | `要回傳布林矩陣`、`回傳的形狀是 …` | `entry`、`exit` 要回傳和 `data["close"]` 一樣大的布林矩陣 |
 | `策略算一次要 N 秒` | 改成整個矩陣一次算完，不要逐檔寫迴圈 |
+| `是最佳化，沒有交易明細` | `last` 剛好是最佳化。用 `kbt history` 找回測的編號，或把最佳參數填進設定後用 `kbt run` |
+| `對到 N 份結果，請多打幾碼` | 照訊息列出的編號多打幾碼 |
 | 記憶體不足 | 縮小股票範圍或期間；最佳化加 `--workers 2` |
 
 速度與記憶體見第 12 節。
