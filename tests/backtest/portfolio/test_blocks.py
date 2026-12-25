@@ -14,7 +14,7 @@ from kstock import indicators
 from kstock.backtest.blocks import kernels
 from kstock.backtest.blocks.__main__ import render
 from kstock.backtest.blocks.base import REGISTRY
-from kstock.backtest.blocks.check import SpecError, resolve, spec_hash
+from kstock.backtest.blocks.check import SpecError, label, resolve, spec_hash
 from kstock.backtest.blocks.evaluate import Evaluator, StrategyError, compute
 from kstock.backtest.engine import run_backtest
 from kstock.backtest.panel import View, load_panel
@@ -254,6 +254,13 @@ def test_hash_ignores_name_and_spelled_out_defaults():
     short = spec_of(entry={"block": "ema_cross"})
     long = spec_of(entry={"block": "ema_cross", "params": {"slow": 26.0, "fast": 12}}, name="我的策略", timeframe="1d")
     assert spec_hash(short) == spec_hash(long) != spec_hash(spec_of())
+
+
+def test_label_follows_the_catalog_order():
+    # jsonb 讀回來的鍵依長度排序，與設定時的順序不同
+    entry = {"block": "ma_bull", "params": {"mid": 20, "long": 60, "short": 5}}
+    text = label({"universe": {"block": "mcap_top", "params": {"n": 100}}, "entry": entry, "timeframe": "1w"}, CONTRACTS)
+    assert text.endswith("5/20/60｜週線")
 
 
 def test_resolved_settings_still_fit_the_contract():

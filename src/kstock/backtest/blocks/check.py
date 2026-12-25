@@ -149,8 +149,11 @@ def label(spec: Mapping[str, Any], contracts_dir: Path) -> str:
     """一行說明：宇宙｜進場與參數｜週期。第一版轉過來、參數沒有補齊的設定也可以用。"""
     catalog = load_catalog(contracts_dir)
     entry = spec["entry"]
-    title = next((item.title for item in catalog.blocks if item.id == entry["block"]), entry["block"])
-    numbers = "/".join(f"{value:g}" for value in entry["params"].values() if isinstance(value, int | float))
+    block = next((item for item in catalog.blocks if item.id == entry["block"]), None)
+    title = block.title if block else entry["block"]
+    # 依目錄的參數順序：設定存進 jsonb 之後，鍵的順序會變
+    values = [entry["params"].get(param.name) for param in block.params] if block else []
+    numbers = "/".join(f"{value:g}" for value in values if isinstance(value, int | float))
     parts = [universe_label(spec["universe"], catalog), f"{title} {numbers}".strip()]
     if spec["timeframe"] != "1d":
         parts.append({"1w": "週線", "1mo": "月線"}[spec["timeframe"]])

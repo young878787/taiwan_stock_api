@@ -91,8 +91,10 @@
   border-radius: 6px;
   background: var(--bt-c-warn-bg);
 }
-ul.bt-warn {
+ul.bt-warn,
+section[aria-label="限制事項"] ul {
   padding-left: 28px;
+  list-style: disc;
 }
 .bt-tag {
   margin-right: 6px;

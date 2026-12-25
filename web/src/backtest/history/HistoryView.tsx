@@ -147,8 +147,7 @@ export function HistoryView({ api, active, refreshMs, onOpen }: Props) {
               <tr>
                 <th>設定</th>
                 <th>狀態</th>
-                <th>期間</th>
-                <th>送出時間</th>
+                <th>期間／送出時間</th>
                 <th>淨損益</th>
                 <th>年化</th>
                 <th>Sharpe</th>
@@ -168,8 +167,8 @@ export function HistoryView({ api, active, refreshMs, onOpen }: Props) {
                   </td>
                   <td>
                     {item.period.start} ～ {item.period.end}
+                    <div class="bt-note">{dateTime(item.submitted_at)}</div>
                   </td>
-                  <td>{dateTime(item.submitted_at)}</td>
                   <td class={tone(item.summary?.net_profit_twd)}>{twd(item.summary?.net_profit_twd, true)}</td>
                   <td class={tone(item.summary?.annual_return)}>{percent(item.summary?.annual_return, true)}</td>
                   <td>{decimal(item.summary?.sharpe)}</td>
