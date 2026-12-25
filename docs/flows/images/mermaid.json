@@ -1,0 +1,11 @@
+{
+  "theme": "base",
+  "themeVariables": {
+    "fontFamily": "Noto Sans CJK TC, sans-serif",
+    "fontSize": "15px",
+    "lineColor": "#64748b",
+    "edgeLabelBackground": "#ffffff"
+  },
+  "flowchart": { "nodeSpacing": 36, "rankSpacing": 54, "wrappingWidth": 340, "padding": 12, "lineHops": false },
+  "themeCSS": ".node rect.label-container{fill:#e8f1ff!important;stroke:#2563eb!important} .node polygon{fill:#fff4d6!important;stroke:#d97706!important} .node polygon[points*=' -8,0 ']{fill:#dcfce7!important;stroke:#16a34a!important} .node path.label-container{fill:#f1f5f9!important;stroke:#475569!important} .edge-pattern-dotted{stroke-dasharray:6 5!important}"
+}

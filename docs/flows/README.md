@@ -4,8 +4,16 @@
 
 | 檔名 | 類別 | 內容 | 章節字母 |
 |---|---|---|---|
+| [environments.md](environments.md) | 結構檔 | 正式版與開發版的架構、對照表、這台機器的現況 | A、B、C |
+| [collector_daily.md](collector_daily.md) | 流程檔 | 盤後採集、品質檢查、服務層重建 | D |
+| [api_request.md](api_request.md) | 流程檔 | API 請求的守門、路由與讀寫的資料 | E |
+| [intraday_live.md](intraday_live.md) | 流程檔 | 盤中行情：輪詢、推送、收盤後入庫 | F |
+| [frontend_modules.md](frontend_modules.md) | 結構檔 | 前端模組，以及「功能 ↔ 前端 ↔ API ↔ 後端 ↔ 資料」對應表 | G |
+| [frontend_open_symbol.md](frontend_open_symbol.md) | 流程檔 | 開啟一檔標的：快取、分塊、離線退回 | H |
 
-下一個可用字母：A
+下一個可用字母：I
+
+圖例：藍＝步驟或程式、黃菱形＝判斷、灰圓筒＝資料、綠＝外部服務；虛線＝背景或非同步。節點裡的路徑省略 `src/kstock/`（後端）與 `web/src/`（前端檔的圖）。
 
 ## 5.1 何時畫圖
 
@@ -38,4 +46,12 @@
 - 一張圖最多 20 個節點；不用 `subgraph`、`classDef`、`style`。
 - 文字寫成 `模組.名稱` 的識別字必須真的存在（可自動檢查）；數值寫常數名並附目前的值。
 
+## 5.4 圖片
 
+- `images/<檔名>-<第幾張>.png` 由文件裡的 Mermaid 產生，**不手改**；改了圖就重產，和原始碼同一個 commit。
+- 樣式在 `images/mermaid.json`。重產一個檔（需要 Chrome 與 Noto Sans CJK TC 字型；要指定既有的 Chrome 時加 `-p <puppeteer 設定檔>`）：
+
+  ```bash
+  cd docs/flows && f=environments
+  npx -y @mermaid-js/mermaid-cli@12.2.0 -i $f.md -o images/$f.png -c images/mermaid.json --size 1900 -s 2 -j 1
+  ```
