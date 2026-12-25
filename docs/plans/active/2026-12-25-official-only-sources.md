@@ -93,18 +93,17 @@ ISIN 一覽表與現有 `instrument`（3,210 檔）比對：
 | D10 qlab 匯出 | 移除 `--adjust-source`，只剩官方復權與 `--no-adjust` |
 | D11 設定 | 移除舊資料商的三個設定（含兩份 env 範本）、`pyproject.toml` 的小時K套件，並更新 `uv.lock` |
 
-### 2.1 程式中刻意保留的舊來源標記
+### 2.1 程式中的舊來源標記
 
-這些是**舊資料的標記**，刪了會讀錯或讀不到既有資料：
+原定保留在優先序、覆蓋率報告、日誌來源清單與對應測試中；2026-12-25 使用者要求全部移除，做法如下。庫內資料與 `source` 欄的值都沒有改。
 
-| 位置 | 原因 |
+| 位置 | 做法 |
 |---|---|
-| `models/schema.py` 的 `SOURCE_PRIORITY`（HB-16） | 庫內仍有舊資料商的列；移除後優先序會從 2 降為 0 |
-| `coverage.py` | 覆蓋率報告要標示哪些列來自舊資料商 |
-| 日誌來源清單：`log_event.schema.json`、`obs/formatter.py`、`server/models.py`、OpenAPI 與前端型別 | 舊日誌仍有這兩個值，移除後日誌 API 會驗證失敗 |
-| `obs/formatter.py` 的金鑰遮罩 | 多遮罩沒有壞處，環境檔可能還留著舊值 |
-| `hourly` 表與既有遷移檔 | 已提交的遷移檔不得修改；資料依第 6 節 Q2 保留 |
-| 已結案計畫、ADR、舊策略報告 | 原定不改寫；2026-12-25 使用者要求文件全部移除名稱，已改用代稱，事實與數字不變 |
+| `models/schema.py` 的 `SOURCE_PRIORITY`（HB-16） | 不再列名，庫內舊列歸入「其他」（0 級）；官方仍蓋得過，目前也沒有其他來源寫 `daily`、`institutional` |
+| `coverage.py` | 來源只分「官方」與「非官方」；正本裡的非官方列就是這些舊列 |
+| 日誌來源清單：`log_event.schema.json`、`obs/formatter.py`、`server/models.py`、OpenAPI 與前端型別 | 移除；既有日誌沒有任何一筆使用這兩個值 |
+| 文件（含 ADR、已結案計畫、舊策略報告） | 改用代稱，事實與數字不變 |
+| `hourly` 表與既有遷移檔 | 沒有這些名稱，保留 |
 
 ### 2.2 不在範圍
 
@@ -154,7 +153,7 @@ ISIN 一覽表與現有 `instrument`（3,210 檔）比對：
 | V3 成本分類 | 同 V1 | 樣本中 ETF、債券 ETF、ETN、存託憑證、REITs 的 `classify` 與 `tick_rule` 符合預期 | 修 1.2 的對照 |
 | V4 基準離線 | `uv run pytest tests/qlab` | 以假 `index_daily` 算出正確日報酬；沒有資料時回 `None` | 修程式 |
 | V5 檢查會咬人 | 暫時拿掉「ETF」對照與 95% 檢查，各跑一次後還原 | 破壞時 V3、V2 各自 FAIL；還原後 PASS，`git diff` 沒有暫時修改 | 修測試 |
-| V6 沒有殘留 | 以兩個舊來源的名稱搜尋 `src tests contracts deploy pyproject.toml .env.example` | 只剩 2.1 列出的位置與對應測試 | 清除，或補進 2.1 並說明原因 |
+| V6 沒有殘留 | 以兩個舊來源的名稱搜尋 `src tests contracts deploy pyproject.toml .env.example` | 0 處 | 清除 |
 | V7 依賴 | `uv tree --package kstock --no-dev` | 沒有舊小時K套件 | 查出是誰帶入 |
 | V8 全套 | `docs/guides/hard-boundaries.md` 的 lint 全套、`uv run pytest`、個人 lint；型別有變動時加跑 `pnpm -C web lint`、`test`、`build` | 0 failed、0 違規 | 修到通過 |
 
@@ -211,7 +210,7 @@ ISIN 一覽表與現有 `instrument`（3,210 檔）比對：
 | V3 成本分類 | 通過 |
 | V4 基準離線 | 通過 |
 | V5 檢查會咬人 | 通過。拿掉「ETF」對照：V3 有 4 個失敗；拿掉 95% 檢查：V2 有 1 個失敗；還原後雜湊與原檔相同 |
-| V6 沒有殘留 | 通過。只剩 2.1 的位置與對應測試；另有一個測試確認舊資料商專用的參數會被拒絕 |
+| V6 沒有殘留 | 上線時只剩原 2.1 列出的位置；之後依使用者要求全部移除，現為 0 處 |
 | V7 依賴 | 通過。舊小時K套件與它帶入的 `curl-cffi`、`lxml`、`multitasking`、`peewee` 都已移除 |
 | V8 全套 | 3,021 passed、lint 0 違規。前端型別沒有變動，未跑 `pnpm`。個人 lint 固定檢查主工作目錄，改在 worktree 逐項執行同樣的內容 |
 
@@ -243,6 +242,6 @@ ISIN 一覽表與現有 `instrument`（3,210 檔）比對：
 
 - 先移除舊小時K來源再新增 ISIN adapter：`tests/adapters` 已達 10 檔上限，要先騰出位置。
 - 「現有近期列數」定義為庫內最新快照日往前 14 天內的列數，已消失很久的代碼不算。
-- 2.1 說金鑰遮罩保留，但設定欄位移除後，舊資料商金鑰這一項已無作用，所以刪除；環境檔殘留的金鑰由通用規則遮罩，有測試。
+- 舊資料商金鑰的專用遮罩隨設定欄位一起刪除；環境檔殘留的金鑰由通用規則遮罩，有測試。
 - `quality_mismatch` 的說明文字由「跨來源不一致」改為「官方更正」，規則名稱與燈號不變。
 - `curl_cffi` 只由舊小時K套件帶入，測試端對它的連網攔截與兩個測試一併移除。

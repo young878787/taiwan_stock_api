@@ -57,7 +57,7 @@ def test_unsorted_or_reordered_existing_file_is_left_alone(store: MarketStore):
 
 def test_existing_duplicate_keys_are_collapsed():
     bar = make_daily_bars("2330", ["2024-01-02"], [1.0])
-    legacy = pl.concat([bar.with_columns(source=pl.lit("twse")), bar.with_columns(source=pl.lit("finmind"))])
+    legacy = pl.concat([bar.with_columns(source=pl.lit("twse")), bar.with_columns(source=pl.lit("legacy"))])
     result = merge_partition("daily", legacy, make_daily_bars("2330", ["2024-01-03"], [2.0]), ("symbol", "date"))
     df = result.frame
     assert result.changed and df.height == 2
@@ -146,7 +146,7 @@ def _hourly(year: int, turnover: float | None) -> pl.DataFrame:
             "volume_shares": [10],
             "turnover_twd": [turnover],
             "trade_count": [None],
-            "source": ["yfinance"],
+            "source": ["legacy"],
         }
     )
 

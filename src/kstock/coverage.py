@@ -1,6 +1,6 @@
 """`python -m kstock.coverage`：正本的覆蓋率報告（唯讀；Markdown＋JSON）。
 
-回答「官方全市場資料補到哪裡、還缺哪幾天、哪些 FinMind 列官方沒有」。
+回答「官方全市場資料補到哪裡、還缺哪幾天、哪些非官方舊列官方沒有」。
 「交易日」＝正本 daily 出現過的日期 ∪ 日曆表的交易日；兩者都沒有的日子看不出缺漏，
 回補時抓不到的單位另見 checkpoint 一節。說明見 docs/guides/backfill.md。
 """
@@ -57,9 +57,7 @@ def _by_year(store: ParquetStore, table: str) -> dict[str, list[Path]]:
 def _kind() -> pl.Expr:
     source = pl.col("source").fill_null("")
     official = source.str.starts_with("twse") | source.str.starts_with("tpex")
-    return pl.when(official).then(pl.lit("official")).when(source == "finmind").then(pl.lit("finmind")).otherwise(
-        pl.lit("other")
-    )
+    return pl.when(official).then(pl.lit("official")).otherwise(pl.lit("other"))
 
 
 def _official_market() -> pl.Expr:
@@ -174,7 +172,7 @@ def _coverage(counts: pl.DataFrame, days: list[date], seen: dict[date, int]) -> 
                     "expected_rows": total["official"],  # 應有＝官方日的官方名單；缺日另列推估值
                     "estimated_rows": estimated,
                     "actual_rows": sum(total.values()),
-                    "sources": {kind: total[kind] for kind in ("official", "finmind", "other")},
+                    "sources": {kind: total[kind] for kind in ("official", "other")},
                 }
             )
             missing.setdefault(f"{table}/{market}", []).extend(d.isoformat() for d in absent)
@@ -190,7 +188,7 @@ def _events(store: ParquetStore) -> list[dict]:
 
 
 def _overridden(log_dir: Path) -> dict[str, int]:
-    """audit 日誌中各表被高優先序來源覆寫的列數（官方覆寫 FinMind）。"""
+    """audit 日誌中各表被高優先序來源覆寫的列數（官方覆寫舊列）。"""
     totals: Counter = Counter()
     for path in sorted((log_dir / "audit").glob("audit-*.jsonl*")):
         opener = gzip.open if path.suffix == ".gz" else open
@@ -207,7 +205,7 @@ def _overridden(log_dir: Path) -> dict[str, int]:
 
 
 def _unlisted(store: ParquetStore, delists: pl.DataFrame, start: date, end: date) -> dict:
-    """兩市場都已有官方資料的日子裡，仍是 FinMind 的 daily 列＝官方當日沒列出的（代碼, 日期）。"""
+    """兩市場都已有官方資料的日子裡，仍非官方的 daily 列＝官方當日沒列出的（代碼, 日期）。"""
     empty = {"uncovered_dates": 0, "summary": {}, "symbols": []}
     daily = _scan(store, "daily", ["symbol", "date", "volume_shares", "source"])
     if daily is None:
@@ -218,9 +216,9 @@ def _unlisted(store: ParquetStore, delists: pl.DataFrame, start: date, end: date
         official.group_by("date").agg(_official_market().n_unique().alias("markets"))
         .filter(pl.col("markets") == 2).select("date").collect()
     )
-    finmind = daily.filter(_kind() == "finmind").collect()
-    rows = finmind.join(covered, on="date", how="semi")
-    empty["uncovered_dates"] = finmind.join(covered, on="date", how="anti")["date"].n_unique()
+    old = daily.filter(_kind() == "other").collect()
+    rows = old.join(covered, on="date", how="semi")
+    empty["uncovered_dates"] = old.join(covered, on="date", how="anti")["date"].n_unique()
     if rows.is_empty():
         return empty
     span = official.group_by("symbol").agg(first=pl.col("date").min(), last=pl.col("date").max()).collect()
@@ -283,7 +281,7 @@ def _delisted(store: ParquetStore, delists: pl.DataFrame, start: date, end: date
 
 
 def _compare(store: ParquetStore, backup: Path | None) -> dict:
-    """S3：抽樣 10 日，回補前備份的 FinMind 列 vs 現在的官方列。"""
+    """S3：抽樣 10 日，回補前備份的非官方列 vs 現在的官方列。"""
     result = {"backup": str(backup) if backup else None, "rows": [], "examples": []}
     if backup is None:
         return result
@@ -293,7 +291,7 @@ def _compare(store: ParquetStore, backup: Path | None) -> dict:
     if not files or current is None:
         return result
     old = pl.concat([pl.scan_parquet(f, hive_partitioning=False).select(columns) for f in files]).filter(
-        _kind() == "finmind"
+        _kind() == "other"
     )
     new = current.filter(_kind() == "official")
     shared = old.select("date").unique().join(new.select("date").unique(), on="date").collect()["date"].sort()
@@ -309,7 +307,7 @@ def _compare(store: ParquetStore, backup: Path | None) -> dict:
     stats = joined.group_by("date").agg(
         compared=pl.len(), close_diff=close_diff.sum(), volume_diff=volume_diff.sum()
     )
-    only = before.join(after, on=["symbol", "date"], how="anti").group_by("date").len("only_finmind")
+    only = before.join(after, on=["symbol", "date"], how="anti").group_by("date").len("only_backup")
     table = pl.DataFrame({"date": dates}).join(stats, on="date", how="left").join(only, on="date", how="left")
     result["rows"] = [
         {k: (v.isoformat() if k == "date" else v or 0) for k, v in row.items()}
@@ -320,8 +318,8 @@ def _compare(store: ParquetStore, backup: Path | None) -> dict:
     )
     result["examples"] = [
         {
-            "symbol": r["symbol"], "date": r["date"].isoformat(), "finmind_close": r["close"],
-            "official_close": r["close_official"], "finmind_volume": r["volume_shares"],
+            "symbol": r["symbol"], "date": r["date"].isoformat(), "backup_close": r["close"],
+            "official_close": r["close_official"], "backup_volume": r["volume_shares"],
             "official_volume": r["volume_shares_official"],
         }
         for r in examples.head(10).to_dicts()
@@ -363,7 +361,7 @@ def build_report(settings_: Settings | None = None, start: date = DEFAULT_START,
         "delisted": _delisted(store, delists, start, end),
         "endpoint_gaps": build_gaps(start, end),
         "compare": _compare(store, latest_backup(settings_)),
-        "unlisted_finmind": _unlisted(store, delists, start, end),
+        "unlisted": _unlisted(store, delists, start, end),
         "checkpoint": checkpoint,
         "bad_units": bad,
     }
@@ -376,7 +374,7 @@ def summarize(report: dict) -> dict:
         cell = totals.setdefault(
             f"{row['table']}/{row['market']}",
             {"trading_days": 0, "official_days": 0, "missing_days": 0, "actual_rows": 0,
-             "sources": {"official": 0, "finmind": 0, "other": 0}},
+             "sources": {"official": 0, "other": 0}},
         )
         for key in ("trading_days", "official_days", "missing_days", "actual_rows"):
             cell[key] += row[key]
@@ -384,13 +382,13 @@ def summarize(report: dict) -> dict:
             cell["sources"][kind] += n
     for key, cell in totals.items():
         cell["recent_missing"] = report["missing"].get(key, [])[-10:]
-    unlisted = report["unlisted_finmind"]
+    unlisted = report["unlisted"]
     return {
         **{key: report[key] for key in ("generated_at", "start", "end", "trading_days", "overridden",
                                         "endpoint_gaps", "checkpoint")},
         "totals": totals,
         "bad_units": len(report["bad_units"]),
-        "unlisted_finmind": {"summary": unlisted["summary"], "uncovered_dates": unlisted["uncovered_dates"]},
+        "unlisted": {"summary": unlisted["summary"], "uncovered_dates": unlisted["uncovered_dates"]},
     }
 
 
@@ -424,7 +422,7 @@ def _table(header: list[str], rows: list[list]) -> list[str]:
 
 
 def render_markdown(report: dict) -> str:
-    compare, unlisted, delisted = report["compare"], report["unlisted_finmind"], report["delisted"]
+    compare, unlisted, delisted = report["compare"], report["unlisted"], report["delisted"]
     lines = [
         "# 覆蓋率報告",
         "",
@@ -438,11 +436,11 @@ def render_markdown(report: dict) -> str:
         "",
     ]
     lines += _table(
-        ["表", "市場", "年", "交易日", "官方日", "缺日", "應有列", "缺日推估列", "實有列", "官方", "FinMind", "其他"],
+        ["表", "市場", "年", "交易日", "官方日", "缺日", "應有列", "缺日推估列", "實有列", "官方", "非官方"],
         [
             [r["table"], r["market"], str(r["year"]), r["trading_days"], r["official_days"], r["missing_days"],
              r["expected_rows"], r["estimated_rows"], r["actual_rows"], r["sources"]["official"],
-             r["sources"]["finmind"], r["sources"]["other"]]
+             r["sources"]["other"]]
             for r in report["coverage"]
         ],
     )
@@ -457,23 +455,23 @@ def render_markdown(report: dict) -> str:
     lines += ["", "## 終止上市櫃代碼", "",
               f"期間內 {delisted['listed']} 檔，正本有行情 {delisted['present']} 檔，沒有 {len(delisted['absent'])} 檔："
               f"{'、'.join(delisted['absent'][:60]) or '無'}{'…' if len(delisted['absent']) > 60 else ''}"]
-    lines += ["", "## 回補前 FinMind vs 官方（抽樣 10 日）", ""]
+    lines += ["", "## 回補前備份 vs 官方（抽樣 10 日）", ""]
     if not compare["rows"]:
         lines.append("沒有回補前備份，或備份與官方資料沒有共同日期。")
     else:
         lines += [f"備份：`{compare['backup']}`", ""]
         lines += _table(
-            ["日期", "比對檔數", "收盤不同", "股數不同", "僅 FinMind"],
-            [[r["date"], r["compared"], r["close_diff"], r["volume_diff"], r["only_finmind"]] for r in compare["rows"]],
+            ["日期", "比對檔數", "收盤不同", "股數不同", "僅備份"],
+            [[r["date"], r["compared"], r["close_diff"], r["volume_diff"], r["only_backup"]] for r in compare["rows"]],
         )
         if compare["examples"]:
             lines += ["", "差異最大的列：", ""]
             lines += _table(
-                ["代碼", "日期", "FinMind 收盤", "官方收盤", "FinMind 股數", "官方股數"],
+                ["代碼", "日期", "備份收盤", "官方收盤", "備份股數", "官方股數"],
                 [list(r.values()) for r in compare["examples"]],
             )
     lines += [
-        "", "## 官方當日未列出的 FinMind 列（只分類，未刪除、未改 market）", "",
+        "", "## 官方當日未列出的舊列（只分類，未刪除、未改 market）", "",
         f"只看上市、上櫃兩邊都有官方資料的日子；另有 {unlisted['uncovered_dates']:,} 個日期尚未完整覆蓋、未分類。", "",
     ]
     lines += _table(["分類", "列數", "代碼數"], [[k, v["rows"], v["symbols"]] for k, v in unlisted["summary"].items()])

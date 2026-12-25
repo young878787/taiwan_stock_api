@@ -45,7 +45,7 @@ adapters（TWSE／TPEx／ISIN 一覽表）→ normalizers → models/schema.py
 ```
 
 - **正本是 PostgreSQL，Parquet 是可重建的快取**（[ADR 0014](docs/decisions/0014-single-release-postgres.md)）：讀取（qlab、回測、分塊建置）照舊讀 Parquet；不要手改 `data/normalized/` 的檔案，會被資料庫重建蓋掉。手動重建：`uv run python -m kstock.ops rebuild-cache`（先停 collector）。
-- 寫入邏輯會與既有資料合併，鍵見 `models/schema.py` 的 `TABLE_KEYS`（多為 `(symbol, date)`）；同鍵依來源優先序 `twse = tpex > 舊資料商 > shioaji > 其他`（實際值見 `SOURCE_PRIORITY`），同級才 last-wins，低級只能補洞（舊資料商已停用，只剩庫內舊列，[ADR 0015](docs/decisions/0015-official-only-sources.md)）。同一天重跑是冪等更新而非 append，內容沒變不重寫檔案；`write_normalized` 回傳 `WriteStats`（新增／更新／被擋列數與前後雜湊）供 audit。
+- 寫入邏輯會與既有資料合併，鍵見 `models/schema.py` 的 `TABLE_KEYS`（多為 `(symbol, date)`）；同鍵依來源優先序 `twse = tpex > shioaji > 其他`（`SOURCE_PRIORITY`），同級才 last-wins，低級只能補洞（庫內已停用來源的舊列屬「其他」，[ADR 0015](docs/decisions/0015-official-only-sources.md)）。同一天重跑是冪等更新而非 append，內容沒變不重寫檔案；`write_normalized` 回傳 `WriteStats`（新增／更新／被擋列數與前後雜湊）供 audit。
 - **無 date 參考表**（instrument）用 `MarketStore.write_reference_table(table, df, subset)`：單檔 upsert、以 `subset`（instrument 用 `["symbol"]`）為冪等鍵；入庫 CLI：`uv run python -m kstock.instruments`（證交所 ISIN 一覽表；三個市場都過關才寫入）。
 
 ## 看盤終端（daemon／API v2／web）
@@ -124,7 +124,7 @@ uv run python -m qlab rdatest                      # LLM 結構化輸出實測�
 - **TWSE 有突發式限流（HTTP 428）**：批次請求累積到一定量整批封鎖數分鐘（單發始終正常）；`kstock.universe_history` 內建 60/180/420s 退避 + checkpoint 續跑（`--resume`），下市清單另由官方「終止上市」CSV 端點取得（權威、含先停牌後下市者；Big5/民國年）。
 - **區間切割勿用純 gap 啟發式**：停牌（如 3018 隆銘綠能 2022-11 停牌、2023-07 恢復）造成的 gap 會誤判為代碼重用——`build_seen_intervals(terminated=官方清單)` 以下市事件為唯一斷點（2026-09-13 實測：純 gap 把 14 檔停牌恢復股切成假段）。
 - `hourly` 表只剩舊的小時K，已停止更新：成交量不可靠（首根常為 0、加總僅日量 33–86%），且最後一根不含 13:25–13:30 收盤競價 → 不要用於量能策略或精確開收盤分析，這類需求以 daily 層為準。
-- 庫內舊資料商（`SOURCE_PRIORITY` 值為 2）的興櫃/上櫃時期列，`open` 欄位語意異常（非 tick 值、可落於 `[low,high]` 之外，2026-09 全庫掃描約 0.9%、51 檔，多為轉市前時期）→ **勿把 open 當精確成交價**（exec-timing 類分析以 close 為主）；open<=0/缺值已以 close 修補（2026-09-11，48 筆）。
+- 庫內非官方舊列（`source` 不是 `twse`／`tpex` 開頭）的興櫃/上櫃時期資料，`open` 欄位語意異常（非 tick 值、可落於 `[low,high]` 之外，2026-09 全庫掃描約 0.9%、51 檔，多為轉市前時期）→ **勿把 open 當精確成交價**（exec-timing 類分析以 close 為主）；open<=0/缺值已以 close 修補（2026-09-11，48 筆）。
 - Shioaji 相關 env（`SHIOAJI_*`）是第二階段保留欄位，目前無實作。
 
 ## 慣例

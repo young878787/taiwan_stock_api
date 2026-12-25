@@ -68,15 +68,15 @@ def test_official_revision_overwrites_and_is_counted(env):
         "fields": {"volume_shares": {"old": 28_841_692, "new": 28_841_999}}}]
 
 
-def test_conflict_with_a_finmind_row_is_overridden(env):
+def test_conflict_with_an_unofficial_row_is_overridden(env):
     row = env.rows("daily").filter(pl.col("symbol") == "2330")
     forget_rows(env.store, "daily", "2330")
     env.store.write_normalized("daily", row.with_columns(
-        pl.lit("finmind").alias("source"), pl.lit(2190.0).alias("close")))
+        pl.lit("legacy").alias("source"), pl.lit(2190.0).alias("close")))
     result = _run(env)
     assert env.row("daily", "2330")["source"] == "twse" and env.row("daily", "2330")["close"] == 2195.0
     assert result.detail["official_conflicts"] == 1
-    assert _report(env)["official"][0]["old_source"] == "finmind"
+    assert _report(env)["official"][0]["old_source"] == "legacy"
 
 
 def test_data_conflict_is_logged(env):

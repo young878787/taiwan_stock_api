@@ -191,9 +191,10 @@ TABLE_DATE_COLUMN: dict[str, str] = {
 }
 
 # 同鍵來源優先序（設計文件 D1）：數字大者勝，同級 last-wins，低級只能補洞。
-# 表中沒有的來源（yfinance、manual、test、空值…）一律為 0，彼此同級。
+# 表中沒有的來源（manual、test、空值…）一律為 0，彼此同級。正本裡已停用來源的舊列也在這一級：
+# 官方照樣蓋得過；要接新的非官方來源寫 daily／institutional 前，先決定能不能讓它蓋掉這些舊列。
 # ``fugle``、``mis`` 只出現在 bars_15m：同一根以 fugle（交易所逐筆彙整）為準，mis（輪詢快照組成）補洞。
-SOURCE_PRIORITY: dict[str, int] = {"twse": 3, "tpex": 3, "finmind": 2, "fugle": 2, "shioaji": 1, "mis": 1}
+SOURCE_PRIORITY: dict[str, int] = {"twse": 3, "tpex": 3, "fugle": 2, "shioaji": 1, "mis": 1}
 # 官方來源的變體（例如 ``twse_openapi``）與官方同級。
 OFFICIAL_SOURCE_PREFIXES = ("twse_", "tpex_")
 

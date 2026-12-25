@@ -68,9 +68,9 @@ def test_below_absolute_floor_without_official_history(env):
     assert env.replay.count("tpex/daily_quotes") == 0  # 立即停止，現場回應就是失敗的那一個
 
 
-def test_finmind_rows_are_not_a_baseline(env):
+def test_unofficial_rows_are_not_a_baseline(env):
     env.store.write_normalized("daily", make_daily_bars("2330", ["2026-12-18"], [1000.0])
-                               .with_columns(pl.lit("finmind").alias("source")))
+                               .with_columns(pl.lit("legacy").alias("source")))
     with pytest.raises(QualityGateFailed):
         prices(env.ctx())
 

@@ -34,7 +34,7 @@ def test_write_is_idempotent_and_lower_priority_cannot_overwrite(test_settings):
     assert store.write_normalized("issued_shares", _shares()).added == 1
     again = store.write_normalized("issued_shares", _shares())
     assert (again.added, again.updated, again.unchanged) == (0, 0, 1)
-    assert store.write_normalized("issued_shares", _shares(1, "finmind")).blocked == 1
+    assert store.write_normalized("issued_shares", _shares(1, "legacy")).blocked == 1
     assert store.read_normalized("issued_shares")["shares_issued"].to_list() == [25_930_380_458]
 
 

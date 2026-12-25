@@ -125,7 +125,7 @@ def rig(test_settings) -> Rig:
 
 def _known(rig: Rig, days: list[date]) -> None:
     bars = make_daily_bars("2330", [d.isoformat() for d in days], [500.0] * len(days))
-    rig.store.write_normalized("daily", bars.with_columns(pl.lit("finmind").alias("source")))
+    rig.store.write_normalized("daily", bars.with_columns(pl.lit("legacy").alias("source")))
 
 
 def _asked(rig: Rig) -> list[tuple[str, str]]:

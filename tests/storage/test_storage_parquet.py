@@ -39,13 +39,13 @@ def test_read_normalized_symbol_and_date_filters(store: MarketStore):
 
 
 def test_write_raw_appends_and_dedups(store: MarketStore):
-    store.write_raw("finmind", "daily", make_daily_bars("2330", ["2024-01-02"], [590.0]))
+    store.write_raw("twse", "daily", make_daily_bars("2330", ["2024-01-02"], [590.0]))
     store.write_raw(
-        "finmind",
+        "twse",
         "daily",
         make_daily_bars("2330", ["2024-01-02", "2024-01-03"], [591.0, 592.0]),
     )
-    raw = store.read_raw("finmind", "daily")
+    raw = store.read_raw("twse", "daily")
     assert raw.height == 2
 
 

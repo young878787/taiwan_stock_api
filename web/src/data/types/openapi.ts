@@ -467,7 +467,7 @@ export interface components {
              * @constant
              */
             schema_version?: 1;
-            source?: ("twse" | "tpex" | "finmind" | "shioaji" | "yfinance" | "mis" | "fugle" | "internal") | null;
+            source?: ("twse" | "tpex" | "shioaji" | "mis" | "fugle" | "internal") | null;
             symbol?: string | null;
             trade_date?: string | null;
             ts: string;

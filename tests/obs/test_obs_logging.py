@@ -148,7 +148,7 @@ def test_values_violating_the_contract_are_moved_to_extra(logs):
         get_logger("ingest"),
         "INFO",
         "Bad Event",
-        source="yahoo",
+        source="nowhere",
         rows=-1,
         duration_ms="fast",
         trade_date="2026-13-40",
@@ -159,7 +159,7 @@ def test_values_violating_the_contract_are_moved_to_extra(logs):
     assert event["event"] == "log"
     assert event["extra"] == {
         "event_raw": "Bad Event",
-        "source": "yahoo",
+        "source": "nowhere",
         "rows": -1,
         "duration_ms": "fast",
         "trade_date": "2026-13-40",

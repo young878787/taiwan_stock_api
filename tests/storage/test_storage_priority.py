@@ -23,7 +23,7 @@ def _row(store: MarketStore, symbol: str = "2330") -> tuple:
 
 
 # (來源, 等級)：同級互相 last-wins，高級蓋低級，低級只能補洞
-SOURCES = [("twse", 3), ("tpex", 3), ("twse_openapi", 3), ("finmind", 2), ("shioaji", 1), ("yfinance", 0), ("test", 0), (None, 0)]
+SOURCES = [("twse", 3), ("tpex", 3), ("twse_openapi", 3), ("fugle", 2), ("shioaji", 1), ("legacy", 0), ("test", 0), (None, 0)]
 
 
 @pytest.mark.parametrize("old,old_rank", SOURCES)
@@ -43,17 +43,17 @@ def test_priority_truth_table(store: MarketStore, old, old_rank, new, new_rank):
 
 def test_lower_priority_only_fills_holes(store: MarketStore):
     store.write_normalized("daily", _bars("twse", 100.0))
-    batch = pl.concat([_bars("finmind", 101.0), _bars("finmind", 50.0, symbol="0050")])
+    batch = pl.concat([_bars("fugle", 101.0), _bars("fugle", 50.0, symbol="0050")])
     stats = store.write_normalized("daily", batch)
 
     assert (stats.added, stats.updated, stats.unchanged, stats.blocked) == (1, 0, 0, 1)
     assert _row(store) == ("twse", 100.0)
-    assert _row(store, "0050") == ("finmind", 50.0)
+    assert _row(store, "0050") == ("fugle", 50.0)
 
 
 def test_mixed_batch_resolves_priority_inside_the_batch(store: MarketStore):
     """同一批內同鍵：先比優先序、同級取後者；每個鍵只計一次。"""
-    batch = pl.concat([_bars("twse", 100.0), _bars("finmind", 101.0), _bars("tpex", 102.0), _bars("shioaji", 103.0)])
+    batch = pl.concat([_bars("twse", 100.0), _bars("fugle", 101.0), _bars("tpex", 102.0), _bars("shioaji", 103.0)])
     stats = store.write_normalized("daily", batch)
 
     assert _row(store) == ("tpex", 102.0)
@@ -64,15 +64,15 @@ def test_mixed_batch_resolves_priority_inside_the_batch(store: MarketStore):
 def test_mixed_batch_against_existing(store: MarketStore):
     store.write_normalized(
         "daily",
-        pl.concat([_bars("twse", 1.0, "1101"), _bars("finmind", 2.0, "1102"), _bars("finmind", 3.0, "1103")]),
+        pl.concat([_bars("twse", 1.0, "1101"), _bars("fugle", 2.0, "1102"), _bars("fugle", 3.0, "1103")]),
     )
     stats = store.write_normalized(
         "daily",
         pl.concat([
-            _bars("finmind", 9.0, "1101"),  # 被擋
+            _bars("fugle", 9.0, "1101"),  # 被擋
             _bars("twse", 2.0, "1102"),     # 官方覆寫（值同、來源變 → updated）
-            _bars("finmind", 3.0, "1103"),  # 完全相同
-            _bars("finmind", 4.0, "1104"),  # 新增
+            _bars("fugle", 3.0, "1103"),  # 完全相同
+            _bars("fugle", 4.0, "1104"),  # 新增
         ]),
     )
     assert (stats.added, stats.updated, stats.unchanged, stats.blocked) == (1, 1, 1, 1)
@@ -106,7 +106,7 @@ def test_fully_blocked_write_leaves_file_untouched(store: MarketStore):
     target = store.normalized_files("daily")[0]
     before = (target.read_bytes(), target.stat().st_mtime_ns)
 
-    stats = store.write_normalized("daily", _bars("finmind", 101.0))
+    stats = store.write_normalized("daily", _bars("fugle", 101.0))
 
     assert (target.read_bytes(), target.stat().st_mtime_ns) == before
     assert stats.files_written == 0

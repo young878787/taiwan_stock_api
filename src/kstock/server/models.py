@@ -560,7 +560,7 @@ class LogEvent(ContractModel):
     request_id: str | None = None
     symbol: str | None = None
     trade_date: IsoDate | None = None
-    source: Literal["twse", "tpex", "finmind", "shioaji", "yfinance", "mis", "fugle", "internal"] | None = None
+    source: Literal["twse", "tpex", "shioaji", "mis", "fugle", "internal"] | None = None
     rows: Annotated[JsonInt, Field(ge=0)] | None = None
     duration_ms: Annotated[float, Field(ge=0)] | None = None
     error_type: ErrorType | None = None

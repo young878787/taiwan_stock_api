@@ -43,7 +43,7 @@ export interface JobRunsResponse {
 }
 /**
  * JSONL 日誌事件（D12）
- * data/logs/<category>/<category>-YYYY-MM-DD.jsonl 的一行。金鑰（FinMind token、Shioaji key/secret、webhook、Authorization）須已在 formatter 層遮罩。
+ * data/logs/<category>/<category>-YYYY-MM-DD.jsonl 的一行。金鑰（Shioaji key/secret、Fugle key、webhook、Authorization）須已在 formatter 層遮罩。
  */
 export interface LogEvent {
   /**
@@ -67,7 +67,7 @@ export interface LogEvent {
   request_id?: string | null;
   symbol?: string | null;
   trade_date?: string | null;
-  source?: "twse" | "tpex" | "finmind" | "shioaji" | "yfinance" | "mis" | "fugle" | "internal" | null;
+  source?: "twse" | "tpex" | "shioaji" | "mis" | "fugle" | "internal" | null;
   rows?: number | null;
   duration_ms?: number | null;
   /**

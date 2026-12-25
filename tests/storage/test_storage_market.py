@@ -111,7 +111,7 @@ def test_both_sides_and_the_release_move_together(store):
 def test_lower_priority_source_cannot_overwrite_the_database(store):
     bar = make_daily_bars("2330", ["2024-01-02"], [100.0])
     store.write_normalized("daily", bar.with_columns(source=pl.lit("twse")))
-    stats = store.write_normalized("daily", bar.with_columns(source=pl.lit("finmind"), close=pl.lit(1.0)))
+    stats = store.write_normalized("daily", bar.with_columns(source=pl.lit("legacy"), close=pl.lit(1.0)))
     assert stats.blocked == 1 and _rows(store)["close"].to_list() == [100.0]
     store.write_normalized("daily", bar.with_columns(source=pl.lit("tpex"), close=pl.lit(101.0)))
     assert _rows(store)["close"].to_list() == [101.0] and _consistent(store)

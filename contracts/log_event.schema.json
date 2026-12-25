@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kstock.local/contracts/log_event.schema.json",
   "title": "JSONL 日誌事件（D12）",
-  "description": "data/logs/<category>/<category>-YYYY-MM-DD.jsonl 的一行。金鑰（FinMind token、Shioaji key/secret、webhook、Authorization）須已在 formatter 層遮罩。",
+  "description": "data/logs/<category>/<category>-YYYY-MM-DD.jsonl 的一行。金鑰（Shioaji key/secret、Fugle key、webhook、Authorization）須已在 formatter 層遮罩。",
   "type": "object",
   "required": ["ts", "level", "category", "logger", "event", "msg"],
   "additionalProperties": false,
@@ -23,7 +23,7 @@
     "request_id": {"type": ["string", "null"]},
     "symbol": {"type": ["string", "null"]},
     "trade_date": {"type": ["string", "null"], "format": "date"},
-    "source": {"type": ["string", "null"], "enum": ["twse", "tpex", "finmind", "shioaji", "yfinance", "mis", "fugle", "internal", null]},
+    "source": {"type": ["string", "null"], "enum": ["twse", "tpex", "shioaji", "mis", "fugle", "internal", null]},
     "rows": {"type": ["integer", "null"], "minimum": 0},
     "duration_ms": {"type": ["number", "null"], "minimum": 0},
     "error_type": {

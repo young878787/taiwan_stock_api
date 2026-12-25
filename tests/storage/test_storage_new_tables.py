@@ -95,7 +95,7 @@ def test_new_tables_partition_read_and_view(store: MarketStore, duck, table, fir
 def test_adj_event_key_and_priority(store: MarketStore):
     day = dt.date(2024, 7, 3)
     store.write_normalized("adj_event", _adj(day, "twse", 99.5))
-    stats = store.write_normalized("adj_event", pl.concat([_adj(day, "finmind", 1.0), _adj(dt.date(2024, 10, 1), "finmind")]))
+    stats = store.write_normalized("adj_event", pl.concat([_adj(day, "legacy", 1.0), _adj(dt.date(2024, 10, 1), "legacy")]))
     assert (stats.added, stats.blocked) == (1, 1)
     assert store.read_normalized("adj_event").sort("ex_date")["ref_price"].to_list() == [99.5, 99.5]
 

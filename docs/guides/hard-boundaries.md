@@ -36,7 +36,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 | HB-13 | 文件一致性：ADR 索引與檔案相符、引用的規則／測試／腳本存在、相對連結有效、`contracts/` 的 JSON 可解析 | `docs`、根層 md、`contracts` | `test:tests/docs/test_docs_consistency.py` |
 | HB-14 | 正式程式不得 import `contracts/tools` 的參考實作（黃金樣本的裁判必須獨立） | `src` | `rule:contract-tools-not-imported` |
 | HB-15 | 契約完整性：Schema 合法（Draft 2020-12）、`valid_*`／`invalid_*` 範例對錯分明、樣本可由腳本逐位元組重產、設計文件 §6.3 與契約檔一致、回測引擎預設成本＝成本表股票類別 | `contracts`、設計文件 §6 | `test:tests/contracts/` |
-| HB-16 | 同鍵來源優先序 `twse = tpex > 舊資料商 > shioaji > 其他`（實際值見 `models/schema.py` 的 `SOURCE_PRIORITY`；分K 為 `fugle > mis`）：低優先序只能補洞，不得覆寫 | `src/kstock/storage` | `test:tests/storage/test_storage_priority.py` |
+| HB-16 | 同鍵來源優先序 `twse = tpex > shioaji > 其他`（分K 為 `fugle > mis`）：低優先序只能補洞，不得覆寫 | `src/kstock/storage` | `test:tests/storage/test_storage_priority.py` |
 | HB-17 | async 只能寫在 `daemon`／`server`，其他模組一律同步 | `src`（兩者除外） | `rule:async-only-in-entrypoints` |
 | HB-18 | 不得用 `create_task`／`ensure_future`／`gather`／`to_thread`／`run_in_executor` 開背景工作 | `src` | `rule:no-loose-async-task` |
 | HB-19 | API 路由一律用 `def`（SSE 端點例外，見 [testing.md](testing.md)） | `src/kstock/server` | `rule:routes-must-be-sync` |

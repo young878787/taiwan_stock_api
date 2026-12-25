@@ -129,8 +129,8 @@ uv run python -m kstock.coverage --out data/quality/coverage_report.md   # 同�
 ```
 
   - 各市場 × 各年的缺日數與缺日清單。
-  - 「官方覆寫列數」，以及回補前舊列與官方的抽樣比對（10 日）：收盤與股數差異應為 0，不是 0 要逐筆查。
-  - 官方當日未列出的舊列：分類是推定，**要不要刪或改由使用者決定**。
+  - 「官方覆寫列數」，以及「回補前備份 vs 官方（抽樣 10 日）」：收盤與股數差異應為 0，不是 0 要逐筆查。
+  - 「官方當日未列出的舊列」：分類是推定，**要不要刪或改由使用者決定**。
 - [ ] 啟動 daemon，重建服務層：`uv run python -m kstock.ops rerun serving_rebuild`，再看 `uv run python -m kstock.ops status`。
 - [ ] `uv run python -m qlab verify-data`（預期結果見下一節）。
 
