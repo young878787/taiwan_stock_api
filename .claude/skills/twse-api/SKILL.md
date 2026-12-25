@@ -1,11 +1,11 @@
 ---
 name: twse-api
-description: 證交所（TWSE）／櫃買中心（TPEx）／公開資訊觀測站官方端點的使用知識：已驗證與已實測端點（2026-12-21，含歷史深度：上市行情 2004-02-11、上櫃行情 2007-04-23、T86 2012-05-02、上櫃法人 2014-12-01）、回應格式（民國年、千分位、--、stat、tables[]、重複欄名、Big5 CSV）、單位（股／張）、發布時點與成交量分段補齊、HTTP 428 與 HTML 封鎖頁限流、休市與尚未公告的判別、錄製 fixture 與 MockTransport 離線測試。凡是要呼叫、解析、新增或除錯 TWSE／TPEx 端點（MI_INDEX、dailyQuotes、STOCK_DAY、STOCK_DAY_ALL、T86、TWT38U／44U／43U、MI_MARGN、TWT49U、exDailyQ、MFI94U、insti／margin、重大訊息 t51sb10、終止上市清單、休市日），撰寫官方來源 adapter／ingest／歷史回補工作時使用。
+description: 證交所（TWSE）／櫃買中心（TPEx）／公開資訊觀測站官方端點的使用知識：已驗證與已實測端點（2026-12-21，含歷史深度：上市行情 2004-02-11、上櫃行情 2007-04-23、T86 2012-05-02、上櫃法人 2014-12-01）、回應格式（民國年、千分位、--、stat、tables[]、重複欄名、Big5 CSV）、單位（股／張）、發布時點與成交量分段補齊、HTTP 428 與 HTML 封鎖頁限流、休市與尚未公告的判別、錄製 fixture 與 MockTransport 離線測試。凡是要呼叫、解析、新增或除錯 TWSE／TPEx 端點（MI_INDEX、dailyQuotes、STOCK_DAY、STOCK_DAY_ALL、T86、TWT38U／44U／43U、MI_MARGN、TWT49U、exDailyQ、MFI94U、insti／margin、重大訊息 t51sb10、終止上市清單、休市日、ISIN 一覽表），撰寫官方來源 adapter／ingest／歷史回補工作時使用。
 ---
 
 # TWSE／TPEx 官方端點
 
-本專案的每日主資料來源（ADR 0004 第 1 條），也是歷史回補的主來源（[ADR 0008](../../../docs/decisions/0008-official-history-sources.md)，FinMind 只做校驗與補洞）。寫任何官方端點程式前，先讀完本檔，再看 [references/endpoints.md](references/endpoints.md) 的端點清單。
+本專案的每日主資料來源（ADR 0004 第 1 條），也是歷史回補的主來源（[ADR 0008](../../../docs/decisions/0008-official-history-sources.md)；不再使用 FinMind，見 [ADR 0015](../../../docs/decisions/0015-official-only-sources.md)）。寫任何官方端點程式前，先讀完本檔，再看 [references/endpoints.md](references/endpoints.md) 的端點清單。
 
 ## 1. 先分清楚「已驗證」「已實測」與「候選」
 
@@ -32,6 +32,7 @@ description: 證交所（TWSE）／櫃買中心（TPEx）／公開資訊觀測�
 | 欄名帶空白或全形空白：`'主旨 '`（OpenAPI t187ap04_L）、`'日\u3000期'`（MFI94U）、名稱欄尾端補空白（exDailyQ） | 比對欄名與取值前一律 `strip()`，全形空白也要處理 |
 | 一份行情表混有多種證券：MI_INDEX 有 ETF、ETN、特別股（2881A）、TDR；TPEx 行情含權證（一天 1.3 萬列） | 依 instrument 表分類與篩選，不靠代碼長度猜（第 5 節） |
 | 終止上市清單是 **Big5** CSV、民國年 | `resp.content.decode("big5", errors="replace")`（`universe_history.fetch_terminated_list`） |
+| **ISIN 一覽表是 cp950 的 HTML，不是 JSON**；ETF、ETN、存託憑證、受益證券、特別股的「產業別」欄是空的 | 證券種類看分段標題列，由分段補產業別（證交稅率靠它）；特別股留空；權證分段整段略過；興櫃頁沒有分段列。頁面不做 HTML 跳脫，名稱含裸 `&`，不要 unescape（`kstock.adapters.isin`） |
 | MI_INDEX 歷史回應的「證券名稱」是**今天**的名稱 | 不能當歷史名稱用；代碼重用（例：2432）要靠存在區間切割 |
 
 ## 3. 發布時點：成交量會分段補齊
@@ -102,7 +103,7 @@ def test_mi_index_parses_whole_market():
 ## 9. 新增官方端點的檢查表
 
 - [ ] 實測並錄製回應；探勘報告寫明 URL、參數、欄位對照、單位、發布時間與更正時點、歷史深度與版式變化
-- [ ] 抽樣與庫內既有資料（FinMind）逐筆比對，差異為 0 或逐筆解釋
+- [ ] 抽樣與庫內既有資料逐筆比對，差異為 0 或逐筆解釋
 - [ ] 依欄名解析；缺值轉 null；日期取回應內的值
 - [ ] 單位轉換只在 adapter；輸出符合 `models/schema.py`，`source` 欄填 `twse`／`tpex`
 - [ ] 錯誤歸入 `error_type`：`network`、`rate_limited`、`holiday`、`upstream_not_ready`、`upstream_schema_changed`

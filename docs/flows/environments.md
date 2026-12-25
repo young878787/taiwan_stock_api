@@ -22,7 +22,7 @@ flowchart TD
   Dist[("web/dist<br/>前端成品（install.sh 建置）")]
   Api["API v2　127.0.0.1:8010<br/>kstock-api.service<br/>python -m kstock.server"]
   Collector["collector 排程採集<br/>kstock-collector.service<br/>python -m kstock.daemon"]
-  Official[["證交所、櫃買<br/>FinMind（只校驗）"]]
+  Official[["證交所、櫃買"]]
   Mis[["證交所 MIS<br/>盤中行情（預設關閉）"]]
   App[("PostgreSQL app<br/>帳號、自選、版面、線條、回測")]
   Ops[("PostgreSQL ops<br/>工作、心跳、告警")]

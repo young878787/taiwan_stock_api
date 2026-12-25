@@ -150,15 +150,14 @@ PY
 驗證清單與「對 qlab 研究宇宙的影響」見[官方全市場回補](backfill.md)，**開跑前先讀**。
 
 ```bash
-.venv/bin/python -m kstock.backfill --official --dry-run    # 不連網；列請求量與預估時間
-.venv/bin/python -m kstock.backfill --official              # 需連網；同一指令重下即續傳
+.venv/bin/python -m kstock.backfill --dry-run    # 不連網；列請求量與預估時間
+.venv/bin/python -m kstock.backfill              # 需連網；同一指令重下即續傳
 .venv/bin/python -m kstock.ops rerun serving_rebuild        # 先建一次服務層
 deploy/install.sh
 .venv/bin/python -m kstock.ops status
 ```
 
-- `--official` 會拿 collector 鎖（拿不到以 exit 4 結束）。**不帶 `--official` 的 FinMind 回補不拿鎖**，
-  同樣要先停 collector，只能靠操作順序。
+- 回補會拿 collector 鎖（拿不到以 exit 4 結束）。
 - collector 首次啟動時，補跑起點是 `daily` 的最後日期（沒有資料就是今天），最多回補 30 天；更早的缺口用 backfill。
 - 剛裝好、表還是空的時候會先發三則「沒有任何資料」告警，資料進來後自動解除。
 
@@ -318,7 +317,7 @@ for t in json.load(sys.stdin)["tables"]: print(t.get("fields"))'
 
 ### 8.3 限流
 
-TWSE 是突發式限流（HTTP 428 或 HTML 封鎖頁），FinMind 是 402／429。collector 會自己退避重試。
+TWSE 是突發式限流（HTTP 428 或 HTML 封鎖頁）。collector 會自己退避重試。
 期間**不要**反覆 `ops rerun` 或同時跑 backfill；同一出口 IP 的其他抓取程式也要停。截止後仍失敗，隔幾十分鐘再 `rerun` 一次。
 
 ### 8.4 磁碟滿

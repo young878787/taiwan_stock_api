@@ -2,6 +2,8 @@
 
 建立日期：2026-12-17。狀態：盤後缺口補齊已實作；盤中 tick／分鐘級待處理。
 
+> 文中的 `kstock.update` 與 FinMind 已移除（[ADR 0015](../../decisions/0015-official-only-sources.md)），每日更新改由 collector 執行。
+
 ## 一、2026-12-17 盤點結論
 
 | 表 | 列數 | 檔數 | 區間（盤點時） |

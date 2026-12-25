@@ -15,13 +15,14 @@ ADR 只記「為什麼」。**現行規則看 `docs/guides/coding-style.md`、`d
 | [0005](0005-hard-boundaries.md) | 共通硬邊界 | 採用 | 結構 | 第 1 條由 0013、0014 補充 | `rule:kstock-no-pandas`、`rule:parquet-write-via-store`、`rule:duckdb-in-memory-only`、`rule:service-no-print`、`rule:service-taipei-clock`、`rule:kstock-no-silent-except`、`rule:logging-setup-only-in-obs`、`rule:kstock-no-qlab-import`、`rule:top-layer-import-direction`、`rule:obs-no-business-import`、`rule:http-via-httpx`、`test:tests/conftest.py`、`test:tests/docs/test_docs_consistency.py` |
 | [0006](0006-cost-by-security-type.md) | 成本依證券類別計、制度參數依生效區間查表 | 採用 | 評估 | 補充 0004 第 7 條；類別由 0007 擴充 | `test:tests/contracts/test_contract_schemas.py` |
 | [0007](0007-wp0-contracts.md) | WP0 契約定案：參考實作獨立、API 以 Schema 為規格、v1 只做多 | 採用 | 架構 | — | `rule:contract-tools-not-imported`、`test:tests/contracts/` |
-| [0008](0008-official-history-sources.md) | 歷史回補改以官方全市場表為主，FinMind 降為校驗與補洞 | 採用 | 資料 | 修改 0004 第 1 條、補充第 9 條 | `test:tests/contracts/test_contract_schemas.py` |
+| [0008](0008-official-history-sources.md) | 歷史回補改以官方全市場表為主，FinMind 降為校驗與補洞 | 採用 | 資料 | 修改 0004 第 1 條、補充第 9 條；FinMind 校驗與補洞由 0015 移除 | `test:tests/contracts/test_contract_schemas.py` |
 | [0009](0009-market-cap-universe.md) | 研究宇宙改為市值前 100 名企業（逐時點） | 採用 | 評估 | 取代 `AGENTS.md` 的「代碼前 100 檔」口徑 | — |
 | [0010](0010-terminal-ui-upgrade.md) | 看盤前端改版：版面參考範圍、線條逐條同步、K 棒重播、字型與圖示依賴 | 採用 | 前端 | 改寫設計文件 §0 的介面外觀限制 | `test:web/tests/unit/chart/replay/replay_no_lookahead.test.ts` |
 | [0011](0011-terminal-ux-phase2.md) | 看盤前端第二期：鍵盤入口、比較的算法、版面欄位、本機偏好 | 採用 | 前端 | 接續 0010 | `test:web/tests/unit/extras/replay.test.ts`、`test:web/tests/e2e/terminal/extras.e2e.ts` |
 | [0012](0012-intraday-in-api-process.md) | 盤中即時行情放在 API 程序內，來源用證交所 MIS | 採用 | 架構 | 修改 0004 第 1 條的分K 來源與 D10「隔離」；第 1 條的使用範圍由 0014 修改 | `test:tests/live/test_live_throttle.py`、`test:tests/live/test_live_settle.py`、`test:tests/storage/test_storage_priority.py` |
 | [0013](0013-concurrency-boundaries.md) | 併發與排程的硬邊界 | 採用 | 結構 | 補充 0005 第 1 條 | `rule:async-only-in-entrypoints`、`rule:no-loose-async-task`、`rule:routes-must-be-sync`、`rule:bounded-threads-and-queues` |
 | [0014](0014-single-release-postgres.md) | 單一正式版、使用者帳號，狀態與行情改存 PostgreSQL | 採用 | 架構 | 修改 0004 第 2 條、設計文件 §3.2、D2、D9；修改 0012 第 1 條；補充 0005 第 1 條 | `rule:no-sqlite`、`rule:db-is-lowest-layer`、`rule:parquet-write-via-store`、`test:tests/server/`、`test:tests/storage/` |
+| [0015](0015-official-only-sources.md) | 移除 FinMind 與 yfinance，資料只來自官方端點 | 採用 | 資料 | 修改 0008 | `test:tests/adapters/test_adapter_isin.py`、`test:tests/universe/test_weekly_refresh.py` |
 
 ## 引用寫法
 
