@@ -4,8 +4,8 @@
 覆蓋率摘要、行情資料庫與快取檔逐年比對、12 月的成本表期限提醒（R13）。各步驟互不相依：某一步失敗仍跑完其餘步驟，
 最後拋出第一個例外讓 daemon 記失敗並重試（每一步都可重跑）。
 
-FinMind 抓 instrument 失敗時：庫內已有 instrument 表就保留舊檔、記警告、**不算失敗**；
-庫內完全沒有這張表才算失敗。
+instrument 抓取失敗或被拒收（版面改變、列數不足）時：庫內已有 instrument 表就保留舊檔、記警告、
+**不算失敗**；庫內完全沒有這張表才算失敗。
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from pathlib import Path
 import polars as pl
 
 from kstock.adapters import tpex
-from kstock.adapters.finmind import FinMindAdapter
 from kstock.coverage import build_report, summarize
 from kstock.ingest.job import JobContext, JobResult
 from kstock.ingest.trading_calendar import refresh_calendar
@@ -40,23 +39,15 @@ TPEX_DELISTED_SINCE = 2007  # 上櫃行情回補起點（2007-04-23）所在年�
 _log = get_logger("ingest", "weekly_refresh")
 
 
-def _instrument(ctx: JobContext) -> int | str:
-    settings = ctx.settings
+def _instrument(ctx: JobContext, today: date) -> int | str:
     try:
-        adapter = FinMindAdapter(
-            token=settings.finmind_token, base_url=settings.finmind_base_url,
-            volume_unit=settings.finmind_volume_unit,
-        )
-        rows = run_instruments(adapter, ctx.store)
-        if rows:
-            return rows
-        reason = "回應 0 列（dataset 可能改版）"
-    except Exception as exc:  # FinMind 是外部服務：任何失敗都走同一條「保留舊檔」路徑
-        reason = f"{type(exc).__name__}: {exc}"  # 日誌層會遮罩網址裡的 token
-    if not ctx.store.normalized_files("instrument"):
-        raise NetworkError("instrument 抓取失敗且庫內沒有舊檔")
-    log_event(_log, "WARNING", "instrument_refresh_failed", f"instrument 抓取失敗，保留舊檔：{reason}",
-              source="finmind")
+        return run_instruments(ctx.official, ctx.store, today)
+    except Exception as exc:  # 清單每週更新，晚一週無妨：任何失敗都走同一條「保留舊檔」路徑
+        if not ctx.store.normalized_files("instrument"):
+            raise NetworkError("instrument 抓取失敗且庫內沒有舊檔") from exc
+        log_event(_log, "WARNING", "instrument_refresh_failed",
+                  f"instrument 抓取失敗，保留舊檔：{type(exc).__name__}: {exc}",
+                  error_type=classify(exc), source="twse")
     return "kept_old"
 
 
@@ -154,7 +145,7 @@ def _verify_cache(ctx: JobContext) -> int:
 def weekly_refresh(ctx: JobContext) -> JobResult:
     today = ctx.clock().date()
     steps: dict[str, Callable[[], object]] = {
-        "instrument": lambda: _instrument(ctx),
+        "instrument": lambda: _instrument(ctx, today),
         "delisted": lambda: _delisted(ctx, today),
         "calendar_years": lambda: _calendar(ctx, today),
         "coverage": lambda: _coverage(ctx, today),  # 放在清單與日曆之後，用到最新的
