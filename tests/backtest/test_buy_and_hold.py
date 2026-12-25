@@ -83,7 +83,7 @@ def test_same_spec_and_data_give_identical_bytes_and_match_the_contract(tmp_path
     settings = seed(tmp_path, days, [100.0 + (i % 7) for i in range(40)])
     spec = spec_of("ema_cross", {"fast": 3, "slow": 8}, days)
     first, second = run_strategy(spec, settings), run_strategy(spec, settings)
-    assert schema_errors("api/backtest_result", first) == []
+    assert schema_errors("api/backtest_result_v1", first) == []
     assert len(first["equity"]["buy_and_hold"]) == len(first["equity"]["date"])
     assert json.dumps(first["equity"]["buy_and_hold"]) == json.dumps(second["equity"]["buy_and_hold"])
     assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)

@@ -50,7 +50,7 @@ def wait(client, job_id: str, timeout: float = 30.0) -> dict:
     while True:
         response = client.get(f"{BACKTESTS}/{job_id}")
         assert response.status_code == 200, response.text
-        assert schema_errors("api/backtest_job", response.json()) == []
+        assert schema_errors("api/backtest_job_v1", response.json()) == []
         if response.json()["state"] in ("done", "failed"):
             return response.json()
         assert time.monotonic() < deadline, response.json()
@@ -61,7 +61,7 @@ def test_strategies_describes_every_template(client, settings):
     response = client.get(STRATEGIES)
     assert response.status_code == 200
     document = response.json()
-    assert schema_errors("api/strategies", document) == []
+    assert schema_errors("api/strategies_v1", document) == []
     assert [t["id"] for t in document["templates"]] == list(TEMPLATES)
     for item in document["templates"]:
         template = TEMPLATES[item["id"]]
@@ -77,7 +77,7 @@ def test_submit_then_poll_returns_the_same_result_as_a_direct_run(client, settin
     assert response.status_code == 202, response.text
     assert response.headers["cache-control"] == "no-store"
     created = response.json()
-    assert schema_errors("api/backtest_job", created) == []
+    assert schema_errors("api/backtest_job_v1", created) == []
     assert (created["state"], created["result"], created["request_id"]) == ("queued", None, "req-backtest-1")
 
     job = wait(client, created["job_id"])

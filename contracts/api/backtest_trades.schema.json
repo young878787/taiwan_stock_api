@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/backtest_trades.schema.json",
+  "title": "GET /api/v2/backtests/{job_id}/trades",
+  "description": "交易明細，依買進日排序。價格為原始價（已含滑價）；股利再投入與分割會讓賣出股數不等於買進股數。",
+  "type": "object",
+  "required": [
+    "job_id",
+    "total",
+    "offset",
+    "limit",
+    "items"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "symbol",
+          "name",
+          "status",
+          "signal_date",
+          "entry_date",
+          "entry_price",
+          "entry_shares",
+          "entry_amount",
+          "entry_cost",
+          "exit_date",
+          "exit_price",
+          "exit_shares",
+          "exit_amount",
+          "exit_cost",
+          "exit_reason",
+          "last_price",
+          "holding_days",
+          "net_profit_twd",
+          "net_return"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "本次回測內的編號，自 1 起"
+          },
+          "symbol": {
+            "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/symbol"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "closed",
+              "open"
+            ],
+            "description": "open＝期末持倉中，以最後收盤計價"
+          },
+          "signal_date": {
+            "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date",
+            "description": "買進訊號日"
+          },
+          "entry_date": {
+            "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+          },
+          "entry_price": {
+            "type": "number"
+          },
+          "entry_shares": {
+            "type": "number"
+          },
+          "entry_amount": {
+            "type": "number",
+            "description": "買進價金（元，不含費用）"
+          },
+          "entry_cost": {
+            "type": "number",
+            "description": "買進手續費（元）"
+          },
+          "exit_date": {
+            "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/nullable_date"
+          },
+          "exit_price": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "exit_shares": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "exit_amount": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "exit_cost": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "賣出手續費與證交稅（元）"
+          },
+          "exit_reason": {
+            "anyOf": [
+              {
+                "$ref": "https://kstock.local/contracts/api/backtest_result.schema.json#/$defs/exit_reason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_price": {
+            "type": "number",
+            "description": "賣出價；持倉中為最後收盤"
+          },
+          "holding_days": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "持有交易日數"
+          },
+          "net_profit_twd": {
+            "type": "number",
+            "description": "扣成本後損益；持倉中為未實現"
+          },
+          "net_return": {
+            "type": "number",
+            "description": "損益 ÷（買進價金＋費用）"
+          }
+        }
+      }
+    }
+  }
+}

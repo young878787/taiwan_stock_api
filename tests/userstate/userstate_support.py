@@ -33,9 +33,9 @@ CASES = {
     "drawing_ops_response": ("api/drawing_ops_response.schema.json", "api/drawing_ops_response", DrawingOpsResponse),
     "layout": ("api/layout.schema.json", "api/layout", Layout),
     "watchlist": ("api/watchlist.schema.json", "api/watchlist", Watchlist),
-    "backtest_job": ("api/backtest_job.schema.json", "api/backtest_job", BacktestJob),
-    "backtest_result": ("api/backtest_result.schema.json", "api/backtest_result", BacktestResult),
-    "strategy_spec": ("strategy_spec.schema.json", "strategy_spec", StrategySpec),
+    "backtest_job": ("api/backtest_job_v1.schema.json", "api/backtest_job_v1", BacktestJob),
+    "backtest_result": ("api/backtest_result_v1.schema.json", "api/backtest_result_v1", BacktestResult),
+    "strategy_spec": ("strategy_spec_v1.schema.json", "strategy_spec_v1", StrategySpec),
 }
 
 

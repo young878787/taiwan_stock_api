@@ -10,7 +10,10 @@
 | `cost_schedule.json`（+ `.schema.json`） | 成本表：類別（stock／etf／etn／bond_etf／day_trade_stock）× 生效區間、類別判定規則 | WP-H、kstock 回測引擎預設值 |
 | `price_limits.json`（+ `.schema.json`） | 漲跌幅生效區間；只供判定異常價格（回測 B10），不模擬漲跌停成交 | `kstock.quality.price_jumps` |
 | `jobs.json`（+ `.schema.json`） | collector 工作表：觸發、重試、截止、連鎖、燈號截止（freshness） | WP-K、WP-J（`kstock.obs.health`） |
-| `strategy_spec.schema.json` | 回測請求 StrategySpec v1（模板式、只做多） | WP-H、前端回測表單 |
+| `strategy_spec.schema.json` | 回測請求 StrategySpec v2（五種積木、投組、只做多） | `kstock.backtest`、前端回測表單 |
+| `strategy_spec_v1.schema.json`、`api/*_v1.schema.json` | 第一版回測契約；新執行路徑接手後移除 | 第一版回測 |
+| `optimize_spec.schema.json` | 參數最佳化請求 | `kstock.backtest.optimize`、前端最佳化頁 |
+| `strategy_blocks.schema.json` | 策略積木目錄的格式 | 同上兩者 |
 | `drawing.schema.json` | 線條持久化（錨點為原始價＋交易日，畫在分K 上的另帶時刻） | WP-E、WP-F3 |
 | `log_event.schema.json` | JSONL 日誌事件欄位與 `error_type` | WP-J、`kstock.ops` |
 | `api/*.schema.json` | API v2 請求／回應（共用定義 `api/common.schema.json`） | WP-D（測試以此驗證回應）、WP-F1 |

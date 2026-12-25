@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "data_version": "2026-12-24+3f2a9c1d",
+  "spec_hash": "0000000000000000000000000000000000000000000000000000000000000001",
+  "objective": "sharpe",
+  "partial": false,
+  "planned": 9,
+  "completed": 9,
+  "invalid": 0,
+  "periods": {
+    "search": {
+      "start": "2016-01-04",
+      "end": "2024-12-18"
+    },
+    "holdout": {
+      "start": "2024-12-19",
+      "end": "2026-12-18"
+    }
+  },
+  "axes": [
+    {
+      "path": "entry.fast",
+      "title": "進場：快線",
+      "unit": null,
+      "values": [
+        5,
+        10,
+        15
+      ]
+    },
+    {
+      "path": "entry.slow",
+      "title": "進場：慢線",
+      "unit": null,
+      "values": [
+        20,
+        40,
+        60
+      ]
+    }
+  ],
+  "trials": [
+    {
+      "rank": 1,
+      "params": {
+        "entry.fast": 10,
+        "entry.slow": 40
+      },
+      "objective": 0.9,
+      "eligible": true,
+      "metrics": {
+        "total_return": 0.8,
+        "annual_return": 0.08,
+        "sharpe": 0.9,
+        "sortino": 1.1,
+        "calmar": 0.4,
+        "max_drawdown": 0.2,
+        "profit_factor": 1.5,
+        "closed_trades": 45
+      }
+    },
+    {
+      "rank": 2,
+      "params": {
+        "entry.fast": 5,
+        "entry.slow": 20
+      },
+      "objective": 0.7,
+      "eligible": true,
+      "metrics": {
+        "total_return": 0.8,
+        "annual_return": 0.08,
+        "sharpe": 0.9,
+        "sortino": 1.1,
+        "calmar": 0.4,
+        "max_drawdown": 0.2,
+        "profit_factor": 1.5,
+        "closed_trades": 45
+      }
+    }
+  ],
+  "best": {
+    "params": {
+      "entry.fast": 10,
+      "entry.slow": 40
+    },
+    "spec": {
+      "schema_version": 2,
+      "universe": {
+        "block": "symbols",
+        "params": {
+          "symbols": [
+            "2330"
+          ]
+        }
+      },
+      "period": {
+        "start": "2016-01-04",
+        "end": "2026-12-18"
+      },
+      "entry": {
+        "block": "ema_cross",
+        "params": {
+          "fast": 10,
+          "slow": 40
+        }
+      },
+      "exits": [
+        {
+          "block": "signal_off",
+          "params": {}
+        }
+      ]
+    },
+    "in_sample": {
+      "total_return": 0.8,
+      "annual_return": 0.08,
+      "sharpe": 0.9,
+      "sortino": 1.1,
+      "calmar": 0.4,
+      "max_drawdown": 0.2,
+      "profit_factor": 1.5,
+      "closed_trades": 45
+    },
+    "holdout": {
+      "total_return": 0.8,
+      "annual_return": 0.08,
+      "sharpe": 0.9,
+      "sortino": 1.1,
+      "calmar": 0.4,
+      "max_drawdown": 0.2,
+      "profit_factor": 1.5,
+      "closed_trades": 45
+    },
+    "holdout_benchmark": 0.12
+  },
+  "walk_forward": {
+    "windows": [
+      {
+        "train": {
+          "start": "2016-01-04",
+          "end": "2021-01-03"
+        },
+        "test": {
+          "start": "2021-01-04",
+          "end": "2022-01-03"
+        },
+        "params": {
+          "entry.fast": 10,
+          "entry.slow": 40
+        },
+        "train_objective": 0.8,
+        "test_return": 0.05,
+        "test_benchmark_return": 0.2,
+        "test_closed_trades": 6
+      }
+    ],
+    "metrics": {
+      "total_return": 0.8,
+      "annual_return": 0.08,
+      "sharpe": 0.9,
+      "sortino": 1.1,
+      "calmar": 0.4,
+      "max_drawdown": 0.2,
+      "profit_factor": 1.5,
+      "closed_trades": 45
+    },
+    "benchmark_annual_return": 0.12,
+    "curve": {
+      "date": [
+        "2021-01-04",
+        "2021-01-05"
+      ],
+      "equity": [
+        1.0,
+        1.01
+      ],
+      "benchmark": [
+        1.0,
+        null
+      ]
+    }
+  },
+  "deflated_sharpe": {
+    "trials": 9,
+    "observed": 0.9,
+    "expected_max": 0.6,
+    "probability": 0.7,
+    "significant": false
+  },
+  "stability": {
+    "best": 0.9,
+    "neighbor_median": 0.6,
+    "neighbors": 8,
+    "warning": false
+  },
+  "holdout_views": 1,
+  "limitations": [
+    "樣本內數字會高估績效。"
+  ]
+}

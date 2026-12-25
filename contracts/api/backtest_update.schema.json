@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/backtest_update.schema.json",
+  "title": "PATCH /api/v2/backtests/{job_id}",
+  "description": "改名稱或釘選；至少給一項。",
+  "type": "object",
+  "additionalProperties": false,
+  "minProperties": 1,
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "pinned": {
+      "type": "boolean"
+    }
+  }
+}

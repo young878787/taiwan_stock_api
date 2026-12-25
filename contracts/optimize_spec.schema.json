@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/optimize_spec.schema.json",
+  "title": "參數最佳化請求（OptimizeSpec v1）",
+  "description": "POST /api/v2/optimizations 的請求本體。在 base 策略上改動 space 列出的參數，每一組都是一次完整的扣成本回測。主結論用樣本外（保留期、滾動驗證），樣本內只供對照。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "base",
+    "space"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "base": {
+      "$ref": "https://kstock.local/contracts/strategy_spec.schema.json"
+    },
+    "space": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 6,
+      "items": {
+        "$ref": "#/$defs/axis"
+      },
+      "description": "要搜尋的參數；path 不可重複"
+    },
+    "method": {
+      "enum": [
+        "grid",
+        "random"
+      ],
+      "default": "grid",
+      "description": "grid＝全部組合（超過 max_trials 會被拒絕）；random＝依 seed 不重複抽樣"
+    },
+    "max_trials": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 5000,
+      "default": 1000
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647,
+      "default": 1
+    },
+    "objective": {
+      "enum": [
+        "sharpe",
+        "annual_return",
+        "calmar",
+        "sortino",
+        "profit_factor"
+      ],
+      "default": "sharpe"
+    },
+    "constraints": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "min_trades": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000,
+          "default": 30,
+          "description": "訓練期完整交易筆數低於此數的組合不列入最佳"
+        },
+        "max_drawdown": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": null
+        }
+      },
+      "default": {}
+    },
+    "validation": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "holdout_years": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "default": 2,
+          "description": "最後幾年不參與搜尋；0＝不保留（結果會標註沒有樣本外驗證）"
+        },
+        "walk_forward": {
+          "type": "boolean",
+          "default": true,
+          "description": "用前 train_years 年選參數、測後 test_years 年，逐段往後推"
+        },
+        "train_years": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 15,
+          "default": 5
+        },
+        "test_years": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 5,
+          "default": 1
+        }
+      },
+      "default": {}
+    }
+  },
+  "$defs": {
+    "axis": {
+      "description": "path 例：entry.fast、filters.0.days、ranking.n、exits.1.pct、universe.n、portfolio.max_positions",
+      "type": "object",
+      "required": [
+        "path",
+        "values"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.[0-7]|portfolio)\\.[a-z][a-z0-9_]{0,40}$"
+        },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "type": [
+              "number",
+              "string",
+              "boolean"
+            ]
+          },
+          "description": "候選值，依序；前端把範圍與間距展開成清單"
+        }
+      }
+    }
+  }
+}

@@ -202,7 +202,7 @@ def test_server_library_errors_go_to_jsonl_masked(settings, capsys, name):  # no
 
 def test_startup_interrupts_unfinished_runs(settings):  # noqa: F811
     store = user_store(settings)
-    examples = sorted((settings.contracts_dir / "examples" / "strategy_spec").glob("valid_*.json"))
+    examples = sorted((settings.contracts_dir / "examples" / "strategy_spec_v1").glob("valid_*.json"))
     spec = json.loads(examples[0].read_text("utf-8"))
     run = store.create_backtest_run(spec, spec_hash="0" * 64)
     with make_client(settings):

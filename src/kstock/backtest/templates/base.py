@@ -1,4 +1,4 @@
-"""模板定義的共用部分：參數 Schema（取自 contracts/strategy_spec.schema.json）、參數檢查、持倉狀態機。"""
+"""模板定義的共用部分：參數 Schema（取自 contracts/strategy_spec_v1.schema.json）、參數檢查、持倉狀態機。"""
 
 from __future__ import annotations
 
@@ -44,12 +44,12 @@ class Template:
     indicator_params: Mapping[str, tuple[str, str]] = field(default_factory=dict)
 
     def definition(self, contracts_dir: Path) -> dict:
-        text = (contracts_dir / "strategy_spec.schema.json").read_text(encoding="utf-8")
+        text = (contracts_dir / "strategy_spec_v1.schema.json").read_text(encoding="utf-8")
         return json.loads(text)["$defs"][self.id]
 
     def params_schema(self, contracts_dir: Path) -> dict:
         """不含 `$ref` 的參數 Schema；上下限併入指標目錄，跨參數限制放在 `x-constraints`。"""
-        text = (contracts_dir / "strategy_spec.schema.json").read_text(encoding="utf-8")
+        text = (contracts_dir / "strategy_spec_v1.schema.json").read_text(encoding="utf-8")
         definitions = json.loads(text)["$defs"]
         schema = definitions[self.id]
         properties = {}

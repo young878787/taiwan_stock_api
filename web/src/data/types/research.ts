@@ -134,7 +134,7 @@ export type Period = number;
 
 /**
  * POST /api/v2/backtests（202）與 GET /api/v2/backtests/{job_id}
- * POST 回 {job_id, state=queued}；GET 回完整狀態。spec 為 contracts/strategy_spec.schema.json。
+ * POST 回 {job_id, state=queued}；GET 回完整狀態。spec 為 contracts/strategy_spec_v1.schema.json。
  */
 export interface BacktestJob {
   job_id: string;
@@ -390,7 +390,7 @@ export interface ResearchReportsResponse {
 }
 /**
  * GET /api/v2/strategies
- * 可用模板：id、名稱、說明與參數 JSON Schema（取自 contracts/strategy_spec.schema.json 的 $defs），前端據此產生表單。
+ * 可用模板：id、名稱、說明與參數 JSON Schema（取自 contracts/strategy_spec_v1.schema.json 的 $defs），前端據此產生表單。
  */
 export interface StrategiesResponse {
   schema_version: 1;

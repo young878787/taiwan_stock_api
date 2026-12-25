@@ -1,125 +1,200 @@
 {
-  "job_id": "7e1d2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b",
+  "job_id": "44444444-4444-4444-8444-444444444444",
+  "kind": "backtest",
   "state": "done",
-  "submitted_at": "2026-12-21T20:30:00+08:00",
-  "started_at": "2026-12-21T20:30:01+08:00",
-  "finished_at": "2026-12-21T20:30:04+08:00",
+  "name": "",
+  "legacy": false,
+  "pinned": false,
+  "submitted_at": "2026-12-25T10:00:00+08:00",
+  "started_at": "2026-12-25T10:00:01+08:00",
+  "finished_at": "2026-12-25T10:00:02+08:00",
+  "request_id": "req-1",
+  "data_version": "2026-12-24+3f2a9c1d",
+  "queue_position": null,
+  "progress": null,
   "spec": {
-    "schema_version": 1,
-    "template": "ema_cross",
-    "params": {
-      "fast": 12,
-      "slow": 26
+    "schema_version": 2,
+    "universe": {
+      "block": "symbols",
+      "params": {
+        "symbols": [
+          "2330"
+        ]
+      }
     },
-    "symbol": "2330",
-    "start": "2016-01-04",
-    "end": "2026-12-18"
-  },
-  "result": {
-    "schema_version": 1,
-    "data_version": "2026-12-18+3f2a9c1d",
-    "spec_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "symbol": "2330",
-    "category": "stock",
     "period": {
       "start": "2016-01-04",
-      "end": "2026-12-18",
-      "bars": 2690
+      "end": "2026-12-18"
+    },
+    "entry": {
+      "block": "ema_cross",
+      "params": {
+        "fast": 12,
+        "slow": 26
+      }
+    },
+    "exits": [
+      {
+        "block": "signal_off",
+        "params": {}
+      }
+    ]
+  },
+  "error": null,
+  "result": {
+    "schema_version": 2,
+    "data_version": "2026-12-24+3f2a9c1d",
+    "spec_hash": "0000000000000000000000000000000000000000000000000000000000000001",
+    "universe": {
+      "label": "指定代碼 2330",
+      "symbols": 1,
+      "traded": 1
+    },
+    "period": {
+      "start": "2026-12-21",
+      "end": "2026-12-24",
+      "bars": 4
     },
     "conventions": {
-      "execution": "signal_t_close_effective_t1",
+      "execution": "next_open",
       "returns": "backward_adjusted_total_return",
       "benchmark": "taiex_total_return",
       "direction": "long_only"
     },
     "costs_applied": [
       {
+        "category": "stock",
         "effective_from": "2008-01-01",
         "effective_to": null,
         "commission_rate": 0.001425,
         "sell_tax_rate": 0.003,
         "slippage_bps": 0,
+        "min_commission_twd": 20,
         "status": "enacted"
       }
     ],
+    "capital_twd": 1000000,
     "metrics": {
       "net": {
-        "total_return": 0.42,
-        "annual_return": 0.071,
-        "sharpe": 0.55,
-        "max_drawdown": 0.31,
-        "volatility": 0.19,
-        "trade_count": 38,
-        "win_rate": 0.52,
-        "exposure": 0.61
-      },
-      "gross": {
-        "total_return": 0.61,
-        "annual_return": 0.094,
-        "sharpe": 0.55,
-        "max_drawdown": 0.31,
-        "volatility": 0.19,
-        "trade_count": 38,
-        "win_rate": 0.52,
-        "exposure": 0.61
-      },
-      "buy_and_hold": {
-        "total_return": 3.1,
-        "annual_return": 0.141,
-        "sharpe": 0.83,
-        "max_drawdown": 0.45,
-        "volatility": 0.27,
-        "trade_count": 1,
-        "win_rate": 0.51,
-        "exposure": 1.0
+        "net_profit_twd": 41200,
+        "total_return": 0.0412,
+        "annual_return": 0.5,
+        "sharpe": 1.2,
+        "sortino": null,
+        "volatility": 0.2,
+        "max_drawdown": 0.01,
+        "longest_drawdown_days": 3,
+        "calmar": 50.0,
+        "exposure": 0.75,
+        "turnover_annual": 12.0,
+        "total_cost_twd": 1400,
+        "commission_twd": 1400,
+        "tax_twd": 0,
+        "slippage_twd": 0
       },
       "benchmark": {
-        "total_return": 2.1,
-        "annual_return": 0.11,
-        "sharpe": 0.8,
-        "max_drawdown": 0.28,
-        "volatility": 0.18
+        "total_return": 0.0412,
+        "annual_return": 0.5,
+        "sharpe": 1.2,
+        "sortino": null,
+        "volatility": 0.2,
+        "max_drawdown": 0.01,
+        "longest_drawdown_days": 3,
+        "calmar": 50.0
       },
-      "excess_annual_return_net": -0.039
+      "buy_and_hold": {
+        "total_return": 0.0412,
+        "annual_return": 0.5,
+        "sharpe": 1.2,
+        "sortino": null,
+        "volatility": 0.2,
+        "max_drawdown": 0.01,
+        "longest_drawdown_days": 3,
+        "calmar": 50.0
+      },
+      "excess_annual_return": 0.0
     },
-    "equity": {
+    "orders": {
+      "closed_trades": 0,
+      "open_positions": 1,
+      "buy_orders": 1,
+      "sell_orders": 0,
+      "unfilled_cash": 0,
+      "unfilled_lot": 0,
+      "win_rate": null,
+      "profit_factor": null,
+      "avg_win_twd": null,
+      "avg_loss_twd": null,
+      "avg_return": null,
+      "avg_holding_days": null
+    },
+    "curve": {
       "date": [
-        "2016-01-04",
-        "2016-01-05"
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24"
       ],
-      "net": [
-        1.0,
-        0.998
-      ],
-      "gross": [
-        1.0,
-        1.0
-      ],
-      "buy_and_hold": [
-        1.0,
-        0.998
+      "equity": [
+        1000000,
+        998600,
+        1020000,
+        1041200
       ],
       "benchmark": [
-        1.0,
-        1.004
+        1000000,
+        1001000,
+        1002000,
+        1003000
+      ],
+      "buy_and_hold": [
+        1000000,
+        998600,
+        1020000,
+        1041200
+      ],
+      "drawdown": [
+        0,
+        -0.0014,
+        0,
+        0
       ]
     },
-    "trades": [
+    "yearly": [
       {
-        "entry_date": "2016-01-04",
-        "entry_price_raw": 143.0,
-        "exit_date": "2016-02-17",
-        "exit_price_raw": 151.5,
-        "holding_days": 25,
-        "return_gross": 0.0594,
-        "return_net": 0.0535,
-        "status": "closed"
+        "year": 2026,
+        "partial": true,
+        "net_profit_twd": 41200,
+        "net_return": 0.0412,
+        "benchmark_return": 0.003,
+        "excess_return": 0.0382,
+        "max_drawdown": 0.0014,
+        "closed_trades": 0
       }
     ],
+    "monthly": [
+      {
+        "year": 2026,
+        "month": 12,
+        "net_return": 0.0412,
+        "benchmark_return": 0.003
+      }
+    ],
+    "symbols": [
+      {
+        "symbol": "2330",
+        "name": "台積電",
+        "category": "stock",
+        "closed_trades": 0,
+        "open": true,
+        "net_profit_twd": 41200,
+        "win_rate": null
+      }
+    ],
+    "exit_reasons": [],
+    "anomalies": [],
     "limitations": [
-      "漲跌停無法成交未建模",
-      "手續費最低 20 元未建模",
-      "整張限制與流動性衝擊未建模"
+      "未考慮漲跌停與單量能否成交。"
     ]
   }
 }

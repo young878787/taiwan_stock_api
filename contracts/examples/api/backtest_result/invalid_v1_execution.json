@@ -1,0 +1,156 @@
+{
+  "schema_version": 2,
+  "data_version": "2026-12-24+3f2a9c1d",
+  "spec_hash": "0000000000000000000000000000000000000000000000000000000000000001",
+  "universe": {
+    "label": "指定代碼 2330",
+    "symbols": 1,
+    "traded": 1
+  },
+  "period": {
+    "start": "2026-12-21",
+    "end": "2026-12-24",
+    "bars": 4
+  },
+  "conventions": {
+    "execution": "signal_t_close_effective_t1",
+    "returns": "backward_adjusted_total_return",
+    "benchmark": "taiex_total_return",
+    "direction": "long_only"
+  },
+  "costs_applied": [
+    {
+      "category": "stock",
+      "effective_from": "2008-01-01",
+      "effective_to": null,
+      "commission_rate": 0.001425,
+      "sell_tax_rate": 0.003,
+      "slippage_bps": 0,
+      "min_commission_twd": 20,
+      "status": "enacted"
+    }
+  ],
+  "capital_twd": 1000000,
+  "metrics": {
+    "net": {
+      "net_profit_twd": 41200,
+      "total_return": 0.0412,
+      "annual_return": 0.5,
+      "sharpe": 1.2,
+      "sortino": null,
+      "volatility": 0.2,
+      "max_drawdown": 0.01,
+      "longest_drawdown_days": 3,
+      "calmar": 50.0,
+      "exposure": 0.75,
+      "turnover_annual": 12.0,
+      "total_cost_twd": 1400,
+      "commission_twd": 1400,
+      "tax_twd": 0,
+      "slippage_twd": 0
+    },
+    "benchmark": {
+      "total_return": 0.0412,
+      "annual_return": 0.5,
+      "sharpe": 1.2,
+      "sortino": null,
+      "volatility": 0.2,
+      "max_drawdown": 0.01,
+      "longest_drawdown_days": 3,
+      "calmar": 50.0
+    },
+    "buy_and_hold": {
+      "total_return": 0.0412,
+      "annual_return": 0.5,
+      "sharpe": 1.2,
+      "sortino": null,
+      "volatility": 0.2,
+      "max_drawdown": 0.01,
+      "longest_drawdown_days": 3,
+      "calmar": 50.0
+    },
+    "excess_annual_return": 0.0
+  },
+  "orders": {
+    "closed_trades": 0,
+    "open_positions": 1,
+    "buy_orders": 1,
+    "sell_orders": 0,
+    "unfilled_cash": 0,
+    "unfilled_lot": 0,
+    "win_rate": null,
+    "profit_factor": null,
+    "avg_win_twd": null,
+    "avg_loss_twd": null,
+    "avg_return": null,
+    "avg_holding_days": null
+  },
+  "curve": {
+    "date": [
+      "2026-12-21",
+      "2026-12-22",
+      "2026-12-23",
+      "2026-12-24"
+    ],
+    "equity": [
+      1000000,
+      998600,
+      1020000,
+      1041200
+    ],
+    "benchmark": [
+      1000000,
+      1001000,
+      1002000,
+      1003000
+    ],
+    "buy_and_hold": [
+      1000000,
+      998600,
+      1020000,
+      1041200
+    ],
+    "drawdown": [
+      0,
+      -0.0014,
+      0,
+      0
+    ]
+  },
+  "yearly": [
+    {
+      "year": 2026,
+      "partial": true,
+      "net_profit_twd": 41200,
+      "net_return": 0.0412,
+      "benchmark_return": 0.003,
+      "excess_return": 0.0382,
+      "max_drawdown": 0.0014,
+      "closed_trades": 0
+    }
+  ],
+  "monthly": [
+    {
+      "year": 2026,
+      "month": 12,
+      "net_return": 0.0412,
+      "benchmark_return": 0.003
+    }
+  ],
+  "symbols": [
+    {
+      "symbol": "2330",
+      "name": "台積電",
+      "category": "stock",
+      "closed_trades": 0,
+      "open": true,
+      "net_profit_twd": 41200,
+      "win_rate": null
+    }
+  ],
+  "exit_reasons": [],
+  "anomalies": [],
+  "limitations": [
+    "未考慮漲跌停與單量能否成交。"
+  ]
+}

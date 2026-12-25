@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "base": {
+    "schema_version": 2,
+    "universe": {
+      "block": "symbols",
+      "params": {
+        "symbols": [
+          "2330"
+        ]
+      }
+    },
+    "period": {
+      "start": "2016-01-04",
+      "end": "2026-12-18"
+    },
+    "entry": {
+      "block": "ema_cross",
+      "params": {
+        "fast": 12,
+        "slow": 26
+      }
+    },
+    "exits": [
+      {
+        "block": "signal_off",
+        "params": {}
+      }
+    ]
+  },
+  "space": [
+    {
+      "path": "entry.fast",
+      "values": [
+        5,
+        10,
+        15
+      ]
+    },
+    {
+      "path": "entry.slow",
+      "values": [
+        20,
+        40,
+        60
+      ]
+    }
+  ],
+  "method": "grid",
+  "max_trials": 5001,
+  "seed": 1,
+  "objective": "sharpe",
+  "constraints": {
+    "min_trades": 30,
+    "max_drawdown": 0.4
+  },
+  "validation": {
+    "holdout_years": 2,
+    "walk_forward": true,
+    "train_years": 5,
+    "test_years": 1
+  }
+}

@@ -55,7 +55,7 @@ def test_result_matches_contract_and_is_reproducible(tmp_path):
     settings = seed(tmp_path)
     spec = spec_of("ema_cross", {"fast": 3, "slow": 8}, DAYS)
     first, second = run_strategy(spec, settings), run_strategy(spec, settings)
-    assert schema_errors("api/backtest_result", first) == []
+    assert schema_errors("api/backtest_result_v1", first) == []
     assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
     assert first["spec_hash"] == spec_hash(spec)
     assert first["period"] == {"start": "2024-01-02", "end": DAYS[-1].isoformat(), "bars": 300}
@@ -225,7 +225,7 @@ def test_missing_adjust_events_are_never_silent(tmp_path):
     # 沒有任何事件資料時，不得同時宣稱價格已依事件表復權
     assert not any("價格依 adj_event 表復權" in item for item in result["limitations"])
     assert result["conventions"]["returns"] == "unadjusted_price_return"
-    assert schema_errors("api/backtest_result", result) == []
+    assert schema_errors("api/backtest_result_v1", result) == []
 
 
 def test_partial_adjust_event_coverage_is_disclosed(tmp_path):
@@ -297,7 +297,7 @@ def test_benchmark_is_null_rather_than_substituted(tmp_path, index_days, reason)
     assert result["equity"]["benchmark"] == [None] * 300
     assert result["conventions"]["benchmark"] == "unavailable"
     assert limitation(result, reason)
-    assert schema_errors("api/backtest_result", result) == []
+    assert schema_errors("api/backtest_result_v1", result) == []
 
 
 def test_a_few_missing_benchmark_days_are_carried_forward(tmp_path):

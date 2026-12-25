@@ -1,0 +1,84 @@
+{
+  "job_id": "44444444-4444-4444-8444-444444444444",
+  "kind": "optimization",
+  "state": "running",
+  "name": "",
+  "legacy": false,
+  "pinned": false,
+  "submitted_at": "2026-12-25T10:00:00+08:00",
+  "started_at": "2026-12-25T10:00:01+08:00",
+  "finished_at": null,
+  "request_id": "req-1",
+  "data_version": "2026-12-24+3f2a9c1d",
+  "queue_position": null,
+  "progress": {
+    "done": 40,
+    "total": 100,
+    "label": "搜尋參數"
+  },
+  "spec": {
+    "schema_version": 1,
+    "base": {
+      "schema_version": 2,
+      "universe": {
+        "block": "symbols",
+        "params": {
+          "symbols": [
+            "2330"
+          ]
+        }
+      },
+      "period": {
+        "start": "2016-01-04",
+        "end": "2026-12-18"
+      },
+      "entry": {
+        "block": "ema_cross",
+        "params": {
+          "fast": 12,
+          "slow": 26
+        }
+      },
+      "exits": [
+        {
+          "block": "signal_off",
+          "params": {}
+        }
+      ]
+    },
+    "space": [
+      {
+        "path": "entry.fast",
+        "values": [
+          5,
+          10,
+          15
+        ]
+      },
+      {
+        "path": "entry.slow",
+        "values": [
+          20,
+          40,
+          60
+        ]
+      }
+    ],
+    "method": "grid",
+    "max_trials": 100,
+    "seed": 1,
+    "objective": "sharpe",
+    "constraints": {
+      "min_trades": 30,
+      "max_drawdown": 0.4
+    },
+    "validation": {
+      "holdout_years": 2,
+      "walk_forward": true,
+      "train_years": 5,
+      "test_years": 1
+    }
+  },
+  "error": null,
+  "result": null
+}

@@ -166,7 +166,7 @@ test("詳情卡的星號與指令面板：把目前標的加入、移出自選",
 
 test("回測表單帶入目前標的與近 5 年；改過的欄位不再跟著變", async ({ page }) => {
   await mockShell(page);
-  const folder = new URL("../../../../contracts/examples/api/strategies/", import.meta.url);
+  const folder = new URL("../../../../contracts/examples/api/strategies_v1/", import.meta.url);
   const file = readdirSync(folder).find((name) => name.startsWith("valid_")) as string;
   await page.route("**/api/v2/strategies", (route) => route.fulfill({ json: JSON.parse(readFileSync(new URL(file, folder), "utf-8")) as object }));
   await openShell(page);

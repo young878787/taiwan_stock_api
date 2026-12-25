@@ -13,9 +13,9 @@ const example = (folder: string, prefix: string) => {
 
 test("回測頁：第一次開啟才下載、切頁後結果還在、主圖不卸載", async ({ page }) => {
   const mock = await mockShell(page);
-  const result = { ...example("backtest_result", "valid_"), symbol: "2330" };
+  const result = { ...example("backtest_result_v1", "valid_"), symbol: "2330" };
   const job = { job_id: "44444444-4444-4444-8444-444444444444", state: "queued" };
-  await page.route("**/api/v2/strategies", (route) => route.fulfill({ json: example("strategies", "valid_") }));
+  await page.route("**/api/v2/strategies", (route) => route.fulfill({ json: example("strategies_v1", "valid_") }));
   let submitted: Record<string, unknown> = {};
   await page.route("**/api/v2/backtests", (route) => {
     submitted = route.request().postDataJSON() as Record<string, unknown>;

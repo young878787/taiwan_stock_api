@@ -243,8 +243,8 @@ def test_layout_and_strategy_examples_reference_catalog():
 
 def test_strategy_template_defaults_are_valid_params(registry):
     """每個模板的參數預設值組起來本身就是合法 params（前端表單初始值）。"""
-    spec_schema = load_json(CONTRACTS / "strategy_spec.schema.json")
-    validator = validator_for(CONTRACTS / "strategy_spec.schema.json", registry)
+    spec_schema = load_json(CONTRACTS / "strategy_spec_v1.schema.json")
+    validator = validator_for(CONTRACTS / "strategy_spec_v1.schema.json", registry)
     for template in spec_schema["properties"]["template"]["enum"]:
         props = spec_schema["$defs"][template]["properties"]
         params = {k: v["default"] for k, v in props.items()}
@@ -280,3 +280,31 @@ def test_design_doc_section6_lists_every_contract_file():
     actual = {p.name for p in CONTRACTS.glob("*.json")} | {"api/"} | {"README.md"}
     for name in actual:
         assert name in listed, f"contracts/{name} 未登錄於設計文件 §6.3"
+
+
+# ---------------------------------------------------------------- 漲跌幅表
+
+
+def test_price_limits_contiguous_from_2008_and_open_ended():
+    rows = sorted(load_json(CONTRACTS / "price_limits.json")["entries"], key=lambda e: e["effective_from"])
+    assert rows[0]["effective_from"] == "2008-01-01"
+    assert rows[-1]["effective_to"] is None
+    for a, b in zip(rows, rows[1:]):
+        assert _d(a["effective_to"]) + timedelta(days=1) == _d(b["effective_from"])
+    assert [(r["effective_from"], r["limit"]) for r in rows] == [("2008-01-01", 0.07), ("2015-06-01", 0.10)]
+
+
+# ---------------------------------------------------------------- 回測 v2
+
+
+def test_backtest_v2_schemas_share_one_exit_reason_and_trial_metrics():
+    """買賣原因與各組指標只有一份定義，別的檔以 $ref 引用。"""
+    trades = load_json(CONTRACTS / "api" / "backtest_trades.schema.json")
+    item = trades["properties"]["items"]["items"]["properties"]["exit_reason"]
+    assert item["anyOf"][0]["$ref"].endswith("api/backtest_result.schema.json#/$defs/exit_reason")
+
+
+def test_backtest_curves_in_examples_have_equal_length():
+    for ex in (EXAMPLES / "api" / "backtest_result").glob("valid_*.json"):
+        curve = load_json(ex)["curve"]
+        assert {len(v) for v in curve.values() if v is not None} == {len(curve["date"])}, ex.name

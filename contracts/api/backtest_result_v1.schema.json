@@ -1,0 +1,480 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/backtest_result_v1.schema.json",
+  "title": "回測結果",
+  "description": "GET /api/v2/backtests/{job_id} 在 state=done 時的 result。主數字為淨績效（metrics.net）；gross 只回答訊號有無 alpha。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "data_version",
+    "spec_hash",
+    "symbol",
+    "category",
+    "period",
+    "conventions",
+    "costs_applied",
+    "metrics",
+    "equity",
+    "trades",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "data_version": {
+      "$ref": "common.schema.json#/$defs/data_version"
+    },
+    "spec_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "正規化 StrategySpec（鍵排序、補預設值）的 sha256"
+    },
+    "symbol": {
+      "$ref": "common.schema.json#/$defs/symbol"
+    },
+    "category": {
+      "$ref": "common.schema.json#/$defs/category"
+    },
+    "period": {
+      "type": "object",
+      "required": [
+        "start",
+        "end",
+        "bars"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "end": {
+          "$ref": "common.schema.json#/$defs/date"
+        },
+        "bars": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "conventions": {
+      "type": "object",
+      "required": [
+        "execution",
+        "returns",
+        "benchmark",
+        "direction"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "execution": {
+          "const": "signal_t_close_effective_t1",
+          "description": "t 日收盤訊號、t 日收盤（盤後定價）成交、t+1 起計損益"
+        },
+        "returns": {
+          "enum": [
+            "backward_adjusted_total_return",
+            "unadjusted_price_return"
+          ],
+          "description": "unadjusted_price_return＝正本沒有任何復權事件資料：報酬未含息、未處理減資分割，畫面不得稱為含息"
+        },
+        "benchmark": {
+          "enum": [
+            "taiex_total_return",
+            "equal_weight_fallback",
+            "unavailable"
+          ],
+          "description": "unavailable＝基準從缺（metrics.benchmark 為 null）；fallback 時結果頁須醒目標註"
+        },
+        "direction": {
+          "const": "long_only"
+        }
+      }
+    },
+    "costs_applied": {
+      "type": "array",
+      "minItems": 1,
+      "description": "回測期間實際套用的成本表區段",
+      "items": {
+        "type": "object",
+        "required": [
+          "effective_from",
+          "effective_to",
+          "commission_rate",
+          "sell_tax_rate",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "effective_from": {
+            "$ref": "common.schema.json#/$defs/date"
+          },
+          "effective_to": {
+            "$ref": "common.schema.json#/$defs/nullable_date"
+          },
+          "commission_rate": {
+            "type": "number"
+          },
+          "sell_tax_rate": {
+            "type": "number"
+          },
+          "slippage_bps": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "enacted",
+              "pending_legislation"
+            ]
+          }
+        }
+      }
+    },
+    "metrics": {
+      "type": "object",
+      "required": [
+        "net",
+        "gross",
+        "buy_and_hold",
+        "benchmark"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "net": {
+          "type": "object",
+          "required": [
+            "total_return",
+            "annual_return",
+            "sharpe",
+            "max_drawdown",
+            "volatility"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "total_return": {
+              "type": "number"
+            },
+            "annual_return": {
+              "type": "number"
+            },
+            "sharpe": {
+              "type": "number"
+            },
+            "max_drawdown": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "volatility": {
+              "type": "number",
+              "minimum": 0
+            },
+            "trade_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "win_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "exposure": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1,
+              "description": "持倉日占比"
+            }
+          }
+        },
+        "gross": {
+          "type": "object",
+          "required": [
+            "total_return",
+            "annual_return",
+            "sharpe",
+            "max_drawdown",
+            "volatility"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "total_return": {
+              "type": "number"
+            },
+            "annual_return": {
+              "type": "number"
+            },
+            "sharpe": {
+              "type": "number"
+            },
+            "max_drawdown": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "volatility": {
+              "type": "number",
+              "minimum": 0
+            },
+            "trade_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "win_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "exposure": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1,
+              "description": "持倉日占比"
+            }
+          }
+        },
+        "buy_and_hold": {
+          "type": "object",
+          "required": [
+            "total_return",
+            "annual_return",
+            "sharpe",
+            "max_drawdown",
+            "volatility"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "total_return": {
+              "type": "number"
+            },
+            "annual_return": {
+              "type": "number"
+            },
+            "sharpe": {
+              "type": "number"
+            },
+            "max_drawdown": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "volatility": {
+              "type": "number",
+              "minimum": 0
+            },
+            "trade_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "win_rate": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1
+            },
+            "exposure": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 1,
+              "description": "持倉日占比"
+            }
+          },
+          "description": "同標的買進持有（含成本）：第一個可交易日收盤買進、損益自次日起、期末不賣出；與 net 同期間、同價格、同成本表。舊版結果沒有此欄位"
+        },
+        "benchmark": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "total_return",
+                "annual_return",
+                "sharpe",
+                "max_drawdown",
+                "volatility"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "total_return": {
+                  "type": "number"
+                },
+                "annual_return": {
+                  "type": "number"
+                },
+                "sharpe": {
+                  "type": "number"
+                },
+                "max_drawdown": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "volatility": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "trade_count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "win_rate": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "exposure": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "持倉日占比"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "excess_annual_return_net": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "淨年化 − 基準年化（主要結論數字）"
+        }
+      }
+    },
+    "equity": {
+      "type": "object",
+      "required": [
+        "date",
+        "net",
+        "gross",
+        "buy_and_hold",
+        "benchmark"
+      ],
+      "additionalProperties": false,
+      "description": "起點為 1.0 的淨值序列（欄式、等長）",
+      "properties": {
+        "date": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/date"
+          }
+        },
+        "net": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "gross": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "buy_and_hold": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "description": "同標的買進持有的淨值"
+        },
+        "benchmark": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "trades": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "entry_date",
+          "entry_price_raw",
+          "exit_date",
+          "exit_price_raw",
+          "holding_days",
+          "return_gross",
+          "return_net",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "entry_date": {
+            "$ref": "common.schema.json#/$defs/date"
+          },
+          "entry_price_raw": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "原始價（盤後定價＝訊號日收盤）"
+          },
+          "exit_date": {
+            "$ref": "common.schema.json#/$defs/nullable_date"
+          },
+          "exit_price_raw": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "holding_days": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "持有交易日數"
+          },
+          "return_gross": {
+            "type": "number"
+          },
+          "return_net": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "closed",
+              "open"
+            ],
+            "description": "open＝樣本結束仍持倉，以最後收盤標記、不計出場成本"
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "固定附：漲跌停無法成交、最低手續費 20 元、整張與流動性衝擊未建模；pending_legislation 成本區段亦須列出"
+    }
+  }
+}

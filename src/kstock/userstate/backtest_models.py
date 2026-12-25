@@ -1,6 +1,6 @@
 """回測請求、結果與工作狀態的契約模型。
 
-對應 contracts/strategy_spec.schema.json 與 contracts/api/{backtest_job,backtest_result}.schema.json。
+對應 contracts/strategy_spec_v1.schema.json 與 contracts/api/{backtest_job,backtest_result}.schema.json。
 參數間的大小關係（fast < slow、buy_below < sell_above）契約明定由伺服器檢查，不在此模型。
 """
 

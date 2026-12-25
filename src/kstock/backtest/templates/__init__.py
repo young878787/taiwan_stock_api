@@ -1,4 +1,4 @@
-"""回測模板註冊（D8）。新增模板＝加一個模組、在 `TEMPLATES` 登錄，並同步 contracts/strategy_spec.schema.json。
+"""回測模板註冊（D8）。新增模板＝加一個模組、在 `TEMPLATES` 登錄，並同步 contracts/strategy_spec_v1.schema.json。
 
 訊號一律是「第 t 根收盤後的 0／1 目標部位」，只用第 t 根以前（含）的價格。
 """

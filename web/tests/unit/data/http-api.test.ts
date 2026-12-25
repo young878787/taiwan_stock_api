@@ -29,7 +29,7 @@ function stub(respond: (call: Call) => Response = () => Response.json({})) {
 
 const watchlist = contractJson<Watchlist>("examples/api/watchlist/valid_core.json");
 const layout = contractJson<Layout>("examples/api/layout/valid_default.json");
-const spec = contractJson<StrategySpec>("examples/strategy_spec/valid_ema_cross_minimal.json");
+const spec = contractJson<StrategySpec>("examples/strategy_spec_v1/valid_ema_cross_minimal.json");
 
 describe("API client 端點（§6.1）", () => {
   it("每個端點的方法、路徑與查詢字串", async () => {
