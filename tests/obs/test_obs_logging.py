@@ -177,10 +177,10 @@ def test_plain_stdlib_calls_still_satisfy_contract(logs):
 
 
 def test_non_category_kstock_logger_is_not_lost(logs):
-    logging.getLogger("kstock.adapters.finmind").warning("舊式 logger")
+    logging.getLogger("kstock.adapters.twse").warning("舊式 logger")
     [event] = logs.read("scheduler")
     assert event["logger"] == "kstock.scheduler.unrouted"
-    assert event["extra"]["logger_name"] == "kstock.adapters.finmind"
+    assert event["extra"]["logger_name"] == "kstock.adapters.twse"
 
 
 def test_error_without_type_is_bug_and_exception_is_classified(logs):
@@ -296,8 +296,8 @@ def test_setup_twice_does_not_duplicate_and_shutdown_restores(make_logs):
 def test_write_failure_never_raises_nor_leaks(make_logs, tmp_path, capsys):
     blocker = tmp_path / "not-a-dir"
     blocker.write_text("x")
-    make_logs(log_dir=blocker, finmind_token="leak-me-123456")
-    get_logger("ingest").error("token leak-me-123456")
+    make_logs(log_dir=blocker, fugle_api_key="leak-me-123456")
+    get_logger("ingest").error("金鑰 leak-me-123456")
     err = capsys.readouterr().err
     assert "日誌寫入失敗" in err
     assert "leak-me-123456" not in err

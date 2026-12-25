@@ -23,9 +23,6 @@ class Settings:
     data_dir: Path = field(default=PROJECT_ROOT / "data")
     raw_dir: Path = field(default=PROJECT_ROOT / "data" / "raw")
     normalized_dir: Path = field(default=PROJECT_ROOT / "data" / "normalized")
-    finmind_token: str = field(default="")
-    finmind_base_url: str = field(default="https://api.finmindtrade.com/api/v4")
-    finmind_volume_unit: str = field(default="shares")
     twse_base_url: str = field(default="https://www.twse.com.tw")
     shioaji_key: str = field(default="")
     shioaji_secret: str = field(default="")
@@ -98,12 +95,6 @@ class Settings:
         for name, cast in (("host", str), ("port", int), ("name", str), ("user", str), ("password", str)):
             if value := env.get(f"KSTOCK_DB_{name.upper()}"):
                 object.__setattr__(self, f"db_{name}", cast(value))
-        if env.get("FINMIND_TOKEN"):
-            object.__setattr__(self, "finmind_token", env["FINMIND_TOKEN"])
-        if env.get("FINMIND_BASE_URL"):
-            object.__setattr__(self, "finmind_base_url", env["FINMIND_BASE_URL"])
-        if env.get("FINMIND_VOLUME_UNIT"):
-            object.__setattr__(self, "finmind_volume_unit", env["FINMIND_VOLUME_UNIT"])
         if env.get("TWSE_BASE_URL"):
             object.__setattr__(self, "twse_base_url", env["TWSE_BASE_URL"])
         if env.get("SHIOAJI_KEY"):
@@ -147,10 +138,6 @@ class Settings:
             raise ValueError(f"KSTOCK_LIVE_MAX_SYMBOLS 須為 1～{MAX_LIVE_SYMBOLS}")
         if not 1 <= self.live_daily_requests <= MAX_LIVE_REQUESTS:
             raise ValueError(f"KSTOCK_LIVE_DAILY_REQUESTS 須為 1～{MAX_LIVE_REQUESTS}")
-
-    @property
-    def finmind_data_url(self) -> str:
-        return f"{self.finmind_base_url}/data"
 
 
 settings = Settings()

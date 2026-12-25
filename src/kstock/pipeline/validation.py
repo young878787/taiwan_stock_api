@@ -1,4 +1,4 @@
-"""資料校驗（FinMind vs TWSE 交叉比較）。"""
+"""資料校驗（兩個來源交叉比較）。"""
 
 from __future__ import annotations
 

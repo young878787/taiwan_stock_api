@@ -162,8 +162,6 @@ def test_settings(tmp_path: Path) -> Settings:
     return Settings(
         project_root=tmp_path,
         data_dir=tmp_path / "data",
-        finmind_token="test-token",
-        finmind_volume_unit="lots",
     )
 
 
@@ -201,10 +199,6 @@ _LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0", "testserver"}
 _real_connect = socket.socket.connect
 _real_connect_ex = socket.socket.connect_ex
 _real_getaddrinfo = socket.getaddrinfo
-try:  # yfinance 用它連線；libcurl 不經過 Python 的 socket，要另外攔
-    import curl_cffi
-except ImportError:
-    curl_cffi = None
 
 
 def _is_local(host) -> bool:
@@ -235,15 +229,8 @@ def _guarded_getaddrinfo(host, *args, **kwargs):
     return _real_getaddrinfo(host, *args, **kwargs)
 
 
-def _denied_curl(self, *args, **kwargs):
-    raise _deny("curl_cffi")
-
-
 @pytest.fixture(autouse=True)
 def _block_network(monkeypatch):
-    if curl_cffi is not None:
-        monkeypatch.setattr(curl_cffi.Curl, "perform", _denied_curl)
-        monkeypatch.setattr(curl_cffi.AsyncCurl, "add_handle", _denied_curl)
     monkeypatch.setattr(socket.socket, "connect", _guarded_connect)
     monkeypatch.setattr(socket.socket, "connect_ex", _guarded_connect_ex)
     monkeypatch.setattr(socket, "getaddrinfo", _guarded_getaddrinfo)

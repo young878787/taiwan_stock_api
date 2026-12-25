@@ -42,7 +42,7 @@ _PATTERNS = [
         (r"(authorization[\"']\s*,\s*b?[\"'](?:(?:bearer|basic|token)\s+)?)[^\"'\\]+", ""),  # tuple repr
         (r"\b(bearer\s+)[A-Za-z0-9._~+/=-]{6,}", ""),
         (r"(cookie[\"']?\s*[:=]\s*[\"']?)[^\"'\r\n}]+", ""),
-        # 前面只排除英數，`finmind_token=` 之類的前綴自然涵蓋
+        # 前面只排除英數，`fugle_token=` 之類的前綴自然涵蓋
         (r"((?<![A-Za-z0-9])(?:token|secret|secret_key|api[_-]?key|password|passwd)"
          r"[\"']?\s*[:=]\s*[\"']?)(?!\*\*\*)[^\s\"'&,;}\])\\]+", ""),
         (r"(api\.telegram\.org/bot)[^/\s\"']+", ""),
@@ -51,7 +51,6 @@ _PATTERNS = [
     ]
 ]
 _SECRET_SETTINGS = (
-    "finmind_token",
     "shioaji_key",
     "shioaji_secret",
     "alert_webhook",
