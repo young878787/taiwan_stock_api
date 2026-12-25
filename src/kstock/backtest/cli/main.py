@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import os
 import shlex
 import sys
 import traceback
@@ -109,7 +110,12 @@ def main(argv: Sequence[str] | None = None, settings: Settings | None = None) ->
     argv = list(sys.argv[1:] if argv is None else argv)
     args = _parser().parse_args(argv)
     try:
-        return _handler(args.name)(args, settings or default_settings, progress(), shlex.join(["kbt", *argv]))
+        code = _handler(args.name)(args, settings or default_settings, progress(), shlex.join(["kbt", *argv]))
+        sys.stdout.flush()
+        return code
+    except BrokenPipeError:  # 接到 head、less 之類的程式，對方先關閉：不是錯誤
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())  # 結束時的自動輸出才不會再失敗一次
+        return OK
     except KeyboardInterrupt:
         clear_progress()
         print("已中斷，沒有保存結果", file=sys.stderr)

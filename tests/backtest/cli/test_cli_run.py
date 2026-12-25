@@ -6,6 +6,7 @@ import csv
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from cli_support import ALL, MOMENTUM, TWINS, Kbt, entry_only, link_market, save
 
 from kstock.backtest.blocks.base import REGISTRY
 from kstock.backtest.cli import commands, store
+from kstock.backtest.worker.engine import Engine
 
 @pytest.fixture
 def kbt(tmp_path, tmp_path_factory, capsys, monkeypatch) -> Kbt:
@@ -60,7 +62,7 @@ def test_everything_needed_to_look_back_is_saved(kbt):
     result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
     assert schema_errors("api/backtest_result", result) == []
     meta = json.loads((folder / "run.json").read_text(encoding="utf-8"))
-    assert meta["id"] == folder.name and folder.name.endswith(result["spec_hash"][:8]) and "-mom-" in folder.name
+    assert folder.name.endswith(result["spec_hash"][:8]) and "-mom-" in folder.name
     assert meta["command"] == "kbt run mom" and meta["git"] is None and meta["data_version"] == result["data_version"]
     assert meta["fields"] == {"entry": ["close", "volume"], "exit": ["close"], "rank": ["close"]}
     assert (folder / "trades.csv").read_bytes().startswith(b"\xef\xbb\xbf")
@@ -227,6 +229,7 @@ STOCKS = '[stocks]\nsymbols = "all"\n'
         (GOOD, "[stocks]\nsymbols = [1101]\n", [], ["代碼要加引號"]),
         (GOOD, "[stocks]\nsymbols = []\n", [], ["可用的寫法"]),
         ("x = 1", ALL, [], ["strategy.py", "沒有策略類別"]),
+        (GOOD + "\n\n" + GOOD.replace("class ", "class Second"), ALL, [], ["strategy.py", "Second"]),
         (entry_only("1 / 0"), ALL, [], ["strategy.py 第 9 行（entry）：ZeroDivisionError"]),
         (entry_only("data['close'][:, 0]"), ALL, [], ["strategy.py（entry）", "形狀"]),
         (entry_only("data['volume'] > 0"), STOCKS + "[execution]\nprice = 'same_close'\n", [], ["[execution] price", "成交股數", "次日開盤"]),
@@ -262,6 +265,41 @@ def test_internal_errors_are_not_blamed_on_the_user(kbt, monkeypatch):
     monkeypatch.setattr(commands.report, "sections", lambda *_: 1 / 0)
     done = kbt("run", "mom")
     assert done.code == 1 and "ZeroDivisionError" in done.err and "內部錯誤" in done.err
+
+
+def test_closing_the_pipe_early_is_not_an_error(kbt):
+    code = "import sys; from kstock.backtest.cli.main import main; sys.exit(main(['fields']))"
+    with subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        process.stdout.close()  # 還沒輸出就關閉，等同 `kbt fields | true`
+        err = process.stderr.read()
+        assert process.wait(timeout=60) == 0 and err == b""
+
+
+def test_new_market_data_while_calculating_starts_over(kbt, monkeypatch):
+    kbt.write("mom", MOMENTUM)
+    real, seen = Engine.execute, []
+
+    def execute(self, *args):
+        finished = real(self, *args)
+        seen.append(finished.data_version)
+        return replace(finished, data_version="2020-12-30+ffffffff") if len(seen) == 1 else finished
+
+    monkeypatch.setattr(Engine, "execute", execute)
+    done = kbt("run", "mom", "--json").json()
+    assert len(seen) == 2 and done["run"]["data_version"] == seen[1]
+    monkeypatch.setattr(Engine, "execute", lambda self, *args: replace(real(self, *args), data_version="2020-12-30+ffffffff"))
+    done = kbt("run", "mom")
+    assert done.code == 2 and "行情持續更新中" in done.err and len(kbt.runs) == 1
+
+
+def test_a_damaged_check_record_is_checked_again(kbt):
+    kbt.write("mom", MOMENTUM)
+    kbt("check", "mom")
+    (record,) = (kbt.settings.data_dir / "backtests/.checks").iterdir()
+    record.write_text("{", encoding="utf-8")
+    done = kbt("check", "mom")
+    assert done.code == 0 and "重新檢查" in done.err and "沿用" not in done.out
+    assert "沿用" in kbt("check", "mom").out
 
 
 def test_help_does_not_load_the_compiler():

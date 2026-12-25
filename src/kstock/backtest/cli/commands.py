@@ -25,10 +25,8 @@ def request(args: argparse.Namespace, settings: Settings) -> config.Request:
 def meta(kind: str, session: Session, ready: Ready, finished: Finished, command: str, headline: Mapping[str, Any]) -> dict[str, Any]:
     """run.json：重現這次結果需要知道的事，以及清單要顯示的數字。"""
     asked, result = session.request, finished.result
-    created = store.created_now()
     return {
         "schema_version": 1,
-        "id": store.new_id(asked.folder.name, result["spec_hash"], created),
         "kind": kind,
         "state": "partial" if finished.partial else "done",
         "strategy": asked.folder.name,
@@ -37,7 +35,7 @@ def meta(kind: str, session: Session, ready: Ready, finished: Finished, command:
         "universe": ready.spec["universe"],
         "universe_label": session.universe_label(),
         "period": ready.spec["period"],
-        "created_at": created,
+        "created_at": store.created_now(),
         "command": command,
         "git": store.git_state(session.settings),
         "strategy_sha256": asked.definition.sha256,
@@ -65,11 +63,11 @@ def deliver(
         }
         if trades is not None:
             files["trades.csv"] = store.trades_csv(trades)
-        path = store.save(session.settings, record["id"], files | {"run.json": store.dump(record)})
-        record["id"] = path.name
+        run_id = store.new_id(record["strategy"], record["spec_hash"], record["created_at"])
+        path = store.save(session.settings, run_id, files | {"run.json": store.dump(record)})  # 編號就是資料夾名稱
     clear_progress()
     if args.json:
-        print(json.dumps({"path": str(path) if path else None, "run": record, "config": completed, "result": result}, ensure_ascii=False))
+        print(json.dumps({"id": path.name if path else None, "path": str(path) if path else None, "run": record, "config": completed, "result": result}, ensure_ascii=False))
         return
     print(to_text(sections), end="")
     print(f"\n已保存：{path}\n重看：kbt show {store.LAST}" if path else "\n沒有保存（--no-save）")
