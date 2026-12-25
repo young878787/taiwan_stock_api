@@ -334,6 +334,21 @@ export function createChartController({ api, outbox, clientId, loader, live, lay
     removeSelected(): void {
       if (load.value.kind === "ready" && selected.value !== null) port.value?.removeDrawing(selected.value);
     },
+    /**
+     * 執行一次線條修改，回傳只復原這一步的方法；沒有產生復原步驟時為 null。
+     * 換標的後仍作用在原本那一檔；那一檔之後又改過線條時不動，回傳 false。
+     */
+    undoable(change: () => void): (() => boolean) | null {
+      const symbol = drawn;
+      if (symbol === null) return null;
+      const replaying = replay.history() !== null;
+      const depth = () => (replaying ? replay.history() : store?.history(symbol))?.undo;
+      const before = depth();
+      change();
+      const after = depth();
+      if (after === before) return null;
+      return () => depth() === after && ((replaying ? replay.undo() : store?.undo(symbol)) ?? false);
+    },
     undo: () => replay.undo() ?? (drawn !== null && (store?.undo(drawn) ?? false)),
     redo: () => replay.redo() ?? (drawn !== null && (store?.redo(drawn) ?? false)),
     /** 處理最早的一筆衝突：useMine＝用我的版本蓋過去，否則維持伺服器版本。 */

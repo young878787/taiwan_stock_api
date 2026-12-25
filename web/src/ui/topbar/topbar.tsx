@@ -71,6 +71,7 @@ function ChartControls({ services, onIndicators }: { services: Services; onIndic
   const type = layout?.chart_type ?? "candle";
   const marks = layout?.marks?.ex_dividend ?? true;
   const { undo, redo } = chart.history.value;
+  const undoable = undo > 0 || services.notice.value.undo !== null;
   return (
     <>
       <span class="desktop">
@@ -108,7 +109,7 @@ function ChartControls({ services, onIndicators }: { services: Services; onIndic
       </button>
       <ReplayButton services={services} />
       <span class="divider desktop" />
-      <IconButton label="復原" hint="復原（Ctrl+Z）" class="desktop" disabled={undo === 0} onClick={() => chart.undo()}>
+      <IconButton label="復原" hint="復原（Ctrl+Z）" class="desktop" disabled={!undoable} onClick={services.undo}>
         <Undo2 {...ICON} />
       </IconButton>
       <IconButton label="重做" hint="重做（Ctrl+Shift+Z）" class="desktop" disabled={redo === 0} onClick={() => chart.redo()}>

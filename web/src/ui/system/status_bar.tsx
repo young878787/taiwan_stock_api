@@ -69,7 +69,7 @@ export function StatusBar({ services }: { services: Services }) {
       <span class={undo ? "notice toast" : "notice"} role="status">
         {!alert && text}
         {undo && (
-          <button type="button" title={keyText("Ctrl+Z")} onClick={() => services.undoNotice()}>
+          <button type="button" title={keyText("Ctrl+Z")} onClick={services.undoNotice}>
             復原
           </button>
         )}

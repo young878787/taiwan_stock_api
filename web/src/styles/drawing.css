@@ -74,8 +74,32 @@
 .menu-item svg {
   flex: none;
 }
-.menu-item.armed {
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+/* 開關樣式的選單項目 */
+.switch-track {
+  flex: none;
+  box-sizing: border-box;
+  width: 32px;
+  height: 18px;
+  margin-left: auto;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--muted);
+  transition: background-color 0.12s;
+}
+.switch-track::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--bg);
+  transition: transform 0.12s;
+}
+.switch[aria-checked="true"] .switch-track {
+  background: var(--accent);
+}
+.switch[aria-checked="true"] .switch-track::before {
+  transform: translateX(14px);
 }
 
 /* ── 浮動列與面板 ── */

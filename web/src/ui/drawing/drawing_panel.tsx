@@ -100,6 +100,7 @@ export function DrawingPanel({ services }: { services: Services }) {
   };
   const hidden = drawing.hiddenAll.value;
   const locked = drawing.lockedAll.value;
+  const removable = drawing.removable.value.length;
 
   return (
     <div class="drawings">
@@ -111,7 +112,14 @@ export function DrawingPanel({ services }: { services: Services }) {
         <IconButton label={locked ? "全部解除鎖定" : "鎖定全部"} aria-pressed={locked} disabled={items.length === 0 && !locked} onClick={drawing.toggleLockedAll}>
           {locked ? <Lock {...ICON} size={16} /> : <LockOpen {...ICON} size={16} />}
         </IconButton>
-        <ConfirmButton class="icon-button" aria-label="刪除全部" title="刪除全部線條" disabled={items.length === 0} confirm="確定刪除？" onConfirm={drawing.removeAll}>
+        <ConfirmButton
+          class="icon-button"
+          aria-label="刪除全部"
+          title={items.length > 0 && removable === 0 ? "線條都已鎖定；左側垃圾桶可改為一起移除" : "刪除全部線條"}
+          disabled={items.length === 0 || removable === 0}
+          confirm="確定刪除？"
+          onConfirm={() => services.removals.clear({ lines: true })}
+        >
           <Trash2 {...ICON} size={16} />
         </ConfirmButton>
       </header>

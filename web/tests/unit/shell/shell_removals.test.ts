@@ -50,8 +50,14 @@ function setup() {
   const layouts = collection(layout("A"), layout("B"));
   const watchlists = collection(list("甲"), list("乙"));
   const notices: { text: string; undo: (() => void) | undefined }[] = [];
-  const removals = createRemovals({ layouts, watchlists, notify: (text, _alert, undo) => void notices.push({ text, undo }) });
-  return { layouts, watchlists, notices, removals, undo: () => notices.at(-1)?.undo?.() };
+  const lines = { count: 0, kept: 0, undone: 0, intact: true };
+  const removals = createRemovals({
+    layouts,
+    watchlists,
+    notify: (text, _alert, undo) => void notices.push({ text, undo }),
+    removeLines: () => ({ count: lines.count, kept: lines.kept, undo: () => (lines.intact ? ++lines.undone > 0 : false) }),
+  });
+  return { layouts, watchlists, notices, removals, lines, undo: () => notices.at(-1)?.undo?.() };
 }
 
 describe("移除後復原", () => {
@@ -113,8 +119,45 @@ describe("移除後復原", () => {
     expect(t.layouts.current.value?.indicators).toHaveLength(3);
   });
 
+  it("垃圾桶：線條與指標（含籌碼副圖）一則通知、一次復原", () => {
+    const t = setup();
+    const before = t.layouts.current.value;
+    Object.assign(t.lines, { count: 2, kept: 1 });
+    t.removals.clear({ lines: true, indicators: true });
+    expect(t.layouts.current.value).toMatchObject({ indicators: [], chips: [] });
+    expect(t.notices.map(({ text }) => text)).toEqual(["已移除 2 條線、5 個指標，保留 1 條已鎖定的線"]);
+    t.undo();
+    expect(t.layouts.current.value).toEqual(before);
+    expect(t.lines.undone).toBe(1);
+  });
+
+  it("垃圾桶只移除指標：不碰線條；復原時不蓋掉之後新加的", () => {
+    const t = setup();
+    const before = t.layouts.current.value as Layout;
+    t.lines.count = 2;
+    t.removals.clear({ indicators: true });
+    expect(t.notices[0]?.text).toBe("已移除 5 個指標");
+    const added = { id: "rsi", params: { n: 14 } };
+    t.layouts.update((doc) => ({ ...doc, indicators: [added] }));
+    t.undo();
+    expect(t.layouts.current.value?.indicators).toEqual([...before.indicators, added]);
+    expect(t.lines.undone).toBe(0);
+  });
+
+  it("線條之後又改過：指標照樣復原，並說明線條沒有復原", () => {
+    const t = setup();
+    const before = t.layouts.current.value;
+    Object.assign(t.lines, { count: 1, intact: false });
+    t.removals.clear({ lines: true, indicators: true });
+    t.undo();
+    expect(t.layouts.current.value).toEqual(before);
+    expect(t.notices.at(-1)?.text).toContain("線條之後又改過");
+  });
+
   it("沒有東西可移除時不通知", () => {
     const t = setup();
+    t.layouts.update((doc) => ({ ...doc, indicators: [], chips: [] }));
+    t.removals.clear({ lines: true, indicators: true });
     t.removals.symbol("9999");
     expect(t.notices).toEqual([]);
   });

@@ -65,9 +65,7 @@ export function App({ services }: { services: Services }) {
         else if (!drawing.escape() && !chart.escape() && !navEscape(services) && isNarrow()) setTab(null);
       } else if (!covered) {
         if (action === "delete") chart.removeSelected();
-        else if (action === "undo") {
-          if (!services.undoNotice()) chart.undo();
-        }
+        else if (action === "undo") services.undo();
         else if (action === "redo") chart.redo();
         // 窄螢幕只看不畫
         else if (isNarrow() || !drawing.key(action)) return;

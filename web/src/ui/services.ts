@@ -77,13 +77,18 @@ export function createServices() {
     clearTimeout(noticeTimer);
     noticeTimer = setTimeout(() => (notice.value = NO_NOTICE), NOTICE_MS);
   };
-  /** 執行通知裡的復原；沒有可復原的回傳 false。之後又畫了線時，Ctrl+Z 要先復原線條。 */
-  const undoNotice = (): boolean => {
+  /** 執行通知裡的復原。 */
+  const undoNotice = (): void => {
     const { undo } = notice.peek();
-    if (!undo || undo.drawn !== chart.history.peek().undo) return false;
     notice.value = NO_NOTICE;
-    undo.run();
-    return true;
+    undo?.run();
+  };
+  /** Ctrl+Z 與頂欄的復原：先復原通知裡那一步；之後又畫了線時，先復原線條。 */
+  const undo = (): void => {
+    const pending = notice.peek().undo;
+    const steps = chart.history.peek().undo;
+    if (pending && (pending.drawn === steps || steps === 0)) undoNotice();
+    else chart.undo();
   };
 
   const preferred: ThemeName = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -186,7 +191,16 @@ export function createServices() {
     layouts.update((doc) =>
       Object.entries(changes).every(([key, value]) => doc[key as keyof Layout] === value) ? doc : { ...doc, ...changes },
     );
-  const removals = createRemovals({ layouts, watchlists, notify });
+  const removals = createRemovals({
+    layouts,
+    watchlists,
+    notify,
+    removeLines: () => {
+      const count = drawing.removable.peek().length;
+      const kept = chart.drawings.peek().length - count;
+      return { count, kept, undo: chart.undoable(drawing.removeAll) };
+    },
+  });
   /** 目前清單加入或移出一檔。 */
   const toggleWatched = (symbol: string) => {
     const symbolsIn = watchlists.current.peek()?.symbols ?? [];
@@ -328,6 +342,7 @@ export function createServices() {
     notice,
     notify,
     undoNotice,
+    undo,
     theme,
     toggleTheme() {
       theme.value = theme.value === "dark" ? "light" : "dark";

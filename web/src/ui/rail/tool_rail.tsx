@@ -1,16 +1,16 @@
 /**
  * 左側繪圖工具列。上半：每組一格，點圖示用這組上次的工具，點右側箭頭展開整組；
- * 下半：磁吸、連續繪圖、全部鎖定、全部隱藏、收藏列、刪除。窄螢幕只看不畫，整條隱藏。
+ * 下半：磁吸、連續繪圖、全部鎖定、全部隱藏、收藏列、垃圾桶。窄螢幕只看不畫，整條隱藏。
  */
 import { ChevronRight, Eye, EyeOff, Lock, LockOpen, Magnet, MousePointer2, PencilLine, Star, Trash2 } from "lucide-preact";
 
 import type { DrawingTool } from "../../chart";
-import { ConfirmButton } from "../common/confirm_button";
 import { ICON, IconButton } from "../common/icon_button";
 import { MenuItem, Popover } from "../common/popover";
 import { keyText, toolKey } from "../drawing/shortcuts";
 import { TOOL_GROUPS, toolName, type ToolGroup } from "../format/labels";
 import type { Services } from "../services";
+import { countIndicators } from "../state/layout_edit";
 import { ToolIcon } from "./tool_icons";
 
 const ARROW = <ChevronRight size={10} strokeWidth={2.5} aria-hidden />;
@@ -84,13 +84,56 @@ function Group({ services, group }: { services: Services; group: ToolGroup }) {
   );
 }
 
+/** 垃圾桶：移除線條、指標或兩者。做完在通知裡給「復原」，所以不再問一次。 */
+function TrashMenu({ services }: { services: Services }) {
+  const { chart, drawing, layouts, removals } = services;
+  const total = chart.drawings.value.length;
+  const lines = drawing.removable.value.length;
+  const layout = layouts.current.value;
+  const indicators = layout ? countIndicators(layout) : 0;
+  const locked = drawing.lockedAll.value ? total : chart.drawings.value.filter((item) => item.locked).length;
+  const { removeLocked } = drawing.prefs.value;
+  return (
+    <Popover label="移除線條與指標" align="side" disabled={!drawing.ready.value || total + indicators === 0} trigger={<Trash2 {...ICON} />}>
+      {chart.selected.value !== null && (
+        <MenuItem hint="Delete" onSelect={chart.removeSelected}>
+          移除選取的線條
+        </MenuItem>
+      )}
+      <MenuItem disabled={lines === 0} title={lines === 0 && total > 0 ? "線條都已鎖定" : undefined} onSelect={() => removals.clear({ lines: true })}>
+        移除 {lines} 條線
+      </MenuItem>
+      <MenuItem disabled={indicators === 0} onSelect={() => removals.clear({ indicators: true })}>
+        移除 {indicators} 個指標
+      </MenuItem>
+      <MenuItem disabled={lines === 0 || indicators === 0} onSelect={() => removals.clear({ lines: true, indicators: true })}>
+        移除 {lines} 條線和 {indicators} 個指標
+      </MenuItem>
+      <hr />
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        class="menu-item switch"
+        aria-checked={removeLocked}
+        onClick={(event) => {
+          // 切換後要看得到上面的條數變化，選單不收合
+          event.stopPropagation();
+          drawing.toggleRemoveLocked();
+        }}
+      >
+        <span>連同鎖定的線一起移除{locked > 0 && `（${locked} 條）`}</span>
+        <span class="switch-track" aria-hidden="true" />
+      </button>
+    </Popover>
+  );
+}
+
 export function ToolRail({ services }: { services: Services }) {
   const { chart, drawing } = services;
   const { magnet, continuous, favorites, favoritesClosed } = drawing.prefs.value;
   const ready = drawing.ready.value;
   const locked = drawing.lockedAll.value;
   const hidden = drawing.hiddenAll.value;
-  const count = chart.drawings.value.length;
   return (
     <div class="tool-rail" role="toolbar" aria-label="繪圖工具" aria-orientation="vertical">
       <IconButton label="游標" hint="游標：選取與移動線條（Esc）" aria-pressed={ready && chart.tool.value === null} disabled={!ready} onClick={drawing.cursor}>
@@ -145,14 +188,7 @@ export function ToolRail({ services }: { services: Services }) {
       >
         <Star {...ICON} />
       </IconButton>
-      <Popover label="刪除線條" align="side" disabled={!ready || count === 0} trigger={<Trash2 {...ICON} />}>
-        <MenuItem icon={<Trash2 {...ICON} />} hint="Delete" disabled={chart.selected.value === null} onSelect={chart.removeSelected}>
-          刪除選取的線條
-        </MenuItem>
-        <ConfirmButton role="menuitem" class="menu-item" confirm={`再按一次，刪除全部 ${count} 條`} onConfirm={drawing.removeAll}>
-          刪除全部線條（{count}）
-        </ConfirmButton>
-      </Popover>
+      <TrashMenu services={services} />
     </div>
   );
 }

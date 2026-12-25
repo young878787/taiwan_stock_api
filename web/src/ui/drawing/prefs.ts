@@ -26,6 +26,8 @@ export interface DrawingPrefs {
   /** 磁吸關掉後再打開時用哪一種。 */
   magnetKind: Exclude<MagnetMode, "off">;
   continuous: boolean;
+  /** 垃圾桶連鎖定的線條一起移除。 */
+  removeLocked: boolean;
   defaults: Partial<Record<DrawingTool, ToolDefaults>>;
 }
 
@@ -78,6 +80,7 @@ export function loadPrefs(store: JsonStore): DrawingPrefs {
     magnet: raw.magnet === "weak" || raw.magnet === "strong" ? raw.magnet : "off",
     magnetKind: raw.magnetKind === "strong" ? "strong" : "weak",
     continuous: raw.continuous === true,
+    removeLocked: raw.removeLocked === true,
     defaults,
   };
 }

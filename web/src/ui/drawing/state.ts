@@ -41,6 +41,12 @@ export function createDrawingUi({ chart, store, adjust, notify, writeClipboard }
 
   const ready = computed(() => chart.load.value.kind === "ready" && chart.port.value !== null);
   const selectedItem = computed(() => chart.drawings.value.find((item) => item.id === chart.selected.value) ?? null);
+  /** 垃圾桶會移除的線：鎖定的預設留著。 */
+  const removable = computed(() => {
+    const items = chart.drawings.value;
+    if (prefs.value.removeLocked) return items;
+    return lockedAll.value ? [] : items.filter((item) => !item.locked);
+  });
   const find = (id: string) => chart.drawings.peek().find((item) => item.id === id);
 
   const update = (changes: Partial<DrawingPrefs>) => {
@@ -148,6 +154,7 @@ export function createDrawingUi({ chart, store, adjust, notify, writeClipboard }
     prefs,
     ready,
     selectedItem,
+    removable,
     lockedAll,
     hiddenAll,
     settings,
@@ -177,6 +184,7 @@ export function createDrawingUi({ chart, store, adjust, notify, writeClipboard }
     toggleFavoritesBar: () => update({ favoritesClosed: !prefs.peek().favoritesClosed }),
     toggleMagnet: () => update({ magnet: prefs.peek().magnet === "off" ? prefs.peek().magnetKind : "off" }),
     setMagnet: (magnet: MagnetMode) => update({ magnet, ...(magnet !== "off" && { magnetKind: magnet }) }),
+    toggleRemoveLocked: () => update({ removeLocked: !prefs.peek().removeLocked }),
     toggleContinuous: () => update({ continuous: !prefs.peek().continuous }),
     moveFloating: (name: FloatingName, spot: Spot) => update({ spots: { ...prefs.peek().spots, [name]: spot } }),
 
@@ -196,7 +204,11 @@ export function createDrawingUi({ chart, store, adjust, notify, writeClipboard }
       if (next !== items) replace(next);
     },
     remove: (id: string) => chart.port.peek()?.removeDrawing(id),
-    removeAll: () => replace([]),
+    /** 移除 removable 的線，合成一步復原。 */
+    removeAll(): void {
+      const gone = new Set(removable.peek());
+      if (ready.peek() && gone.size > 0) replace(chart.drawings.peek().filter((item) => !gone.has(item)));
+    },
     setPoints: (id: string, points: DrawingPoint[]) => replaceOne(id, (item) => ({ ...item, points })),
     /** 回到預設樣式；這個工具之後的新線也一樣。 */
     resetStyle(id: string): void {

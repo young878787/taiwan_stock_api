@@ -55,3 +55,22 @@ export const appendIndicator =
   (item: Item) =>
   (layout: Layout): Layout =>
     layout.indicators.length >= MAX_INDICATORS ? layout : { ...layout, indicators: keepColors(layout.indicators, [...layout.indicators, item]) };
+
+/** 使用者眼中的指標數：籌碼副圖也算。 */
+export const countIndicators = (layout: Layout): number => layout.indicators.length + (layout.chips?.length ?? 0);
+
+export const clearIndicators = (layout: Layout): Layout => ({ ...layout, indicators: [], ...(layout.chips && { chips: [] }) });
+
+/** 放回清空前的指標；清空後才加的接在後面，不蓋掉。 */
+export const restoreIndicators =
+  ({ indicators, chips = [] }: Layout) =>
+  (layout: Layout): Layout => {
+    const known = new Set(indicators.map((item) => JSON.stringify(item)));
+    const added = layout.indicators.filter((item) => !known.has(JSON.stringify(item)));
+    const addedChips = (layout.chips ?? []).filter(({ kind }) => !chips.some((item) => item.kind === kind));
+    return {
+      ...layout,
+      indicators: [...indicators, ...added].slice(0, MAX_INDICATORS),
+      ...((layout.chips || chips.length > 0) && { chips: [...chips, ...addedChips] }),
+    };
+  };

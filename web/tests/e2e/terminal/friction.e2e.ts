@@ -42,6 +42,59 @@ test("移除自選與指標：通知裡可復原，Ctrl+Z 也行；之後又畫�
   expect(mock.pageErrors).toEqual([]);
 });
 
+test("垃圾桶：線條與指標可分開或一起移除，鎖定的線預設留著，一次復原", async ({ page }) => {
+  const mock = await mockShell(page);
+  await openShell(page);
+  const lines = () => mock.drawings.get("2330")?.items.length ?? 0;
+  const indicators = () => [...mock.layouts.values()][0]?.indicators.length;
+  const trash = page.getByRole("button", { name: "移除線條與指標" });
+  const item = (name: string | RegExp) => page.getByRole("menu", { name: "移除線條與指標" }).getByRole("menuitem", { name });
+  const locked = page.getByRole("menuitemcheckbox", { name: /連同鎖定的線/ });
+  for (const y of [0.2, 0.4]) await drawTrendLine(page, y);
+  await drawingRows(page).first().hover();
+  await drawingRows(page).first().getByRole("button", { name: "鎖定 趨勢線" }).click();
+  await page.keyboard.press("Escape"); // 取消選取
+  await expect.poll(lines).toBe(2);
+
+  await trash.click();
+  const total = Number(/\d+/.exec((await item(/^移除 \d+ 個指標$/).textContent()) ?? "")?.[0]);
+  expect(total).toBeGreaterThan(0);
+  await item(`移除 1 條線和 ${total} 個指標`).click();
+  await expect(drawingRows(page)).toHaveCount(1);
+  await expect(legend(page)).not.toContainText("SMA 20");
+  await expect.poll(indicators).toBe(0);
+  await expect(page.getByRole("status").filter({ hasText: `已移除 1 條線、${total} 個指標，保留 1 條已鎖定的線` })).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect(drawingRows(page)).toHaveCount(2);
+  await expect(legend(page)).toContainText("SMA 20");
+  await expect.poll(lines).toBe(2);
+  await expect.poll(indicators).toBe(total);
+
+  // 開關切換後選單不收合，條數跟著變
+  await trash.click();
+  await locked.click();
+  await expect(locked).toHaveAttribute("aria-checked", "true");
+  await item("移除 2 條線").first().click();
+  await expect(drawingRows(page)).toHaveCount(0);
+  await expect(legend(page)).toContainText("SMA 20");
+  // 換了標的，通知裡的復原仍套回原本那一檔
+  await switchTo(page, "2317", "2317");
+  await undo(page).click();
+  await expect.poll(lines).toBe(2);
+  await expect(drawingRows(page)).toHaveCount(0);
+
+  // 沒有線條時仍可只移除指標；頂欄的復原也有效
+  await trash.click();
+  await expect(item("移除 0 條線").first()).toBeDisabled();
+  await item(`移除 ${total} 個指標`).first().click();
+  await expect(legend(page)).not.toContainText("SMA 20");
+  await page.getByRole("button", { name: "復原", exact: true }).first().click();
+  await expect(legend(page)).toContainText("SMA 20");
+  await switchTo(page, "2330", "2330");
+  await expect(drawingRows(page)).toHaveCount(2);
+  expect(mock.pageErrors).toEqual([]);
+});
+
 test("滑鼠點過工具列後，↑↓ 與空白鍵仍切換標的", async ({ page }) => {
   seed(await mockShell(page));
   await openShell(page);

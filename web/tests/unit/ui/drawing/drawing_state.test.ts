@@ -180,6 +180,33 @@ describe("線條操作", () => {
     expect(log.changes).toBe(1);
   });
 
+  it("全部刪除預設留下鎖定的線；開關打開才一起刪，並記住開關", () => {
+    const storage = memory();
+    const { ui, drawings, log } = setup(storage.source);
+    const kept = line({ locked: true });
+    drawings.value = [line(), kept];
+    expect(ui.removable.value).toHaveLength(1);
+    ui.removeAll();
+    expect(drawings.value).toEqual([kept]);
+    ui.removeAll();
+    expect(log.changes).toBe(1); // 沒有可刪的就不產生復原步驟
+    ui.toggleRemoveLocked();
+    expect(reload(storage).removeLocked).toBe(true);
+    ui.removeAll();
+    expect(drawings.value).toEqual([]);
+  });
+
+  it("「全部鎖定」時每一條都算鎖定；還沒載入好不刪", () => {
+    const { ui, drawings, load } = setup();
+    drawings.value = [line()];
+    ui.toggleLockedAll();
+    expect(ui.removable.value).toEqual([]);
+    ui.toggleLockedAll();
+    load.value = { kind: "loading" };
+    ui.removeAll();
+    expect(drawings.value).toHaveLength(1);
+  });
+
   it("改座標只動那一條，並更新修改時間", () => {
     const { ui, drawings } = setup();
     const [a, b] = [line(), line()];
