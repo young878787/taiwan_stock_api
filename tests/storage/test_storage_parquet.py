@@ -4,10 +4,10 @@ import polars as pl
 
 from conftest import make_daily_bars
 
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
-def test_write_and_read_partitioned(store: ParquetStore):
+def test_write_and_read_partitioned(store: MarketStore):
     store.write_normalized("daily", make_daily_bars("2330", ["2024-01-02", "2024-01-03"], [590.0, 598.0]))
     store.write_normalized("daily", make_daily_bars("2330", ["2025-02-04"], [600.0]))
 
@@ -20,13 +20,13 @@ def test_write_and_read_partitioned(store: ParquetStore):
     assert read.height == 3
 
 
-def test_partition_dirs_use_hive_layout(store: ParquetStore):
+def test_partition_dirs_use_hive_layout(store: MarketStore):
     store.write_normalized("daily", make_daily_bars("2330", ["2024-01-02"], [590.0]))
     folders = [p.parent.name for p in store.normalized_files("daily")]
     assert folders == ["year=2024"]
 
 
-def test_read_normalized_symbol_and_date_filters(store: ParquetStore):
+def test_read_normalized_symbol_and_date_filters(store: MarketStore):
     store.write_normalized("daily", make_daily_bars("2330", ["2024-06-01", "2024-07-02"], [100.0, 101.0]))
     store.write_normalized("daily", make_daily_bars("0050", ["2024-06-15"], [30.0]))
 
@@ -38,7 +38,7 @@ def test_read_normalized_symbol_and_date_filters(store: ParquetStore):
     assert window["symbol"].to_list() == ["0050"]
 
 
-def test_write_raw_appends_and_dedups(store: ParquetStore):
+def test_write_raw_appends_and_dedups(store: MarketStore):
     store.write_raw("finmind", "daily", make_daily_bars("2330", ["2024-01-02"], [590.0]))
     store.write_raw(
         "finmind",
@@ -49,7 +49,7 @@ def test_write_raw_appends_and_dedups(store: ParquetStore):
     assert raw.height == 2
 
 
-def test_read_empty_table_returns_typed(store: ParquetStore):
+def test_read_empty_table_returns_typed(store: MarketStore):
     df = store.read_normalized("daily")
     assert df.height == 0
     assert "volume_shares" in df.columns
@@ -69,7 +69,7 @@ def _instrument_df() -> pl.DataFrame:
     )
 
 
-def test_write_reference_table_upsert_idempotent(store: ParquetStore):
+def test_write_reference_table_upsert_idempotent(store: MarketStore):
     df = _instrument_df()
     store.write_reference_table("instrument", df, subset=["symbol"])
 
@@ -92,7 +92,7 @@ def test_write_reference_table_upsert_idempotent(store: ParquetStore):
     assert merged.filter(pl.col("symbol") == "2330")["name"][0] == "台積電（更名）"
 
 
-def test_write_reference_table_empty_noop(store: ParquetStore):
+def test_write_reference_table_empty_noop(store: MarketStore):
     store.write_reference_table(
         "instrument", pl.DataFrame(schema={"symbol": pl.Utf8}), subset=["symbol"]
     )

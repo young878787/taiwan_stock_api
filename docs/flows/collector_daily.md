@@ -68,6 +68,7 @@ flowchart TD
 | 次一交易日 08:20 | `issued_shares` | `ingest/chips.py` | `issued_shares` |
 | 週日 10:00 | `weekly_refresh` | `universe/weekly_refresh.py` | 標的主檔、下市清單、日曆 |
 | 每天 03:00 | `maintenance` | `daemon/registry.py` | 不寫正本；壓縮與清理日誌 |
+| 每天 03:30 | `database_backup` | `db/backup.py` | 不寫正本；以 `pg_dump` 備份 PostgreSQL |
 | 接在 `prices`、`prices_final`、`corporate`、`cross_check` 後 | `serving_rebuild` | `serving/build.py` | `data/serve/` |
 
 - 圖中的品質檢查是價量與籌碼的路徑；`corporate` 直接經 `ingest/audit.py` 寫入，`intraday_bars` 有自己的核對。

@@ -17,7 +17,7 @@ from conftest import make_daily_bars
 from kstock.adapters.finmind import FinMindAdapter
 from kstock.config.settings import Settings
 from kstock.models.schema import TABLE_DTYPES
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 from qlab.__main__ import main
 from qlab.dataset import export_h5, export_mcap
 
@@ -33,14 +33,14 @@ def settings(test_settings, monkeypatch) -> Settings:
 
 
 def _bars(settings: Settings, symbol: str, prices: list[float], dates: list[str] = DATES) -> None:
-    ParquetStore(settings_=settings).write_normalized("daily", make_daily_bars(symbol, dates, prices))
+    MarketStore(settings_=settings).write_normalized("daily", make_daily_bars(symbol, dates, prices))
 
 
 def _events(settings: Settings, rows: list[tuple[str, date, float, float, str]]) -> None:
     frame = pl.DataFrame(
         [(*row, "twse") for row in rows], schema=TABLE_DTYPES["adj_event"], orient="row"
     )
-    ParquetStore(settings_=settings).write_normalized("adj_event", frame)
+    MarketStore(settings_=settings).write_normalized("adj_event", frame)
 
 
 def _export(tmp_path, **kwargs):
@@ -121,7 +121,7 @@ def test_readme_lists_periods_official_source_cannot_query(settings, tmp_path):
 
 def _many_symbols(settings: Settings, count: int) -> None:
     frames = [make_daily_bars(f"{1000 + i}", DATES[:2], [10.0, 10.0]) for i in range(count)]
-    ParquetStore(settings_=settings).write_normalized("daily", pl.concat(frames))
+    MarketStore(settings_=settings).write_normalized("daily", pl.concat(frames))
 
 
 def _failing_finmind(monkeypatch, bad: set[str]) -> None:

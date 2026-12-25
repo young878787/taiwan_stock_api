@@ -30,7 +30,7 @@ from kstock.ingest.audit import read_between, write_audited
 from kstock.ingest.lock import LockBusy, collector_lock
 from kstock.live.universe import markets, ranked_symbols
 from kstock.obs import NetworkError, RateLimited, UpstreamSchemaChanged, now_taipei, setup_logging, shutdown_logging
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 from kstock.userstate import open_user_state
 
 INTERVAL_S = 1.1  # 免費方案每分鐘 60 次
@@ -108,7 +108,7 @@ def run(
     say: Callable[[str], None] = print,
 ) -> Summary:
     """呼叫端須持有 collector 鎖。單段連線失敗會跳過；連續失敗、限流等不到恢復、金鑰無效則中止。"""
-    store, progress, summary = ParquetStore(settings_=settings), Progress(settings), Summary()
+    store, progress, summary = MarketStore(settings_=settings), Progress(settings), Summary()
 
     def fetch(symbol: str, market: str, window: Window) -> pl.DataFrame:
         for attempt in range(4):

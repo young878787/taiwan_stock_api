@@ -22,7 +22,7 @@ from kstock.ingest.lock import LockBusy, collector_lock
 from kstock.ingest.trading_calendar import MARKETS, calendar_says
 from kstock.models.schema import TABLE_DTYPES
 from kstock.obs import setup_logging, shutdown_logging
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     setup_logging(settings)
     try:
         with collector_lock(settings, wait=False):
-            store = ParquetStore(settings_=settings)
+            store = MarketStore(settings_=settings)
             # 該年度日曆還沒抓過時不寫：之後補抓整年會把這一筆蓋回交易日
             if calendar_says(store, args.day) is None:
                 print(f"交易日曆裡沒有 {args.day}；先讓 prices 工作跑過一次（會抓整年休市日）再執行")

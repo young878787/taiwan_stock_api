@@ -10,7 +10,7 @@ from kstock.daemon.registry import default_registry
 from kstock.ingest.job import IngestState, JobContext
 from kstock.obs import HolidayError, QualityGateFailed
 from kstock.serving import load_meta
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
 @pytest.fixture
@@ -21,7 +21,7 @@ def ctx(tmp_path):
         trade_date=MON,
         run_id="r-test-1",
         settings=settings,
-        store=ParquetStore(settings_=settings),
+        store=MarketStore(settings_=settings),
         official=None,
         clock=lambda: at(MON, "14:35"),
     )

@@ -4,7 +4,7 @@ import polars as pl
 
 from kstock import instruments
 from kstock.models.schema import empty_dataframe
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
 def _instrument_df() -> pl.DataFrame:
@@ -18,7 +18,7 @@ def _instrument_df() -> pl.DataFrame:
             "delist_date": [None, None],
             "status": ["active", "active"],
         },
-        schema_overrides={"list_date": pl.Utf8, "delist_date": pl.Utf8},
+        schema_overrides={"list_date": pl.Date, "delist_date": pl.Date},
     )
 
 
@@ -32,7 +32,7 @@ class _EmptyAdapter:
         return empty_dataframe("instrument")
 
 
-def test_run_instruments_writes_and_rerun_idempotent(store: ParquetStore):
+def test_run_instruments_writes_and_rerun_idempotent(store: MarketStore):
     n = instruments.run_instruments(adapter=_FakeAdapter(), store=store)
     assert n == 2
     target = store.normalized_dir / "instrument" / "data.parquet"
@@ -45,14 +45,14 @@ def test_run_instruments_writes_and_rerun_idempotent(store: ParquetStore):
     assert pl.read_parquet(target).height == 2
 
 
-def test_run_instruments_empty_returns_zero(store: ParquetStore):
+def test_run_instruments_empty_returns_zero(store: MarketStore):
     assert instruments.run_instruments(adapter=_EmptyAdapter(), store=store) == 0
     assert not (store.normalized_dir / "instrument").exists()
 
 
-def test_main_walkthrough(store: ParquetStore, monkeypatch, capsys):
+def test_main_walkthrough(store: MarketStore, monkeypatch, capsys):
     monkeypatch.setattr(instruments, "FinMindAdapter", lambda: _FakeAdapter())
-    monkeypatch.setattr(instruments, "ParquetStore", lambda: store)
+    monkeypatch.setattr(instruments, "MarketStore", lambda: store)
 
     rc = instruments.main([])
     assert rc == 0
@@ -61,17 +61,17 @@ def test_main_walkthrough(store: ParquetStore, monkeypatch, capsys):
     assert "TSE" in out  # market 分布
 
 
-def test_main_empty_returns_zero(store: ParquetStore, monkeypatch):
+def test_main_empty_returns_zero(store: MarketStore, monkeypatch):
     monkeypatch.setattr(instruments, "FinMindAdapter", lambda: _EmptyAdapter())
-    monkeypatch.setattr(instruments, "ParquetStore", lambda: store)
+    monkeypatch.setattr(instruments, "MarketStore", lambda: store)
     assert instruments.main([]) == 0
 
 
-def test_main_exception_returns_nonzero(store: ParquetStore, monkeypatch):
+def test_main_exception_returns_nonzero(store: MarketStore, monkeypatch):
     class _Boom:
         def get_instruments(self):
             raise RuntimeError("http 402 too many requests")
 
     monkeypatch.setattr(instruments, "FinMindAdapter", lambda: _Boom())
-    monkeypatch.setattr(instruments, "ParquetStore", lambda: store)
+    monkeypatch.setattr(instruments, "MarketStore", lambda: store)
     assert instruments.main([]) == 1

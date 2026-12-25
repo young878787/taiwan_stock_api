@@ -4,7 +4,7 @@ from conftest import make_daily_bars
 from kstock.adapters.base import DataSourceAdapter
 from kstock.pipeline.daily import DailyUpdatePipeline
 from kstock.storage.duckdb import DuckStore
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 INSTRUMENT_FRAME = pl.DataFrame(
     {
@@ -32,7 +32,7 @@ class FakeAdapter(DataSourceAdapter):
         return INSTRUMENT_FRAME
 
 
-def test_pipeline_writes_to_parquet_and_duck(store: ParquetStore, duck: DuckStore):
+def test_pipeline_writes_to_parquet_and_duck(store: MarketStore, duck: DuckStore):
     bars = make_daily_bars("2330", ["2024-01-02", "2024-01-03"], [590.0, 598.0])
     pipeline = DailyUpdatePipeline(adapter=FakeAdapter(bars), store=store, duck=duck)
     results = pipeline.run(["2330"], "2024-01-01", "2024-01-31")
@@ -50,7 +50,7 @@ def test_pipeline_writes_to_parquet_and_duck(store: ParquetStore, duck: DuckStor
     assert queried.row(0)[0] == 2
 
 
-def test_pipeline_validates_against_secondary(store: ParquetStore):
+def test_pipeline_validates_against_secondary(store: MarketStore):
     bars = make_daily_bars("2330", ["2024-01-02"], [590.0])
     other = make_daily_bars("2330", ["2024-01-02"], [595.0])
     pipeline = DailyUpdatePipeline(
@@ -61,7 +61,7 @@ def test_pipeline_validates_against_secondary(store: ParquetStore):
     assert results[0].validation.mismatches[0]["field"] == "close"
 
 
-def test_pipeline_skip_raw_when_configured(store: ParquetStore):
+def test_pipeline_skip_raw_when_configured(store: MarketStore):
     bars = make_daily_bars("2330", ["2024-01-02"], [590.0])
     pipeline = DailyUpdatePipeline(adapter=FakeAdapter(bars), store=store)
     results = pipeline.run(["2330"], "2024-01-01", "2024-01-31", write_raw=False)

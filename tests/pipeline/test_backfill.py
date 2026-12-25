@@ -19,7 +19,7 @@ from kstock.backfill import (
     run_delisted_backfill,
     year_segments,
 )
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
 class FakeBackfillAdapter(DataSourceAdapter):
@@ -72,7 +72,7 @@ def test_load_universe_symbols(tmp_path):
     assert load_universe_symbols(p) == ["2330", "2454"]
 
 
-def test_run_backfill_writes_and_merges(store: ParquetStore):
+def test_run_backfill_writes_and_merges(store: MarketStore):
     # 既有 2024 資料（模擬現況），回填 2012-2013
     store.write_normalized(
         "daily", make_daily_bars("2330", ["2024-01-02", "2024-01-03"], [590.0, 598.0])
@@ -101,7 +101,7 @@ def test_run_backfill_writes_and_merges(store: ParquetStore):
     assert merged.height == 5  # 3（新） + 2（舊 2024）
 
 
-def test_run_backfill_resume_skips_existing(store: ParquetStore):
+def test_run_backfill_resume_skips_existing(store: MarketStore):
     bars = make_daily_bars("2330", ["2012-03-05"], [570.0])
     adapter = FakeBackfillAdapter(bars)
     run_backfill(
@@ -129,7 +129,7 @@ def test_run_backfill_resume_skips_existing(store: ParquetStore):
     assert store.read_normalized("daily", symbols=["2330"]).height == 1
 
 
-def test_run_backfill_idempotent_rerun(store: ParquetStore):
+def test_run_backfill_idempotent_rerun(store: MarketStore):
     bars = make_daily_bars("2330", ["2012-03-05"], [570.0])
     adapter = FakeBackfillAdapter(bars)
     for _ in range(2):
@@ -146,7 +146,7 @@ def test_run_backfill_idempotent_rerun(store: ParquetStore):
     assert merged.height == 1  # unique(symbol, date) 不重複
 
 
-def test_run_backfill_failure_isolated(store: ParquetStore):
+def test_run_backfill_failure_isolated(store: MarketStore):
     bars = make_daily_bars("good", ["2012-03-05"], [570.0])
 
     class FlakyAdapter(FakeBackfillAdapter):
@@ -171,7 +171,7 @@ def test_run_backfill_failure_isolated(store: ParquetStore):
     assert store.read_normalized("daily", symbols=["good"]).height == 1
 
 
-def test_run_backfill_dry_run(store: ParquetStore):
+def test_run_backfill_dry_run(store: MarketStore):
     adapter = FakeBackfillAdapter(make_daily_bars("2330"))
     stats = run_backfill(
         symbols=["2330"],
@@ -188,7 +188,7 @@ def test_run_backfill_dry_run(store: ParquetStore):
     assert store.normalized_files("daily") == []
 
 
-def test_run_backfill_aborts_on_quota(store: ParquetStore, monkeypatch):
+def test_run_backfill_aborts_on_quota(store: MarketStore, monkeypatch):
     import httpx
 
     bars = make_daily_bars("2330", ["2012-03-05"], [570.0])
@@ -246,7 +246,7 @@ def test_load_delisted_symbols_filters_and_parses(tmp_path):
     assert rows == [("2841", "2022-08-04"), ("9999", None)]
 
 
-def test_run_delisted_backfill_clips_at_delist_date(store: ParquetStore, tmp_path):
+def test_run_delisted_backfill_clips_at_delist_date(store: MarketStore, tmp_path):
     # 2841 台開：2008-2022 歷史 + 下市後（2022-09，重用代碼/新公司）價格 → 後者不得入庫
     bars = make_daily_bars(
         "2841",
@@ -305,7 +305,7 @@ def test_main_delisted_csv_mode(tmp_path, monkeypatch, capsys):
 
     fake = FakeAdapter()
     monkeypatch.setattr(bf, "FinMindAdapter", lambda: fake)
-    monkeypatch.setattr(bf, "ParquetStore", lambda: ParquetStore(settings_=None) if False else ParquetStore(root=tmp_path / "store"))
+    monkeypatch.setattr(bf, "MarketStore", lambda: MarketStore(settings_=None) if False else MarketStore(root=tmp_path / "store"))
     rc = bf.main(
         ["--delisted-csv", str(p), "--start", "2008-01-01", "--sleep", "0"],
     )
@@ -314,7 +314,7 @@ def test_main_delisted_csv_mode(tmp_path, monkeypatch, capsys):
     assert "下市回填 2 檔" in out
 
 
-def test_resume_finmind_only_counts_finmind_rows_inside_range(store: ParquetStore):
+def test_resume_finmind_only_counts_finmind_rows_inside_range(store: MarketStore):
     """官方列（範圍外的月份、或轉上市後的列）不得讓 FinMind 補洞整年被跳過。"""
     existing = make_daily_bars("8069", ["2014-12-01", "2013-03-01"], [50.0, 40.0])
     store.write_normalized("daily", existing.with_columns(pl.lit("tpex").alias("source")))

@@ -1,7 +1,7 @@
 """每週日的參考資料更新（jobs.json `weekly_refresh`）。
 
 依序：instrument 參考表、終止上市＋終止上櫃清單（新 manifest）、今年與明年的交易日曆、
-覆蓋率摘要、12 月的成本表期限提醒（R13）。各步驟互不相依：某一步失敗仍跑完其餘步驟，
+覆蓋率摘要、行情資料庫與快取檔逐年比對、12 月的成本表期限提醒（R13）。各步驟互不相依：某一步失敗仍跑完其餘步驟，
 最後拋出第一個例外讓 daemon 記失敗並重試（每一步都可重跑）。
 
 FinMind 抓 instrument 失敗時：庫內已有 instrument 表就保留舊檔、記警告、**不算失敗**；
@@ -138,6 +138,19 @@ def _cost_reminder(ctx: JobContext, today: date) -> bool:
     return True
 
 
+def _verify_cache(ctx: JobContext) -> int:
+    """逐表逐年比對資料庫與 Parquet 快取檔；不符就發紅燈，由人判斷是哪一邊被動過（不自動重建）。"""
+    different = [str(partition) for partition in ctx.store.verify()]
+    alerts = AlertStore.from_settings(ctx.settings, clock=ctx.clock)
+    if different:
+        message = f"行情資料庫與快取檔內容不符：{'、'.join(different[:10])}（共 {len(different)} 個）"
+        log_event(_log, "ERROR", "market_cache_mismatch", message, partitions=different)
+        alerts.raise_alert("market_cache_mismatch", "normalized", "red", message, run_id=ctx.run_id)
+    else:
+        alerts.resolve("market_cache_mismatch", "normalized")
+    return len(different)
+
+
 def weekly_refresh(ctx: JobContext) -> JobResult:
     today = ctx.clock().date()
     steps: dict[str, Callable[[], object]] = {
@@ -145,6 +158,7 @@ def weekly_refresh(ctx: JobContext) -> JobResult:
         "delisted": lambda: _delisted(ctx, today),
         "calendar_years": lambda: _calendar(ctx, today),
         "coverage": lambda: _coverage(ctx, today),  # 放在清單與日曆之後，用到最新的
+        "cache_mismatch": lambda: _verify_cache(ctx),
         "cost_reminder": lambda: _cost_reminder(ctx, today),
     }
     detail: dict[str, object] = {}

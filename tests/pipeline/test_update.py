@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import date
 
 
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 from kstock.update import latest_dates, pending_ranges, run_update
 from conftest import make_daily_bars
 
@@ -25,7 +25,7 @@ def test_pending_ranges_starts_day_after_latest():
     assert pending_ranges(["2330"], last, date(2024, 1, 4)) == []
 
 
-def test_run_update_fills_gap_idempotently(store: ParquetStore):
+def test_run_update_fills_gap_idempotently(store: MarketStore):
     store.write_normalized("daily", make_daily_bars("2330"))
     assert latest_dates(store, "daily") == {"2330": date(2024, 1, 4)}
     ad = FakeAdapter()

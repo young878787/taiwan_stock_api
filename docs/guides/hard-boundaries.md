@@ -22,7 +22,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 | 編號 | 邊界 | 範圍 | 強制方式 |
 |---|---|---|---|
 | HB-01 | kstock 只用 Polars，不得 import pandas（qlab 例外） | `src/kstock` | `rule:kstock-no-pandas` |
-| HB-02 | Parquet 只能經 `kstock.storage` 寫入（原子寫入、冪等、來源優先序、單一寫入者） | `src/kstock`（`storage/` 除外） | `rule:parquet-write-via-store` |
+| HB-02 | Parquet 與 `market` 資料表只能經 `kstock.storage` 寫入（資料庫與快取檔同步、原子寫入、冪等、來源優先序、單一寫入者） | `src/kstock`（`storage/` 除外） | `rule:parquet-write-via-store` |
 | HB-03 | DuckDB 只開記憶體連線，不落檔 | `src` | `rule:duckdb-in-memory-only` |
 | HB-04 | 服務層不得 `print`，一律走 `kstock.obs` logger | 服務層 | `rule:service-no-print` |
 | HB-05 | 服務層取現在／今天必須帶 Asia/Taipei 時區 | 服務層 + `ops` | `rule:service-taipei-clock` |

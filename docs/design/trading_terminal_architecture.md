@@ -305,6 +305,7 @@ adapters / normalizers / models.schema / storage（既有）
 | `issued_shares`（抓前一交易日發行股數） | 次一交易日 08:20 | 每 30 min | 12:00 | — |
 | `weekly_refresh`（instrument、下市清單、覆蓋率） | 週日 10:00 | 每 1 h | 週日 18:00 | — |
 | `maintenance`（日誌壓縮與保留、磁碟檢查） | 每日 03:00 | 1 次 | 04:00 | — |
+| `database_backup`（`pg_dump`：狀態每天、行情每週；2026-12-25 新增） | 每日 03:30 | 每 30 min | 23:00 | — |
 
 「上游尚未公告」（交易日但回應為空）屬正常，重試窗內不告警；截止時仍空才算失敗。
 

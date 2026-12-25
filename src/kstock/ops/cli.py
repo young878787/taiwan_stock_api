@@ -20,12 +20,15 @@ from kstock.daemon.runstore import RunStore, list_runs
 from kstock.daemon.scheduler import Scheduler
 from kstock.daemon.status import build_snapshot
 from kstock.ingest.job import JobFunction
+from kstock.ingest.lock import LockBusy, collector_lock
 from kstock.obs import TAIPEI, Clock, now_taipei, setup_logging
 from kstock.obs.alerts import AlertStore
 from kstock.obs.formatter import CATEGORIES
 from kstock.obs.health import evaluate, load_freshness_rules
 from kstock.ops.logquery import LEVELS, query_logs
 from kstock.ops.rerun import rerun
+from kstock.storage.market import MarketStore
+from kstock.storage.market_sql import MARKET_TABLES
 from kstock.storage.parquet import ParquetStore
 
 _RUN_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
@@ -64,6 +67,10 @@ def _parser() -> argparse.ArgumentParser:
     again.add_argument("job")
     again.add_argument("--date", type=date.fromisoformat, help="預設：最近一次已到觸發時間的日期")
     again.add_argument("--no-wait", action="store_true", help="排隊後不等結果")
+
+    rebuild = add("rebuild-cache", "由資料庫重建行情快取檔（先停 collector）", json_flag=False)
+    rebuild.add_argument("--table", choices=MARKET_TABLES)
+    rebuild.add_argument("--year", type=int)
 
     alerts = add("alerts", "告警")
     alerts.add_argument("--open", action="store_true", help="只看未解")
@@ -189,6 +196,20 @@ def _alerts(args, settings, out) -> int:
     return 0
 
 
+def _rebuild_cache(args, settings, out) -> int:
+    try:
+        with collector_lock(settings, wait=False):
+            rebuilt = MarketStore(settings_=settings).rebuild(args.table, args.year)
+    except LockBusy:
+        print("collector 鎖被占用：先停 collector 再執行", file=out)
+        return 2
+    for partition in rebuilt:
+        print(f"已重建 {partition}", file=out)
+    if not rebuilt:
+        print("資料庫裡沒有符合的資料", file=out)
+    return 0 if rebuilt else 1
+
+
 def _rerun(args, settings, registry, clock, sleep, out) -> int:
     jobs = load_jobs(settings.contracts_dir)
     if args.job not in jobs:
@@ -233,6 +254,8 @@ def main(
             return _logs(args, settings, now, out)
         if args.command == "payload":
             return _payload(args, settings, out)
+        if args.command == "rebuild-cache":
+            return _rebuild_cache(args, settings, out)
         if args.command == "alerts":
             return _alerts(args, settings, out)
         return _rerun(args, settings, registry or default_registry(settings), clock, sleep, out)

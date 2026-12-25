@@ -17,7 +17,7 @@ from kstock.daemon.runstore import RunStore
 from kstock.daemon.service import Service
 from kstock.ingest.job import JobResult
 from kstock.obs import TAIPEI, opsdb
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 CONTRACTS = PROJECT_ROOT / "contracts"
 JOB_NAMES = tuple(load_jobs(CONTRACTS))
@@ -70,13 +70,13 @@ def make_settings(tmp_path: Path, **kwargs) -> Settings:
 
 
 def write_daily(settings: Settings, *days: date) -> None:
-    ParquetStore(settings_=settings).write_normalized(
+    MarketStore(settings_=settings).write_normalized(
         "daily", make_daily_bars(dates=[d.isoformat() for d in days], prices=[100.0] * len(days))
     )
 
 
 def write_calendar(settings: Settings, days: dict[date, bool]) -> None:
-    ParquetStore(settings_=settings).write_normalized(
+    MarketStore(settings_=settings).write_normalized(
         "calendar",
         pl.DataFrame(
             {

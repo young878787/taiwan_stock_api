@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from kstock.config.settings import Settings
+from kstock.db.backup import run_backup
 from kstock.ingest.chips import institutional, issued_shares, margin
 from kstock.ingest.corporate import corporate
 from kstock.ingest.daily_prices import prices, prices_final
@@ -29,6 +30,14 @@ def maintenance(ctx: JobContext) -> JobResult:
     detail = {"compressed": len(result.compressed), "deleted": len(result.deleted), "disk_free_gb": round(free, 1)}
     log_event(_LOG, "INFO", "maintenance_done", "維護完成", **detail)
     return JobResult(rows=len(result.compressed) + len(result.deleted), detail=detail)
+
+
+def database_backup(ctx: JobContext) -> JobResult:
+    """備份 PostgreSQL：狀態每天、行情每週；檔案位置見 `KSTOCK_BACKUP_DIR`。"""
+    result = run_backup(ctx.settings, ctx.clock().date())
+    detail = {"files": [str(p) for p in result.created], "removed": len(result.removed), "bytes": result.size}
+    log_event(_LOG, "INFO", "database_backup_done", f"備份完成：{'、'.join(p.name for p in result.created)}", **detail)
+    return JobResult(rows=len(result.created), detail=detail)
 
 
 def daily_prices(ctx: JobContext) -> JobResult:
@@ -72,4 +81,5 @@ def default_registry(settings: Settings) -> dict[str, JobFunction]:
         "issued_shares": issued_shares,
         "serving_rebuild": serving_rebuild,
         "maintenance": maintenance,
+        "database_backup": database_backup,
     }

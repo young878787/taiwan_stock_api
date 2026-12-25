@@ -113,6 +113,7 @@ def test_jobs_contract_parsing():
     assert jobs["serving_rebuild"].upstreams == ("prices", "prices_final", "corporate", "cross_check")
     assert jobs["weekly_refresh"].weekday == 6
     assert jobs["maintenance"].calendar == "every_day" and jobs["maintenance"].max_attempts == 1
+    assert jobs["database_backup"].calendar == "every_day"
 
 
 def test_jobs_contract_rejects_unknown_reference(tmp_path):

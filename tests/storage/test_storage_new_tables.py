@@ -12,7 +12,7 @@ import pytest
 from conftest import make_daily_bars
 
 from kstock.models import schema as s
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts" / "api"
 
@@ -77,7 +77,7 @@ def test_value_domains():
         ("index_daily", _index(dt.date(2023, 1, 3)), _index(dt.date(2024, 1, 2))),
     ],
 )
-def test_new_tables_partition_read_and_view(store: ParquetStore, duck, table, first, second):
+def test_new_tables_partition_read_and_view(store: MarketStore, duck, table, first, second):
     store.write_normalized(table, pl.concat([first, second]))
     assert [p.parent.name for p in store.normalized_files(table)] == ["year=2023", "year=2024"]
     again = store.write_normalized(table, second)
@@ -92,7 +92,7 @@ def test_new_tables_partition_read_and_view(store: ParquetStore, duck, table, fi
     assert duck.query(f"SELECT count(*) AS n FROM {table}")["n"][0] == 2
 
 
-def test_adj_event_key_and_priority(store: ParquetStore):
+def test_adj_event_key_and_priority(store: MarketStore):
     day = dt.date(2024, 7, 3)
     store.write_normalized("adj_event", _adj(day, "twse", 99.5))
     stats = store.write_normalized("adj_event", pl.concat([_adj(day, "finmind", 1.0), _adj(dt.date(2024, 10, 1), "finmind")]))
@@ -100,7 +100,7 @@ def test_adj_event_key_and_priority(store: ParquetStore):
     assert store.read_normalized("adj_event").sort("ex_date")["ref_price"].to_list() == [99.5, 99.5]
 
 
-def test_calendar_key_includes_market(store: ParquetStore):
+def test_calendar_key_includes_market(store: MarketStore):
     day = dt.date(2024, 1, 2)
     store.write_normalized("calendar", pl.concat([_calendar(day, "TSE"), _calendar(day, "OTC")]))
     store.write_normalized("calendar", _calendar(day, "OTC", trading=False))
@@ -109,13 +109,13 @@ def test_calendar_key_includes_market(store: ParquetStore):
     assert df["is_trading_day"].to_list() == [False, True]
 
 
-def test_index_daily_key_and_filter(store: ParquetStore):
+def test_index_daily_key_and_filter(store: MarketStore):
     day = dt.date(2024, 1, 2)
     store.write_normalized("index_daily", pl.concat([_index(day, "TAIEX"), _index(day, "TPEX")]))
     assert store.read_normalized("index_daily", symbols=["TPEX"])["index_id"].to_list() == ["TPEX"]
 
 
-def test_write_raw_dedups_by_table_key(store: ParquetStore):
+def test_write_raw_dedups_by_table_key(store: MarketStore):
     for table, frame in (("adj_event", _adj(dt.date(2024, 7, 3))), ("index_daily", _index(dt.date(2024, 1, 2)))):
         store.write_raw("twse", table, frame)
         store.write_raw("twse", table, frame)
@@ -123,7 +123,7 @@ def test_write_raw_dedups_by_table_key(store: ParquetStore):
 
 
 # ---- quarantine ----
-def test_quarantine_write_and_list(store: ParquetStore):
+def test_quarantine_write_and_list(store: MarketStore):
     assert store.list_quarantine() == []
     bad = make_daily_bars().drop("source").with_columns(pl.col("close").cast(pl.Utf8))  # 壞資料原樣保存
     path = store.write_quarantine("daily", bad, "20260101-prices-abc")
@@ -137,7 +137,7 @@ def test_quarantine_write_and_list(store: ParquetStore):
     assert store.normalized_files("daily") == []
 
 
-def test_quarantine_same_run_id_appends(store: ParquetStore):
+def test_quarantine_same_run_id_appends(store: MarketStore):
     store.write_quarantine("daily", make_daily_bars("2330"), "run1")
     store.write_quarantine("daily", make_daily_bars("6488").with_columns(note=pl.lit("otc")), "run1")
     (batch,) = store.list_quarantine()
@@ -146,7 +146,7 @@ def test_quarantine_same_run_id_appends(store: ParquetStore):
 
 
 @pytest.mark.parametrize("table,run_id", [("daily", "../x"), ("daily", ""), ("daily", "a/b"), ("../daily", "ok")])
-def test_quarantine_rejects_unsafe_names(store: ParquetStore, table, run_id):
+def test_quarantine_rejects_unsafe_names(store: MarketStore, table, run_id):
     with pytest.raises((ValueError, KeyError)):
         store.write_quarantine(table, make_daily_bars(), run_id)
 
@@ -157,11 +157,11 @@ def _contract_pattern() -> str:
     return common["$defs"]["data_version"]["pattern"]
 
 
-def test_data_version_none_without_daily(store: ParquetStore):
+def test_data_version_none_without_daily(store: MarketStore):
     assert store.data_version() is None
 
 
-def test_data_version_format_and_content_only(store: ParquetStore, tmp_path):
+def test_data_version_format_and_content_only(store: MarketStore, tmp_path):
     store.write_normalized("daily", make_daily_bars("2330", ["2023-12-29", "2024-01-03"], [1.0, 2.0]))
     version = store.data_version()
     assert re.fullmatch(_contract_pattern(), version)
@@ -171,12 +171,12 @@ def test_data_version_format_and_content_only(store: ParquetStore, tmp_path):
     for path in store.normalized_files("daily"):
         os.utime(path, ns=(1, 1))
     assert store.data_version() == version
-    copy = ParquetStore(root=tmp_path / "copy")
+    copy = MarketStore(root=tmp_path / "copy")
     copy.write_normalized("daily", make_daily_bars("2330", ["2023-12-29", "2024-01-03"], [1.0, 2.0]))
     assert copy.data_version() == version
 
 
-def test_data_version_changes_with_any_canonical_file(store: ParquetStore):
+def test_data_version_changes_with_any_canonical_file(store: MarketStore):
     store.write_normalized("daily", make_daily_bars("2330", ["2024-01-03"], [2.0]))
     first = store.data_version()
 
@@ -189,7 +189,7 @@ def test_data_version_changes_with_any_canonical_file(store: ParquetStore):
     assert store.data_version() not in (first, second)
 
 
-def test_data_version_cache_is_invalidated_when_size_and_mtime_are_equal(store: ParquetStore):
+def test_data_version_cache_is_invalidated_when_size_and_mtime_are_equal(store: MarketStore):
     """同大小、同 mtime 的內容改動（快取最容易誤判的情況）仍須反映。"""
     store.write_normalized("daily", make_daily_bars("2330", ["2024-01-03"], [2.0]))
     other = store.normalized_dir / "calendar" / "year=2024" / "data.parquet"

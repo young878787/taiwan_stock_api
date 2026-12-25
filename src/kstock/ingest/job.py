@@ -17,7 +17,7 @@ from pathlib import Path
 from kstock.adapters.official import OfficialClient, RawResponse
 from kstock.config.settings import Settings
 from kstock.obs import now_taipei
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,7 @@ class JobContext:
     trade_date: date
     run_id: str
     settings: Settings
-    store: ParquetStore
+    store: MarketStore
     official: OfficialClient
     clock: Callable[[], datetime] = now_taipei
     sleep: Callable[[float], None] = time.sleep

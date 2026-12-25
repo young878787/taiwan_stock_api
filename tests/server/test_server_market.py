@@ -28,7 +28,7 @@ from server_support import (
 
 from kstock.models.schema import TABLE_DTYPES
 from kstock.serving import decode_kbr1
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 _ETAG_URLS = (
     "/api/v2/symbols",
@@ -60,7 +60,7 @@ def test_etag_and_conditional_requests(client, url):  # noqa: F811
 
 def test_etag_follows_content(client, settings):  # noqa: F811
     before = client.get("/api/v2/bars/2330").headers["etag"]
-    ParquetStore(settings_=settings).write_normalized("daily", daily_frame("2330").with_columns(close=pl.col("close") + 1))
+    MarketStore(settings_=settings).write_normalized("daily", daily_frame("2330").with_columns(close=pl.col("close") + 1))
     after = client.get("/api/v2/bars/2330", headers={"If-None-Match": before})
     assert after.status_code == 200 and after.headers["etag"] != before
 
@@ -82,7 +82,7 @@ def test_bars_full_history(client, settings):  # noqa: F811
     document = client.get("/api/v2/bars/2330").json()
     columns = document["columns"]
     assert document["adjust"] == "none" and document["interval"] == "1d"
-    assert document["data_version"] == ParquetStore(settings_=settings).data_version()
+    assert document["data_version"] == MarketStore(settings_=settings).data_version()
     assert columns["date"] == [d.isoformat() for d in ALL_DATES]
     row = columns["date"].index(NULL_PRICE_DATE.isoformat())
     assert [columns[n][row] for n in ("open", "high", "low", "close")] == [None] * 4
@@ -143,7 +143,7 @@ def test_announced_future_event_does_not_discount_history(client, settings):  # 
     before = client.get("/api/v2/bars/2330?adjust=forward").json()["columns"]["close"]
     future = {"symbol": "2330", "ex_date": date(2027, 1, 4), "prev_close": 100.0, "ref_price": 50.0,
               "kind": "cash_dividend", "source": "twse"}
-    ParquetStore(settings_=settings).write_normalized(
+    MarketStore(settings_=settings).write_normalized(
         "adj_event", pl.DataFrame([future], schema=TABLE_DTYPES["adj_event"])
     )
     assert client.get("/api/v2/bars/2330?adjust=forward").json()["columns"]["close"] == before

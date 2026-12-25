@@ -70,7 +70,7 @@ from kstock.obs import (
     now_taipei,
     run_context,
 )
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 EXIT_OK, EXIT_ERROR, EXIT_PENDING, EXIT_LOCKED = 0, 1, 3, 4
 RATE_LIMIT_BACKOFF_S = (60, 180, 420)  # 三次退避後仍限流就結束
@@ -124,7 +124,7 @@ class _PacedClient(OfficialClient):
 class _Baselines:
     """列數閘門的基準：該市場前一個有官方來源資料的日期（14 天內）的列數。"""
 
-    def __init__(self, store: ParquetStore) -> None:
+    def __init__(self, store: MarketStore) -> None:
         self.store = store
         self._counts: dict[tuple[str, str], tuple[list[date], dict[date, int]]] = {}
 
@@ -180,7 +180,7 @@ class _Runner:
     ) -> None:
         self.options, self.settings, self.clock = options, settings, clock
         self.sleep, self.monotonic, self.out, self.floors = sleep, monotonic, out, floors
-        self.store = ParquetStore(settings_=settings)
+        self.store = MarketStore(settings_=settings)
         self.checkpoint = Checkpoint(checkpoint_path(settings))
         self.lock = CollectorLock(settings)
         self.client = _PacedClient(client, self._before_request, sleep)
@@ -602,7 +602,7 @@ def accept_quarantine(
             chosen.update(matched)
         now = clock().astimezone(TAIPEI)
         ensure_backup(settings, now)
-        store, code = ParquetStore(settings_=settings), EXIT_OK
+        store, code = MarketStore(settings_=settings), EXIT_OK
         for (table, market, period), row in chosen.items():
             target, frame = data_table(table), pl.read_parquet(row.quarantine)
             if problems := _value_problems(target, frame):
@@ -643,7 +643,7 @@ def finmind_symbols(settings: Settings) -> list[str]:
     """上櫃法人官方沒有的期間（2008-01～2014-11）有上櫃行情的代碼。"""
     from kstock.backfill_units import FINMIND_OTC_INSTITUTIONAL as window
 
-    daily = ParquetStore(settings_=settings)
+    daily = MarketStore(settings_=settings)
     symbols: set[str] = set()
     for path in daily.normalized_files("daily"):
         lazy = pl.scan_parquet(path, hive_partitioning=False)
@@ -654,7 +654,7 @@ def finmind_symbols(settings: Settings) -> list[str]:
 
 def plan_lines(options: Options, settings: Settings, now: datetime) -> list[str]:
     """不連網、不寫檔：各表 × 市場 × 年的請求數、各主機時間與 FinMind 補洞指令。"""
-    store = ParquetStore(settings_=settings)
+    store = MarketStore(settings_=settings)
     end = _clip_end(options, settings, now.date())
     known, closed = calendar_days(store)
     days = candidate_days(options.start, end, known, closed)

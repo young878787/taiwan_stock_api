@@ -2,10 +2,10 @@ from conftest import make_daily_bars
 
 import polars as pl
 
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
-def test_query_daily_via_duckdb(store: ParquetStore, duck):
+def test_query_daily_via_duckdb(store: MarketStore, duck):
     store.write_normalized("daily", make_daily_bars("2330", ["2024-01-02", "2024-01-03"], [590.0, 598.0]))
     store.write_normalized("daily", make_daily_bars("0050", ["2024-01-04"], [30.0]))
     duck.register_views(("daily",))
@@ -21,7 +21,7 @@ def test_query_daily_via_duckdb(store: ParquetStore, duck):
     assert agg.row(0, named=True)["n"] == 1
 
 
-def test_query_parquet_directly(store: ParquetStore, duck):
+def test_query_parquet_directly(store: MarketStore, duck):
     store.write_normalized("daily", make_daily_bars("2330", ["2024-01-02"], [590.0]))
     glob_path = str(store.normalized_dir / "daily" / "year=*" / "*.parquet")
     df = duck.query_parquet(glob_path, "SELECT * FROM <TABLE> WHERE symbol = '2330'")
@@ -35,7 +35,7 @@ def test_view_missing_table_creates_placeholder(duck):
     assert duck.query("SELECT * FROM does_not_exist LIMIT 1").height == 0
 
 
-def test_register_view_reference_table_layout(store: ParquetStore, duck):
+def test_register_view_reference_table_layout(store: MarketStore, duck):
     """單檔參考表版式（無 year= 目錄）register_view 也能查到。"""
     df = pl.DataFrame(
         {
@@ -58,7 +58,7 @@ def test_register_view_reference_table_layout(store: ParquetStore, duck):
     assert markets["market"].to_list() == ["TSE", "TSE"]
 
 
-def test_table_exists(store: ParquetStore, duck):
+def test_table_exists(store: MarketStore, duck):
     store.write_normalized("daily", make_daily_bars("2330", ["2024-01-02"], [590.0]))
     duck.register_view("daily")
     assert duck.table_exists("daily") is True

@@ -13,7 +13,7 @@ from kstock.models.schema import TABLE_DTYPES
 from kstock.serving import latest_quotes, rebuild
 from kstock.serving.layout import BARS_DIR
 from kstock.serving.quotes import quote_of
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 CASES = json.loads((CONTRACTS / "fixtures/quotes/daily_quotes.json").read_text(encoding="utf-8"))["cases"]
 
@@ -33,7 +33,7 @@ def test_quote_matches_golden_sample(case):
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["name"])
 def test_golden_sample_through_serving_files(case, tmp_path):
     """同一組樣本由正本建成服務層再讀回來，結果相同。"""
-    columns, store = case["columns"], ParquetStore(root=tmp_path)
+    columns, store = case["columns"], MarketStore(root=tmp_path)
     days = [date.fromisoformat(d) for d in columns["date"]]
     daily = bars("2330", days, columns["close"]).with_columns(pl.Series("volume_shares", columns["volume_shares"], pl.Float64))
     store.write_normalized("daily", daily)
@@ -51,7 +51,7 @@ def served(tmp_path):
     """2330 的 tail 只有 3 列（年初），均量與基準要跨到 hist；2303 全在 hist（下市）。"""
     recent = [date(2024, 11, 1) + timedelta(days=i) for i in range(61)] + [date(2025, 1, d) for d in (2, 3, 6)]
     old = [date(2022, 1, 3) + timedelta(days=i) for i in range(40)]
-    store = ParquetStore(root=tmp_path)
+    store = MarketStore(root=tmp_path)
     store.write_normalized("daily", pl.concat([bars("2330", recent), bars("2303", old), bars("2317", recent)]))
     rebuild(store, tmp_path / "serve", provisional_volume_date=None, today=date(2026, 1, 7), workers=1)
     return tmp_path / "serve"
@@ -82,7 +82,7 @@ def test_one_damaged_symbol_does_not_fail_the_batch(served, damage):
 
 def test_rebuilt_data_is_not_served_from_cache(served, tmp_path):
     assert latest_quotes(served, ["2330"])[0][0]["close"] == 163.0
-    store = ParquetStore(root=tmp_path)
+    store = MarketStore(root=tmp_path)
     store.write_normalized("daily", bars("2330", [date(2025, 1, 7)], [170.0]))
     rebuild(store, served, provisional_volume_date=None, today=date(2026, 1, 8), workers=1)
     quote = latest_quotes(served, ["2330"])[0][0]

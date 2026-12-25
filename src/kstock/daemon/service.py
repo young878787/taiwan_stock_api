@@ -26,7 +26,7 @@ from kstock.ingest.lock import CollectorLock
 from kstock.obs import Clock, get_logger, isoformat_ms, log_event, now_taipei, run_context
 from kstock.obs.alerts import AlertStore, Sender, http_sender
 from kstock.obs.health import HEALTH_RULES, evaluate, load_freshness_rules
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 HEARTBEAT_INTERVAL = timedelta(seconds=30)
 HEALTH_INTERVAL = timedelta(seconds=60)
@@ -64,7 +64,7 @@ class Service:
         self.notifier = notifier or Notifier("")
         self.official = official or OfficialClient(sleep=sleep)
         self.waiter = waiter or self._wait
-        self.store = ParquetStore(settings_=settings)
+        self.store = MarketStore(settings_=settings)
         self.runs = RunStore.from_settings(settings, clock=clock)
         self.alerts = AlertStore.from_settings(settings, clock=clock, sender=sender)
         self.scheduler = Scheduler(self.jobs, self.runs, CalendarView(self.store), catchup_days=catchup_days)
@@ -91,7 +91,10 @@ class Service:
     # ---------------------------------------------------------------- 一輪
 
     def startup(self) -> None:
-        """持有 collector 鎖之後呼叫一次：回收中斷的紀錄並排定補跑。"""
+        """持有 collector 鎖之後呼叫一次：修復寫到一半的快取檔、回收中斷的紀錄並排定補跑。"""
+        if repaired := self.store.recover():
+            names = "、".join(map(str, repaired))
+            log_event(_LOG, "WARNING", "market_cache_rebuilt", f"快取檔與資料庫不符，已由資料庫重建：{names}")
         self.scheduler.startup(self._now())
 
     def step(self) -> None:

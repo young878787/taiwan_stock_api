@@ -18,7 +18,7 @@ from kstock.models.schema import TABLE_DTYPES
 from kstock.obs.alerts import AlertStore
 from kstock.obs.health import HealthSnapshot, JobStatus, TableFreshness
 from kstock.serving import decode_kbr1, rebuild
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 from kstock.userstate import UserStateStore
 
 REPO = Path(__file__).resolve().parents[2]
@@ -78,8 +78,8 @@ def _chips(symbol: str, table: str, dates: list[date]) -> pl.DataFrame:
     return pl.DataFrame(data, schema=TABLE_DTYPES[table])
 
 
-def seed_parquet(settings: Settings) -> ParquetStore:
-    store = ParquetStore(settings_=settings)
+def seed_parquet(settings: Settings) -> MarketStore:
+    store = MarketStore(settings_=settings)
     store.write_normalized("daily", pl.concat([daily_frame("2330"), daily_frame("2317")]))
     store.write_normalized("institutional", _chips("2330", "institutional", DATES_2026[:5]))
     store.write_normalized("margin", _chips("2330", "margin", DATES_2026[:5]))
@@ -122,7 +122,7 @@ SHARES_DATE = DATES_2026[5]
 
 def seed_market_cap(settings: Settings) -> None:
     """發行股數快照（兩市場同日）＋一檔上櫃日K；收盤三檔相同，市值依股數排序。"""
-    store = ParquetStore(settings_=settings)
+    store = MarketStore(settings_=settings)
     otc = daily_frame("6488").with_columns(pl.lit("OTC").alias("market"), pl.lit("tpex").alias("source"))
     store.write_normalized("daily", otc)
     rows = [("2330", "TSE", 25_932_000_000, "twse"), ("2317", "TSE", 13_900_000_000, "twse"),

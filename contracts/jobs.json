@@ -109,6 +109,15 @@
       "deadline": {"at": "04:00"},
       "on_success": [],
       "freshness": []
+    },
+    {
+      "name": "database_backup",
+      "description": "pg_dump：使用者與維運狀態每天一份（留 7 份）、行情每週一份（留 4 份）；當天晚開機仍會補做",
+      "trigger": {"type": "daily", "at": "03:30", "calendar": "every_day"},
+      "retry": {"interval_min": 30},
+      "deadline": {"at": "23:00"},
+      "on_success": [],
+      "freshness": []
     }
   ]
 }

@@ -1,6 +1,6 @@
 """正本寫入的稽核：每次 `write_normalized` 記一筆 audit 事件，並提供寫入前的差異比對。
 
-WP-A2／A3／A4 的寫入一律經 `write_audited`，不直接呼叫 `ParquetStore.write_normalized`。
+WP-A2／A3／A4 的寫入一律經 `write_audited`，不直接呼叫 `MarketStore.write_normalized`。
 """
 
 from __future__ import annotations
@@ -13,13 +13,13 @@ import polars as pl
 from kstock.ingest.job import JobContext
 from kstock.models.schema import TABLE_DATE_COLUMN, TABLE_DTYPES, TABLE_KEYS
 from kstock.obs import get_logger, log_event
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 from kstock.storage.stats import WriteStats
 
 _log = get_logger("audit", "ingest")
 
 
-def write_audited(ctx_or_store: JobContext | ParquetStore, table: str, df: pl.DataFrame) -> WriteStats:
+def write_audited(ctx_or_store: JobContext | MarketStore, table: str, df: pl.DataFrame) -> WriteStats:
     """寫入正本並記 audit 事件（內容沒變也記）；空批次不寫也不記。"""
     store = getattr(ctx_or_store, "store", ctx_or_store)
     if df.height == 0:
@@ -53,7 +53,7 @@ def id_column(table: str) -> str:
     return next(k for k in TABLE_KEYS[table] if k != TABLE_DATE_COLUMN[table])
 
 
-def read_between(store: ParquetStore, table: str, start: date, end: date) -> pl.DataFrame:
+def read_between(store: MarketStore, table: str, start: date, end: date) -> pl.DataFrame:
     """正本中某段日期的列；只開相關年度的分割檔（daily 全史很大）。"""
     column = TABLE_DATE_COLUMN[table]
     frames = []
@@ -80,7 +80,7 @@ class Diff:
         return self.added | {c["symbol"] for c in self.conflicts}
 
 
-def diff_rows(store: ParquetStore, table: str, frame: pl.DataFrame) -> Diff:
+def diff_rows(store: MarketStore, table: str, frame: pl.DataFrame) -> Diff:
     """要在寫入前呼叫。"""
     if frame.height == 0:
         return Diff()

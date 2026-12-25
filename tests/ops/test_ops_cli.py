@@ -123,6 +123,20 @@ def test_payload_lists_files_and_rejects_traversal(ran):
     assert code == 2
 
 
+def test_rebuild_cache(ran):
+    path = ran.settings.normalized_dir / "daily" / "year=2026" / "data.parquet"
+    before = path.read_bytes()
+    path.unlink()
+    code, text = ops(ran, "rebuild-cache", "--table", "daily", "--year", "2026")
+    assert code == 0 and "daily 2026" in text and path.read_bytes() == before
+    assert ops(ran, "rebuild-cache", "--table", "margin")[0] == 1
+    daemon_lock = CollectorLock(ran.settings)
+    assert daemon_lock.acquire()
+    code, text = ops(ran, "rebuild-cache")
+    daemon_lock.release()
+    assert code == 2 and "先停 collector" in text
+
+
 def test_rerun_runs_directly_when_daemon_is_down(ran):
     ran.jobs.calls.clear()
     assert "institutional" in ops(ran, "alerts", "--open")[1]

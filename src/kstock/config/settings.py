@@ -48,6 +48,7 @@ class Settings:
     db_name: str = field(default="kstock")  # KSTOCK_DB_NAME
     db_user: str = field(default="kstock")  # KSTOCK_DB_USER
     db_password: str = field(default="", repr=False)  # KSTOCK_DB_PASSWORD
+    backup_dir: Path | None = field(default=None)  # KSTOCK_BACKUP_DIR；預設 <data_dir>/backups/postgres
     # 可觀測性與 API
     log_level: str = field(default="INFO")  # KSTOCK_LOG_LEVEL
     log_levels: str = field(default="")  # KSTOCK_LOG_LEVELS，例 "ingest:DEBUG,api:WARNING"
@@ -70,10 +71,13 @@ class Settings:
         object.__setattr__(self, "normalized_dir", Path(env.get("KSTOCK_NORMALIZED_DIR") or self.data_dir / "normalized"))
         if env.get("KSTOCK_LOG_DIR"):
             object.__setattr__(self, "log_dir", Path(env["KSTOCK_LOG_DIR"]))
+        if env.get("KSTOCK_BACKUP_DIR"):
+            object.__setattr__(self, "backup_dir", Path(env["KSTOCK_BACKUP_DIR"]))
         for name, default in (
             ("log_dir", self.data_dir / "logs"),
             ("serve_dir", self.data_dir / "serve"),
             ("run_dir", self.data_dir / "run"),
+            ("backup_dir", self.data_dir / "backups" / "postgres"),
             ("app_db_path", self.data_dir / "app.sqlite3"),
             ("contracts_dir", self.project_root / "contracts"),
         ):

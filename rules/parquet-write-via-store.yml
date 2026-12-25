@@ -1,11 +1,12 @@
 id: parquet-write-via-store
 language: python
 severity: error
-message: Parquet 只能經 kstock.storage（ParquetStore）寫入（硬邊界 HB-02；ADR 0004 單一寫入者）
+message: 行情 Parquet 與 market 資料表只能經 kstock.storage（MarketStore）寫入（硬邊界 HB-02；ADR 0004 單一寫入者）
 note: |
   為什麼：正本寫入必須走原子寫入、(symbol, date) 冪等合併與來源優先序；直接 write_parquet 會繞過這三者，
   多 agent 平行開發時也會破壞「只有 collector 寫正本」的單一寫入者原則。
-  正確做法：呼叫 ParquetStore.write_normalized / write_reference_table / write_raw；
+  行情正本在 PostgreSQL，Parquet 是同一次寫入產生的快取檔；兩邊分開寫就會不一致。
+  正確做法：呼叫 MarketStore.write_normalized / write_reference_table，或 ParquetStore.write_raw；
   需要新的寫入語意時擴充 kstock.storage，不要在業務模組內自己寫檔。
 files:
   - "src/kstock/**/*.py"

@@ -20,7 +20,7 @@ from kstock.backfill_state import Checkpoint, checkpoint_path
 from kstock.config.settings import Settings
 from kstock.ingest.job import IngestState
 from kstock.ingest.lock import collector_lock, is_locked
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 FRI, MON, TUE = date(2026, 12, 18), date(2026, 12, 21), date(2026, 12, 22)
 TRADING = {date(2026, 12, d) for d in (1, 2, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21)}
@@ -121,7 +121,7 @@ class Exchange:
 class Rig:
     def __init__(self, settings: Settings, now: datetime, trading: set[date] = TRADING) -> None:
         self.settings = settings
-        self.store = ParquetStore(settings_=settings)
+        self.store = MarketStore(settings_=settings)
         self.clock = Clock(now)
         self.exchange = Exchange(self.clock, trading)
         self.output: list[str] = []
@@ -576,10 +576,10 @@ def test_cli_official_only_flags_need_official(cli, flag):
 def test_cli_accept_status_and_finmind_symbols(cli, test_settings, capsys):
     assert backfill.main(["--official", "--accept-quarantine", "2015-03-02", "--accept-quarantine", "margin:OTC:2016-01-04"]) == 0
     assert cli["accept"] == ["2015-03-02", "margin:OTC:2016-01-04"]
-    ParquetStore(settings_=test_settings).write_normalized(
+    MarketStore(settings_=test_settings).write_normalized(
         "daily", make_daily_bars("8069", ["2010-03-01"], [50.0], market="OTC")
     )
-    ParquetStore(settings_=test_settings).write_normalized("daily", make_daily_bars("2330", ["2010-03-01"], [60.0]))
+    MarketStore(settings_=test_settings).write_normalized("daily", make_daily_bars("2330", ["2010-03-01"], [60.0]))
     capsys.readouterr()
     assert backfill.main(["--official", "--finmind-symbols"]) == 0
     assert capsys.readouterr().out == "8069\n"

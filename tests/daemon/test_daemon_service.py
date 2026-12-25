@@ -117,6 +117,16 @@ def test_persistently_stuck_job_stops_watchdog_and_heartbeat(tmp_path):
     assert harness.store.heartbeat_at() == stopped_at
 
 
+def test_startup_repairs_a_cache_file_the_last_run_did_not_finish(tmp_path):
+    harness = Harness(tmp_path, at(MON, "02:00"))
+    write_daily(harness.settings, MON.replace(day=18))
+    path = harness.settings.normalized_dir / "daily" / "year=2026" / "data.parquet"
+    good = path.read_bytes()
+    path.write_bytes(b"PAR1 half")
+    harness.start()
+    assert path.read_bytes() == good
+
+
 def test_stuck_non_writer_lets_writers_continue(tmp_path):
     runner = ManualRunner("maintenance")
     harness = Harness(tmp_path, at(MON, "02:55"), runner=runner)
@@ -267,10 +277,11 @@ raise SystemExit(entry.main(["--foreground"]))
 """
 
 
-def test_real_process_starts_and_stops_on_sigterm(tmp_path):
+def test_real_process_starts_and_stops_on_sigterm(tmp_path, pg):
     """端到端：`python -m kstock.daemon` 送 READY、收 SIGTERM 後送 STOPPING 並正常結束。"""
     server = NotifySocket()
     server.sock.settimeout(20)
+    pg.ensure()
     env = {
         **os.environ,
         "PYTHONPATH": str(PROJECT_ROOT / "src"),

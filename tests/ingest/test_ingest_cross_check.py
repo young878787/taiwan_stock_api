@@ -10,7 +10,7 @@ from datetime import date
 import httpx
 import polars as pl
 import pytest
-from conftest import make_daily_bars
+from conftest import forget_rows, make_daily_bars
 from ingest_support import DAY, LOW_FLOORS, Env, at
 
 from kstock.adapters.finmind import FinMindAdapter
@@ -72,10 +72,7 @@ def test_official_revision_overwrites_and_is_counted(env):
 
 def test_conflict_with_a_finmind_row_is_overridden(env):
     row = env.rows("daily").filter(pl.col("symbol") == "2330")
-    path = env.store.normalized_dir / "daily" / "year=2026" / "data.parquet"
-    others = pl.read_parquet(path).filter(pl.col("symbol") != "2330")
-    path.unlink()
-    env.store.write_normalized("daily", others)
+    forget_rows(env.store, "daily", "2330")
     env.store.write_normalized("daily", row.with_columns(
         pl.lit("finmind").alias("source"), pl.lit(2190.0).alias("close")))
     result = _run(env)
@@ -196,10 +193,7 @@ def test_token_in_settings_builds_the_adapter(env, monkeypatch):
 
 def test_new_rows_are_not_conflicts(env):
     env.store.write_normalized("daily", make_daily_bars("1101", ["2026-12-18"], [30.0]))
-    path = env.store.normalized_dir / "daily" / "year=2026" / "data.parquet"
-    kept = pl.read_parquet(path).filter(pl.col("symbol") != "2330")
-    path.unlink()
-    env.store.write_normalized("daily", kept)
+    forget_rows(env.store, "daily", "2330")
     result = _run(env)
     assert result.detail["official_conflicts"] == 0 and result.detail["added"] == 1
     assert result.changed_symbols == frozenset({"2330"})

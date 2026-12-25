@@ -17,7 +17,7 @@ from kstock.adapters.official import OfficialClient
 from kstock.config.settings import Settings
 from kstock.ingest.job import JobContext
 from kstock.obs import TAIPEI
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "http"
 DAY = date(2026, 12, 21)
@@ -93,7 +93,7 @@ class Env:
 
     def __init__(self, settings: Settings, now: datetime | None = None) -> None:
         self.settings = settings
-        self.store = ParquetStore(settings_=settings)
+        self.store = MarketStore(settings_=settings)
         self.replay = Replay()
         self.slept: list[float] = []
         self.now = now or at(DAY, "14:30")

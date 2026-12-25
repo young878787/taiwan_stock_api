@@ -33,7 +33,8 @@ def started(tmp_path, day=MON, clock="09:00") -> Harness:
 
 def test_full_trading_day_runs_in_order_and_chains_after_each_writer(tmp_path):
     harness = started(tmp_path)
-    assert harness.jobs.calls == []
+    assert harness.jobs.calls == [("database_backup", MON)]  # 03:30 沒開機：當天補做
+    harness.jobs.calls.clear()
     harness.run_until(at(MON, "23:59"))
     assert harness.jobs.names() == [
         "prices",
@@ -205,7 +206,7 @@ def test_calendar_table_overrides_weekday_fallback(tmp_path):
     harness.start()
     harness.run_until(at(MON, "14:35"))
     assert harness.states("prices") == [(MON.isoformat(), "skipped_holiday")]
-    assert harness.jobs.calls == []
+    assert harness.jobs.names() == ["database_backup"]  # 與交易日無關，每天都做
 
 
 def test_holiday_error_marks_skipped_without_alert(tmp_path):

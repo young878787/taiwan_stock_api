@@ -13,7 +13,7 @@ from typing import Sequence
 
 from kstock.adapters.base import DataSourceAdapter
 from kstock.models.schema import validate_columns
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
 @dataclass
@@ -24,7 +24,7 @@ class HourlyUpdateResult:
 
 
 class HourlyUpdatePipeline:
-    def __init__(self, adapter: DataSourceAdapter, store: ParquetStore) -> None:
+    def __init__(self, adapter: DataSourceAdapter, store: MarketStore) -> None:
         self.adapter = adapter
         self.store = store
 

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+from collections.abc import Mapping
+from datetime import date
 from pathlib import Path
 
 import polars as pl
@@ -40,7 +42,13 @@ def data_version(normalized_dir: Path) -> str | None:
     )["date"].max()
     if last_date is None:
         return None
+    files = normalized_dir.rglob("*.parquet")
+    return combine_version(last_date, {p.relative_to(normalized_dir).as_posix(): file_sha256(p) for p in files})
+
+
+def combine_version(last_date: date, digests: Mapping[str, str]) -> str:
+    """`digests`：正本檔相對 ``normalized/`` 的路徑 → sha256。"""
     combined = hashlib.sha256()
-    for path in sorted(normalized_dir.rglob("*.parquet"), key=lambda p: p.relative_to(normalized_dir).as_posix()):
-        combined.update(f"{path.relative_to(normalized_dir).as_posix()}\0{file_sha256(path)}\n".encode())
+    for path, digest in sorted(digests.items()):
+        combined.update(f"{path}\0{digest}\n".encode())
     return f"{last_date.isoformat()}+{combined.hexdigest()[:8]}"

@@ -12,8 +12,12 @@ from pg_cluster import PASSWORD, PORT, USER, Cluster
 
 from kstock import db
 from kstock.config.settings import Settings
+from kstock.config.settings import settings as default_settings
 from kstock.storage.duckdb import DuckStore
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
+from kstock.storage.market_sql import upsert_rows, write_state
+from kstock.storage.merge import align
+from kstock.storage.version import file_sha256
 
 
 def make_daily_bars(
@@ -75,6 +79,12 @@ def pg(monkeypatch) -> Iterable[PgDatabase]:
     values = {"HOST": str(_cluster.socket_dir), "PORT": str(PORT), "NAME": database.name, "USER": USER, "PASSWORD": PASSWORD}
     for key, value in values.items():
         monkeypatch.setenv(f"KSTOCK_DB_{key}", value)
+    monkeypatch.delenv("KSTOCK_BACKUP_DIR", raising=False)  # 測試的備份不得寫進正式的備份資料夾
+    # 全域單例在 import 時就讀了 .env，要另外換掉
+    saved = {name: getattr(default_settings, name) for name in ("db_host", "db_port", "db_name", "db_user", "db_password")}
+    for name, value in vars(Settings()).items():
+        if name in saved:
+            object.__setattr__(default_settings, name, value)
     original = db.Database.__init__
 
     def guarded(self, settings: Settings, **kwargs) -> None:
@@ -86,6 +96,8 @@ def pg(monkeypatch) -> Iterable[PgDatabase]:
 
     monkeypatch.setattr(db.Database, "__init__", guarded)
     yield database
+    for name, value in saved.items():
+        object.__setattr__(default_settings, name, value)
     db.close_all()
     if database.created:
         _cluster.drop(database.name)
@@ -102,12 +114,29 @@ def test_settings(tmp_path: Path) -> Settings:
 
 
 @pytest.fixture
-def store(test_settings: Settings) -> ParquetStore:
-    return ParquetStore(settings_=test_settings)
+def store(test_settings: Settings) -> MarketStore:
+    return MarketStore(settings_=test_settings)
+
+
+def adopt_cache(store: MarketStore) -> None:
+    """把手工擺好的快取檔登錄進資料庫（等同移轉進來的舊檔），之後才能經 `MarketStore` 續寫。"""
+    with store.database.transaction() as conn:
+        for path in store.normalized_dir.rglob("*.parquet"):
+            table, year = path.relative_to(store.normalized_dir).parts[0], path.parent.name.removeprefix("year=")
+            frame = align(pl.read_parquet(path, hive_partitioning=False), table, fill_missing=True)
+            upsert_rows(conn, table, frame)
+            write_state(conn, table, int(year) if year.isdigit() else 0, file_sha256(path), frame.height)
+
+
+def forget_rows(store: MarketStore, table: str, symbol: str) -> None:
+    """正本裡從來沒有這一檔：資料庫與快取檔一起拿掉。"""
+    with store.database.connection() as conn:
+        conn.execute(f"DELETE FROM market.{table} WHERE symbol = %s", (symbol,))
+    store.rebuild(table)
 
 
 @pytest.fixture
-def duck(store: ParquetStore) -> Iterable[DuckStore]:
+def duck(store: MarketStore) -> Iterable[DuckStore]:
     d = DuckStore(settings_=Settings(data_dir=store.root))
     yield d
     d.close()

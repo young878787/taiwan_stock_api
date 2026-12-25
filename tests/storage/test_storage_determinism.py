@@ -5,13 +5,15 @@ import datetime as dt
 import polars as pl
 import pytest
 
-from conftest import make_daily_bars
+from conftest import adopt_cache, make_daily_bars
 
 from kstock.models.schema import TABLE_DTYPES
-from kstock.storage.parquet import ParquetStore
+from kstock.storage import market
+from kstock.storage.market import MarketStore
+from kstock.storage.merge import merge_partition
 
 
-def _snapshot(store: ParquetStore, table: str = "daily") -> dict:
+def _snapshot(store: MarketStore, table: str = "daily") -> dict:
     return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in store.normalized_files(table)}
 
 
@@ -20,20 +22,20 @@ def _many_bars() -> pl.DataFrame:
     return pl.concat([make_daily_bars(str(s), dates, [float(s % 97 + 1)] * len(dates)) for s in range(2300, 2340)])
 
 
-def test_rows_are_sorted_by_key(store: ParquetStore):
+def test_rows_are_sorted_by_key(store: MarketStore):
     store.write_normalized("daily", _many_bars().sample(fraction=1.0, shuffle=True, seed=1))
     df = pl.read_parquet(store.normalized_files("daily")[0], hive_partitioning=False)
     assert df.equals(df.sort("symbol", "date"))
 
 
-def test_same_content_gives_same_bytes_regardless_of_input_order(store: ParquetStore, tmp_path):
-    other = ParquetStore(root=tmp_path / "other")
+def test_same_content_gives_same_bytes_regardless_of_input_order(store: MarketStore, tmp_path):
+    other = MarketStore(root=tmp_path / "other")
     store.write_normalized("daily", _many_bars().sample(fraction=1.0, shuffle=True, seed=1))
     other.write_normalized("daily", _many_bars().sample(fraction=1.0, shuffle=True, seed=2))
     assert store.normalized_files("daily")[0].read_bytes() == other.normalized_files("daily")[0].read_bytes()
 
 
-def test_rewriting_same_content_does_not_touch_the_file(store: ParquetStore):
+def test_rewriting_same_content_does_not_touch_the_file(store: MarketStore):
     store.write_normalized("daily", _many_bars())
     before = _snapshot(store)
     stats = store.write_normalized("daily", _many_bars().sample(fraction=0.5, shuffle=True, seed=3))
@@ -41,29 +43,28 @@ def test_rewriting_same_content_does_not_touch_the_file(store: ParquetStore):
     assert stats.unchanged > 0 and stats.files_written == 0
 
 
-def test_unsorted_or_reordered_existing_file_is_left_alone(store: ParquetStore):
+def test_unsorted_or_reordered_existing_file_is_left_alone(store: MarketStore):
     """既有檔列序、欄序與本實作不同，只要內容沒變就不重寫。"""
     target = store.normalized_dir / "daily" / "year=2024" / "data.parquet"
     target.parent.mkdir(parents=True)
     legacy = _many_bars().sample(fraction=1.0, shuffle=True, seed=4).select(sorted(_many_bars().columns))
     legacy.write_parquet(target)
+    adopt_cache(store)
     before = _snapshot(store)
     store.write_normalized("daily", _many_bars())
     assert _snapshot(store) == before
 
 
-def test_existing_duplicate_keys_are_collapsed(store: ParquetStore):
-    target = store.normalized_dir / "daily" / "year=2024" / "data.parquet"
-    target.parent.mkdir(parents=True)
+def test_existing_duplicate_keys_are_collapsed():
     bar = make_daily_bars("2330", ["2024-01-02"], [1.0])
-    pl.concat([bar.with_columns(source=pl.lit("twse")), bar.with_columns(source=pl.lit("finmind"))]).write_parquet(target)
-    store.write_normalized("daily", make_daily_bars("2330", ["2024-01-03"], [2.0]))
-    df = store.read_normalized("daily")
-    assert df.height == 2
+    legacy = pl.concat([bar.with_columns(source=pl.lit("twse")), bar.with_columns(source=pl.lit("finmind"))])
+    result = merge_partition("daily", legacy, make_daily_bars("2330", ["2024-01-03"], [2.0]), ("symbol", "date"))
+    df = result.frame
+    assert result.changed and df.height == 2
     assert df.filter(pl.col("date") == dt.date(2024, 1, 2))["source"].to_list() == ["twse"]
 
 
-def test_integer_and_column_order_are_aligned(store: ParquetStore):
+def test_integer_and_column_order_are_aligned(store: MarketStore):
     bars = make_daily_bars("2330", ["2024-01-02"], [100.0]).with_columns(
         pl.col("open").cast(pl.Int64), pl.col("volume_shares").cast(pl.Float64)
     )
@@ -84,49 +85,52 @@ def test_integer_and_column_order_are_aligned(store: ParquetStore):
         ("date", pl.lit(dt.datetime(2024, 1, 2, 9, 0))),
     ],
 )
-def test_lossy_or_wrong_types_are_rejected(store: ParquetStore, column, value):
+def test_lossy_or_wrong_types_are_rejected(store: MarketStore, column, value):
     bars = make_daily_bars("2330", ["2024-01-02"], [100.0]).with_columns(value.alias(column))
     with pytest.raises(ValueError, match=column):
         store.write_normalized("daily", bars)
     assert store.normalized_files("daily") == []
 
 
-def test_missing_schema_column_is_rejected(store: ParquetStore):
+def test_missing_schema_column_is_rejected(store: MarketStore):
     with pytest.raises(ValueError, match="source"):
         store.write_normalized("daily", make_daily_bars().drop("source"))
 
 
-def test_null_key_is_rejected(store: ParquetStore):
+def test_null_key_is_rejected(store: MarketStore):
     bars = make_daily_bars().with_columns(symbol=pl.lit(None, dtype=pl.Utf8))
     with pytest.raises(ValueError, match="symbol"):
         store.write_normalized("daily", bars)
 
 
-def test_unknown_table_is_rejected(store: ParquetStore):
+def test_unknown_table_is_rejected(store: MarketStore):
     with pytest.raises(KeyError):
         store.write_normalized("nope", make_daily_bars())
 
 
-def test_extra_columns_keep_legacy_behaviour(store: ParquetStore):
-    """schema 外欄位：新檔照寫、同欄位可續寫；與既有檔欄位集合不同則拒寫（原本也會失敗）。"""
-    extra = make_daily_bars("2330", ["2024-01-02"], [1.0]).with_columns(note=pl.lit("x"))
-    store.write_normalized("daily", extra)
-    store.write_normalized("daily", make_daily_bars("2330", ["2024-01-03"], [2.0]).with_columns(note=pl.lit("y")))
-    assert store.read_normalized("daily").sort("date")["note"].to_list() == ["x", "y"]
-
+def test_extra_columns_are_rejected(store: MarketStore):
+    """資料庫的欄位是固定的：schema 外的欄位不能默默丟掉，整批拒寫。"""
+    store.write_normalized("daily", make_daily_bars("2330", ["2024-01-02"], [1.0]))
     before = _snapshot(store)
     with pytest.raises(ValueError, match="note"):
-        store.write_normalized("daily", make_daily_bars("2330", ["2024-01-04"], [3.0]))
+        store.write_normalized("daily", make_daily_bars("2330", ["2024-01-03"], [2.0]).with_columns(note=pl.lit("x")))
     assert _snapshot(store) == before
 
 
-def test_bad_partition_leaves_every_file_untouched(store: ParquetStore):
+def test_bad_partition_leaves_every_file_untouched(store: MarketStore, monkeypatch):
     """任一分割合併失敗時，其他分割也不得先寫出去。"""
-    store.write_normalized("daily", make_daily_bars("2330", ["2025-01-02"], [1.0]).with_columns(note=pl.lit("x")))
-    before = _snapshot(store)
-    with pytest.raises(ValueError, match="note"):
+    store.write_normalized("daily", make_daily_bars("2330", ["2025-01-02"], [1.0]))
+    before, release = _snapshot(store), store.release()
+
+    def broken(table, existing, incoming, keys):
+        if incoming["date"].dt.year()[0] == 2025:
+            raise ValueError("合併失敗")
+        return merge_partition(table, existing, incoming, keys)
+
+    monkeypatch.setattr(market, "merge_partition", broken)
+    with pytest.raises(ValueError, match="合併失敗"):
         store.write_normalized("daily", make_daily_bars("2330", ["2024-01-02", "2025-01-03"], [1.0, 2.0]))
-    assert _snapshot(store) == before
+    assert _snapshot(store) == before and store.release() == release
 
 
 def _hourly(year: int, turnover: float | None) -> pl.DataFrame:
@@ -147,11 +151,12 @@ def _hourly(year: int, turnover: float | None) -> pl.DataFrame:
     )
 
 
-def test_legacy_null_typed_partitions_stay_readable(store: ParquetStore, duck):
+def test_legacy_null_typed_partitions_stay_readable(store: MarketStore, duck):
     """庫內 hourly 舊檔的 turnover_twd 是 Null 型別；新寫入的年度用 schema 型別後仍要能一起讀。"""
     target = store.normalized_dir / "hourly" / "year=2024" / "data.parquet"
     target.parent.mkdir(parents=True)
     _hourly(2024, None).write_parquet(target)
+    adopt_cache(store)
     store.write_normalized("hourly", _hourly(2025, 5.5))
 
     df = store.read_normalized("hourly").sort("date")
@@ -164,7 +169,7 @@ def test_legacy_null_typed_partitions_stay_readable(store: ParquetStore, duck):
     assert out.schema["turnover_twd"] == pl.Float64
 
 
-def test_reference_table_is_deterministic_and_untouched_when_unchanged(store: ParquetStore):
+def test_reference_table_is_deterministic_and_untouched_when_unchanged(store: MarketStore):
     df = pl.DataFrame({"symbol": [str(s) for s in range(1000, 3000)], "name": ["n"] * 2000})
     store.write_reference_table("instrument", df.sample(fraction=1.0, shuffle=True, seed=1), subset=["symbol"])
     before = _snapshot(store, "instrument")
@@ -173,12 +178,13 @@ def test_reference_table_is_deterministic_and_untouched_when_unchanged(store: Pa
     assert pl.read_parquet(store.normalized_files("instrument")[0])["symbol"].is_sorted()
 
 
-def test_legacy_file_missing_column_or_old_dtype(store: ParquetStore):
+def test_legacy_file_missing_column_or_old_dtype(store: MarketStore):
     """舊檔少一個欄位、整數欄存成浮點：同內容不動檔；要重寫時補欄並轉回 schema 型別。"""
     target = store.normalized_dir / "daily" / "year=2024" / "data.parquet"
     target.parent.mkdir(parents=True)
     bar = make_daily_bars("2330", ["2024-01-02"], [1.0]).with_columns(trade_count=pl.lit(None, dtype=pl.Int64))
     bar.drop("trade_count").with_columns(pl.col("volume_shares").cast(pl.Float64)).write_parquet(target)
+    adopt_cache(store)
     before = _snapshot(store)
     assert store.write_normalized("daily", bar).unchanged == 1
     assert _snapshot(store) == before
@@ -189,7 +195,7 @@ def test_legacy_file_missing_column_or_old_dtype(store: ParquetStore):
     assert df["trade_count"].to_list() == [None, 10_000]
 
 
-def test_timezone_aware_hourly_is_rejected(store: ParquetStore):
+def test_timezone_aware_hourly_is_rejected(store: MarketStore):
     bars = _hourly(2024, 1.0).with_columns(pl.col("date").dt.replace_time_zone("Asia/Taipei"))
     with pytest.raises(ValueError, match="date"):
         store.write_normalized("hourly", bars)
