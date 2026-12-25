@@ -69,6 +69,11 @@ def test_api_refuses_other_addresses_without_a_certificate(test_settings):
 # ── install.sh ──
 
 
+def test_install_script_is_executable():
+    """手冊寫的是直接執行 `deploy/install.sh`。"""
+    assert os.access(DEPLOY / "install.sh", os.X_OK)
+
+
 def _stub(path: Path, body: str) -> None:
     path.write_text(f"#!/bin/sh\n{body}\n")
     path.chmod(0o755)
