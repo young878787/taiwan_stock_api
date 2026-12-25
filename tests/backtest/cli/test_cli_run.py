@@ -1,0 +1,288 @@
+"""`kbt run`／`check`／`status`：與網頁相同（V1）、不碰資料庫（V2）、可重現（V3）、錯誤訊息（V4）、寫檔中斷（V6）。"""
+
+from __future__ import annotations
+
+import csv
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from cli_support import ALL, CONTRACTS, MOMENTUM, REPO, TWINS, Kbt, entry_only, link_market, schema_errors, seed_everything
+from conftest import ensure_user
+
+from kstock.backtest.blocks.base import REGISTRY
+from kstock.backtest.blocks.check import resolve
+from kstock.backtest.cli import commands, store
+from kstock.backtest.worker.service import Worker
+from kstock.config.settings import Settings
+from kstock.userstate import UserStates
+from kstock.userstate.backtests.spec import StrategySpec
+
+_MARKET: dict[str, Settings] = {}
+
+
+@pytest.fixture
+def market(tmp_path_factory) -> Settings:
+    if "one" not in _MARKET:
+        settings = Settings(project_root=REPO, data_dir=tmp_path_factory.mktemp("cli") / "data")
+        seed_everything(settings)
+        _MARKET["one"] = settings
+    return _MARKET["one"]
+
+
+@pytest.fixture
+def kbt(market, tmp_path, capsys, monkeypatch) -> Kbt:
+    return Kbt(tmp_path, link_market(market, tmp_path / "data"), capsys, monkeypatch)
+
+
+# ---------------------------------------------------------------- V1 與網頁相同
+
+
+def through_the_service(settings: Settings, document: dict) -> tuple[dict, dict]:
+    """同樣的設定用內建積木走回測服務：佇列 → Worker → 結果與交易明細。"""
+    user = UserStates(settings).of(ensure_user(settings).id)
+    spec = resolve(StrategySpec.model_validate(document), CONTRACTS)
+    job, *_ = user.backtests.submit("backtest", spec, name="", spec_hash="0" * 64, data_version="2020-12-29+00000000", request_id="r")
+    assert Worker(settings).run_once()
+    found = user.backtests.get(job)
+    assert found["state"] == "done", found["error"]
+    return found["result"], user.backtests.trades(job)[1]
+
+
+@pytest.mark.parametrize("name", list(TWINS))
+def test_same_numbers_as_the_service(kbt, name):
+    body = TWINS[name][0].replace("class Twin(Strategy):", "class Twin(Strategy):\n            take_profit = 0.15")
+    if name == "always":
+        body = body.replace("take_profit", "reentry = 'immediate'\n            take_profit")
+    kbt.write(name, body, ALL + '[execution]\nslippage_bps = 5\nprice = "next_close"\n[cost]\ncommission_discount = 0.6\n')
+    mine = kbt("run", name, "--json").json()
+    params = mine["config"]["params"]
+    theirs, trades = through_the_service(
+        kbt.settings,
+        {
+            "schema_version": 2, "universe": {"block": "all_common", "params": {}},
+            "period": mine["config"]["period"], "entry": {"block": name, "params": params},
+            "exits": [{"block": "signal_off"}, {"block": "take_profit", "params": {"pct": 0.15}}],
+            "portfolio": {"max_positions": 4, "reentry": mine["config"]["exits"]["reentry"]}, "capital_twd": 10_000_000.0,
+            "execution": {"price": "next_close", "slippage_bps": 5.0}, "cost": {"commission_discount": 0.6},
+        },
+    )
+    same = ("curve", "metrics", "orders", "yearly", "monthly", "symbols", "exit_reasons", "costs_applied", "anomalies", "limitations", "data_version")
+    assert {k: mine["result"][k] for k in same} == {k: theirs[k] for k in same}
+    assert (Path(mine["path"]) / "trades.csv").read_text(encoding="utf-8-sig") == store.trades_csv(trades).replace("\r\n", "\n")
+    assert len(trades["id"]) >= 5  # 不是兩邊都沒有交易
+
+
+# ---------------------------------------------------------------- 存檔
+
+
+def test_everything_needed_to_look_back_is_saved(kbt):
+    kbt.write("mom", MOMENTUM)
+    done = kbt("run", "mom")
+    assert done.code == 0, done.err
+    (folder,) = kbt.runs
+    assert {p.name for p in folder.iterdir()} == {"run.json", "strategy.py", "config.json", "result.json", "trades.csv", "report.md"}
+    assert (folder / "strategy.py").read_bytes() == (kbt.root / "strategy/mom/strategy.py").read_bytes()
+    result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
+    assert schema_errors("api/backtest_result", result) == []
+    meta = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    assert meta["id"] == folder.name and folder.name.endswith(result["spec_hash"][:8]) and "-mom-" in folder.name
+    assert meta["command"] == "kbt run mom" and meta["git"] is None and meta["data_version"] == result["data_version"]
+    assert meta["fields"] == {"entry": ["close", "volume"], "exit": ["close"], "rank": ["close"]}
+    assert (folder / "trades.csv").read_bytes().startswith(b"\xef\xbb\xbf")
+    with (folder / "trades.csv").open(encoding="utf-8-sig", newline="") as file:
+        rows = list(csv.DictReader(file))
+    assert sum(float(row["淨損益"]) for row in rows) == pytest.approx(result["metrics"]["net"]["net_profit_twd"], abs=0.01)
+    # 每一條限制都要出現在終端機與 report.md
+    report = (folder / "report.md").read_text(encoding="utf-8")
+    assert result["limitations"] and all(note in done.out and note in report for note in result["limitations"])
+    assert "TAIEX" in done.out and done.out.index("口徑") < done.out.index("淨績效") < done.out.index("逐年")
+
+
+def test_no_save_and_json_keep_stdout_clean(kbt):
+    kbt.write("mom", MOMENTUM)
+    done = kbt("run", "mom", "--no-save", "--json")
+    assert done.json()["path"] is None and kbt.runs == [] and "讀取行情" in done.err
+
+
+def test_rerun_from_the_saved_folder_gives_the_same_result(kbt):
+    """V3：覆寫過的設定也記得；改掉原策略之後，仍然能由結果資料夾重現。"""
+    folder = kbt.write("mom", MOMENTUM)
+    assert kbt("run", "mom", "--set", "days=5", "--set", "stop_loss=0.05", "--symbols", "1101", "1102", "1103", "--end", "2020-11-30").code == 0
+    (first,) = kbt.runs
+    (folder / "strategy.py").write_text("x = 1", encoding="utf-8")
+    done = kbt("run", str(first))
+    assert done.code == 0, done.err
+    again = next(p for p in kbt.runs if p != first)
+    for name in ("result.json", "trades.csv", "config.json", "strategy.py"):
+        assert (again / name).read_bytes() == (first / name).read_bytes()
+    config = json.loads((first / "config.json").read_text(encoding="utf-8"))
+    assert config["params"] == {"days": 5, "leave": 5} and config["exits"]["stop_loss"] == 0.05
+    assert config["period"] == {"start": "2020-01-01", "end": "2020-11-30"} and "-mom-" in again.name
+
+
+def test_order_of_overrides(kbt):
+    """指令 ＞ config.toml ＞ strategy.py。"""
+    kbt.write("mom", MOMENTUM, ALL + "[params]\ndays = 15\nleave = 7\n[exits]\nstop_loss = false\nmax_hold = 20\n")
+    other = kbt.root / "other.toml"
+    other.write_text(ALL.replace("10_000_000", "500_000"), encoding="utf-8")
+    config = kbt("run", "mom", "--json", "--no-save", "--set", "leave=9").json()["config"]
+    assert config["params"] == {"days": 15, "leave": 9}
+    assert config["exits"] == {"stop_loss": False, "take_profit": False, "trailing_stop": False, "max_hold": 20, "rank_out": False, "reentry": "after_reset"}
+    config = kbt("run", "mom", "--json", "--no-save", "--config", str(other), "--slippage-bps", "3").json()["config"]
+    assert config["params"] == {"days": 10, "leave": 5} and config["exits"]["stop_loss"] == 0.08
+    assert config["capital_twd"] == 500_000 and config["execution"]["slippage_bps"] == 3
+    assert config["period"]["end"] == "2020-12-29"  # 省略時到資料的最後一天
+
+
+@pytest.mark.parametrize(("symbols", "count"), [("top5", 5), ("liquid3", 3), ("all", 12)])
+def test_named_lists_need_no_change_in_the_strategy(kbt, symbols, count):
+    kbt.write("mom", MOMENTUM)
+    done = kbt("run", "mom", "--symbols", symbols, "--json", "--no-save").json()
+    assert done["result"]["universe"]["symbols"] >= count and done["config"]["stocks"]["symbols"] == symbols
+
+
+def test_failed_write_leaves_nothing_behind(kbt, monkeypatch):
+    kbt.write("mom", MOMENTUM)
+    real = Path.write_bytes
+
+    def broken(self, data):
+        if self.name == "report.md":
+            raise OSError("磁碟已滿")
+        return real(self, data)
+
+    monkeypatch.setattr(Path, "write_bytes", broken)
+    done = kbt("run", "mom")
+    assert done.code == 1 and "磁碟已滿" in done.err and kbt.runs == []
+
+
+def test_interrupt_while_calculating(kbt, monkeypatch):
+    kbt.write("mom", MOMENTUM)
+
+    def interrupted(*_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(commands.Session, "backtest", interrupted)
+    done = kbt("run", "mom")
+    assert done.code == 130 and kbt.runs == [] and "中斷" in done.err
+
+
+def test_registered_blocks_and_temporary_files_are_removed(kbt):
+    before = set(REGISTRY)
+    kbt.write("mom", MOMENTUM)
+    kbt("run", "mom", "--no-save")
+    kbt("run", "mom", "--no-save", "--start", "2030-01-01")
+    assert set(REGISTRY) == before
+
+
+# ---------------------------------------------------------------- 檢查
+
+
+def test_check_reuses_a_passed_result_until_something_changes(kbt):
+    folder = kbt.write("mom", MOMENTUM)
+    first, second = kbt("check", "mom"), kbt("check", "mom")
+    assert first.code == 0 and "沿用" not in first.out and "entry 用到的欄位：close、volume" in first.out
+    assert "沿用先前的結果" in second.out and "偷看未來" not in second.err
+    assert "沿用" not in kbt("check", "mom", "--set", "days=5").out
+    (folder / "strategy.py").write_text((folder / "strategy.py").read_text(encoding="utf-8") + "\n# 改過\n", encoding="utf-8")
+    assert "沿用" not in kbt("check", "mom").out
+    assert kbt.runs == []
+
+
+def test_a_strategy_that_peeks_is_not_run(kbt):
+    kbt.write("bad", entry_only("np.roll(data['close'], -1, axis=0) > data['close']"))
+    for command in ("check", "run", "run"):  # 沒有通過的不會被記成通過
+        done = kbt(command, "bad")
+        assert done.code == 2 and "偷看了未來" in done.err and "Traceback" not in done.err
+    assert kbt.runs == []
+
+
+def test_status_lists_the_tables(kbt):
+    done = kbt("status")
+    assert done.code == 0 and "2020-12-29" in done.out and "三大法人" in done.out and str(kbt.settings.normalized_dir) in done.out
+
+
+# ---------------------------------------------------------------- V4 錯誤訊息
+
+GOOD = entry_only("data['close'] > 0", "n = Int(5, low=1, high=9)")
+STOCKS = '[stocks]\nsymbols = "all"\n'
+
+
+@pytest.mark.parametrize(
+    ("body", "config", "argv", "words"),
+    [
+        (GOOD, ALL, ["--config", "nope.toml"], ["找不到設定檔 nope.toml"]),
+        (GOOD, "max_positions = \n", [], ["config.toml", "line 1"]),
+        (GOOD, "max_position = 3\n" + STOCKS, [], ["config.toml", "沒有 max_position", "是不是 max_positions"]),
+        (GOOD, STOCKS + "[execution]\nprise = 'x'\n", [], ["[execution] 沒有 prise", "是不是 price"]),
+        (GOOD, 'symbols = "all"\n', [], ["symbols 要寫在 [stocks] 底下"]),
+        (GOOD, "max_positions = 1\n", [], ["[stocks] symbols", "沒有填"]),
+        (GOOD, "period = 3\n" + STOCKS, [], ["要寫成 [period] 表格"]),
+        (GOOD, STOCKS + "[execution]\nprice = 'open'\n", [], ["[execution] price", "'next_open'", "收到 'open'"]),
+        (GOOD, STOCKS + "[execution]\nlot = 10\n", [], ["[execution] lot", "收到 10"]),
+        (GOOD, "max_positions = 0\n" + STOCKS, [], ["max_positions", "大於或等於 1"]),
+        (GOOD, 'max_positions = "3"\n' + STOCKS, [], ["max_positions", "型別不正確"]),
+        (GOOD, STOCKS + '[period]\nstart = "2020/01/01"\n', [], ["[period] start", "YYYY-MM-DD"]),
+        (GOOD, STOCKS + '[period]\nstart = "2020-06-01"\nend = "2020-05-01"\n', [], ["2020-06-01～2020-05-01", "不足 2 天"]),
+        (GOOD, STOCKS + "[period]\nstart = 2005-01-01\n", [], ["[period] start", "成本表自"]),
+        (GOOD, ALL, ["--start", "2031-01-01", "--end", "2032-01-01"], ["資料涵蓋 2020-01-01"]),
+        (GOOD, STOCKS + "[params]\nm = 3\n", [], ["[params]", "沒有 m 這個參數", "可用：n"]),
+        (GOOD, STOCKS + "[params]\nn = 10\n", [], ["[params]", "n必須介於 1～9"]),
+        (GOOD, ALL, ["--set", "n=10"], ["--set", "n必須介於 1～9，收到 10"]),
+        (GOOD, ALL, ["--set", "n"], ["名稱=數值"]),
+        (GOOD, STOCKS + "[exits]\nstop_loss = 1.5\n", [], ["[exits]", "stop_loss必須介於"]),
+        (GOOD, STOCKS + "[exits]\nrank_out = 5\n", [], ["rank_out", "rank 方法"]),
+        (GOOD, STOCKS + "[exits]\nreentry = 'x'\n", [], ["[exits] reentry"]),
+        (TWINS["ema_cross"][0], ALL, ["--set", "fast=5", "--set", "slow=4"], ["fast（5）必須小於 slow（4）"]),
+        (GOOD, ALL, ["--symbols", "9999"], ["正本沒有這些代碼的日K：9999"]),
+        (GOOD, ALL, ["--symbols", "top0"], ["--symbols", "檔數必須介於 1～2000"]),
+        (GOOD, ALL, ["--symbols", "top5", "1101"], ["不能混用"]),
+        (GOOD, ALL, ["--symbols", "台積電"], ["代碼格式不正確：台積電"]),
+        (GOOD, ALL, ["--symbols", *(str(n) for n in range(1101, 1152))], ["最多指定 50 檔，收到 51 檔"]),
+        (GOOD, '[stocks]\nsymbols = "1101"\n', [], ["[stocks] symbols", '["1101"]']),
+        (GOOD, '[stocks]\nsymbols = "sp500"\n', [], ["認不得「sp500」", "top100", "liquid100", "all"]),
+        (GOOD, "[stocks]\nsymbols = [1101]\n", [], ["代碼要加引號"]),
+        (GOOD, "[stocks]\nsymbols = []\n", [], ["可用的寫法"]),
+        ("x = 1", ALL, [], ["strategy.py", "沒有策略類別"]),
+        (entry_only("1 / 0"), ALL, [], ["strategy.py 第 9 行（entry）：ZeroDivisionError"]),
+        (entry_only("data['close'][:, 0]"), ALL, [], ["strategy.py（entry）", "形狀"]),
+        (entry_only("data['volume'] > 0"), STOCKS + "[execution]\nprice = 'same_close'\n", [], ["[execution] price", "成交股數", "次日開盤"]),
+        (GOOD, '[stocks]\nsymbols = "liquid5"\n[execution]\nprice = "same_close"\n', [], ["[execution] price", "成交金額"]),
+    ],
+)
+def test_mistakes_point_at_the_field_or_the_line(kbt, body, config, argv, words):
+    kbt.write("s", body, config)
+    done = kbt("run", "s", *argv)
+    assert done.code == 2, done.err
+    assert all(word in done.err for word in words), done.err
+    assert "Traceback" not in done.err and done.out == "" and kbt.runs == []
+
+
+def test_unknown_strategy_lists_what_exists(kbt):
+    kbt.write("mom", MOMENTUM)
+    (kbt.root / "strategy/reports_only").mkdir()
+    done = kbt("run", "mon")
+    assert done.code == 2 and "找不到策略「mon」" in done.err and "目前有：mom" in done.err
+    assert "不是策略資料夾" in kbt("run", "reports_only").err
+
+
+def test_missing_market_data_says_where_it_looked(tmp_path, capsys, monkeypatch):
+    kbt = Kbt(tmp_path, tmp_path / "data", capsys, monkeypatch)
+    kbt.write("mom", MOMENTUM)
+    for command in (["run", "mom"], ["status"]):
+        done = kbt(*command)
+        assert done.code == 2 and "KSTOCK_DATA_DIR" in done.err and str(kbt.settings.normalized_dir) in done.err + done.out
+
+
+def test_internal_errors_are_not_blamed_on_the_user(kbt, monkeypatch):
+    kbt.write("mom", MOMENTUM)
+    monkeypatch.setattr(commands.report, "sections", lambda *_: 1 / 0)
+    done = kbt("run", "mom")
+    assert done.code == 1 and "ZeroDivisionError" in done.err and "內部錯誤" in done.err
+
+
+def test_help_does_not_load_the_compiler():
+    code = "import sys; from kstock.backtest.cli.main import main\ntry: main(['--help'])\nexcept SystemExit: pass\nassert 'numba' not in sys.modules"
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=60, capture_output=True)

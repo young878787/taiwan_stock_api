@@ -7,8 +7,7 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -154,16 +153,13 @@ class Converted:
     def fields(self) -> dict[str, list[str]]:
         return {name: [f for f in FIELDS if f in method.seen] for name, method in self.methods.items()}
 
-    @contextmanager
-    def registered(self) -> Iterator[None]:
-        """登錄到積木目錄，離開時移除。"""
-        blocks = {self.block_id(name): self.block(name) for name in self.methods}
-        REGISTRY.update(blocks)
-        try:
-            yield
-        finally:
-            for name in blocks:
-                REGISTRY.pop(name, None)
+    def register(self) -> None:
+        """登錄到積木目錄；用完要 `unregister`。"""
+        REGISTRY.update({self.block_id(name): self.block(name) for name in self.methods})
+
+    def unregister(self) -> None:
+        for name in self.methods:
+            REGISTRY.pop(self.block_id(name), None)
 
     # ------------------------------------------------------------ 策略設定
 

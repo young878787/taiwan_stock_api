@@ -69,9 +69,9 @@ def test_signals_equal_the_built_in_block(evaluator, tmp_path, name):
 def test_registration_is_undone(evaluator, tmp_path):
     before = set(REGISTRY)
     converted = Converted(loaded(tmp_path, TWINS["always"][0]), ALL)
-    with pytest.raises(RuntimeError), converted.registered():
-        assert set(REGISTRY) - before == {converted.block_id("entry")}
-        raise RuntimeError
+    converted.register()
+    assert set(REGISTRY) - before == {converted.block_id("entry")}
+    converted.unregister()
     assert set(REGISTRY) == before
 
 

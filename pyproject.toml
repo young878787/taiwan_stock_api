@@ -20,6 +20,9 @@ dependencies = [
   "numpy>=2.0",
 ]
 
+[project.scripts]
+kbt = "kstock.backtest.cli.main:main"
+
 [dependency-groups]
 ai = [
     "instructor>=1.0",
