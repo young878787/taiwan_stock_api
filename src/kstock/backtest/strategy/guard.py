@@ -10,6 +10,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -57,12 +58,18 @@ def inspect_strategy(
     blocks = {name: converted.block(name) for name in converted.methods}
     calls = {name: converted.call(name, values)["params"] | ({"order": "high"} if name == "rank" else {}) for name in blocks}
 
-    def run(panel: Panel, name: str) -> np.ndarray:
-        return compute(blocks[name], View(panel, columns, timeframe if name == "entry" else "1d"), calls[name])
+    def run(panel: Panel) -> dict[str, np.ndarray]:
+        """各方法互不相依，同時算；錯誤依方法的順序丟出，訊息才固定。"""
+        with ThreadPoolExecutor(max_workers=len(blocks), thread_name_prefix="guard") as pool:
+            waiting = {
+                name: pool.submit(compute, block, View(panel, columns, timeframe if name == "entry" else "1d"), calls[name])
+                for name, block in blocks.items()
+            }
+            return {name: future.result() for name, future in waiting.items()}
 
     progress("檢查策略：計算訊號")
     started = time.monotonic()
-    full = {name: run(evaluator.panel, name) for name in blocks}
+    full = run(evaluator.panel)
     spent = time.monotonic() - started
 
     bars = View(evaluator.panel, columns, timeframe)
@@ -74,9 +81,8 @@ def inspect_strategy(
     for i, bar in enumerate(cuts, start=1):
         progress(f"檢查策略：有沒有偷看未來 {i}/{len(cuts)}")
         until = int(bars.signal_rows[bar]) + 1
-        short = truncated(evaluator.panel, until)
-        for name in blocks:
-            _compare(converted, evaluator.panel, universe.columns, name, full[name], run(short, name), bars, until)
+        for name, short in run(truncated(evaluator.panel, until)).items():
+            _compare(converted, evaluator.panel, universe.columns, name, full[name], short, bars, until)
     return Inspection(converted.fields(), notes)
 
 

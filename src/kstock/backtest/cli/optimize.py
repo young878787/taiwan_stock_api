@@ -284,7 +284,7 @@ def sections(meta: Mapping[str, Any], config: Mapping[str, Any], result: Mapping
         left=frozenset({1}),
     )]))
     out.append(Section("注意與限制", [
-        *meta["notes"], "保留期的查看次數只算本機 data/backtests/ 裡的紀錄，不含網頁上的，也不含 --no-save 的。", *result["limitations"],
+        *report.notes(meta, config), "保留期的查看次數只算本機 data/backtests/ 裡的紀錄，不含網頁上的，也不含 --no-save 的。", *result["limitations"],
     ]))
     return out
 

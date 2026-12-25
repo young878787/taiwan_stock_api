@@ -1,6 +1,6 @@
 # 0016 網頁回測改為投組級引擎，獨立服務執行，與 qlab 隔離
 
-- 狀態：採用（修改 [0004](0004-trading-terminal-architecture.md) 第 7 條與設計文件 D8；修改 [0007](0007-wp0-contracts.md) 第 7 條的適用範圍：`engine.py` 只給 qlab 用；補充 [0005](0005-hard-boundaries.md) 第 1 條）
+- 狀態：採用（修改 [0004](0004-trading-terminal-architecture.md) 第 7 條與設計文件 D8；修改 [0007](0007-wp0-contracts.md) 第 7 條的適用範圍：`engine.py` 只給 qlab 用；補充 [0005](0005-hard-boundaries.md) 第 1 條；第 2、7 條被 [0017](0017-backtest-cli.md) 補充：命令列工具可用 Python 檔寫策略）
 - 日期：2026-12-25
 - 來源：[計畫書](../plans/active/2026-12-25-backtest-v2.md) §2、§8；使用者 2026-12-25 的決定
 

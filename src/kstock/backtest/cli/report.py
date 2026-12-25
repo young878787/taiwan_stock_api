@@ -44,6 +44,14 @@ def conventions(meta: Mapping[str, Any], config: Mapping[str, Any]) -> list[str]
     ]
 
 
+def notes(meta: Mapping[str, Any], config: Mapping[str, Any]) -> list[str]:
+    """策略檢查的提醒，加上 CLI 才知道的事。"""
+    symbols, slots = config["stocks"]["symbols"], config["max_positions"]
+    if "rank" in meta["fields"] or (isinstance(symbols, list) and len(symbols) <= slots):
+        return meta["notes"]
+    return [*meta["notes"], "沒有寫 rank：名額不足時依代碼由小到大買進，會偏向代碼小的股票（多為傳統產業）；請加上 rank 決定先買哪一檔。"]
+
+
 def _idle(config: Mapping[str, Any]) -> str:
     """指定的股票比持有檔數少時，資金用不完；最容易發生在只測一檔。"""
     symbols, slots = config["stocks"]["symbols"], config["max_positions"]
@@ -78,7 +86,7 @@ def sections(meta: Mapping[str, Any], config: Mapping[str, Any], result: Mapping
         Section("淨績效（已扣手續費、證交稅與滑價）", [_performance(result)]),
         Section("交易", _trades(result)),
         Section("逐年", [_yearly(result["yearly"])]),
-        Section("注意與限制", [*meta["notes"], *_anomalies(result["anomalies"]), *result["limitations"]]),
+        Section("注意與限制", [*notes(meta, config), *_anomalies(result["anomalies"]), *result["limitations"]]),
     ]
 
 

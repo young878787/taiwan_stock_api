@@ -116,6 +116,15 @@ def test_named_lists_need_no_change_in_the_strategy(kbt, symbols, count):
     assert done["result"]["universe"]["symbols"] >= count and done["config"]["stocks"]["symbols"] == symbols
 
 
+def test_misleading_setups_are_pointed_out(kbt):
+    kbt.write("s", entry_only("data['close'] > 0"), ALL)
+    kbt.write("ranked", MOMENTUM, ALL)
+    assert "沒有寫 rank" in kbt("run", "s", "--no-save").out  # 12 檔搶 4 個名額，依代碼買
+    assert "沒有寫 rank" not in kbt("run", "ranked", "--no-save").out
+    few = kbt("run", "s", "--no-save", "--symbols", "1101").out
+    assert "最多只用到 25% 的資金" in few and "沒有寫 rank" not in few
+
+
 def test_failed_write_leaves_nothing_behind(kbt, monkeypatch):
     kbt.write("mom", MOMENTUM)
     real = Path.write_bytes
