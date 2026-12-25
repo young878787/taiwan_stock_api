@@ -310,7 +310,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 | `corporate`（除權息、減資） | 21:45 | 每 30 min | 23:45 | `serving_rebuild` |
 | `serving_rebuild` | 連鎖觸發（`prices`、`prices_final`、`corporate`、`cross_check` 成功後各一次；輸入沒變的標的略過） | 1 次 | 觸發後 30 min | — |
 | `intraday_bars`（盤中快照轉 15 分K，與官方日K 核對後入庫；2026-12-23 新增） | 連鎖觸發（`prices` 成功後） | 1 次 | 觸發後 30 min | — |
-| `cross_check`（重抓前一交易日官方表覆寫更正，再與 FinMind 校驗） | 次一交易日 08:00 | 每 30 min | 12:00 | `serving_rebuild` |
+| `cross_check`（重抓前一交易日官方表覆寫更正） | 次一交易日 08:00 | 每 30 min | 12:00 | `serving_rebuild` |
 | `issued_shares`（抓前一交易日發行股數） | 次一交易日 08:20 | 每 30 min | 12:00 | — |
 | `weekly_refresh`（instrument、下市清單、覆蓋率） | 週日 10:00 | 每 1 h | 週日 18:00 | — |
 | `maintenance`（日誌壓縮與保留、磁碟檢查） | 每日 03:00 | 1 次 | 04:00 | — |
@@ -336,7 +336,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 | `job_last_success` / `job_last_failure` | 各工作最後成功／失敗時間與 `run_id` |
 | `freshness_lag_days` | 各表最大日期落後「最近應有交易日」幾個**交易日** |
 | `rows_today` / `rows_prev` | 當日入庫筆數與前一交易日比 |
-| `quality_mismatch` | 跨來源不一致件數 |
+| `quality_mismatch` | 次日校驗（`cross_check`）的官方更正件數 |
 | `quarantine_open` | 未處理的隔離批次 |
 | `disk_free_gb` | 資料磁碟剩餘空間 |
 | `error_count_24h` | 各分類 ERROR 筆數 |

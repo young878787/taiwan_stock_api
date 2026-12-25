@@ -256,7 +256,7 @@ zcat data/logs/payloads/<run_id>/<檔名>.json.gz | python3 -m json.tool | head 
 | `job_failed` | 紅 | 某工作最近一次結果是失敗 | SOP 3～5 |
 | `quarantine_open` | 紅 | `data/quarantine/` 有批次 | §8.5 |
 | `disk_low` | 黃／紅 | 剩餘 < 10 GB／< 2 GB | §8.4 |
-| `quality_mismatch` | 黃 | `cross_check` 有跨來源不一致 | `ops logs --category quality --since 3d`；下次比對無差異即解除 |
+| `quality_mismatch` | 黃 | `cross_check` 重抓官方表後有更正（已自動覆寫） | `ops logs --category quality --since 3d`；下次重抓無更正即解除 |
 | `live_daily_limit` | 只告警 | 盤中行情到達當日請求上限，當天停止查詢，隔天自動恢復 | 不用處理；常發生就查是否有人調短間隔 |
 | `rate_limited` | 黃 | 同一工作 1 小時內被限流 3 次以上 | §8.3 |
 
