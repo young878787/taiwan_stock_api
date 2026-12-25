@@ -5,7 +5,7 @@ description: 證交所（TWSE）／櫃買中心（TPEx）／公開資訊觀測�
 
 # TWSE／TPEx 官方端點
 
-本專案的每日主資料來源（ADR 0004 第 1 條），也是歷史回補的主來源（[ADR 0008](../../../docs/decisions/0008-official-history-sources.md)；不再使用 FinMind，見 [ADR 0015](../../../docs/decisions/0015-official-only-sources.md)）。寫任何官方端點程式前，先讀完本檔，再看 [references/endpoints.md](references/endpoints.md) 的端點清單。
+本專案的每日主資料來源（ADR 0004 第 1 條），也是歷史回補的主來源（[ADR 0008](../../../docs/decisions/0008-official-history-sources.md)；資料只來自官方端點，見 [ADR 0015](../../../docs/decisions/0015-official-only-sources.md)）。寫任何官方端點程式前，先讀完本檔，再看 [references/endpoints.md](references/endpoints.md) 的端點清單。
 
 ## 1. 先分清楚「已驗證」「已實測」與「候選」
 
@@ -44,12 +44,12 @@ description: 證交所（TWSE）／櫃買中心（TPEx）／公開資訊觀測�
 
 所以每日工作分兩段：`prices`（14:30，開高低收加暫值量）與 `prices_final`（18:00，相隔 ≥1 分鐘抓兩次一致、`BFIAUU` 已公布才採用）；見 `contracts/jobs.json` 與設計文件 D10。**回補過去的日期取到的都是最終值。**
 
-三大法人表疑似也會更正：2026-12-17 抽樣 299 檔中有 24 檔與 FinMind 不同，2026-08-26 則 0 差異；確認前，`cross_check` 次日重抓覆寫。
+三大法人表疑似也會更正：2026-12-17 抽樣 299 檔中有 24 檔與庫內舊值不同，2026-08-26 則 0 差異；確認前，`cross_check` 次日重抓覆寫。
 
 ## 4. 單位
 
 - TWSE／TPEx 日行情的「成交股數」**已經是股**，不要 ×1000。`TWSEAdapter` 預設 `volume_unit="shares"`。三大法人（T86、TPEx insti）也是股。
-- 融資融券（MI_MARGN、TPEx margin/balance）以「張」為單位，×1000 後與庫內 FinMind 值 0 差異；外幣交易 ETF（代號第六碼 K、C）一張是 100 單位，例外處理。**每個端點的單位都要在探勘報告逐欄註明**。張→股的轉換只在 adapter 層做（AGENTS 不變量），下游只讀 `volume_shares`。
+- 融資融券（MI_MARGN、TPEx margin/balance）以「張」為單位，×1000 後與庫內舊值 0 差異；外幣交易 ETF（代號第六碼 K、C）一張是 100 單位，例外處理。**每個端點的單位都要在探勘報告逐欄註明**。張→股的轉換只在 adapter 層做（AGENTS 不變量），下游只讀 `volume_shares`。
 - 成交金額是新台幣元；價格是元。
 
 ## 5. 代碼篩選

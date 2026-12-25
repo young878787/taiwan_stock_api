@@ -2,7 +2,7 @@
 
 - 狀態：採用（修改 [0008](0008-official-history-sources.md)：移除 FinMind 校驗與補洞，並完成其第 6 條「qlab 基準改官方來源」）
 - 日期：2026-12-25
-- 來源：[計畫書](../plans/active/2026-12-25-remove-finmind-yfinance.md) §1；使用者 2026-12-25 的決定
+- 來源：[計畫書](../plans/active/2026-12-25-official-only-sources.md) §1；使用者 2026-12-25 的決定
 
 ## 背景
 
