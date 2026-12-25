@@ -17,6 +17,8 @@ RestartSec=10
 TimeoutStopSec=30
 # 全市場服務層、32 併發、1,200 請求實測峰值 452 MiB
 MemoryMax=2G
+# 預設的軟上限 1024 在 200 人同時換股時用完，K 線分塊會送到一半斷線（2026-12-25 實測；調高後同樣的負載沒有失敗）
+LimitNOFILE=8192
 LimitCORE=0
 
 NoNewPrivileges=yes
