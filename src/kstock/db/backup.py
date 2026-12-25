@@ -62,14 +62,15 @@ def run_backup(settings: Settings, today: date) -> BackupResult:
     existing = backups(directory, "market")
     due = not existing or today - _day(existing[-1]) >= MARKET_INTERVAL
     kinds = ("state", "market") if due else ("state",)
-    created = tuple(_dump(settings, directory / f"{kind}-{today:%Y%m%d}.dump", SCHEMAS[kind]) for kind in kinds)
+    created = tuple(dump(settings, directory / f"{kind}-{today:%Y%m%d}.dump", SCHEMAS[kind]) for kind in kinds)
     removed = tuple(path for kind in kinds for path in backups(directory, kind)[: -KEEP[kind]])
     for path in removed:
         path.unlink()
     return BackupResult(created, removed)
 
 
-def _dump(settings: Settings, target: Path, schemas: tuple[str, ...]) -> Path:
+def dump(settings: Settings, target: Path, schemas: tuple[str, ...]) -> Path:
+    """把指定的 schema 備份成一個檔案；失敗 raise `RuntimeError`，不留下半個檔案。"""
     temporary = target.with_name(f"{target.name}.tmp")
     command = [
         pg_program("pg_dump"), "--format=custom", "--no-owner", "--no-privileges", f"--file={temporary}",

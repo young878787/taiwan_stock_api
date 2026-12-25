@@ -1,0 +1,32 @@
+id: no-sqlite
+snapshots:
+  from sqlite3 import connect:
+    labels:
+    - source: from sqlite3 import connect
+      style: primary
+      start: 0
+      end: 27
+    - source: sqlite3
+      style: secondary
+      start: 5
+      end: 12
+  import sqlite3:
+    labels:
+    - source: import sqlite3
+      style: primary
+      start: 0
+      end: 14
+    - source: sqlite3
+      style: secondary
+      start: 7
+      end: 14
+  import sqlite3 as db:
+    labels:
+    - source: import sqlite3 as db
+      style: primary
+      start: 0
+      end: 20
+    - source: sqlite3
+      style: secondary
+      start: 7
+      end: 14

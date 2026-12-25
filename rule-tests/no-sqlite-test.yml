@@ -1,0 +1,8 @@
+id: no-sqlite
+valid:
+  - from kstock.db import open_database
+  - import psycopg
+invalid:
+  - import sqlite3
+  - import sqlite3 as db
+  - from sqlite3 import connect

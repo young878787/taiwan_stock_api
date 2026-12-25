@@ -1,7 +1,7 @@
 [project]
 name = "kstock"
 version = "0.1.0"
-description = "台股資料管道與 RESTful API：TWSE + SQLite + FastAPI / Parquet + DuckDB"
+description = "台股量化研究資料管道與看盤終端：官方行情 → PostgreSQL／Parquet → 回測、因子研究與看盤"
 readme = "README.md"
 requires-python = ">=3.11"
 

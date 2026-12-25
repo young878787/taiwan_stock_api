@@ -136,7 +136,7 @@ class ResultMetrics(ContractModel):
 
     net: PerformanceMetrics
     gross: PerformanceMetrics
-    buy_and_hold: PerformanceMetrics = None
+    buy_and_hold: PerformanceMetrics
     benchmark: PerformanceMetrics | None
     excess_annual_return_net: float | None = None
 
@@ -145,7 +145,7 @@ class EquityCurve(ContractModel):
     date: list[IsoDate]
     net: list[float]
     gross: list[float]
-    buy_and_hold: list[float] = None
+    buy_and_hold: list[float]
     benchmark: list[float | None]
 
 

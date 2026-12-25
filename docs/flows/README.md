@@ -4,7 +4,7 @@
 
 | 檔名 | 類別 | 內容 | 章節字母 |
 |---|---|---|---|
-| [environments.md](environments.md) | 結構檔 | 正式版與開發版的架構、對照表、這台機器的現況 | A、B、C |
+| [environments.md](environments.md) | 結構檔 | 正式版的架構、改前端用的開發伺服器、對照與注意事項 | A、B、C |
 | [collector_daily.md](collector_daily.md) | 流程檔 | 盤後採集、品質檢查、服務層重建 | D |
 | [api_request.md](api_request.md) | 流程檔 | API 請求的守門、路由與讀寫的資料 | E |
 | [intraday_live.md](intraday_live.md) | 流程檔 | 盤中行情：輪詢、推送、收盤後入庫 | F |

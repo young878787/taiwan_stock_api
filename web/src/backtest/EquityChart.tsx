@@ -34,8 +34,8 @@ export function EquityChart({ equity }: { equity: BacktestResult["equity"] }) {
     return () => observer.disconnect();
   }, []);
 
-  // 基準從缺時整欄是 null；舊版結果沒有買進持有欄
-  const values = (key: (typeof SERIES)[number]["key"]): readonly (number | null)[] => equity[key] ?? [];
+  // 基準從缺時整欄是 null
+  const values = (key: (typeof SERIES)[number]["key"]): readonly (number | null)[] => equity[key];
   const series = SERIES.filter((s) => values(s.key).some((v) => v !== null));
   const all = series.flatMap((s) => values(s.key)).filter((v): v is number => v !== null);
   const ticks = niceTicks(Math.min(...all), Math.max(...all), 4);

@@ -24,7 +24,8 @@ web/（前端，只走 HTTP 契約）
 src/kstock/server  daemon  ops        ← 組裝層：只有它們之間能互相 import（HB-09）
 src/kstock/serving  indicators  backtest  userstate  ingest
 src/kstock/adapters  normalizers  models  storage  config
-src/kstock/obs                         ← 跨層：只依賴標準庫與 kstock.config（HB-10）
+src/kstock/obs                         ← 跨層：只依賴標準庫、kstock.config 與 kstock.db（HB-10）
+src/kstock/db                          ← 最底層：PostgreSQL 連線、交易、結構遷移、備份（HB-24）
 src/qlab                               ← 研究層：可依賴 kstock；kstock 不得 import qlab（HB-08）
 contracts/                             ← 跨語言契約（WP0 已建立；索引見 contracts/README.md）
 ```
@@ -43,13 +44,14 @@ contracts/                             ← 跨語言契約（WP0 已建立；索
 ## 4. 常見任務步驟
 
 ### 新增資料表
-1. `models/schema.py`：`TABLES` + `TABLE_DTYPES`；把表名加進 `DuckStore.register_views` 的預設 tuple。
-2. 有 date 的表走 `ParquetStore.write_normalized`；沒有 date 的參考表走 `write_reference_table(table, df, subset)`。
-3. 測試：寫入冪等（重跑兩次列數不變）、型別（`daily.date` 是 `pl.Date`）。
+1. `models/schema.py`：`TABLES` + `TABLE_DTYPES` + `TABLE_KEYS`；把表名加進 `DuckStore.register_views` 的預設 tuple。
+2. 在 `src/kstock/db/migrations/` 加編號 SQL 檔建立 `market.<表>`，欄位、型別與鍵同 `schema.py`；已提交的遷移檔不改。
+3. 有 date 的表走 `MarketStore.write_normalized`；沒有 date 的參考表走 `write_reference_table(table, df, subset)`。
+4. 測試：寫入冪等（重跑兩次列數不變）、型別（`daily.date` 是 `pl.Date`）、資料庫與快取檔一致（`store.verify() == []`）。
 
 ### 新增 ingest 工作（WP-A2 之後）
 1. 工作本體是**可被 daemon 呼叫的函式**，參數至少有交易日；不自己排程、不自己拿鎖。
-2. 只經 `ParquetStore` 寫正本；每次寫入要記 audit 日誌。
+2. 只經 `MarketStore` 寫正本（PostgreSQL 與 Parquet 快取檔由它一起更新）；每次寫入要記 audit 日誌。
 3. 錯誤歸入 `error_type`；原始回應失敗時存成現場檔。
 4. 在 `contracts/jobs.json` 登錄觸發時間、重試、截止與連鎖。
 
@@ -63,6 +65,12 @@ contracts/                             ← 跨語言契約（WP0 已建立；索
 1. 路由放 `src/kstock/server/routers/`，只呼叫下層模組的公開函式。
 2. 回應先有 `contracts/api/` 的 Schema（含 `valid_*`／`invalid_*` 範例），路由測試以它驗證回應；再重新產生 `contracts/openapi.v2.json` 並提交，前端型別由它產生。
 3. 以 FastAPI `TestClient` 測試，不起真實 server。
+4. `/api`、`/serve`、`/metrics` 底下的路由預設都要登入。個人資料一律經 `UserStates.of(user_id)` 存取，並補「甲、乙兩人」的隔離測試；只給管理者看的加管理者檢查。
+
+### 新增使用者資料或維運狀態
+1. 在 `src/kstock/db/migrations/` 加編號 SQL 檔；個人資料的主鍵含 `user_id`，內容用 `jsonb`，時間用 `timestamptz`。
+2. 讀後寫要先 `SELECT … FOR UPDATE` 鎖列；不得使用 sqlite3（HB-23）。
+3. 測試用 `tests/conftest.py` 的拋棄式 PostgreSQL，不得連正式資料庫。
 
 ## 5. 驗證（commit 前全部要綠）
 

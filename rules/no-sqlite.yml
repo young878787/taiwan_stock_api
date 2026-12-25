@@ -1,0 +1,20 @@
+id: no-sqlite
+language: python
+severity: error
+message: src 不得使用 sqlite3，狀態一律存 PostgreSQL（硬邊界 HB-23；ADR 0014）
+note: |
+  為什麼：狀態與行情的正本只有一處（PostgreSQL）。各模組自己開 SQLite 檔，備份、使用者隔離與跨程序鎖都要另做一套。
+  正確做法：在 kstock/db/migrations 加資料表，經 kstock.db.open_database 取得連線。
+files:
+  - "src/**/*.py"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        regex: ^(sqlite3|aiosqlite)(\.|$)
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: ^(sqlite3|aiosqlite)(\.|$)

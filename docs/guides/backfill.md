@@ -6,7 +6,7 @@
 
 - [ ] 回補完成前不要跑 `qlab export*`（見[已知影響](#已知影響qlab-的研究宇宙)）。
 - [ ] 停掉採集服務。回補全程要持有 collector 鎖，daemon 執行中會直接結束（exit 4）。
-  - systemd 部署：`sudo systemctl stop kstock-collector`；前景執行就按 Ctrl-C。
+  - systemd 部署：`systemctl --user stop kstock-collector`；前景執行就按 Ctrl-C。
 - [ ] 磁碟可用 ≥ 3 GB（備份要正本大小加 2 GB 餘裕，不足會拒絕執行）。
 - [ ] 這台主機沒有其他程式在大量打 `www.twse.com.tw`／`www.tpex.org.tw`。
 - [ ] 看一次計畫（不連網、不寫任何檔案）：
@@ -26,7 +26,7 @@ echo $!                      # 停止時 kill -TERM <這個 PID>
 tail -f data/logs/backfill.out
 ```
 
-- 第一次寫入前自動備份 `data/normalized/` 到 `data/backups/normalized-<時間>/`，附 `SHA256SUMS`。續跑沿用同一份。
+- 第一次寫入前自動備份行情到 `data/backups/normalized-<時間>/`：`normalized/` 的複本（附 `SHA256SUMS`，供比對）與資料庫的 `market.dump`（供還原）。續跑沿用同一份。
 - 台北 **14:00–19:30 不發任何請求**：自動寫出資料、放掉 collector 鎖，19:30 取回鎖繼續。期間 daemon 若被啟動並拿走鎖，回補以 exit 4 結束。
 - 只回補今天以前的資料；不改 `data/run/ingest_state.json`。
 - 可縮小範圍：`--start`、`--end`、`--tables daily,institutional,margin,index,adj_event,issued_shares`、`--markets TSE,OTC`、`--max-requests N`、`--until HH:MM`。
@@ -98,17 +98,24 @@ daemon 重啟後會自行補跑停機期間漏掉的工作。週末一次跑完�
 
 ## 還原
 
-備份是**第一次回補寫入前**的狀態；還原會一併丟掉之後 daemon 寫入的資料（重啟後它只補跑最近的缺日）。
+備份是**第一次回補寫入前**的狀態；還原會一併丟掉之後 daemon 寫入的行情（重啟後它只補跑最近的缺日）。
+正本在 PostgreSQL，**只換回 Parquet 檔沒有用**，會被資料庫重建蓋掉，所以要還原備份裡的 `market.dump`。
 
 ```bash
-# 1. 停 daemon 與回補
-cd data/backups/normalized-<時間> && sha256sum -c SHA256SUMS && cd -   # 2. 先確認備份完好
-mv data/normalized data/normalized.before-restore                       # 3. 換回正本（舊的留著）
-cp -a data/backups/normalized-<時間>/normalized data/normalized
-mv data/run/backfill.sqlite3 data/run/backfill.sqlite3.before-restore   # 4. 清掉 checkpoint
-# 5. 啟動 daemon 後重建服務層
-uv run python -m kstock.ops rerun serving_rebuild
+systemctl --user stop kstock-collector                       # 1. 停採集與回補
+set -a; . ./.env; set +a                                     #    帶入資料庫連線設定
+PGPASSWORD=$KSTOCK_DB_PASSWORD pg_restore --clean --if-exists --no-owner --exit-on-error \
+  -h "$KSTOCK_DB_HOST" -p "$KSTOCK_DB_PORT" -U "$KSTOCK_DB_USER" -d "$KSTOCK_DB_NAME" \
+  data/backups/normalized-<時間>/market.dump                 # 2. 還原資料庫的行情
+mv data/normalized data/normalized.before-restore            # 3. 移開快取檔，由資料庫重建
+.venv/bin/python -m kstock.ops rebuild-cache
+PGPASSWORD=$KSTOCK_DB_PASSWORD psql -h "$KSTOCK_DB_HOST" -p "$KSTOCK_DB_PORT" -U "$KSTOCK_DB_USER" -d "$KSTOCK_DB_NAME" \
+  -c 'DELETE FROM ops.backfill_unit'                         # 4. 清掉進度，之後重跑才會重抓
+systemctl --user start kstock-collector
+.venv/bin/python -m kstock.ops rerun serving_rebuild         # 5. 重建服務層
 ```
+
+2026-12-25 改存 PostgreSQL **以前**的備份裡沒有 `market.dump`，只能拿來比對；要還原請用每週的行情備份（[維運手冊 §6](operations.md#6-備份與還原)）。
 
 ## 完成後驗證清單
 

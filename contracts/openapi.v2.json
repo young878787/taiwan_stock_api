@@ -1155,6 +1155,7 @@
           "date",
           "net",
           "gross",
+          "buy_and_hold",
           "benchmark"
         ],
         "title": "EquityCurve",
@@ -4182,6 +4183,7 @@
         "required": [
           "net",
           "gross",
+          "buy_and_hold",
           "benchmark"
         ],
         "title": "ResultMetrics",

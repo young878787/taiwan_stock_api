@@ -258,7 +258,7 @@ export interface BacktestResult {
     /**
      * 同標的買進持有（含成本）：第一個可交易日收盤買進、損益自次日起、期末不賣出；與 net 同期間、同價格、同成本表。舊版結果沒有此欄位
      */
-    buy_and_hold?: {
+    buy_and_hold: {
       total_return: number;
       annual_return: number;
       sharpe: number;
@@ -297,9 +297,9 @@ export interface BacktestResult {
     net: number[];
     gross: number[];
     /**
-     * 同標的買進持有的淨值；舊版結果沒有此欄位
+     * 同標的買進持有的淨值
      */
-    buy_and_hold?: number[];
+    buy_and_hold: number[];
     benchmark: (number | null)[];
   };
   trades: {

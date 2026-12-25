@@ -22,7 +22,7 @@ def fake_dump(monkeypatch):
         target.write_text(",".join(schemas))
         return target
 
-    monkeypatch.setattr(module, "_dump", dump)
+    monkeypatch.setattr(module, "dump", dump)
 
 
 def test_schedule_and_retention(test_settings, fake_dump):
@@ -76,7 +76,7 @@ def test_password_is_not_on_the_command_line(test_settings, monkeypatch):
 
     monkeypatch.setattr(module.subprocess, "run", run)
     object.__setattr__(test_settings, "db_password", "p4ss-word")
-    module._dump(test_settings, test_settings.data_dir.parent / "x.dump", ("app",))
+    module.dump(test_settings, test_settings.data_dir.parent / "x.dump", ("app",))
     assert "p4ss-word" not in " ".join(seen["command"]) and seen["env"]["PGPASSWORD"] == "p4ss-word"
 
 

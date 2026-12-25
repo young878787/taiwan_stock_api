@@ -92,11 +92,18 @@ export const RESULT: BacktestResult = {
       status: "enacted",
     },
   ],
-  metrics: { net: metrics(0.1), gross: metrics(0.12), benchmark: metrics(0.05), excess_annual_return_net: 0.025 },
+  metrics: {
+    net: metrics(0.1),
+    gross: metrics(0.12),
+    buy_and_hold: metrics(0.08),
+    benchmark: metrics(0.05),
+    excess_annual_return_net: 0.025,
+  },
   equity: {
     date: ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05", "2024-01-08"],
     net: [1, 1.02, 1.05, 1.04, 1.1],
     gross: [1, 1.03, 1.06, 1.05, 1.12],
+    buy_and_hold: [1, 1.01, 1.04, 1.03, 1.08],
     benchmark: [1, 1.01, null, 1.03, 1.05],
   },
   trades: [

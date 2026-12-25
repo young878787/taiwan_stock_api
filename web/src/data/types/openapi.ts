@@ -186,7 +186,7 @@ export interface components {
         };
         EquityCurve: {
             benchmark: (number | null)[];
-            buy_and_hold?: number[];
+            buy_and_hold: number[];
             date: string[];
             gross: number[];
             net: number[];
@@ -640,7 +640,7 @@ export interface components {
         };
         ResultMetrics: {
             benchmark: components["schemas"]["PerformanceMetrics"] | null;
-            buy_and_hold?: components["schemas"]["PerformanceMetrics"];
+            buy_and_hold: components["schemas"]["PerformanceMetrics"];
             excess_annual_return_net?: number | null;
             gross: components["schemas"]["PerformanceMetrics"];
             net: components["schemas"]["PerformanceMetrics"];

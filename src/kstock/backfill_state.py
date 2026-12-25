@@ -1,4 +1,4 @@
-"""回補的持久狀態：checkpoint（`ops.backfill_unit`、`ops.backfill_meta`）與執行前的行情檔備份。
+"""回補的持久狀態：checkpoint（`ops.backfill_unit`、`ops.backfill_meta`）與執行前的行情備份。
 
 checkpoint 以（表, 市場, 期間）為單位；期間是交易日 `YYYY-MM-DD`、指數的月份 `YYYY-MM` 或
 除權息的年度 `YYYY`。狀態：
@@ -20,10 +20,12 @@ from pathlib import Path
 
 from kstock.config.settings import Settings
 from kstock.db import Database, open_database
+from kstock.db.backup import SCHEMAS, dump
 
 FINISHED = ("done", "holiday")
 _DISK_MARGIN = 2 * 1024**3  # 回補後正本約增至數百 MB，另留暫存檔空間
 _SUMS = "SHA256SUMS"
+_DUMP = "market.dump"
 
 Key = tuple[str, str, str]  # (table, market, period)
 
@@ -85,7 +87,7 @@ class Checkpoint:
 
 
 class BackupError(RuntimeError):
-    """無法安全備份正本（磁碟不足、複製結果不符）。"""
+    """無法安全備份正本（磁碟不足、複製結果不符、資料庫匯出失敗）。"""
 
 
 def _sha256(path: Path) -> str:
@@ -116,7 +118,9 @@ def latest_backup(settings: Settings) -> Path | None:
 
 
 def ensure_backup(settings: Settings, now: datetime) -> Path | None:
-    """第一次寫入前備份 `normalized/`；回傳基準備份的路徑（正本是空的 → None）。
+    """第一次寫入前備份行情；回傳基準備份的路徑（正本是空的 → None）。
+
+    內含 `normalized/` 的複本（覆蓋率報告比對用）與資料庫的 `market.dump`（還原用，步驟見 docs/guides/backfill.md）。
 
     已記錄的基準備份仍與自己的 SHA256SUMS 相符就沿用（續跑不重做：要保留的是回補前的狀態）。
     備份檔可用 `cd <備份> && sha256sum -c SHA256SUMS` 驗證。
@@ -150,6 +154,10 @@ def ensure_backup(settings: Settings, now: datetime) -> Path | None:
     shutil.copytree(source, staging / "normalized")
     if _hashes(staging) != current:
         raise BackupError(f"備份內容與正本不符：{staging}")
+    try:
+        dump(settings, staging / _DUMP, SCHEMAS["market"])
+    except RuntimeError as exc:
+        raise BackupError(str(exc)) from exc
     (staging / _SUMS).write_text("".join(f"{h}  {name}\n" for name, h in current.items()), encoding="utf-8")
     staging.rename(target)
     checkpoint.set_meta("backup", str(target))

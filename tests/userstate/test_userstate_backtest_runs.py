@@ -62,16 +62,6 @@ def test_full_lifecycle(state):
     assert schema_errors("backtest_job", job) == []
 
 
-def test_result_stored_before_buy_and_hold_still_loads(state):
-    """資料庫裡已存的舊結果沒有 buy_and_hold：要能讀回，且不得補出欄位。"""
-    legacy = example("backtest_result", "valid_legacy_without_buy_and_hold.json")
-    assert "buy_and_hold" not in legacy["metrics"] and "buy_and_hold" not in legacy["equity"]
-    run = _create(state)
-    state.update_backtest_run(run.job_id, "running")
-    state.update_backtest_run(run.job_id, "done", result=legacy)
-    assert state.get_backtest_run(run.job_id).to_job().to_contract()["result"] == legacy
-
-
 def test_failed_run_records_error(state):
     run = _create(state)
     failed = state.update_backtest_run(run.job_id, "failed", error={"error_type": "bug", "message": "炸了"})

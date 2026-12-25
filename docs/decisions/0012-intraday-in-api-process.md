@@ -1,6 +1,6 @@
 # 0012 盤中即時行情放在 API 程序內，來源用證交所 MIS
 
-- 狀態：採用（修改 [0004](0004-trading-terminal-architecture.md) 第 1 條的分K 來源與設計文件 D10「隔離」列、第 3.3 節 M4 的推播方式）
+- 狀態：採用（修改 [0004](0004-trading-terminal-architecture.md) 第 1 條的分K 來源與設計文件 D10「隔離」列、第 3.3 節 M4 的推播方式）；第 1 條「單人自用」被 [0014](0014-single-release-postgres.md) 修改為家中成員內部使用、須登入
 - 日期：2026-12-23
 - 來源：[計畫書](../plans/completed/2026-12-23-intraday-realtime.md)；使用者 2026-12-23 選定 MIS，並在步驟 0 量測後決定「續用 MIS、放寬節奏」
 

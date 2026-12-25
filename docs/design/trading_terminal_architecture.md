@@ -1,6 +1,6 @@
 # 設計文件：台股看盤／繪圖／回測 Web 終端——目標架構定案
 
-- 狀態：**定案（2026-12-21）**：使用者 2026-12-21 確認 §13 全部採建議值，並追加「常駐採集服務＋監控」與「日誌分類保存的除錯架構」（D10–D12）；決策理由見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。**WP0 契約已實作（2026-12-21）**：`contracts/`、`tests/contracts/`；其餘 WP 的程式已於 2026-12-22 完成（[實作計畫](../plans/completed/2026-12-21-trading-terminal-implementation.md)；M1、M2 尚未驗收），看盤前端兩期改版於 2026-12-23 完成（[ADR 0010](../decisions/0010-terminal-ui-upgrade.md)、[ADR 0011](../decisions/0011-terminal-ux-phase2.md)）。**歷史回補改以官方全市場表為主（2026-12-21，[ADR 0008](../decisions/0008-official-history-sources.md)）**：D1、D10（價量拆兩段）、WP-A0／A4、§12 已同步。
+- 狀態：**定案（2026-12-21）**：使用者 2026-12-21 確認 §13 全部採建議值，並追加「常駐採集服務＋監控」與「日誌分類保存的除錯架構」（D10–D12）；決策理由見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。**WP0 契約已實作（2026-12-21）**：`contracts/`、`tests/contracts/`；其餘 WP 的程式已於 2026-12-22 完成（[實作計畫](../plans/completed/2026-12-21-trading-terminal-implementation.md)；M1、M2 尚未驗收），看盤前端兩期改版於 2026-12-23 完成（[ADR 0010](../decisions/0010-terminal-ui-upgrade.md)、[ADR 0011](../decisions/0011-terminal-ux-phase2.md)）。**歷史回補改以官方全市場表為主（2026-12-21，[ADR 0008](../decisions/0008-official-history-sources.md)）**：D1、D10（價量拆兩段）、WP-A0／A4、§12 已同步。**單一正式版、使用者帳號、狀態與行情改存 PostgreSQL（2026-12-25，[ADR 0014](../decisions/0014-single-release-postgres.md)）**：§3.2、§4、D2、D9～D11 已同步；§1 盤點、§9～§11 的交付物與工作包、§13 的拍板是當時的紀錄，保留原文。
 - 建立日期：2026-12-21
 - 定位：鎖定**目標、邊界、契約、交付物、工作分解**。實作細節由各 WP 的 agent 依本檔契約自行決定；契約（§6）改動須回到本檔並經使用者同意。
 - 相關：[總體架構](taiwan_stock_api_architecture_summary.md)、[分層與宇宙治理](layering_and_universe_design.md)、[盤中資料計畫](../plans/active/2026-12-17-realtime-update-plan.md)
@@ -30,13 +30,13 @@ uv run pytest --collect-only -q | tail -1
 | institutional / margin | 300 檔、2021 起 | 籌碼副圖可用，歷史不足 10 年 |
 | instrument | 3,148 檔（TSE 1,624／OTC 1,137／EMG 387） | 搜尋清單的來源 |
 | hourly | Yahoo、20 檔、量能不可靠 | **不用於終端**（AGENTS 已註明） |
-| 儲存 | Parquet（年分區、原子寫入、`(symbol,date)` 冪等）+ DuckDB view | 保留為正本；缺「服務層」（給前端的快取格式） |
+| 儲存 | Parquet（年分區、原子寫入、`(symbol,date)` 冪等）+ DuckDB view | 保留；缺「服務層」（給前端的快取格式） |
 | 增量更新 | `kstock.update`（FinMind 逐檔）；無排程、無交易日曆 | 每日主路徑要改成官方全市場一次抓 |
 | TWSE | `TWSEAdapter`（逐檔逐月）、`WholeMarketQuotes`（MI_INDEX 一日全市場）、`STOCK_DAY_ALL` | MI_INDEX 可直接升格為每日主路徑 |
 | TPEx | **已解（2026-12-21 實測）**：新版網站 `www/zh-tw/afterTrading/dailyQuotes` 等免金鑰端點，行情 2007-04-23 起（[ADR 0008](../decisions/0008-official-history-sources.md)） | 尚無 adapter；WP-A0 錄製樣本 |
 | 指標 | `features/technical.py`（SMA、RSI 以 ewm 近似且補 50、量比） | **定義與看盤慣例不同**，不能直接拿來對齊前端（見 D6） |
 | 回測 | `kstock/backtest/engine.py`（向量化、t 收盤訊號 t+1 生效）、`qlab/backtest/`（因子投組、淨績效、TAIEX TRI 基準、PIT） | 回測核心已具備，缺「參數化入口 + 結果 API」 |
-| FastAPI | `kstock.api.app`：SQLite 日K CRUD（作業支線，v1） | **不擴充**，新服務另起 v2（見 D9） |
+| FastAPI | 只有作業支線的日K 增刪改查（v1；2026-12-25 已刪除） | **不擴充**，新服務另起 v2（見 D9） |
 | 前端 | 無 | 全新 |
 | Shioaji | 設定欄位保留、無實作、未安裝、憑證空 | 輔助來源，需使用者提供憑證與同意加依賴 |
 | 治理 | 程式檔 ≤ 800 行、單資料夾 ≤ 10 個程式檔、ruff/ast-grep、248 個離線測試 | WP 分檔時必須遵守 |
@@ -87,7 +87,7 @@ uv run pytest --collect-only -q | tail -1
 | 不做 | 理由 |
 |---|---|
 | 下單、帳務、自動交易 | 風險與合規面另案處理；Shioaji 在本案只做「資料」 |
-| 多使用者帳號、權限、SaaS 部署 | 單人自架；API 只綁內網或加單一 token |
+| 對外公開、SaaS 部署、細到個別功能的權限 | 只給家中成員使用；帳號由管理者建立，分管理者與一般使用者兩級（ADR 0014） |
 | 自訂腳本語言（類 Pine） | 成本高；先以 StrategySpec（JSON）+ Python 外掛擴充 |
 | 權證、期貨、選擇權、興櫃 | 權證數萬檔且短命，會灌爆宇宙；期權結構不同，另立表 |
 | 全市場 tick 收錄 | 量體與授權問題；盤中僅限自選清單（M3） |
@@ -113,15 +113,16 @@ flowchart TD
     Shioaji[["Shioaji（輔助）"]]
     Ingest["kstock.daemon 常駐採集<br/>排程 → kstock.ingest"]
     Logs[("data/logs<br/>分類 JSONL 日誌")]
-    Ops[("ops.sqlite3<br/>工作紀錄／告警")]
+    Ops[("PostgreSQL ops<br/>工作紀錄／告警")]
     Gate{"品質閘門<br/>通過？"}
-    Parquet[("Parquet 正本<br/>data/normalized")]
+    Market[("PostgreSQL market<br/>行情正本")]
+    Parquet[("Parquet 快取<br/>data/normalized")]
     Quarantine["❌ 隔離＋告警<br/>不覆寫正本"]
     Serving["kstock.serving<br/>預建 KBR1 分塊"]
     Chunks[("服務分塊<br/>data/serve")]
     Duck[("DuckDB view")]
-    UserDb[("app.sqlite3<br/>自選／版面／線條")]
-    Api["FastAPI v2<br/>kstock.server"]
+    UserDb[("PostgreSQL app<br/>帳號／自選／版面／線條")]
+    Api["kstock.server<br/>登入、前端、分塊、API v2"]
     Jobs["回測工作<br/>kstock.backtest / qlab"]
     Web["Web 終端<br/>web/（Vite + TS）"]
 
@@ -130,7 +131,9 @@ flowchart TD
     Finmind --> Ingest
     Shioaji -.-> Ingest
     Ingest --> Gate
-    Gate -- "通過" --> Parquet
+    Gate -- "通過" --> Market
+    Market --> Parquet
+    Market -- "單檔與跨標的查詢" --> Api
     Gate -- "不通過" --> Quarantine
     Parquet --> Serving
     Serving --> Chunks
@@ -139,7 +142,7 @@ flowchart TD
     Duck --> Jobs
     Jobs --> Api
     UserDb --> Api
-    Chunks --> Web
+    Chunks --> Api
     Api --> Web
     Ingest -.-> Logs
     Ingest -.-> Ops
@@ -152,10 +155,11 @@ flowchart TD
 web（前端）           ── 只透過 HTTP 契約（§6）取資料，不知道 Parquet 的存在
 server（FastAPI v2）  ── 組裝層：只呼叫 serving / indicators / backtest / userstate 的公開函式
 serving | indicators | backtest | userstate
-daemon                ── 常駐排程：呼叫 ingest / serving，寫 ops.sqlite3；**Parquet 唯一寫入者**
-ingest                ── 只寫 Parquet；不知道前端
+daemon                ── 常駐排程：呼叫 ingest / serving，寫 ops schema；**行情唯一寫入者**
+ingest                ── 只經 MarketStore 寫行情；不知道前端
 obs（跨層）           ── 日誌、執行脈絡、告警、指標；所有層都可依賴，它不依賴任何業務模組
-adapters / normalizers / models.schema / storage（既有）
+adapters / normalizers / models.schema / storage
+db                    ── 最底層：PostgreSQL 連線、交易、結構遷移、備份
 ```
 
 ---
@@ -192,14 +196,19 @@ adapters / normalizers / models.schema / storage（既有）
 - 以 FinMind 為歷史主回補：官方逐日表已涵蓋 2008 起，請求數少兩個數量級；FinMind 只剩 2008～2014-11 上櫃法人這個洞要補。
 - 逐檔端點 `STOCK_DAY`：只到 2010-01-04，請求數又是逐日表的數十倍。
 
-### D2 儲存：Parquet 正本 + 衍生服務層 + SQLite 使用者狀態
+### D2 儲存：PostgreSQL 正本 + Parquet 快取 + 衍生服務層
 
-- **Parquet 仍是唯一正本**（qlab、回測、因子研究都讀它）；新增表：`adj_event`（除權息事件，鍵 `(symbol, ex_date)`，`kind` 值域同 `symbol_meta.schema.json`）、`calendar`（交易日，鍵 `(date, market)`）、`index_daily`（指數日K，鍵 `(index_id, date)`；加權／櫃買含開高低收，報酬指數只有收盤；ADR 0008 第 6 條的報酬指數存這裡）。依 AGENTS 規則同步 `TABLES`、`TABLE_DTYPES`、`DuckStore.register_views`。
+> 2026-12-25 改（[ADR 0014](../decisions/0014-single-release-postgres.md)）。原決定是 Parquet 正本加 SQLite 使用者狀態、不引入 PostgreSQL，理由見 ADR 0004。
+
+- **行情正本是 PostgreSQL 的 `market` schema**；`data/normalized/` 的 Parquet 是同一次寫入產生的快取，qlab、回測、因子研究照舊讀它。寫入一律經 `MarketStore`：① 依來源優先序算出新增與更新列 → ② 寫好 Parquet 暫存檔並算雜湊 → ③ 一個交易寫入資料列與雜湊（`market.partition_state`） → ④ 暫存檔換成正式檔。中斷後由雜湊發現不符並重建；`weekly_refresh` 每週全量核對。
+- 行情表：`adj_event`（除權息事件，鍵 `(symbol, ex_date)`，`kind` 值域同 `symbol_meta.schema.json`）、`calendar`（交易日，鍵 `(date, market)`）、`index_daily`（指數日K，鍵 `(index_id, date)`；加權／櫃買含開高低收，報酬指數只有收盤；ADR 0008 第 6 條的報酬指數存這裡）。依 AGENTS 規則同步 `TABLES`、`TABLE_DTYPES`、`DuckStore.register_views`。
 - 市值排名另加 `issued_shares` 表（發行股數，單位股，鍵 `(symbol, date)`；上市 `MI_QFIIS`、上櫃 `dailyQuotes`）。
 - 分K 另加 `bars_15m` 表（鍵 `(symbol, date)`，`date` 為 K 棒開始的台北時間，來源優先序 `fugle > mis`；只供看盤，不進回測）。盤中快照留檔在 `data/raw/mis/`，由 API 程序寫、`intraday_bars` 工作核對官方日K 後入庫（ADR 0012）。
 - **服務層** `data/serve/` 是可隨時刪掉重建的衍生物（D4）。
-- **使用者狀態**（自選、版面、線條、回測紀錄）放 `data/app.sqlite3`（API 寫）；**維運狀態**（工作執行紀錄 `job_run`、告警 `alert`）放 `data/run/ops.sqlite3`（collector 寫、API 只讀）。`alert` 表由 WP-J（`kstock.obs.alerts`）擁有、`job_run` 由 WP-K 擁有；兩個元件各自遷移，版本記在 `schema_version(component, version)` 表（單一 `user_version` 無法表達兩個元件）。兩者與作業用 `kstock.sqlite3` 分開，各自單一寫入者。
-- 放棄：PostgreSQL/TimescaleDB。理由：單機單人、日K 全市場約 600 萬列（約 150 MB Parquet），DuckDB 掃描綽綽有餘；多一套 DB 只增加維運面。
+- **使用者資料**（帳號、登入狀態、自選、版面、線條、偏好、回測紀錄）放 `app` schema，API 寫；個人資料的主鍵都含 `user_id`，存取層先綁定使用者才能查。**維運狀態**（`job_run`、`alert`、`daemon_state`、回補進度等）放 `ops` schema，由 collector 與維運 CLI 寫，API 只在盤中請求達每日上限時寫一則告警。
+- 結構以編號 SQL 檔遷移（`src/kstock/db/migrations/`），版本記在 `public.schema_version`；資料庫比程式新時拒絕啟動。
+- 備份：`database_backup` 每日 `pg_dump` 使用者資料與維運狀態（留 7 份），每週加備行情（留 4 份）。
+- 放棄：ORM（SQL 量不大）；Redis（登入狀態查資料庫中位數 0.03 ms，不快取停用才會立即生效）；讓 qlab 與回測改讀資料庫（掃整表 Parquet 較快，也不必依賴資料庫在線）。
 
 ### D3 復權：正本只存原始價，因子分開提供
 
@@ -212,10 +221,10 @@ adapters / normalizers / models.schema / storage（既有）
 ### D4 傳輸格式與快取：預建二進位分塊 + 內容雜湊檔名
 
 - 每檔兩塊：`tail`（去年 1/1 至今，約 250–500 根，每日重建）、`hist`（更早全部，只在跨年或資料更正時重建）。
-- 檔名含內容雜湊 → `Cache-Control: immutable, max-age=1y`；瀏覽器另存 IndexedDB。
+- 檔名含內容雜湊 → `Cache-Control: private, immutable, max-age=1y`；瀏覽器另存 IndexedDB。
 - 每檔一個小的 `meta`（JSON，帶 ETag）：分塊 URL、復權因子、基本資料。前端流程：`meta` → `tail`（先畫）→ `hist`（背景補，左拉時已在）。
 - 格式 **KBR1**（§6.2）：欄式、little-endian、TypedArray 零拷貝解碼，價格以「分」存 int32（台股最小跳動 0.01 元，可精確表示；建置時驗證往返精確，不精確即視為資料異常擋下）。
-- 同一份資料另提供 JSON（除錯與第三方呼叫）。
+- 同一份資料另提供 JSON（除錯與程式呼叫），直接查 PostgreSQL 主鍵索引；日K、籌碼、市值、報價與跨標的查詢的回應依「參數＋資料版本」快取在 API 記憶體（總量上限 128 MB），資料版本一換就失效。
 - 前端 `web/dist`、K 線分塊與 `/api` 都由同一個 API 程序送出（預壓 `.br`，`kstock.server.static`）；資料回應大於 1 KB 時 gzip。
 - 放棄：Arrow IPC（JS 端函式庫體積大，與「最快載入」衝突）；即時查 DuckDB 回 JSON（每次切換都要掃描＋序列化）。
 
@@ -263,17 +272,17 @@ adapters / normalizers / models.schema / storage（既有）
   類別判定依 instrument 表 `industry`（`ETF`／`上櫃ETF`／`上櫃指數股票型基金(ETF)` → ETF，其中代碼尾碼 `B` → 債券 ETF；`ETN`／`指數投資證券(ETN)` → ETN），判定不出時以股票稅率計（保守）。只看尾碼會誤判：特別股 `2882B` 國泰金乙特也以 B 結尾；槓桿／反向債券 ETF 尾碼為 L／R，不適用停徵。受益證券（REITs）稅率待查證，暫以股票計。
   債券 ETF 停徵延長案於 2026-12-22 三讀通過，成本表依 ADR 0007 第 6 條改為 2027-01-01～2036-12-31 停徵（`enacted`；查證當日尚未見總統公布）。同案把**主動式債券 ETF**（尾碼 `D`）自 2027-01-01 起納入停徵，v1 未另立類別，仍以 0.1% 保守計；槓桿／反向債券 ETF 不適用。
 - 結果固定附：`data_version`（資料最後日期 + 正本雜湊）、spec hash、執行指令等效參數 → 可重現（S6）。
-- **同標的買進持有對照**（2026-12-22 使用者同意）：`metrics.buy_and_hold`、`equity.buy_and_hold` 以同一個引擎、部位恆為 1 計算——同期間、同價格序列、同成本表與滑價；第一個可交易日收盤買進、損益自次日起；期末不賣出、不計出場成本（與策略期末持倉的處理一致）。兩欄為選填，舊版結果沒有；主數字仍是策略淨績效。
+- **同標的買進持有對照**（2026-12-22 使用者同意）：`metrics.buy_and_hold`、`equity.buy_and_hold` 以同一個引擎、部位恆為 1 計算——同期間、同價格序列、同成本表與滑價；第一個可交易日收盤買進、損益自次日起；期末不賣出、不計出場成本（與策略期末持倉的處理一致）。主數字仍是策略淨績效。
 - 口徑不成立時明講：基準從缺時 `conventions.benchmark` 為 `unavailable`；正本沒有任何復權事件資料時 `conventions.returns` 為 `unadjusted_price_return`，畫面不得稱為復權含息。
 - 已知未建模，結果頁固定標註：漲跌停無法成交、手續費最低 20 元、零股與流動性衝擊。
 - 執行：程序內工作佇列（`ProcessPoolExecutor`，同時 1–2 個），狀態存 PostgreSQL `app.backtest_runs`，只有送件者看得到；不引入 Celery/Redis。
 - qlab 因子投組回測 v1 只做**結果檢視**（讀既有報告與 trades CSV），不從前端觸發長時間 RD-Agent。
 
-### D9 API：新起 `/api/v2`，與作業用 v1 分離
+### D9 API 與唯一入口
 
-- 新套件 `kstock.server`（FastAPI app factory），路由分檔；既有 `kstock.api`（v1 CRUD）**原封不動**。
+- `kstock.server`（FastAPI app factory）一個程序送出前端、K 線分塊與 `/api/v2`，路由分檔；作業用的 v1 已於 2026-12-25 刪除，查詢併入 `/api/v2/query/bars`。
 - OpenAPI 由程式產生並提交到 `contracts/openapi.v2.json`；前端型別由它產生（`openapi-typescript`），CI 等效檢查：產生物與提交版一致。
-- 認證（2026-12-25 改）：每人一個帳號，登入後以 `HttpOnly` Cookie 識別；除登入端點外一律要登入。帳號只能由 `kstock.ops user` 建立。預設只綁 `127.0.0.1`，綁其他位址必須設定 TLS 憑證，`Host` 須是本機名稱或列在 `KSTOCK_ALLOWED_HOSTS`。
+- 認證（2026-12-25 改）：每人一個帳號，登入後以 `HttpOnly` Cookie 識別；`/api`、`/serve`、`/metrics` 底下除登入端點外一律要登入。帳號只能由 `kstock.ops user` 建立。預設只綁 `127.0.0.1`，綁其他位址必須設定 TLS 憑證，`Host` 須是本機名稱或列在 `KSTOCK_ALLOWED_HOSTS`。
 
 ### D10 常駐採集服務（collector daemon）
 
@@ -281,12 +290,12 @@ adapters / normalizers / models.schema / storage（既有）
 
 | 項目 | 內容 |
 |---|---|
-| 程序 | 兩個常駐 systemd 服務：`kstock-collector`（`python -m kstock.daemon`；採集、入庫、服務層重建）、`kstock-api`（uvicorn）。開機自啟 |
-| 單一寫入者 | **只有 collector 寫 Parquet 正本與 `data/serve`**；API 與回測只讀。手動 CLI（`kstock.ops rerun`、`kstock.backfill`）要先拿同一把鎖 `data/run/collector.lock`（flock）才寫，collector 運行中則排隊，不會兩邊同時寫 |
+| 程序 | 兩個常駐 systemd 服務（使用者層）：`kstock-collector`（`python -m kstock.daemon`；採集、入庫、服務層重建）、`kstock-api`（uvicorn）。開機自啟 |
+| 單一寫入者 | **只有 collector 寫行情（PostgreSQL 與 Parquet）與 `data/serve`**；API 與回測只讀。手動 CLI（`kstock.ops rerun`、`kstock.backfill`）要先拿同一把鎖 `data/run/collector.lock`（flock）才寫，collector 運行中則排隊，不會兩邊同時寫 |
 | 自我恢復 | `Restart=always`、`RestartSec=10`；`WatchdogSec=120`，collector 每 30 s 以 sd_notify 送心跳（標準庫 socket 實作，不加依賴）。主迴圈卡住 → systemd 砍掉重啟 |
 | 排程器 | asyncio 單執行緒排程，依交易日曆觸發；工作本體丟到 worker 執行緒或子程序，每個工作有 timeout（預設 15 min），逾時視為失敗 |
 | 啟動補跑 | 啟動時比對交易日曆與 `job_run`：缺哪個交易日的哪個工作，就依日期順序補跑（全部冪等）。機器停一週回來會自動補齊 |
-| 狀態機 | `scheduled → running → success`；`skipped_holiday`；`retry_wait → running`（重試窗內）；超過截止 → `failed`；閘門不過 → `quarantined`。每次執行有一個 `run_id`，寫入 `ops.sqlite3.job_run` |
+| 狀態機 | `scheduled → running → success`；`skipped_holiday`；`retry_wait → running`（重試窗內）；超過截止 → `failed`；閘門不過 → `quarantined`。每次執行有一個 `run_id`，寫入 `ops.job_run` |
 | 隔離 | 盤中行情輪詢 MIS，跑在 API 程序的背景執行緒，不在 collector 內（[ADR 0012](../decisions/0012-intraday-in-api-process.md)）。日後的 Shioaji 訂閱（M3）跑在子程序，崩潰只重啟子程序，不影響盤後排程 |
 | 優雅停機 | 收到 SIGTERM：不再派新工作，等進行中的工作結束（上限 60 s），逾時就中止；正本寫入是原子寫入，不會留下半寫入的檔案 |
 
@@ -319,7 +328,7 @@ adapters / normalizers / models.schema / storage（既有）
 
 ### D11 監控與告警
 
-**指標**（collector 計算後寫入 `ops.sqlite3`；API 也加入自己的請求指標）：
+**指標**（collector 計算後寫入 `ops` schema；API 也加入自己的請求指標）：
 
 | 指標 | 說明 |
 |---|---|
@@ -349,7 +358,7 @@ adapters / normalizers / models.schema / storage（既有）
 
 **告警送達**：
 1. 寫入 `alert` 分類日誌；
-2. 寫入 `ops.sqlite3.alert`，以 `(rule, key)` **去重**，告警未解除前不重複發送；解除時發一則「恢復」；
+2. 寫入 `ops.alert`，以 `(rule, key)` **去重**，告警未解除前不重複發送；解除時發一則「恢復」；
 3. 選配 webhook（`.env` 的 `KSTOCK_ALERT_WEBHOOK`，ntfy／Telegram／Discord 都是 HTTP POST）。送達失敗只記日誌，不影響主流程。
 
 **前端**：狀態列燈號與「資料至 YYYY-MM-DD」；系統頁列出工作、告警、最近錯誤，點 `run_id` 可看該次執行的日誌。
@@ -543,7 +552,7 @@ offset  型別         內容
 - **跨來源校驗**（每日、非阻擋）：先重抓前一交易日官方表，官方更正以新值覆寫並記 `audit`（D1）；再比 TWSE/TPEx vs FinMind vs Shioaji（M3）；收盤價與成交股數須**完全相同**，差異寫入 `data_quality` 報告並在 `/system/status` 顯示件數。
 - **覆蓋率報告**（每週）：各市場 × 各年 應有／實有檔數，對照 instrument 與下市 manifest（含代碼重用的存在區間切割，沿用 `universe_history`）。
 - **服務層一致性**：KBR1 分塊解碼後與 DuckDB 查詢逐列相同（WP-B 的驗收測試）。
-- 以上每一項的結果都寫入 `quality` 分類日誌與 `ops.sqlite3`，並套用 D11 的燈號規則。
+- 以上每一項的結果都寫入 `quality` 分類日誌與 `ops` schema，並套用 D11 的燈號規則。
 
 ---
 
@@ -562,7 +571,7 @@ offset  型別         內容
 | T7 | FastAPI v2（market、indicators、user、system） | `src/kstock/server/` | M1 |
 | T8 | 使用者狀態儲存 | `src/kstock/userstate/` | M1 |
 | T9 | Web 終端：圖表、指標、繪圖、自選、版面 | `web/` | M1 |
-| T10 | 部署（collector／api 兩個 systemd service、Caddyfile 範本）+ 維運指南與除錯 SOP | `deploy/`、`docs/guides/operations.md` | M1 |
+| T10 | 部署（collector／api 兩個 systemd service、安裝腳本）+ 維運指南與除錯 SOP | `deploy/`、`docs/guides/operations.md` | M1 |
 | T11 | 回測 API + 模板 + 前端回測頁 + qlab 結果檢視 | `kstock.server`、`kstock/backtest/`、`web/` | M2 |
 | T12 | Shioaji adapter、分K、跨來源校驗、新聞面板 | `src/kstock/adapters/shioaji.py` 等 | M3 |
 | T13 | 文件同步：ARCHITECTURE、README、AGENTS 指令段、flows | 各處 | 每個里程碑 |
@@ -592,14 +601,14 @@ offset  型別         內容
 | **WP-A4** 全市場回補 | `backfill` 改為官方逐日全市場回補（價量、法人、融資券、除權息；上市 ≤10 次/分、checkpoint 續跑、拿 collector 鎖）；逐日名單即成員（含下市、代碼重用裁切）；FinMind 只補 2008～2014-11 上櫃法人 | `src/kstock/backfill.py` | A1、A2（共用 adapter） | dry-run 列出請求數；真實執行後覆蓋率報告（S1） |
 | **WP-B** 服務層 | KBR1 寫入器、tail/hist 切分、meta、symbols、增量重建 | `src/kstock/serving/` | WP0、A1 | 解碼後與 DuckDB 逐列相同；位元組樣本互測；全市場重建時間 |
 | **WP-C** 指標（後端） | `kstock.indicators`，目錄內全部指標 | `src/kstock/indicators/` | WP0 | 黃金樣本全數通過（≤1e-9） |
-| **WP-K** 常駐採集服務 | `kstock.daemon`：排程器、工作註冊（讀 `contracts/jobs.json`）、狀態機、啟動補跑、flock、sd_notify、優雅停機、`ops.sqlite3`；`kstock.ops` CLI | `src/kstock/daemon/`、`src/kstock/ops/` | WP0、J（先用假工作開發，A2 完成後接上） | 假時鐘測試：補跑、重試窗、截止判 failed、休市略過、SIGTERM 停機；鎖競爭時手動 rerun 會排隊 |
+| **WP-K** 常駐採集服務 | `kstock.daemon`：排程器、工作註冊（讀 `contracts/jobs.json`）、狀態機、啟動補跑、flock、sd_notify、優雅停機、`ops` 維運狀態；`kstock.ops` CLI | `src/kstock/daemon/`、`src/kstock/ops/` | WP0、J（先用假工作開發，A2 完成後接上） | 假時鐘測試：補跑、重試窗、截止判 failed、休市略過、SIGTERM 停機；鎖競爭時手動 rerun 會排隊 |
 | **WP-D** API v2 | `kstock.server` app factory、各路由（含 system／metrics／logs）、request_id middleware、OpenAPI 產生、token 認證 | `src/kstock/server/` | B、C、E、J | TestClient 覆蓋所有端點；每個回應以 `contracts/api/` 的 Schema 驗證；`openapi.v2.json` 與產生結果一致 |
-| **WP-E** 使用者狀態 | `app.sqlite3` schema 與存取層 | `src/kstock/userstate/` | WP0 | CRUD 與 schema_version 遷移測試 |
+| **WP-E** 使用者狀態 | `app` schema 與存取層 | `src/kstock/userstate/` | WP0 | CRUD 與 schema_version 遷移測試 |
 | **WP-F1** 前端骨架 | Vite/Preact 專案、資料層（KBR1 解碼、IndexedDB、meta 流程）、型別產生 | `web/src/data/`、`web/` 設定 | WP0 | 解碼器通過位元組樣本；首屏預算 |
 | **WP-F2** 圖表與繪圖 | `ChartPort` 包裝 KLineChart、週月重採樣、復權切換、繪圖工具、部位規劃工具、線條存取 | `web/src/chart/` | F1 | Playwright：畫線→重整→線條還原；復權切換線條不漂移（D7） |
 | **WP-F3** 前端指標 | TS 指標實作、參數面板 | `web/src/indicators/` | WP0 | 黃金樣本全數通過；5,000 根 ≤16 ms |
 | **WP-F4** 殼層 UI | 搜尋、自選、版面、狀態列燈號、系統頁（工作／告警／日誌） | `web/src/ui/` | F1、D | Playwright 情境 §2.1 第 1、2、6 項；模擬紅燈時狀態列與系統頁正確顯示 |
-| **WP-G** 部署與演練 | collector／api 兩個 systemd service（Restart、Watchdog）、Caddyfile、`operations.md`（含除錯 SOP） | `deploy/`、`docs/guides/operations.md` | K、A2、D | 演練：`kill -9` collector ≤ 30 s 恢復（S7）；停機跨 2 個交易日後重啟自動補齊；注入格式變更依 SOP 追到 payload（S8） |
+| **WP-G** 部署與演練 | collector／api 兩個 systemd service（Restart、Watchdog）、安裝腳本、`operations.md`（含除錯 SOP） | `deploy/`、`docs/guides/operations.md` | K、A2、D | 演練：`kill -9` collector ≤ 30 s 恢復（S7）；停機跨 2 個交易日後重啟自動補齊；注入格式變更依 SOP 追到 payload（S8） |
 | **WP-H** 回測（M2） | 模板註冊、工作佇列、結果模型、前端回測頁、K 線進出場標記、qlab 結果檢視 | `src/kstock/backtest/templates/`、`src/kstock/server/routers/backtest.py`、`web/src/backtest/` | C、D | 同 spec 兩次結果逐位相同；淨績效為主數字；與 `engine.py` 直接呼叫結果一致；成本依 `cost_schedule.json` 按類別與成交日查表（`pending_legislation` 區段列入 limitations） |
 | **WP-I** Shioaji（M3） | adapter、自選清單分K、跨來源校驗、新聞面板 | `src/kstock/adapters/shioaji.py`、`src/kstock/validation/` | 使用者憑證與依賴同意 | mock 測試；真實環境盤中實測紀錄 |
 
@@ -700,7 +709,7 @@ flowchart TD
 | Q3 | 宇宙範圍 | 上市 + 上櫃普通股 + ETF + 兩大指數（含已下市）；不含權證、興櫃 |
 | Q4 | 歷史起點 | 2008-01-01（≥ 18 年，滿足 10 年基準）；2004-02-11～2007 上市選配（官方，ADR 0008） |
 | Q5 | 圖表預設價格 | 原始價，可切前復權；回測固定復權 |
-| Q6 | 部署 | 單機自架，Caddy + uvicorn + systemd，預設只對內網 |
+| Q6 | 部署 | 單機自架，uvicorn + systemd，預設只綁本機；2026-12-25 起 API 直接送出前端並負責登入（ADR 0014） |
 | Q7 | Shioaji | M3 才接；需你自行填 `.env` 憑證並同意加入 `shioaji` 依賴 |
 | Q8 | 新聞來源 | 公開資訊觀測站重大訊息（官方，`ajax_t51sb10`／OpenAPI `t187ap04_L`）；媒體新聞無官方來源，FinMind 新聞資料集選配、只存標題與連結；Shioaji 經確認有新聞 API 再併入 |
 | Q9 | 回測 v1 範圍 | 單標的模板回測 + qlab 結果檢視；投組參數化延至 M4 |

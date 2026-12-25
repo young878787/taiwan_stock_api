@@ -50,7 +50,7 @@ function Metrics({ result }: { result: BacktestResult }) {
               <th>指標</th>
               <th>淨（含成本）</th>
               <th title="只回答訊號有沒有 alpha，不代表能不能賺">毛（免成本）</th>
-              {held && <th>{HELD_LABEL}</th>}
+              <th>{HELD_LABEL}</th>
               <th>TAIEX 報酬指數（含息）</th>
             </tr>
           </thead>
@@ -62,18 +62,16 @@ function Metrics({ result }: { result: BacktestResult }) {
                 </th>
                 <td class="bt-primary">{m.format(net[m.key])}</td>
                 <td>{m.format(gross[m.key])}</td>
-                {held && <td>{m.format(held[m.key])}</td>}
+                <td>{m.format(held[m.key])}</td>
                 <td>{benchmark ? m.format(benchmark[m.key]) : "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {held && (
-        <p class="bt-note">
-          {HELD_LABEL}：期間第一個交易日收盤買進、損益自次日起；價格、期間、成本表與策略相同（已扣買進手續費與滑價），期末不賣出、不計出場成本，與策略期末仍持倉時的處理一致。
-        </p>
-      )}
+      <p class="bt-note">
+        {HELD_LABEL}：期間第一個交易日收盤買進、損益自次日起；價格、期間、成本表與策略相同（已扣買進手續費與滑價），期末不賣出、不計出場成本，與策略期末仍持倉時的處理一致。
+      </p>
       <details class="bt-definitions">
         <summary>指標定義</summary>
         <dl>
