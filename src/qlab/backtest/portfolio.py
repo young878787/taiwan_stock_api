@@ -213,9 +213,9 @@ def benchmark_daily_returns(close_wide: pd.DataFrame) -> pd.Series:
 
 
 def _resolve_benchmark(close_wide: pd.DataFrame) -> tuple[pd.Series, str, str]:
-    """基準序列與標籤：**以臺灣大盤（TAIEX）為主**，抓不到才 fallback 全標的等權。
+    """基準序列與標籤：**以臺灣大盤（TAIEX）為主**，正本沒有資料才 fallback 全標的等權。
 
-    回傳 (日報酬, 完整標籤, 表格欄位短名)。大盤採含息報酬指數（FinMind TRI，
+    回傳 (日報酬, 完整標籤, 表格欄位短名)。大盤採含息報酬指數（正本 TAIEX_TRI，
     與策略復權含息口徑對齊）；對齊回測交易日後覆蓋率不足 50% 視為不可用。
     """
     from qlab.backtest.benchmark import load_taiex_daily_returns
