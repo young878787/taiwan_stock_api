@@ -1,17 +1,13 @@
-# kstock API v2（設計文件 D9）。只綁本機；對外與認證交給 Caddy（deploy/Caddyfile）。
+# kstock API v2（設計文件 D9）：前端、K 線分塊與 API 都由它送出，登入也由它負責。只綁本機。
 # 佔位同 kstock-collector.service。
 [Unit]
 Description=kstock API v2
-Wants=network-online.target
-After=network-online.target
 StartLimitIntervalSec=0
 
 [Service]
 # uvicorn 不送 sd_notify，用 simple；收 SIGTERM 會收尾後以同一訊號結束，systemd 視為正常停止
 Type=simple
-User=@KSTOCK_USER@
 WorkingDirectory=@KSTOCK_ROOT@
-# .env 要有 KSTOCK_API_TOKEN（與 Caddy 注入的同一個值）
 EnvironmentFile=@KSTOCK_ROOT@/.env
 Environment=TZ=Asia/Taipei
 ExecStart=@KSTOCK_ROOT@/.venv/bin/python -m kstock.server --host 127.0.0.1 --port 8010
@@ -24,6 +20,7 @@ MemoryMax=2G
 LimitCORE=0
 
 NoNewPrivileges=yes
+# 檔案系統的隔離（ProtectSystem、ReadWritePaths、PrivateTmp 等）在使用者層會被 systemd 略過，寫明是為了記錄意圖
 ProtectSystem=strict
 ProtectHome=read-only
 # logs/、raw/mis/（盤中行情留檔）要寫
@@ -31,12 +28,8 @@ ReadWritePaths=@KSTOCK_DATA_DIR@
 # 正本與服務層只有 collector 能寫（單一寫入者）
 ReadOnlyPaths=-@KSTOCK_DATA_DIR@/normalized -@KSTOCK_DATA_DIR@/serve
 PrivateTmp=yes
-PrivateDevices=yes
 ProtectKernelTunables=yes
-ProtectKernelModules=yes
-ProtectKernelLogs=yes
 ProtectControlGroups=yes
-ProtectClock=yes
 ProtectHostname=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 RestrictNamespaces=yes
@@ -48,4 +41,4 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

@@ -10,11 +10,11 @@ from kstock.backtest.jobs import BacktestQueue, QueueFull
 from kstock.backtest.spec import SpecError, check_spec
 from kstock.backtest.templates import TEMPLATES
 from kstock.obs import current_context
-from kstock.server.data import read_symbol
 from kstock.server.models import ErrorBody, StrategiesResponse
 from kstock.server.responses import NOT_MODIFIED, cached, dumps, error, errors, uncached
-from kstock.server.routers.common import AppSettings, require_data_version
+from kstock.server.routers.common import AppSettings, require
 from kstock.server.routers.user.shared import Store
+from kstock.storage.market_read import market_snapshot
 from kstock.userstate import BacktestJob, StrategySpec
 
 router = APIRouter(prefix="/api/v2", tags=["backtest"])
@@ -57,9 +57,10 @@ def submit_backtest(spec: StrategySpec, settings: AppSettings, queue: Queue, sto
         check_spec(spec, settings.contracts_dir)
     except SpecError as exc:
         return error(422, [{"loc": ["body", *exc.loc], "msg": exc.reason, "type": "value_error"}])
-    version = require_data_version(settings)
-    if read_symbol(settings, "daily", spec.symbol, ["date"]).is_empty():
-        raise HTTPException(404, f"symbol {spec.symbol} 不存在")
+    with market_snapshot(settings) as market:
+        version = require(market.data_version)
+        if not market.exists(spec.symbol):
+            raise HTTPException(404, f"symbol {spec.symbol} 不存在")
     try:
         run = queue.submit(store, spec, data_version=version, request_id=current_context().get("request_id"))
     except QueueFull as exc:

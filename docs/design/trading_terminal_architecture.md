@@ -216,7 +216,7 @@ adapters / normalizers / models.schema / storage（既有）
 - 每檔一個小的 `meta`（JSON，帶 ETag）：分塊 URL、復權因子、基本資料。前端流程：`meta` → `tail`（先畫）→ `hist`（背景補，左拉時已在）。
 - 格式 **KBR1**（§6.2）：欄式、little-endian、TypedArray 零拷貝解碼，價格以「分」存 int32（台股最小跳動 0.01 元，可精確表示；建置時驗證往返精確，不精確即視為資料異常擋下）。
 - 同一份資料另提供 JSON（除錯與第三方呼叫）。
-- 正式環境由 Caddy 直接送 `web/dist` 與 `data/serve`（預壓 `.br`、HTTP/2），`/api` 反向代理到 uvicorn。
+- 前端 `web/dist`、K 線分塊與 `/api` 都由同一個 API 程序送出（預壓 `.br`，`kstock.server.static`）；資料回應大於 1 KB 時 gzip。
 - 放棄：Arrow IPC（JS 端函式庫體積大，與「最快載入」衝突）；即時查 DuckDB 回 JSON（每次切換都要掃描＋序列化）。
 
 ### D5 前端技術
@@ -432,6 +432,8 @@ uv run python -m kstock.ops alerts --open
 | GET | `/api/v2/live/quotes?symbols=2330,2317` | 盤中行情與連線狀態（即時／延遲／中斷／已收盤／未啟用）；沒有行情的代碼略過 | no-store |
 | POST | `/api/v2/live/focus` | 回報正在看的標的（每 30 秒一次、90 秒失效），回傳該檔行情 | no-store |
 | GET | `/api/v2/chips/{symbol}?kind=institutional\|margin&start&end` | 籌碼副圖、詳情卡 | ETag |
+| GET | `/api/v2/query/bars?symbols&market&start&end&sort&filter&cursor&limit&format=json\|csv` | 跨標的日K（2026-12-25 新增）：多檔 × 區間，或不帶 `symbols` 時單日全市場；`sort=-close`、`filter=close:gte:100`（可重複）；游標分頁，每頁最多 5,000 列，CSV 的下一頁在 `X-Next-Cursor`。單句 10 秒逾時，每人同時最多 2 個 | ETag |
+| GET | `/api/v2/query/chips?kind=institutional\|margin&…` | 跨標的籌碼，參數同上 | ETag |
 | GET | `/api/v2/quotes?symbols=2330,2317` | 多檔最後交易日行情（收盤口徑，最多 500 檔，2026-12-22 新增）；除權息日以參考價為漲跌基準，查無的代碼列在 `missing`、不讓整批失敗 | ETag |
 | GET | `/api/v2/universe/market-cap?date&limit&market=all\|TSE\|OTC` | 市值前 N 名普通股（收盤原始價 × 同日發行股數；無可用快照 503、早於第一個快照 404） | ETag |
 | GET | `/api/v2/indicators` | 指標目錄（即 `indicators.json`） | ETag |

@@ -70,6 +70,8 @@ _EVENTS = "/api/v2/user/events"
 _SYSTEM = "/api/v2/system"
 _SERVE = "/serve/bars/daily/{name}"
 _MARKET_CAP = "/api/v2/universe/market-cap"
+_QUERY_BARS = "/api/v2/query/bars"
+_QUERY_CHIPS = "/api/v2/query/chips"
 _LOGIN = "/api/v2/auth/login"
 _LOGOUT = "/api/v2/auth/logout"
 _ME = "/api/v2/auth/me"
@@ -183,6 +185,11 @@ CASES = [
     _case("GET", f"{_SYSTEM}/logs", 200, "api/logs"),
     _case("GET", f"{_SYSTEM}/logs", 422, path=f"{_SYSTEM}/logs?limit=0"),
     _case("GET", "/metrics", 200, "metrics"),
+    _case("GET", _QUERY_BARS, 200, "api/query_bars", path=f"{_QUERY_BARS}?symbols=2330,2317&limit=7"),
+    _case("GET", _QUERY_BARS, 422),
+    _case("GET", _QUERY_CHIPS, 200, "api/query_chips", path=f"{_QUERY_CHIPS}?kind=margin&symbols=2330"),
+    _case("GET", _QUERY_CHIPS, 200, "api/query_chips", path=f"{_QUERY_CHIPS}?kind=institutional&symbols=2330&limit=2"),
+    _case("GET", _QUERY_CHIPS, 422, path=f"{_QUERY_CHIPS}?symbols=2330"),
     _case("GET", _SERVE, 200, "kbr", path="{chunk}"),
     _case("GET", _SERVE, 404, path="/serve/bars/daily/2330.tail.0000000000000000.kbr"),
 ]
@@ -191,7 +198,7 @@ _WRITE = ("PUT", "POST", "DELETE")
 
 
 def _routes() -> set[tuple[str, str]]:
-    app = create_app(make_settings_for_listing(), host="127.0.0.1", dev=True)
+    app = create_app(make_settings_for_listing(), host="127.0.0.1")
     return {
         (method, context.path)
         for context in iter_route_contexts(app.routes)

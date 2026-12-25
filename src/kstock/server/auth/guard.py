@@ -2,7 +2,8 @@
 
 - `Host` 必須是本機名稱或 `KSTOCK_ALLOWED_HOSTS` 列出的名稱，擋 DNS rebinding。
 - 寫入方法若帶 `Origin` 且與 `Host` 不同源回 403；不開 CORS。
-- 除了 `PUBLIC` 之外的路徑一律要登入：新路由預設受保護，不靠各自宣告。
+- 資料與功能（`/api`、`/serve`、`/metrics` 底下）除了登入端點之外一律要登入：新路由預設受保護，不靠各自宣告。
+  其餘路徑只有前端的靜態檔（`server/static/frontend.py`），不含任何個人或行情資料。
 """
 
 from __future__ import annotations
@@ -23,9 +24,19 @@ from kstock.userstate import Accounts
 
 COOKIE = "kstock_session"
 LOGIN_PATH = "/api/v2/auth/login"
-PUBLIC = frozenset({LOGIN_PATH})
+_PRIVATE = ("/api", "/serve", "/metrics")
 _WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 DATABASE_DOWN = "資料庫連不上，請稍後再試"
+
+
+def is_private(path: str) -> bool:
+    return any(path == prefix or path.startswith(f"{prefix}/") for prefix in _PRIVATE)
+
+
+def needs_sign_in(method: str, path: str) -> bool:
+    if path == LOGIN_PATH:
+        return False
+    return is_private(path) or method not in ("GET", "HEAD")
 
 
 def is_loopback(host: str) -> bool:
@@ -74,7 +85,7 @@ class Guard:
         origin = headers.get("origin")
         if writing and origin is not None and urlsplit(origin).netloc.lower() != host.lower():
             return error(403, "不接受跨站寫入")
-        if scope["path"] not in PUBLIC and (rejected := await self._sign_in(scope, headers)):
+        if needs_sign_in(method, scope["path"]) and (rejected := await self._sign_in(scope, headers)):
             return rejected
         if writing and method != "DELETE":
             media_type = headers.get("content-type", "").partition(";")[0].strip().lower()

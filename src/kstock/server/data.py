@@ -1,4 +1,4 @@
-"""從正本讀單一標的（Polars 惰性掃描，逐年分割檔各自下推條件），轉成欄式回應。"""
+"""行情列 → 欄式回應：欄位選擇、日期區間與數值轉換。"""
 
 from __future__ import annotations
 
@@ -6,9 +6,7 @@ from datetime import date
 
 import polars as pl
 
-from kstock.config.settings import Settings
-from kstock.models.schema import TABLE_DTYPES, table_columns
-from kstock.storage.parquet import ParquetStore
+from kstock.models.schema import table_columns
 
 BAR_COLUMNS = ("date", "open", "high", "low", "close", "volume_shares", "turnover_twd")
 INTRADAY_COLUMNS = ("date", "open", "high", "low", "close", "volume_shares", "complete")
@@ -16,27 +14,6 @@ INTRADAY_COLUMNS = ("date", "open", "high", "low", "close", "volume_shares", "co
 
 def chip_columns(table: str) -> tuple[str, ...]:
     return tuple(c for c in table_columns(table) if c not in ("symbol", "source"))
-
-
-def read_symbol(settings: Settings, table: str, symbol: str, columns: tuple[str, ...]) -> pl.DataFrame:
-    """該標的全部日期，依日期升冪；表不存在或查無時回空表。"""
-    files = ParquetStore(settings_=settings).normalized_files(table)
-    scans = [
-        pl.scan_parquet(path, hive_partitioning=False).filter(pl.col("symbol") == symbol).select(columns)
-        for path in files
-    ]
-    if not scans:
-        return pl.DataFrame(schema={c: TABLE_DTYPES[table][c] for c in columns})
-    # 舊分割檔的全空欄是 Null 型別，需升型合併
-    return pl.concat(pl.collect_all(scans), how="vertical_relaxed").sort("date")
-
-
-def adjust_events(settings: Settings, symbol: str) -> pl.DataFrame:
-    return ParquetStore(settings_=settings).read_normalized("adj_event", symbols=[symbol])
-
-
-def data_version(settings: Settings) -> str | None:
-    return ParquetStore(settings_=settings).data_version()
 
 
 def between(frame: pl.DataFrame, start: str | None, end: str | None) -> pl.DataFrame:

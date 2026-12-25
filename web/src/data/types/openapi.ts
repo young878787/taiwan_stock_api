@@ -5,7 +5,6 @@ export interface components {
     schemas: {
         AdjustEvent: {
             ex_date: string;
-            /** @enum {string} */
             kind: "cash_dividend" | "stock_dividend" | "cash_and_stock" | "capital_reduction" | "split" | "other";
             prev_close: number;
             ref_price: number;
@@ -15,13 +14,11 @@ export interface components {
             id: number;
             key: string;
             last_at: string;
-            /** @enum {string} */
             light: "yellow" | "red";
             message: string;
             resolved_at: string | null;
             rule: string;
             run_id?: string | null;
-            /** @enum {string} */
             state: "open" | "resolved";
         };
         AlertsResponse: {
@@ -33,11 +30,9 @@ export interface components {
             effective_to: string | null;
             sell_tax_rate: number;
             slippage_bps?: number;
-            /** @enum {string} */
             status: "enacted" | "pending_legislation";
         };
         AuthUser: {
-            /** @enum {string} */
             role: "admin" | "member";
             user_id: string;
             username: string;
@@ -50,12 +45,10 @@ export interface components {
             result?: components["schemas"]["BacktestResult"] | null;
             spec?: components["schemas"]["StrategySpec"];
             started_at?: string | null;
-            /** @enum {string} */
             state: "queued" | "running" | "done" | "failed";
             submitted_at?: string;
         };
         BacktestResult: {
-            /** @enum {string} */
             category: "stock" | "etf" | "etn" | "bond_etf";
             conventions: components["schemas"]["Conventions"];
             costs_applied: components["schemas"]["AppliedCost"][];
@@ -80,7 +73,6 @@ export interface components {
             volume_shares: (number | null)[];
         };
         BarsResponse: {
-            /** @enum {string} */
             adjust: "none" | "forward";
             columns: components["schemas"]["BarsColumns"];
             data_version: string;
@@ -94,20 +86,17 @@ export interface components {
             bytes: number;
             first_date: string | null;
             last_date: string | null;
-            /** @enum {string} */
             part: "tail" | "hist";
             rows: number;
             sha256: string;
             url: string;
         };
         Conventions: {
-            /** @enum {string} */
             benchmark: "taiex_total_return" | "equal_weight_fallback" | "unavailable";
             /** @constant */
             direction: "long_only";
             /** @constant */
             execution: "signal_t_close_effective_t1";
-            /** @enum {string} */
             returns: "backward_adjusted_total_return" | "unadjusted_price_return";
         };
         CostSpec: {
@@ -122,7 +111,6 @@ export interface components {
         };
         DrawingItem: {
             created_at: string;
-            /** @enum {string} */
             created_mode: "raw" | "forward";
             id: string;
             /** @default false */
@@ -131,7 +119,6 @@ export interface components {
             points: components["schemas"]["DrawingPoint"][];
             style?: components["schemas"]["DrawingStyle"];
             text?: string;
-            /** @enum {string} */
             tool: "trend_line" | "ray" | "horizontal_line" | "horizontal_ray" | "vertical_line" | "cross_line" | "arrow" | "parallel_channel" | "rectangle" | "ellipse" | "triangle" | "polyline" | "brush" | "highlighter" | "fib_retracement" | "fib_extension" | "fib_channel" | "long_position" | "short_position" | "text" | "callout" | "price_label" | "measure" | "limit_price";
             updated_at?: string;
             /** @default true */
@@ -144,7 +131,6 @@ export interface components {
             id?: string;
             item?: components["schemas"]["DrawingItem"];
             op_id: string;
-            /** @enum {string} */
             type: "put" | "delete";
         };
         DrawingOpResult: {
@@ -152,7 +138,6 @@ export interface components {
             item?: components["schemas"]["DrawingItem"];
             op_id: string;
             rev: number;
-            /** @enum {string} */
             status: "applied" | "duplicate" | "conflict";
         };
         DrawingOpsRequest: {
@@ -194,7 +179,6 @@ export interface components {
         };
         DrawingStyle: {
             color?: string;
-            /** @enum {string} */
             dash?: "solid" | "dashed" | "dotted";
             fill?: string;
             font_size?: number;
@@ -213,7 +197,6 @@ export interface components {
         };
         HealthReason: {
             detail: string;
-            /** @enum {string} */
             light: "yellow" | "red";
             rule: string;
         };
@@ -236,7 +219,6 @@ export interface components {
             symbol: string;
         };
         IndicatorComputeResponse: {
-            /** @enum {string} */
             adjust: "none" | "forward";
             data_version: string;
             date: string[];
@@ -246,7 +228,6 @@ export interface components {
             symbol: string;
         };
         IndicatorDefinition: {
-            /** @enum {string} */
             category?: "trend" | "momentum" | "volatility" | "volume";
             constraints?: string[];
             formula: string;
@@ -255,7 +236,6 @@ export interface components {
             keywords?: string[];
             name: string;
             outputs: components["schemas"]["IndicatorOutput"][];
-            /** @enum {string} */
             pane: "main" | "sub" | "volume";
             params: components["schemas"]["IndicatorParam"][];
             short_name?: string;
@@ -274,7 +254,6 @@ export interface components {
             max?: number;
             min?: number;
             name: string;
-            /** @enum {string} */
             type: "integer" | "number" | "enum";
             values?: string[];
         };
@@ -349,10 +328,8 @@ export interface components {
             rows?: number | null;
             run_id: string;
             started_at: string | null;
-            /** @enum {string} */
             state: "scheduled" | "running" | "success" | "skipped_holiday" | "retry_wait" | "failed" | "quarantined";
             trade_date: string | null;
-            /** @enum {string} */
             trigger?: "schedule" | "catch_up" | "chained" | "manual";
         };
         JobRunsResponse: {
@@ -366,7 +343,6 @@ export interface components {
             last_success_at: string | null;
         };
         Layout: {
-            /** @enum {string} */
             adjust: "none" | "forward";
             /**
              * @default candle
@@ -377,7 +353,6 @@ export interface components {
             compare?: components["schemas"]["LayoutCompare"][];
             id: string;
             indicators: components["schemas"]["LayoutIndicator"][];
-            /** @enum {string} */
             interval: "15m" | "1h" | "4h" | "1d" | "1w" | "1mo";
             /** @default false */
             invert_scale?: boolean;
@@ -393,10 +368,8 @@ export interface components {
             updated_at: string;
         };
         LayoutChips: {
-            /** @enum {string} */
             kind: "institutional" | "margin";
             pane?: components["schemas"]["PaneState"];
-            /** @enum {string} */
             series: "total" | "foreign" | "investment_trust" | "dealer" | "margin_balance" | "short_balance" | "short_ratio";
             /** @default true */
             visible?: boolean;
@@ -431,7 +404,6 @@ export interface components {
             ex_dividend?: boolean;
         };
         LineStyle: {
-            /** @enum {string} */
             dash?: "solid" | "dashed" | "dotted";
             width?: number;
         };
@@ -471,11 +443,9 @@ export interface components {
             as_of: string | null;
             delay_s: number | null;
             reason: ("failures" | "daily_limit" | "stale" | "starting") | null;
-            /** @enum {string} */
             state: "off" | "closed" | "live" | "delayed" | "down";
         };
         LogEvent: {
-            /** @enum {string} */
             category: "scheduler" | "ingest" | "quality" | "serving" | "api" | "backtest" | "shioaji" | "audit" | "alert";
             duration_ms?: number | null;
             error_type?: ("network" | "rate_limited" | "upstream_not_ready" | "holiday" | "upstream_schema_changed" | "quality_gate" | "data_conflict" | "bug") | null;
@@ -485,7 +455,6 @@ export interface components {
                 [key: string]: unknown;
             };
             job?: string | null;
-            /** @enum {string} */
             level: "DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL";
             logger: string;
             msg: string;
@@ -532,7 +501,6 @@ export interface components {
         MarketCapItem: {
             close: number;
             industry: string | null;
-            /** @enum {string} */
             market: "TSE" | "OTC";
             market_cap_twd: number;
             name: string;
@@ -546,7 +514,6 @@ export interface components {
             data_version: string;
             eligible_count: number;
             items: components["schemas"]["MarketCapItem"][];
-            /** @enum {string} */
             market: "all" | "TSE" | "OTC";
             requested_date: string | null;
             /** @constant */
@@ -572,7 +539,6 @@ export interface components {
             win_rate?: number | null;
         };
         Preference: {
-            /** @enum {string} */
             key: "drawing_defaults" | "first_run" | "indicator_favorites" | "indicator_templates" | "recent_symbols" | "theme" | "watchlist_view";
             updated_at: string | null;
             value: unknown;
@@ -581,6 +547,62 @@ export interface components {
             value: {
                 [key: string]: unknown;
             } | unknown[] | string | number | boolean;
+        };
+        QueryBarsColumns: {
+            close: (number | null)[];
+            date: string[];
+            high: (number | null)[];
+            low: (number | null)[];
+            market: (("TSE" | "OTC" | "EMG") | null)[];
+            open: (number | null)[];
+            symbol: string[];
+            turnover_twd: (number | null)[];
+            volume_shares: (number | null)[];
+        };
+        QueryBarsResponse: {
+            columns: components["schemas"]["QueryBarsColumns"];
+            data_version: string;
+            next_cursor: string | null;
+            /** @constant */
+            schema_version: 1;
+        };
+        QueryInstitutional: {
+            columns: components["schemas"]["QueryInstitutionalColumns"];
+            data_version: string;
+            /** @constant */
+            kind: "institutional";
+            next_cursor: string | null;
+            /** @constant */
+            schema_version: 1;
+        };
+        QueryInstitutionalColumns: {
+            date: string[];
+            dealer_buy: (number | null)[];
+            dealer_sell: (number | null)[];
+            foreign_buy: (number | null)[];
+            foreign_sell: (number | null)[];
+            investment_trust_buy: (number | null)[];
+            investment_trust_sell: (number | null)[];
+            symbol: string[];
+        };
+        QueryMargin: {
+            columns: components["schemas"]["QueryMarginColumns"];
+            data_version: string;
+            /** @constant */
+            kind: "margin";
+            next_cursor: string | null;
+            /** @constant */
+            schema_version: 1;
+        };
+        QueryMarginColumns: {
+            date: string[];
+            margin_balance: (number | null)[];
+            margin_buy: (number | null)[];
+            margin_sell: (number | null)[];
+            short_balance: (number | null)[];
+            short_cover: (number | null)[];
+            short_sell: (number | null)[];
+            symbol: string[];
         };
         QuoteItem: {
             avg_volume_30d_shares: number | null;
@@ -607,7 +629,6 @@ export interface components {
             trades: string[];
         };
         ResearchReportSummary: {
-            /** @enum {string} */
             kind: "factor_report" | "backtest_report" | "exec_timing_report" | "oos_report" | "other";
             name: string;
             title: string;
@@ -656,12 +677,10 @@ export interface components {
             schema_version: 1;
             start: string;
             symbol: string;
-            /** @enum {string} */
             template: "ema_cross" | "macd_cross" | "rsi_band" | "breakout";
         };
         StrategyTemplate: {
             description: string;
-            /** @enum {string} */
             id: "ema_cross" | "macd_cross" | "rsi_band" | "breakout";
             params_schema: {
                 [key: string]: unknown;
@@ -675,21 +694,17 @@ export interface components {
             symbols: components["schemas"]["SymbolListing"][];
         };
         SymbolListing: {
-            /** @enum {string} */
             category: "stock" | "etf" | "etn" | "bond_etf";
             delist_date: string | null;
             industry: string | null;
             list_date: string | null;
-            /** @enum {string} */
             market: "TSE" | "OTC" | "EMG";
             name: string;
-            /** @enum {string} */
             status: "active" | "delisted" | "suspended";
             symbol: string;
         };
         SymbolMeta: {
             adjust_events: components["schemas"]["AdjustEvent"][];
-            /** @enum {string} */
             category: "stock" | "etf" | "etn" | "bond_etf";
             chunks: components["schemas"]["ChunkInfo"][];
             data_version: string;
@@ -697,14 +712,12 @@ export interface components {
             industry?: string | null;
             last_date: string | null;
             list_date?: string | null;
-            /** @enum {string} */
             market: "TSE" | "OTC" | "EMG";
             name: string;
             provisional_volume_date: string | null;
             /** @constant */
             schema_version: 1;
             symbol: string;
-            /** @enum {string} */
             tick_rule: "stock" | "etf";
         };
         SystemStatus: {
@@ -714,7 +727,6 @@ export interface components {
             heartbeat_age_s: number | null;
             jobs: components["schemas"]["JobSummary"][];
             open_alerts: number;
-            /** @enum {string} */
             overall: "green" | "yellow" | "red";
             reasons: components["schemas"]["HealthReason"][];
             tables: components["schemas"]["TableStatus"][];
@@ -722,7 +734,6 @@ export interface components {
         TableStatus: {
             lag_trading_days: number | null;
             last_date: string | null;
-            /** @enum {string} */
             light: "green" | "yellow" | "red";
             table: string;
         };
@@ -734,7 +745,6 @@ export interface components {
             holding_days: number;
             return_gross: number;
             return_net: number;
-            /** @enum {string} */
             status: "closed" | "open";
         };
         Watchlist: {

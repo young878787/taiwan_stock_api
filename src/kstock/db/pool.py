@@ -2,7 +2,8 @@
 
 - 每個程序對同一個資料庫只有一個池（`open_database`），上限 `MAX_CONNECTIONS` 條，用到才連。
 - 逾時：連線（含等空閒連線）5 秒、等鎖 5 秒、一般查詢 10 秒；大量載入與核對用 `transaction(timeout_s=…)` 放寬。
-- 連線中斷一律換成 `DatabaseUnavailable`（`ConnectionError`，錯誤分類為 network）；其餘 SQL 錯誤原樣拋出。
+- 連線中斷換成 `DatabaseUnavailable`（`ConnectionError`）、超過上述時限換成 `DatabaseBusy`（`TimeoutError`），
+  兩者的錯誤分類都是 network；其餘 SQL 錯誤原樣拋出。
 - 連線是 autocommit：單句直接 `connection()`，多句要一起生效用 `transaction()`。
 """
 
@@ -31,6 +32,7 @@ Connection = psycopg.Connection[dict[str, Any]]
 
 # 伺服器關閉、重啟中、連線數滿：對呼叫端都是「現在連不上，稍後會好」
 _GONE = (errors.AdminShutdown, errors.CrashShutdown, errors.CannotConnectNow, errors.TooManyConnections)
+_TIMEOUTS = (errors.QueryCanceled, errors.LockNotAvailable)
 _KEYS = {
     "db_host": "KSTOCK_DB_HOST",
     "db_port": "KSTOCK_DB_PORT",
@@ -46,6 +48,10 @@ class DatabaseNotConfigured(RuntimeError):
 
 class DatabaseUnavailable(ConnectionError):
     """連不上，或連線中途斷掉。"""
+
+
+class DatabaseBusy(TimeoutError):
+    """等鎖或查詢超過時限；連線還在，重試或縮小範圍就可能成功。"""
 
 
 def _conninfo(settings: Settings) -> str:
@@ -102,6 +108,8 @@ class Database:
             with self._pool.connection() as conn:
                 try:
                     yield conn
+                except _TIMEOUTS as exc:
+                    raise DatabaseBusy(f"資料庫逾時：{exc.diag.message_primary}") from exc
                 except psycopg.OperationalError as exc:
                     if conn.closed or conn.broken or isinstance(exc, _GONE):
                         raise self._unavailable() from exc

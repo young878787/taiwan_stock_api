@@ -9,8 +9,8 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from kstock.server.data import dates, numbers
 from kstock.server.models import MarketCapResponse, MarketScope
-from kstock.server.responses import NOT_MODIFIED, cached, dumps, errors
-from kstock.server.routers.common import AppSettings, DateQuery, require_data_version
+from kstock.server.responses import NOT_MODIFIED, Payload, dumps, errors, payload, respond
+from kstock.server.routers.common import AppSettings, Cache, DateQuery, require
 from kstock.storage.parquet import ParquetStore
 from kstock.universe.market_cap import NoUsableSnapshot, rank_market_cap
 
@@ -22,15 +22,27 @@ router = APIRouter(prefix="/api/v2/universe", tags=["universe"])
 def get_market_cap(
     request: Request,
     settings: AppSettings,
+    cache: Cache,
     on: Annotated[DateQuery, Query(alias="date")] = None,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     market: MarketScope = "all",
 ) -> Response:
     """市值前 N 名普通股：`date`（含）以前最近的快照，收盤（原始價）× 同日發行股數。"""
-    version = require_data_version(settings)
+    store = ParquetStore(settings_=settings)
+
+    def build() -> tuple[str, Payload]:
+        # 排名讀快取檔：讀取期間剛好換檔，內容可能混到兩版，這次就不快取
+        before = require(store.data_version())
+        ready = payload(dumps(_document(store, on, limit, market, before)))
+        return before if store.data_version() == before else "", ready
+
+    return respond(request, cache.get("files", require(store.data_version()), ("market_cap", on, limit, market), build))
+
+
+def _document(store: ParquetStore, on: str | None, limit: int, market: str, version: str) -> dict:
     as_of = date.fromisoformat(on) if on else None
     try:
-        ranking = rank_market_cap(ParquetStore(settings_=settings), as_of, limit=limit, market=market)
+        ranking = rank_market_cap(store, as_of, limit=limit, market=market)
     except NoUsableSnapshot as exc:
         first = exc.first_available
         if as_of is not None and first is not None and as_of < first:
@@ -42,7 +54,7 @@ def get_market_cap(
                                                         "shares_issued")}
     columns |= {"close": numbers(items["close"]), "price_date": dates(items["price_date"]),
                 "market_cap_twd": numbers(items["market_cap_twd"])}
-    document = {
+    return {
         "schema_version": 1,
         "data_version": version,
         "requested_date": on,
@@ -51,4 +63,3 @@ def get_market_cap(
         "eligible_count": ranking.eligible_count,
         "items": [{name: columns[name][i] for name in items.columns} for i in range(items.height)],
     }
-    return cached(request, dumps(document))

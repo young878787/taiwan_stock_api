@@ -1,4 +1,4 @@
-"""`python -m kstock.server [--host 127.0.0.1] [--port 8010] [--dev]`。"""
+"""`python -m kstock.server [--host 127.0.0.1] [--port 8010]`：API、K 線分塊與前端都由這個程序送出。"""
 
 from __future__ import annotations
 
@@ -30,10 +30,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="kstock.server", description="kstock API v2")
     parser.add_argument("--host", default="127.0.0.1", help="非本機位址必須先設 KSTOCK_TLS_CERT 與 KSTOCK_TLS_KEY")
     parser.add_argument("--port", type=int, default=8010)
-    parser.add_argument("--dev", action="store_true", help="由本程序提供 /serve 分塊（正式環境交給 Caddy）")
     args = parser.parse_args(argv)
     try:
-        app = create_app(settings, host=args.host, dev=args.dev)
+        app = create_app(settings, host=args.host)
     except ValueError as exc:
         parser.error(str(exc))
     # 不讓 uvicorn 自行設定日誌：錯誤改走 kstock.obs（server_logs），存取日誌由 middleware 記

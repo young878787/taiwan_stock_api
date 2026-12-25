@@ -23,7 +23,7 @@ from pathlib import Path
 
 import drill_harness as harness
 import httpx
-from drill_harness import ENTRY, PORT, PYTHON, ROOT, Drill, wait_until
+from drill_harness import ENTRY, PYTHON, ROOT, Drill, wait_until
 
 _CALLS = "openat,openat2,creat,mkdir,mkdirat,rename,renameat,renameat2,unlink,unlinkat,rmdir,link,linkat,symlink,symlinkat,truncate"
 _WRITE_FLAGS = re.compile(r"O_(WRONLY|RDWR|CREAT|TRUNC|APPEND)")
@@ -109,16 +109,13 @@ def _example(folder: str) -> dict:
 
 def api(drill: Drill) -> list[Path]:
     process = Traced(drill, "api", "api", None)
-    client = httpx.Client(
-        base_url=f"http://127.0.0.1:{PORT}", headers={"Authorization": f"Bearer {drill.token}"}, timeout=60
-    )
+    client = drill.client
     wait_until(lambda: drill.status(), 60, 0.5, "API 啟動")
     for folder, path, key in (("api/watchlist", "user/watchlists", "id"), ("api/layout", "user/layouts", "id")):
         body = _example(folder)
         _call(drill, client, "PUT", f"/api/v2/{path}/{body[key]}", json=body)
         _call(drill, client, "GET", f"/api/v2/{path}/{body[key]}")
-    drawing = _example("drawing")
-    _call(drill, client, "PUT", f"/api/v2/user/drawings/{drawing['symbol']}", json=drawing)
+    _call(drill, client, "POST", "/api/v2/user/drawings/2330/ops", json=_example("api/drawing_ops_request"))
     _call(drill, client, "POST", "/api/v2/indicators/compute", json=_example("api/indicator_compute_request"))
     for path in (
         "symbols", "symbols/2330/meta", "bars/2330", "bars/2330?adjust=forward", "bars/2330?format=kbr",
@@ -128,7 +125,6 @@ def api(drill: Drill) -> list[Path]:
         _call(drill, client, "GET", f"/api/v2/{path}")
     _call(drill, client, "GET", "/metrics")
     _backtest(drill, client)
-    client.close()
     code = process.stop()
     drill.log(f"API 收 SIGTERM：strace 回報結束碼 {code}")
     return [process.trace]
@@ -172,7 +168,7 @@ def main() -> int:
         outside = sorted({str(Path(p).relative_to(drill.data).parts[0]) for p in written if Path(p).is_relative_to(drill.data)})
         drill.log(f"API 在資料目錄下寫過的第一層：{outside}")
     finally:
-        drill.sink.close()
+        drill.close()
     drill.log(f"===== 稽核{'通過' if not bad and not read_only else '失敗'}")
     return 1 if bad or read_only else 0
 

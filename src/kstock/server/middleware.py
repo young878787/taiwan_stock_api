@@ -14,7 +14,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kstock.obs import get_logger, log_event, request_context
 from kstock.obs.metrics import registry
-from kstock.server.responses import error
+from kstock.server.responses import accepts, accepts_gzip, error
 
 MAX_BODY_BYTES = 1024 * 1024
 UNMATCHED = "<unmatched>"
@@ -35,7 +35,9 @@ class RequestContext:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        given = Headers(scope=scope).get("x-request-id", "")
+        received = Headers(scope=scope)
+        given = received.get("x-request-id", "")
+        accepts_gzip.set(accepts(received.get("accept-encoding", ""), "gzip"))
         started = time.perf_counter()
         status = 500
         responded = streaming = False

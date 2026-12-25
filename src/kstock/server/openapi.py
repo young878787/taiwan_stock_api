@@ -17,7 +17,7 @@ FILENAME = "openapi.v2.json"
 
 
 def render() -> str:
-    """目前程式對應的 OpenAPI 文件（鍵排序、結尾換行）。不含 /serve 開發掛載。"""
+    """目前程式對應的 OpenAPI 文件（鍵排序、結尾換行）。不含分塊與前端靜態檔。"""
     app = create_app(settings, host="127.0.0.1")
     return json.dumps(app.openapi(), indent=2, ensure_ascii=False, sort_keys=True) + "\n"
 

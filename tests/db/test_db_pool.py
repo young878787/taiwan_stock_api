@@ -67,7 +67,7 @@ def test_snapshot_is_read_only_and_consistent(test_settings):
 
 def test_timeout_only_applies_inside_the_transaction(test_settings):
     database = db.open_database(test_settings)
-    with pytest.raises(psycopg.errors.QueryCanceled), database.transaction(timeout_s=0.05) as conn:
+    with pytest.raises(db.DatabaseBusy), database.transaction(timeout_s=0.05) as conn:
         conn.execute("SELECT pg_sleep(5)")
     with database.connection() as conn:
         assert conn.execute("SHOW statement_timeout").fetchone()["statement_timeout"] == "10s"

@@ -87,7 +87,7 @@ def _slowable(name, function):
 
 
 def drill_registry(settings):
-    """`real`：價量、籌碼、服務層、維護跑正式實作；需要其他端點或 FinMind 的三個工作是假的。"""
+    """`real`：價量、籌碼、服務層、維護跑正式實作；需要其他端點或 FinMind 的工作是假的。"""
     from kstock.daemon.jobspec import load_jobs
     from kstock.daemon.registry import default_registry
     from kstock.ingest.chips import institutional, margin
@@ -115,6 +115,7 @@ def drill_registry(settings):
         "institutional": partial(institutional, floors=floors),
         "margin": partial(margin, floors=floors),
         "corporate": fake,
+        "issued_shares": fake,
         "cross_check": fake,
         "weekly_refresh": fake,
     }

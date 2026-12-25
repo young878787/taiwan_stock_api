@@ -55,4 +55,4 @@ def test_refuses_while_the_collector_holds_the_lock(tool, store, test_settings, 
         assert tool.main([str(DAY)]) == 1
 
     assert calendar_says(store, DAY) is True
-    assert "先 sudo systemctl stop kstock-collector" in capsys.readouterr().out
+    assert "先 systemctl --user stop kstock-collector" in capsys.readouterr().out

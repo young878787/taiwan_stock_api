@@ -310,7 +310,7 @@ def make_client(
 
 @pytest.fixture
 def client(settings):
-    with make_client(settings, wired=True, dev=True) as test_client:
+    with make_client(settings, wired=True) as test_client:
         yield test_client
 
 

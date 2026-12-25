@@ -153,7 +153,7 @@ def test_access_log_has_template_and_no_secrets(settings):  # noqa: F811
     with make_client(settings) as client:
         cookie = client.cookies["kstock_session"]
         client.get("/api/v2/bars/2330?start=2026-01-02&token=query-secret", headers={"X-Request-ID": "req-1"})
-        client.get("/no/such/path-with-secret")
+        client.get("/api/no/such/path-with-secret")
     records = [e for e in events(settings) if e["event"] == "request"]
     first, second = records
     assert first["request_id"] == "req-1"
@@ -224,8 +224,7 @@ def test_unknown_path_and_method(settings):  # noqa: F811
         missing = client.get("/api/v2/no-such-route")
         wrong = client.post("/api/v2/symbols", json={})
         slash = client.get("/api/v2/symbols/", follow_redirects=False)
-        docs = client.get("/docs")
-    assert [missing.status_code, wrong.status_code, slash.status_code, docs.status_code] == [404, 405, 404, 404]
+    assert [missing.status_code, wrong.status_code, slash.status_code] == [404, 405, 404]
     for response in (missing, wrong):
         assert_contract(response, "api/error")
         assert response.headers["cache-control"] == "no-store"
@@ -251,11 +250,10 @@ def test_main_runs_uvicorn_without_its_own_logging(monkeypatch, tmp_path, clean_
 
     servers = _record_runs(monkeypatch, cli)
     monkeypatch.setattr(cli, "settings", make_settings(tmp_path))
-    cli.main(["--port", "8123", "--dev"])
+    cli.main(["--port", "8123"])
     [config] = [server.config for server in servers]
     assert (config.host, config.port, config.log_config, config.access_log) == ("127.0.0.1", 8123, None, False)
     assert config.timeout_graceful_shutdown <= 10
-    assert config.app.state.dev
 
 
 def test_main_serves_https_with_the_configured_certificate(monkeypatch, tmp_path, clean_env):  # noqa: F811

@@ -7,6 +7,7 @@ from kstock.db.migrate import SchemaTooNew, migrate
 from kstock.db.pool import (
     MAX_CONNECTIONS,
     Database,
+    DatabaseBusy,
     DatabaseNotConfigured,
     DatabaseUnavailable,
     close_all,
@@ -16,6 +17,7 @@ from kstock.db.pool import (
 __all__ = [
     "MAX_CONNECTIONS",
     "Database",
+    "DatabaseBusy",
     "DatabaseNotConfigured",
     "DatabaseUnavailable",
     "SchemaTooNew",

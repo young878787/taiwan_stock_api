@@ -23,7 +23,7 @@ const CONTRACTS = join(WEB, "..", "contracts");
 const OUT_DIR = join(WEB, "src", "data", "types");
 /** 產生檔依領域分組（單檔受 800 行上限）；新增契約檔時要在這裡指定分組。 */
 const GROUPS = {
-  market: ["api/common", "api/bars_json", "api/bars_intraday", "api/live_quotes", "api/live_focus_request", "api/chips_json", "api/error", "api/quotes", "api/symbol_list", "api/symbol_meta",
+  market: ["api/common", "api/bars_json", "api/bars_intraday", "api/live_quotes", "api/live_focus_request", "api/chips_json", "api/error", "api/query_bars", "api/query_chips", "api/quotes", "api/symbol_list", "api/symbol_meta",
     "api/indicator_compute_request", "api/indicator_compute_response", "indicators"],
   account: ["api/auth_user", "api/login_request", "api/password_request", "api/preference", "api/preference_request"],
   user: ["api/drawing_event", "api/drawing_ops_request", "api/drawing_ops_response", "api/layout", "api/layout_list", "api/watchlist", "api/watchlist_list", "drawing"],
@@ -43,6 +43,8 @@ const ROOT_NAMES = {
   "api/live_quotes": "LiveQuotesResponse",
   "api/logs": "LogsResponse",
   "api/market_cap": "MarketCapResponse",
+  "api/query_bars": "QueryBarsResponse",
+  "api/query_chips": "QueryChipsResponse",
   "api/quotes": "QuotesResponse",
   "api/research_report": "ResearchReport",
   "api/research_reports": "ResearchReportsResponse",
@@ -72,6 +74,7 @@ const OPENAPI_SOURCES = {
   Indicator: "IndicatorDefinition",
   Param: "IndicatorParam",
   ChipsResponse: ["InstitutionalChips", "MarginChips"],
+  QueryChipsResponse: ["QueryInstitutional", "QueryMargin"],
 };
 /** 與 Schema 型別比對的項目（左欄為 Schema 型別名）。 */
 const OPENAPI_COMPARED = [
@@ -79,7 +82,7 @@ const OPENAPI_COMPARED = [
   "DrawingOp", "DrawingOpResult", "DrawingOpsRequest", "DrawingOpsResponse", "DrawingPoint", "DrawingSet", "DrawingStyle",
   "ErrorBody", "Indicator", "IndicatorCatalog", "IndicatorComputeRequest", "IndicatorComputeResponse", "IntradayBarsResponse",
   "JobRunsResponse", "Layout", "LayoutListResponse", "LiveFocusRequest", "LiveQuotesResponse", "LogEvent", "LoginRequest", "LogsResponse", "MarketCapResponse", "Param",
-  "PasswordRequest", "Preference", "PreferenceRequest", "QuotesResponse", "ResearchReport",
+  "PasswordRequest", "Preference", "PreferenceRequest", "QueryBarsResponse", "QueryChipsResponse", "QuotesResponse", "ResearchReport",
   "ResearchReportsResponse", "StrategiesResponse", "StrategySpec", "SymbolListResponse", "SymbolMeta", "SystemStatus",
   "Watchlist", "WatchlistListResponse",
 ];
@@ -270,7 +273,8 @@ type Assert<T extends true> = T;
 export type OpenapiCompat = [
 ${checks.join("")}];
 `;
-  return { "openapi.ts": `${banner}${astToString(ast)}`, "openapi-compat.ts": compat };
+  const code = astToString(ast).replace(/^ *\/\*\* @enum \{\w+\} \*\/\n/gm, ""); // 只重述型別的註解，佔行數
+  return { "openapi.ts": `${banner}${code}`, "openapi-compat.ts": compat };
 }
 
 async function compileGroup(defs, imports) {

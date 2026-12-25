@@ -15,8 +15,8 @@ from starlette.exceptions import HTTPException
 from kstock.backtest.jobs import BacktestQueue
 from kstock.config.settings import Settings
 from kstock.config.settings import settings as default_settings
+from kstock.db import DatabaseBusy, DatabaseUnavailable
 from kstock.live.service import LiveService
-from kstock.db import DatabaseUnavailable
 from kstock.obs import get_logger, log_event, setup_logging, shutdown_logging
 from kstock.server import server_logs
 from kstock.server.auth import router as auth
@@ -24,10 +24,13 @@ from kstock.server.auth.guard import DATABASE_DOWN, Guard, is_loopback
 from kstock.server.auth.throttle import LoginThrottle
 from kstock.server.auth.watch import SessionWatch
 from kstock.server.middleware import BodyLimit, RequestContext
-from kstock.server.responses import error
-from kstock.server.routers import backtest, indicators, live, market, research, serve, system, universe, user
+from kstock.server.responses import ResponseCache, error
+from kstock.server.routers import backtest, indicators, live, market, query, research, system, universe, user
+from kstock.server.routers.query import QuerySlots
 from kstock.server.routers.user.events import EventHub
 from kstock.server.sources import CollectorSource, ForwardAdjuster, SystemSource, forward_adjust
+from kstock.server.static import chunks
+from kstock.server.static.frontend import Frontend
 from kstock.userstate import Accounts, HashBusy, UnstorableText, UserStates
 
 API_VERSION = "2.0.0"
@@ -84,6 +87,9 @@ async def _on_validation_error(request: Request, exc: RequestValidationError) ->
 
 
 async def _on_unavailable(request: Request, exc: Exception) -> Response:
+    if isinstance(exc, DatabaseBusy):
+        log_event(_log, "WARNING", "database_busy", str(exc), exc_info=exc)
+        return error(503, "資料庫忙碌中，請稍後再試")
     if isinstance(exc, HashBusy):
         return error(503, str(exc))
     log_event(_log, "ERROR", "database_unavailable", str(exc), exc_info=exc)
@@ -98,11 +104,10 @@ def create_app(
     settings: Settings | None = None,
     *,
     host: str | None = None,
-    dev: bool = False,
     system_source: SystemSource | None = None,
     forward_adjuster: ForwardAdjuster | None = None,
 ) -> FastAPI:
-    """`host` 是預計綁定的位址（None 視同本機）；`dev` 另掛 `/serve`（正式環境由 Caddy 送靜態檔）。"""
+    """`host` 是預計綁定的位址（None 視同本機）。同一個程序送出 API、K 線分塊與前端。"""
     settings = settings or default_settings
     if host is not None and not is_loopback(host) and not (settings.tls_cert and settings.tls_key):
         raise ValueError(f"綁定 {host!r} 會開放給其他裝置，必須先設定 KSTOCK_TLS_CERT 與 KSTOCK_TLS_KEY")
@@ -119,11 +124,12 @@ def create_app(
         separate_input_output_schemas=False,
     )
     app.state.settings = settings
-    app.state.dev = dev
     app.state.user_states = UserStates(settings)
     app.state.accounts = Accounts(settings)
     app.state.login_throttle = LoginThrottle()
     app.state.event_hub = EventHub()
+    app.state.cache = ResponseCache()
+    app.state.query_slots = QuerySlots()
     app.state.live = None  # 盤中行情服務；未啟用時為 None
     app.state.system_source = system_source or CollectorSource(settings)
     app.state.forward_adjuster = forward_adjuster or forward_adjust
@@ -131,6 +137,7 @@ def create_app(
     app.add_exception_handler(HTTPException, _on_http_error)
     app.add_exception_handler(RequestValidationError, _on_validation_error)
     app.add_exception_handler(DatabaseUnavailable, _on_unavailable)
+    app.add_exception_handler(DatabaseBusy, _on_unavailable)
     app.add_exception_handler(HashBusy, _on_unavailable)
     app.add_exception_handler(UnstorableText, _on_unstorable)
     # 後加的在外層
@@ -138,8 +145,7 @@ def create_app(
     app.add_middleware(Guard, accounts=app.state.accounts, allowed_hosts=settings.allowed_hosts)
     app.add_middleware(RequestContext)
 
-    for module in (auth, market, live, universe, indicators, research, backtest, user, system):
+    for module in (auth, market, query, live, universe, indicators, research, backtest, user, system, chunks):
         app.include_router(module.router)
-    if dev:
-        app.include_router(serve.router)
+    app.router.default = Frontend(settings.project_root / "web" / "dist")
     return app

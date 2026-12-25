@@ -1,8 +1,8 @@
 """R-G 演練（可重複執行）：
 
-    .venv/bin/python deploy/drills/run_drills.py --workdir <空資料夾> [typhoon quarantine kill watchdog catchup schema dead]
+    .venv/bin/python deploy/drills/run_drills.py --workdir <空資料夾> [typhoon quarantine kill watchdog catchup database schema dead]
 
-需要使用者層級的 systemd；不需要 sudo、不連外網、不讀寫真實資料。全部約 12 分鐘。
+需要使用者層級的 systemd；不需要 sudo、不連外網、不讀寫真實資料。全部約 15 分鐘。
 每一步的時間戳附加在 `<workdir>/drills.log`；結束（含失敗）時移除所有 kstock-drill-* unit。
 """
 
@@ -18,7 +18,6 @@ from datetime import datetime
 from pathlib import Path
 
 import drill_harness as harness
-import httpx
 import polars as pl
 from drill_harness import API, COLLECTOR, Drill, journal, show, wait_until
 
@@ -116,17 +115,51 @@ def _backtest(drill: Drill) -> None:
     _seccomp(drill, API)
     spec = {"schema_version": 1, "template": "ema_cross", "params": {"fast": 2, "slow": 3}, "symbol": "2330",
             "start": "2026-12-18", "end": "2026-12-22"}
-    headers = {"Authorization": f"Bearer {drill.token}"}
-    with httpx.Client(base_url=f"http://127.0.0.1:{harness.PORT}", headers=headers, timeout=30) as client:
-        job = client.post("/api/v2/backtests", json=spec).raise_for_status().json()
+    job = drill.client.post("/api/v2/backtests", json=spec).raise_for_status().json()
 
-        def finished() -> dict | None:
-            state = client.get(f"/api/v2/backtests/{job['job_id']}").json()
-            return state if state["state"] in ("done", "failed") else None
+    def finished() -> dict | None:
+        state = drill.client.get(f"/api/v2/backtests/{job['job_id']}").json()
+        return state if state["state"] in ("done", "failed") else None
 
-        state = wait_until(finished, 60, 0.5, "回測完成")
+    state = wait_until(finished, 60, 0.5, "回測完成")
     drill.log(f"回測子行程：state={state['state']} error={state.get('error')}")
     assert state["state"] == "done", state
+    drill.stop(API)
+
+
+def database(drill: Drill) -> None:
+    """PostgreSQL 停掉再啟動：collector 與 API 自行恢復，停掉期間該跑的工作補跑。"""
+    drill.seed()
+    drill.start(API, jobs="real")
+    drill.start(virtual_now="2026-12-21T14:29:40", jobs="real")
+    wait_until(lambda: (s := drill.status()) and s["overall"] == "green", 60, 1, "綠燈")
+    stopped = time.time()
+    drill.cluster.stop()
+    drill.log("停掉 PostgreSQL（14:30 的 prices 觸發前）")
+    wait_until(lambda: drill.status() is None, 30, 0.5, "API 回 503")
+    page, me = drill.client.get("/"), drill.client.get("/api/v2/auth/me")
+    drill.log(f"停掉期間：GET / → {page.status_code}、GET /api/v2/auth/me → {me.status_code} {me.text}；API pid {_pid(API)}")
+    assert me.status_code == 503
+    drill.log("ops status：\n" + drill.ops("status"))
+    time.sleep(45)  # 跨過 14:30，collector 期間持續重啟
+    drill.log(f"collector：{show(COLLECTOR, 'ActiveState', 'SubState', 'NRestarts')}")
+    drill.cluster.resume()
+    resumed = time.time()
+    drill.log(f"PostgreSQL 恢復（停了 {resumed - stopped:.0f} 秒）")
+    wait_until(drill.status, 30, 0.5, "API 恢復")
+    drill.log(f"API 恢復距資料庫啟動 {time.time() - resumed:.1f} 秒，不必重新登入")
+
+    def caught_up() -> bool:
+        done = [r for r in drill.runs() if r["job"] == "serving_rebuild" and r["trade_date"] == "2026-12-21"]
+        return bool(done) and drill.idle()
+
+    wait_until(caught_up, 180, 2, "工作補跑完成")
+    drill.log(f"補跑完成距資料庫啟動 {time.time() - resumed:.1f} 秒")
+    for r in reversed(drill.runs()):
+        if r["trade_date"] == "2026-12-21":
+            drill.log(f"  {r['trade_date']} {r['job']:<15} {r['trigger']:<8} {r['state']:<8} rows={r['rows']} {r['message'] or ''}")
+    wait_until(lambda: (s := drill.status()) and s["overall"] == "green", 120, 2, "回到綠燈")
+    drill.stop()
     drill.stop(API)
 
 
@@ -274,7 +307,7 @@ def quarantine(drill: Drill) -> None:
     drill.stop(API)
 
 
-DRILLS = {"quarantine": quarantine, "typhoon": typhoon, "kill": kill, "watchdog": watchdog, "catchup": catchup, "schema": schema, "dead": dead}
+DRILLS = {"quarantine": quarantine, "typhoon": typhoon, "kill": kill, "watchdog": watchdog, "catchup": catchup, "database": database, "schema": schema, "dead": dead}
 
 
 def main() -> int:
@@ -303,7 +336,7 @@ def main() -> int:
             for unit in (COLLECTOR, API):
                 drill.log(journal(unit, drill.started)[-3000:])
         finally:
-            drill.sink.close()
+            drill.close()
             drill.log("清理後 systemctl --user list-units 'kstock-drill-*' --all：\n" + harness.cleanup())
     return 1 if failed else 0
 
