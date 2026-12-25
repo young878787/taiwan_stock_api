@@ -239,6 +239,16 @@ class RunQueue:
             ).fetchone()
         return row is None or row["cancel_requested"]
 
+    def earlier_holdouts(self, run: ClaimedRun, holdout: Mapping[str, str]) -> int:
+        """同一人先前有幾次最佳化看過重疊的保留期（同一個宇宙）；已刪除的紀錄不算。"""
+        with self._database.connection() as conn:
+            return conn.execute(
+                "SELECT count(*) AS n FROM app.backtest_runs WHERE user_id = %s AND job_id <> %s AND kind = 'optimization' "
+                "AND spec #> '{base,universe}' = %s::jsonb AND result #>> '{best,holdout}' IS NOT NULL "
+                "AND result #>> '{periods,holdout,start}' <= %s AND result #>> '{periods,holdout,end}' >= %s",
+                (run.user_id, run.job_id, dump_json(run.spec["base"]["universe"]), holdout["end"], holdout["start"]),
+            ).fetchone()["n"]
+
     def finish(
         self,
         job_id: str,

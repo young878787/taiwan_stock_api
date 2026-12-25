@@ -142,6 +142,7 @@ def test_openapi_lists_the_endpoints():
         "POST /api/v2/indicators/compute",
         "GET /api/v2/strategies",
         "POST /api/v2/backtests",
+        "POST /api/v2/optimizations",
         "GET /api/v2/backtests",
         "GET /api/v2/backtests/{job_id}",
         "PATCH /api/v2/backtests/{job_id}",

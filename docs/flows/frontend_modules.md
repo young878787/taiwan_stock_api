@@ -81,6 +81,7 @@ flowchart TD
 | 自選清單、版面 | `ui/state/collection.ts` | `/user/watchlists`、`/user/layouts` | `server/routers/user/documents.py` | `app.watchlists`、`app.layouts` |
 | 畫線 | `chart/model/drawing/store.ts`、`data/outbox.ts` | `/user/drawings/{symbol}`、`…/ops` | `server/routers/user/drawings.py`、`userstate/drawing_ops.py` | `app.drawing_items` |
 | 策略回測、歷史紀錄 | `backtest/`：`form/`（依積木目錄產生表單）、`result/`（結果與 K 線進出場）、`history/`、`use_job.ts`（送出與輪詢） | `GET /strategies`、`/backtests`（含 `…/trades`、`…/cancel`） | `server/routers/backtest.py`、`backtest/worker/` | `normalized/`；結果存 `app.backtest_runs` |
+| 參數最佳化 | `backtest/optimize/`（搜尋範圍表單、樣本內外對照、參數熱圖、排行）；策略設定與進度沿用策略回測 | `POST /optimizations`，其餘同上 | `server/routers/backtest.py`、`backtest/optimize/`、`backtest/worker/optimization.py` | 同上 |
 | 量化研究（qlab 報告，唯讀） | `research/` | `GET /research/reports` | `server/routers/research.py` | `qlab/*.md`、CSV |
 | 燈號與系統頁 | `ui/state/status.ts`、`ui/system/` | `GET /system/status`、`jobs`、`alerts`、`logs` | `server/routers/system.py`、`obs/health.py` | `ops` schema、`logs/` |
 

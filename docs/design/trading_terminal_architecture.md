@@ -462,6 +462,7 @@ uv run python -m kstock.ops alerts --open
 | POST | `/api/v2/indicators/compute` | 後端計算（給不想在前端算的呼叫端） | — |
 | GET | `/api/v2/strategies` | 積木目錄（即 `strategy_blocks.json`） | ETag |
 | POST | `/api/v2/backtests` | 送出回測 → 202；相同設定且 `data_version` 相同時回 200 與既有工作；每人最多 5 件排隊，超過回 429 | no-store |
+| POST | `/api/v2/optimizations` | 送出參數最佳化 → 202；規則同上，查詢、取消、刪除與回測共用 | no-store |
 | GET | `/api/v2/backtests?offset&limit` | 自己的歷史紀錄，新的在前 | no-store |
 | GET | `/api/v2/backtests/{job_id}` | 狀態、進度、摘要與曲線 | no-store |
 | PATCH | `/api/v2/backtests/{job_id}` | 改名稱、釘選（釘選的不清除） | no-store |

@@ -32,7 +32,7 @@ daemon 排程呼叫入庫與重建兩步；狀態寫 PostgreSQL ops schema，ser
 | `src/kstock/db/` | 最底層：PostgreSQL 連線池、交易、結構遷移（`migrations/`）、`pg_dump` 備份；只依賴 psycopg 與 `kstock.config` |
 | `src/kstock/storage/` | 行情儲存：`market`（正本寫入，與 Parquet 快取檔同步、當機復原、核對）、`market_read`（單檔與跨標的查詢）、`parquet`（讀快取檔）、`duckdb`（查詢層） |
 | `src/kstock/features/` | 技術指標 |
-| `src/kstock/backtest/` | 網頁的投組回測：`panel/`（正本 → 交易日 × 標的矩陣、欄位可得時點）→ `blocks/`（策略積木與目錄、設定檢查）→ `sim/`（Numba 逐日撮合、績效指標）→ `worker/`（常駐服務與報告組裝，`python -m kstock.backtest.worker`）。`engine.py` 是凍結的向量化引擎，只給 qlab 用 |
+| `src/kstock/backtest/` | 網頁的投組回測：`panel/`（正本 → 交易日 × 標的矩陣、欄位可得時點）→ `blocks/`（策略積木與目錄、設定檢查）→ `sim/`（Numba 逐日撮合、績效指標）→ `optimize/`（參數搜尋、保留期與滾動驗證、折減後 Sharpe）→ `worker/`（常駐服務與報告組裝，`python -m kstock.backtest.worker`）。`engine.py` 是凍結的向量化引擎，只給 qlab 用 |
 | `src/kstock/obs/` | 跨層的日誌、錯誤分類、指標、告警、健康規則；只依賴標準庫、`kstock.config` 與 `kstock.db` |
 | `src/kstock/ingest/` | 每日工作本體：價量、籌碼、除權息、日曆、跨來源比對；品質閘門、audit、collector 鎖 |
 | `src/kstock/live/` | 盤中行情：輪詢節流、名單、記憶體組 15 分K、留檔（以上在 API 程序內），以及收盤後的核對入庫 `settle`（由 collector 執行） |

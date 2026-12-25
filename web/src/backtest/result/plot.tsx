@@ -1,16 +1,19 @@
 /** SVG 圖共用：跟著容器變寬、以指標或左右鍵逐點查看、不超出圖面的提示框。 */
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 export const MARGIN = { top: 10, right: 10, bottom: 22, left: 64 };
 
 export function useWidth(initial = 720) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(initial);
-  useEffect(() => {
+  // 畫面出現前先量一次，窄螢幕不會先閃過預設寬度
+  useLayoutEffect(() => {
     const element = box.current;
     if (!element) return;
-    const observer = new ResizeObserver(() => element.clientWidth > 0 && setWidth(element.clientWidth));
+    const measure = () => element.clientWidth > 0 && setWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, []);

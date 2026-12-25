@@ -159,7 +159,7 @@ export interface OptimizeResult {
     warning: boolean;
   } | null;
   /**
-   * 這個帳號第幾次查看同一段保留期；0＝沒有保留期
+   * 這個帳號第幾次查看這段保留期：同一個宇宙、保留期重疊、仍保存的最佳化紀錄都算；0＝沒有保留期
    */
   holdout_views: number;
   /**

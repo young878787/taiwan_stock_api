@@ -45,7 +45,7 @@ def benchmark_equity(panel: Panel, first: int, last: int, capital: float) -> np.
     return index / index[0] * capital
 
 
-def _filled(values: np.ndarray) -> np.ndarray:
+def filled(values: np.ndarray) -> np.ndarray:
     """缺日沿用前一日。第一格一定有值。"""
     at = np.maximum.accumulate(np.where(np.isnan(values), 0, np.arange(values.size)))
     return values[at]
@@ -151,7 +151,7 @@ def _anomalies(panel: Panel, trades: np.ndarray, columns: np.ndarray, first: int
     return sorted(rows, key=lambda row: (not row["held"], row["date"], row["symbol"]))
 
 
-def _costs(entries: list[dict], used: set[str], days: list[date], spec: Mapping[str, Any]) -> list[dict]:
+def applied_costs(entries: list[dict], used: set[str], days: list[date], spec: Mapping[str, Any]) -> list[dict]:
     first, last = days[0].isoformat(), days[-1].isoformat()
     return [
         {
@@ -216,7 +216,7 @@ def build(evaluator: Evaluator, spec: Mapping[str, Any], prepared: Prepared, out
     categories = [override or panel.categories[c] for c in columns]
 
     raw = benchmark_equity(panel, first, last, capital)
-    market = _filled(raw) if raw is not None else None
+    market = filled(raw) if raw is not None else None
     single = spec["universe"]["block"] == "symbols" and len(spec["universe"]["params"]["symbols"]) == 1
     held = buy_and_hold(prepared) if single else None
 
@@ -233,7 +233,7 @@ def build(evaluator: Evaluator, spec: Mapping[str, Any], prepared: Prepared, out
     member = universe.member[first : last + 1] != 0
     priced = universe.market.priced[first : last + 1]
     used = {categories[c] for c in np.unique(trades["col"])} or set(categories)
-    costs = _costs(evaluator.cost_entries, used, days, spec)
+    costs = applied_costs(evaluator.cost_entries, used, days, spec)
     catalog = load_catalog(contracts_dir)
     orders = metrics.order_stats(trades, outcome.unfilled)
     result = {

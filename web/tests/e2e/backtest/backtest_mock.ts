@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
-import type { BacktestJobV2, BacktestList, BacktestResultV2, BacktestTrades, StrategyCatalog, StrategySpecV2 } from "../../../src/data";
+import type { BacktestJobV2, BacktestList, BacktestResultV2, BacktestTrades, OptimizeResult, OptimizeSpec, StrategyCatalog, StrategySpecV2 } from "../../../src/data";
 import { synthetic, type Dataset } from "../chart_mock";
 
 export type Job = BacktestJobV2;
@@ -118,6 +118,31 @@ export function result({ benchmark = true, adjusted = true }: Variant = {}): Bac
   };
 }
 
+/** 快線 4 個值 × 慢線 3 個值；最佳點四周也好，樣本外比樣本內差。 */
+export function optimized(extra: Partial<OptimizeResult> = {}): OptimizeResult {
+  const base = contract<OptimizeResult>("examples/api/optimize_result/valid_grid.json");
+  const [fast, slow] = [[5, 10, 15, 20], [40, 60, 80]];
+  const metrics = (sharpe: number) => ({ ...(base.trials[0] as OptimizeResult["trials"][number]).metrics, sharpe, annual_return: sharpe / 10 });
+  const trials = fast
+    .flatMap((f) => slow.map((s) => ({ params: { "entry.fast": f, "entry.slow": s }, objective: Number((1.2 - Math.abs(f - 10) / 8 - Math.abs(s - 60) / 40).toFixed(2)) })))
+    .sort((a, b) => b.objective - a.objective)
+    .map((t, i) => ({ ...t, rank: i + 1, eligible: i < 10, metrics: metrics(t.objective) }));
+  const dates = PERIOD.slice(300, 500).map((b) => b.date);
+  const best = base.best as NonNullable<OptimizeResult["best"]>;
+  const walk = base.walk_forward as NonNullable<OptimizeResult["walk_forward"]>;
+  return {
+    ...base,
+    planned: 12,
+    completed: 12,
+    axes: base.axes.map((axis, i) => ({ ...axis, title: `進場「EMA 交叉」：${i === 0 ? "快線根數" : "慢線根數"}`, values: i === 0 ? fast : slow })),
+    trials,
+    best: { ...best, params: { "entry.fast": 10, "entry.slow": 60 }, in_sample: metrics(1.2), holdout: metrics(0.4) },
+    walk_forward: { ...walk, curve: { date: dates, equity: dates.map((_, i) => 1 + i / 1000), benchmark: dates.map((_, i) => 1 + i / 800) } },
+    holdout_views: 2,
+    ...extra,
+  };
+}
+
 export const job = (state: Job["state"], extra: Partial<Job> = {}): Job => ({
   ...contract<Job>("examples/api/backtest_job/valid_queued.json"),
   job_id: JOB_ID,
@@ -129,6 +154,7 @@ export const job = (state: Job["state"], extra: Partial<Job> = {}): Job => ({
 
 export interface Server {
   submitted: StrategySpecV2[];
+  optimizations: OptimizeSpec[];
   /** 改動類請求：方法、路徑尾段與本體。 */
   changes: string[];
   history: BacktestList["items"];
@@ -136,10 +162,16 @@ export interface Server {
 
 /** `replies` 依序回給輪詢；最後一個一直重複。 */
 export async function serveBacktest(page: Page, replies: Job[], postError?: { status: number; detail: unknown }): Promise<Server> {
-  const server: Server = { submitted: [], changes: [], history: [] };
+  const server: Server = { submitted: [], optimizations: [], changes: [], history: [] };
   const queue = [...replies];
   const current = (): Job => (queue.length > 1 ? (queue.shift() as Job) : (queue[0] as Job));
   await page.route("**/api/v2/strategies", (route) => route.fulfill({ json: CATALOG }));
+  await page.route("**/api/v2/optimizations", (route) => {
+    const spec = route.request().postDataJSON() as OptimizeSpec;
+    server.optimizations.push(spec);
+    if (postError) return route.fulfill({ status: postError.status, json: { detail: postError.detail } });
+    return route.fulfill({ status: 202, json: job("queued", { kind: "optimization", spec }) });
+  });
   await page.route(/\/api\/v2\/backtests(\/.*|\?.*)?$/, (route) => {
     const request = route.request();
     const url = new URL(request.url());

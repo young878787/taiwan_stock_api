@@ -477,7 +477,7 @@
     "holdout_views": {
       "type": "integer",
       "minimum": 0,
-      "description": "這個帳號第幾次查看同一段保留期；0＝沒有保留期"
+      "description": "這個帳號第幾次查看這段保留期：同一個宇宙、保留期重疊、仍保存的最佳化紀錄都算；0＝沒有保留期"
     },
     "limitations": {
       "type": "array",

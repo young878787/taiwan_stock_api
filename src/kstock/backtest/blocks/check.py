@@ -49,7 +49,7 @@ def _number(value: object, param: BlockParam, loc: tuple) -> int | float:
     return value
 
 
-def _value(value: object, param: BlockParam, loc: tuple) -> object:
+def param_value(value: object, param: BlockParam, loc: tuple) -> object:
     if param.type in ("int", "float"):
         return _number(value, param, loc)
     if param.type == "choice":
@@ -76,7 +76,7 @@ def _call(call: BlockCall, kind: str, loc: tuple, catalog: StrategyCatalog) -> t
     for name in call.params:
         if name not in known:
             raise SpecError((*loc, "params", name), f"{found.title}沒有這個參數：{name}")
-    params = {name: _value(call.params.get(name, param.default), param, (*loc, "params", name)) for name, param in known.items()}
+    params = {name: param_value(call.params.get(name, param.default), param, (*loc, "params", name)) for name, param in known.items()}
     for left, right in found.ordered:
         if not params[left] < params[right]:
             raise SpecError((*loc, "params", left), f"{known[left].title}必須小於{known[right].title}")

@@ -1,20 +1,30 @@
-/** 回測頁（由應用外殼掛載）：策略回測與歷史紀錄；切分頁時表單與結果都保留。 */
+/** 回測頁（由應用外殼掛載）：策略回測、參數最佳化、歷史紀錄；切分頁時表單與結果都保留，兩種工作共用同一份策略設定。 */
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { createChartPort, type ThemeName } from "../chart";
-import { describeError, type ApiClient, type BacktestResultV2, type BarsLoader, type StrategyCatalog, type StrategySpecV2 } from "../data";
+import {
+  describeError,
+  type ApiClient,
+  type BacktestResultV2,
+  type BarsLoader,
+  type OptimizeSpec,
+  type StrategyCatalog,
+  type StrategySpecV2,
+} from "../data";
 import { errorsFromServer, followPreset, initialValues, validate, valuesFromSpec, type Errors, type FormValues, type Preset } from "./form/spec";
 import { FormShell, StrategyFields } from "./form/StrategyForm";
 import { HistoryView, type HistoryApi } from "./history/HistoryView";
 import type { JobApi } from "./job";
 import { JobStatus } from "./JobStatus";
+import { OptimizeView, type OptimizeApi } from "./optimize/OptimizeView";
+import { candidates, initialSearch, searchFromSpec, type SearchValues } from "./optimize/space";
 import { ResultView } from "./result/ResultView";
 import type { CreateChart } from "./result/TradeChart";
 import type { TradesApi } from "./result/trades";
 import { useJob } from "./use_job";
 import "./backtest.css";
 
-export type BacktestApi = JobApi & TradesApi & HistoryApi & Pick<ApiClient, "getStrategies" | "submitBacktest">;
+export type BacktestApi = JobApi & TradesApi & HistoryApi & OptimizeApi & Pick<ApiClient, "getStrategies" | "submitBacktest">;
 
 export interface BacktestPageProps {
   api: BacktestApi;
@@ -30,9 +40,10 @@ export interface BacktestPageProps {
   pollMs?: number;
 }
 
-type Tab = "run" | "history";
+type Tab = "run" | "optimize" | "history";
 const TABS: [Tab, string][] = [
   ["run", "策略回測"],
+  ["optimize", "參數最佳化"],
   ["history", "歷史紀錄"],
 ];
 const HISTORY_MS = 3000;
@@ -45,6 +56,8 @@ export function BacktestPage({ api, loader, createChart = createChartPort, theme
   const [message, setMessage] = useState("");
   const preset = useRef<Preset>({ symbol, start, end });
   const backtest = useJob(api, pollMs);
+  const optimization = useJob(api, pollMs);
+  const [search, setSearch] = useState<SearchValues>(initialSearch);
   /** 有結果時收起表單，結果才在畫面最上面。 */
   const [setup, setSetup] = useState(true);
 
@@ -74,6 +87,15 @@ export function BacktestPage({ api, loader, createChart = createChartPort, theme
     if (spec) void backtest.start((signal) => api.submitBacktest(spec, signal), (detail) => setErrors(errorsFromServer(detail, values, catalog)));
   };
 
+  /** 用最佳化的一組參數跑完整期間的回測；表單也換成那組設定。 */
+  const runSpec = (spec: StrategySpecV2) => {
+    if (!catalog) return;
+    setErrors({});
+    setValues(valuesFromSpec(spec, catalog));
+    setTab("run");
+    void backtest.start((signal) => api.submitBacktest(spec, signal));
+  };
+
   /** 從歷史紀錄開啟：表單換成當時的設定；第一版的紀錄沒有結果，只帶入設定。 */
   const open = async (jobId: string): Promise<void> => {
     if (!catalog) return;
@@ -81,6 +103,15 @@ export function BacktestPage({ api, loader, createChart = createChartPort, theme
     try {
       const job = await api.getBacktest(jobId);
       setErrors({});
+      if (job.kind === "optimization") {
+        const spec = job.spec as OptimizeSpec;
+        const restored = valuesFromSpec(spec.base, catalog);
+        setValues(restored);
+        setSearch(searchFromSpec(spec, candidates(restored, catalog)));
+        setTab("optimize");
+        await optimization.start(() => Promise.resolve(job));
+        return;
+      }
       setValues(valuesFromSpec(job.spec as StrategySpecV2, catalog));
       setSetup(true);
       setTab("run");
@@ -109,7 +140,7 @@ export function BacktestPage({ api, loader, createChart = createChartPort, theme
           <details class="bt-setup" open={setup} onToggle={(e) => setSetup(e.currentTarget.open)}>
             <summary>策略設定</summary>
             <FormShell busy={status.phase === "running"} action="執行回測" error={errors.form} onSubmit={submit}>
-              <StrategyFields catalog={catalog} values={values} errors={errors} preset={preset.current} onChange={setValues} />
+              {tab === "run" && <StrategyFields catalog={catalog} values={values} errors={errors} preset={preset.current} onChange={setValues} />}
             </FormShell>
           </details>
         )}
@@ -124,6 +155,22 @@ export function BacktestPage({ api, loader, createChart = createChartPort, theme
             loader={loader}
             createChart={createChart}
             theme={theme}
+          />
+        )}
+      </div>
+      <div hidden={tab !== "optimize"}>
+        {catalog && values && (
+          <OptimizeView
+            api={api}
+            active={tab === "optimize"}
+            job={optimization}
+            catalog={catalog}
+            values={values}
+            preset={preset.current}
+            search={search}
+            onValues={setValues}
+            onSearch={setSearch}
+            onRun={runSpec}
           />
         )}
       </div>

@@ -134,6 +134,7 @@ class Evaluator:
 
     def __init__(self, panel: Panel, cost_entries: list[dict], *, cache_bytes: int = _CACHE_BYTES) -> None:
         self.panel, self.cost_entries = panel, cost_entries
+        self.ordinals = np.array([day.toordinal() for day in panel.days])
         # 成本表自 2008 年起，早於它的交易日不會被回測，費率留空即可
         first = min(entry["effective_from"] for entry in cost_entries)
         start = next((i for i, day in enumerate(panel.days) if day.isoformat() >= first), len(panel.days))

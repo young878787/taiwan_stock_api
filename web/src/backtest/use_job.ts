@@ -10,6 +10,8 @@ export type Status =
   | { phase: "done"; job: Job }
   | { phase: "error"; message: string };
 
+export type JobControl = ReturnType<typeof useJob>;
+
 export function useJob(api: JobApi, pollMs?: number) {
   const [status, setStatus] = useState<Status>({ phase: "idle" });
   const running = useRef<AbortController | null>(null);

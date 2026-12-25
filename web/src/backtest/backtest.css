@@ -91,6 +91,9 @@
   border-radius: 6px;
   background: var(--bt-c-warn-bg);
 }
+ul.bt-warn {
+  padding-left: 28px;
+}
 .bt-tag {
   margin-right: 6px;
   padding: 0 6px;
@@ -401,6 +404,15 @@ path.bt-fill-benchmark {
 }
 .bt-heat-down-4 {
   background: color-mix(in srgb, var(--bt-c-down) 46%, var(--bt-c-bg));
+}
+
+.bt-heatmap caption {
+  text-align: left;
+}
+.bt-heatmap .bt-best {
+  outline: 2px solid var(--bt-c-text);
+  outline-offset: -2px;
+  font-weight: bold;
 }
 
 /* 進出場 */

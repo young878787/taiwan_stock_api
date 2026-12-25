@@ -62,6 +62,7 @@ _BACKTESTS = "/api/v2/backtests"
 _BACKTEST = "/api/v2/backtests/{job_id}"
 _BACKTEST_TRADES = "/api/v2/backtests/{job_id}/trades"
 _BACKTEST_CANCEL = "/api/v2/backtests/{job_id}/cancel"
+_OPTIMIZATIONS = "/api/v2/optimizations"
 _REPORTS = "/api/v2/research/reports"
 _REPORT = "/api/v2/research/reports/{name}"
 _TRADES = "/api/v2/research/reports/{name}/trades/{file}"
@@ -101,6 +102,12 @@ _SPEC = {
 }
 _UNKNOWN_SYMBOL = {**_SPEC, "universe": {"block": "symbols", "params": {"symbols": ["9999"]}}}
 _BAD_BLOCK = {**_SPEC, "entry": {"block": "breakout", "params": {"entry_n": 0}}}
+_SEARCH = {
+    "schema_version": 1,
+    "base": {**_SPEC, "period": {"start": "2020-01-02", "end": "2026-02-12"}},
+    "space": [{"path": "entry.entry_n", "values": [5, 10, 20]}],
+}
+_BAD_SEARCH = {**_SEARCH, "space": [{"path": "entry.nope", "values": [5, 10]}]}
 
 CASES = [
     _case("POST", _LOGIN, 200, "api/auth_user", body={"username": "OWNER", "password": USER_PASSWORD}),
@@ -151,6 +158,8 @@ CASES = [
     _case("POST", _BACKTESTS, 202, "api/backtest_job", body=_SPEC),
     _case("POST", _BACKTESTS, 422, body=_UNKNOWN_SYMBOL),
     _case("POST", _BACKTESTS, 422, body=_BAD_BLOCK),
+    _case("POST", _OPTIMIZATIONS, 202, "api/backtest_job", body=_SEARCH),
+    _case("POST", _OPTIMIZATIONS, 422, body=_BAD_SEARCH),
     _case("GET", _BACKTESTS, 200, "api/backtest_list"),
     _case("GET", _BACKTESTS, 422, path=f"{_BACKTESTS}?limit=101"),
     _case("GET", _BACKTEST, 200, "api/backtest_job", path=_JOB),

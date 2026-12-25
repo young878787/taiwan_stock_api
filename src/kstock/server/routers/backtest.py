@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Path, Query, Request, Response
 
 from kstock.backtest.blocks.check import FILE_NAME, SpecError, label, resolve, spec_hash
+from kstock.backtest.optimize.space import optimization_hash, resolve_optimization
 from kstock.config.settings import Settings
 from kstock.obs import current_context
 from kstock.server.models import ErrorBody
@@ -18,7 +19,7 @@ from kstock.userstate.backtests.catalog import StrategyCatalog
 from kstock.userstate.backtests.job import BacktestJobV2, BacktestList, BacktestUpdate
 from kstock.userstate.backtests.result import BacktestTrades
 from kstock.userstate.backtests.runs import RunActive, TooManyRuns, UserRuns
-from kstock.userstate.backtests.spec import StrategySpecV2
+from kstock.userstate.backtests.spec import OptimizeSpec, StrategySpecV2
 
 router = APIRouter(prefix="/api/v2", tags=["backtest"])
 
@@ -78,6 +79,20 @@ def submit_backtest(spec: StrategySpecV2, settings: AppSettings, store: Store) -
     except SpecError as exc:
         return spec_errors(exc)
     return enqueue(store, "backtest", resolved, name=spec.name, digest=spec_hash(resolved), version=version)
+
+
+@router.post("/optimizations", status_code=202, response_model=BacktestJobV2, responses=SUBMIT_RESPONSES)
+def submit_optimization(spec: OptimizeSpec, settings: AppSettings, store: Store) -> Response:
+    """參數最佳化：進度、取消、結果與刪除共用 /backtests/{job_id}。"""
+    try:
+        resolved = resolve_optimization(spec, settings.contracts_dir)
+    except SpecError as exc:
+        return spec_errors(exc)
+    try:
+        version = data_version(settings, resolved["base"])
+    except SpecError as exc:
+        return spec_errors(exc, "base")
+    return enqueue(store, "optimization", resolved, name=spec.base.name, digest=optimization_hash(resolved), version=version)
 
 
 @router.get("/backtests", response_model=BacktestList, responses=errors(422))

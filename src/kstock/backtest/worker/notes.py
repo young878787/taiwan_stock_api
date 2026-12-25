@@ -17,8 +17,8 @@ _FIXED = (
     "策略觸發就成交：未考慮漲跌停與單量能否成交，漲停追價與小型股的績效會高估；可以提高滑價做保守測試。",
     "處置股、全額交割股沒有歷史名單，未建模；賣出款當天就用來買進（T+2 交割可抵沖，前提是券商同意）。",
     "股利以除息日再投入計，未扣股利所得稅與二代健保補充保費。",
-    "參數由使用者指定，未做樣本外驗證；反覆調整後挑最好的一組會高估績效。",
 )
+_UNTESTED = "參數由使用者指定，未做樣本外驗證；反覆調整後挑最好的一組會高估績效。"
 _COVERAGE_SLACK = timedelta(days=92)  # 全市場的除權息事件每一季都有
 _EDGE_SLACK = timedelta(days=10)  # 要求的日期與實際交易日的容許差（連假）
 _ACTIVE_BOND_EXEMPT = date(2027, 1, 1)
@@ -65,9 +65,11 @@ def limitations(
     costs: list[dict],
     *,
     benchmark: np.ndarray | None,
+    searched: bool = False,
 ) -> list[str]:
+    """`searched`：最佳化的結果，樣本外驗證另外說明。"""
     start, end = days[0], days[-1]
-    notes = list(_FIXED)
+    notes = [*_FIXED, *([] if searched else [_UNTESTED])]
     if spec["universe"]["block"] == "symbols":
         notes.append("標的由使用者事後挑選，含選股偏差與倖存者偏差，不能推論到其他股票。")
     if (trades["reason"] == DELISTED).any():

@@ -22,7 +22,17 @@ const SERIES = [
 
 type Curve = BacktestResultV2["curve"];
 
-export function EquityChart({ curve, capital }: { curve: Curve; capital: number }) {
+interface Props {
+  curve: Curve;
+  /** 起點；畫成比較明顯的格線。 */
+  capital: number;
+  title?: string;
+  /** 座標軸與提示框的數字格式；預設為金額。 */
+  axisFormat?: (value: number) => string;
+  valueFormat?: (value: number | null | undefined) => string;
+}
+
+export function EquityChart({ curve, capital, title = "權益（元）", axisFormat = shortTwd, valueFormat = twd }: Props) {
   const [box, width] = useWidth();
   const [table, setTable] = useState(false);
   const last = curve.date.length - 1;
@@ -45,7 +55,7 @@ export function EquityChart({ curve, capital }: { curve: Curve; capital: number 
       }
     }
     const ticks = niceTicks(low, high, 4);
-    const depth = niceTicks(curve.drawdown.reduce((a, b) => Math.min(a, b), -0.01), 0, 2);
+    const depth = niceTicks(curve.drawdown.reduce((a, b) => Math.min(a, b), -0.02), 0, 2);
     const scale = (range: readonly number[], pane: { top: number; height: number }) => {
       const [from, to] = [range[0] as number, range.at(-1) as number];
       return (v: number) => pane.top + (pane.height * (to - v)) / (to - from);
@@ -67,7 +77,7 @@ export function EquityChart({ curve, capital }: { curve: Curve; capital: number 
   return (
     <figure class="bt-figure">
       <figcaption class="bt-legend">
-        <b>權益（元）</b>
+        <b>{title}</b>
         {plot.series.map((s) => (
           <span key={s.key}>
             <span class={`bt-key bt-key-${s.key}`} aria-hidden="true" />
@@ -77,7 +87,7 @@ export function EquityChart({ curve, capital }: { curve: Curve; capital: number 
       </figcaption>
       <div class="bt-plot" ref={box}>
         <svg width={width} height={HEIGHT} role="img" aria-label="權益曲線與回撤；左右鍵逐日查看" {...handlers}>
-          <YAxis ticks={plot.ticks} y={plot.y} width={width} format={shortTwd} baseline={capital} />
+          <YAxis ticks={plot.ticks} y={plot.y} width={width} format={axisFormat} baseline={capital} />
           <text class="bt-pane-title" x={MARGIN.left} y={DRAWDOWN.top - 10}>
             策略回撤（距前高）
           </text>
@@ -100,7 +110,7 @@ export function EquityChart({ curve, capital }: { curve: Curve; capital: number 
             {plot.series.map((s) => (
               <div key={s.key}>
                 <span class={`bt-key bt-key-${s.key}`} aria-hidden="true" />
-                <b>{twd(s.values[index])}</b> {s.label}
+                <b>{valueFormat(s.values[index])}</b> {s.label}
               </div>
             ))}
             <div>
@@ -128,7 +138,7 @@ export function EquityChart({ curve, capital }: { curve: Curve; capital: number 
                   <tr key={i}>
                     <td>{curve.date[i]}</td>
                     {plot.series.map((s) => (
-                      <td key={s.key}>{s.values[i] === null ? EMPTY : twd(s.values[i])}</td>
+                      <td key={s.key}>{s.values[i] === null ? EMPTY : valueFormat(s.values[i])}</td>
                     ))}
                     <td>{percent(curve.drawdown[i])}</td>
                   </tr>

@@ -16,6 +16,7 @@
 | API 收到、要跑很久的計算 | 寫進資料庫的佇列（限制每人件數），立刻回 job id；由獨立服務認領執行，前端輪詢 | `src/kstock/userstate/backtests/runs.py` 的 `UserRuns.submit`、`RunQueue.claim` |
 | 本機大量讀寫檔案 | `with ThreadPoolExecutor(max_workers=N)`，逐一取 `future.result()` 並隔離單筆失敗 | `src/kstock/serving/build.py` |
 | 吃滿 CPU 又可能卡死的計算 | 放在自己的常駐程序：一條工作執行緒計算，主執行緒每秒回報進度、處理取消與逾時；停不下來就結束程序，由 systemd 重啟 | `src/kstock/backtest/worker/service.py` 的 `Worker` |
+| 一件計算裡有很多組互不相依的模擬 | `with ThreadPoolExecutor(max_workers=N)`；計算在會釋放 GIL 的編譯核心裡，只預排執行緒數兩倍的組數，依序收結果，結果才與執行緒數無關 | `src/kstock/backtest/optimize/search.py` 的 `run_all` |
 | 常駐輪詢 | 一條 `daemon=True` 執行緒，以 `Event.wait(秒)` 等待，停機時 `set()` 就會醒 | `src/kstock/live/service.py` 的 `_run` |
 | 從執行緒推給瀏覽器 | `EventHub.publish…`，內部走 `call_soon_threadsafe`；執行緒不得直接碰 `asyncio.Queue` | `src/kstock/server/routers/user/events.py` |
 | 寫行情或 `data/serve` | 在 collector 鎖內寫，行情一律經 `MarketStore`；工作由 daemon 執行時已經持鎖 | `src/kstock/ingest/lock.py`、`src/kstock/storage/market.py` |

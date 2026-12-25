@@ -3,7 +3,7 @@
 /** Excel 靠 BOM 認出 UTF-8。 */
 const BOM = "\uFEFF";
 
-export type Cell = string | number | null | undefined;
+export type Cell = string | number | boolean | null | undefined;
 
 function cell(value: Cell): string {
   if (value === null || value === undefined) return "";

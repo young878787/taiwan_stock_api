@@ -140,6 +140,8 @@ class Worker:
         done = task.finished
         if done is not None and (not done.partial or why == "cancelled"):
             # 停下的要求來得太晚、已經算完的，照樣保存完整結果
+            if run.kind == "optimization" and (holdout := done.result["periods"]["holdout"]):
+                done.result["holdout_views"] = 1 + self.queue.earlier_holdouts(run, holdout)
             self.queue.finish(
                 run.job_id,
                 "cancelled" if done.partial else "done",
