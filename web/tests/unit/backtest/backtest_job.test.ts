@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { describeProgress, followJob } from "../../../src/backtest/job";
-import { ApiError, describeError, type BacktestJobV2 } from "../../../src/data";
+import { ApiError, describeError, type BacktestJob } from "../../../src/data";
 import { job, RESULT } from "./backtest_support";
 
-function fakeApi(replies: (BacktestJobV2 | Error)[]) {
+function fakeApi(replies: (BacktestJob | Error)[]) {
   const calls: string[] = [];
   const next = (name: string) => {
     calls.push(name);
@@ -15,7 +15,7 @@ function fakeApi(replies: (BacktestJobV2 | Error)[]) {
   return { calls, submit: () => next("submit"), api: { getBacktest: () => next("get") } };
 }
 
-const run = (replies: (BacktestJobV2 | Error)[], signal = new AbortController().signal) => {
+const run = (replies: (BacktestJob | Error)[], signal = new AbortController().signal) => {
   const { api, submit, calls } = fakeApi(replies);
   const states: string[] = [];
   const done = followJob(api, submit, { signal, onUpdate: (j) => states.push(j.state), sleep: async () => {} });

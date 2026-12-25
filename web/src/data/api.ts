@@ -1,7 +1,7 @@
 /** API v2 型別化用戶端（設計文件 §6.1 全部端點）。 */
 import { createHttp, type HttpOptions, type Query } from "./http";
 import type { AuthUser, LoginRequest, PasswordRequest, Preference, PreferenceRequest } from "./types/account";
-import type { BacktestJobV2, BacktestList, BacktestTrades, BacktestUpdate, StrategySpecV2 } from "./types/backtest";
+import type { BacktestJob, BacktestList, BacktestTrades, BacktestUpdate, StrategySpec } from "./types/backtest";
 import type {
   BarsResponse,
   ChipsResponse,
@@ -128,17 +128,17 @@ export function createApiClient(options: HttpOptions = {}) {
 
     /** 策略積木目錄：表單依它產生。 */
     getStrategies: (signal?: AbortSignal) => get<StrategyCatalog>("/api/v2/strategies", undefined, signal),
-    submitBacktest: (spec: StrategySpecV2, signal?: AbortSignal) => post<BacktestJobV2>(BACKTESTS, spec, signal),
+    submitBacktest: (spec: StrategySpec, signal?: AbortSignal) => post<BacktestJob>(BACKTESTS, spec, signal),
     /** 之後的查詢、取消、刪除與回測共用。 */
-    submitOptimization: (spec: OptimizeSpec, signal?: AbortSignal) => post<BacktestJobV2>("/api/v2/optimizations", spec, signal),
+    submitOptimization: (spec: OptimizeSpec, signal?: AbortSignal) => post<BacktestJob>("/api/v2/optimizations", spec, signal),
     listBacktests: (query: { offset?: number; limit?: number } = {}, signal?: AbortSignal) => get<BacktestList>(BACKTESTS, query, signal),
-    getBacktest: (jobId: string, signal?: AbortSignal) => get<BacktestJobV2>(runPath(jobId), undefined, signal),
+    getBacktest: (jobId: string, signal?: AbortSignal) => get<BacktestJob>(runPath(jobId), undefined, signal),
     /** 一次最多 5,000 筆。 */
     getBacktestTrades: (jobId: string, query: { symbol?: string; offset?: number; limit?: number } = {}, signal?: AbortSignal) =>
       get<BacktestTrades>(`${runPath(jobId)}/trades`, query, signal),
     updateBacktest: (jobId: string, change: BacktestUpdate) =>
-      send(runPath(jobId), { method: "PATCH", body: change }, json<BacktestJobV2>),
-    cancelBacktest: (jobId: string) => post<BacktestJobV2>(`${runPath(jobId)}/cancel`, {}),
+      send(runPath(jobId), { method: "PATCH", body: change }, json<BacktestJob>),
+    cancelBacktest: (jobId: string) => post<BacktestJob>(`${runPath(jobId)}/cancel`, {}),
     deleteBacktest: (jobId: string) => remove(runPath(jobId)),
     listResearchReports: (signal?: AbortSignal) => get<ResearchReportsResponse>("/api/v2/research/reports", undefined, signal),
     getResearchReport: (name: string, signal?: AbortSignal) =>

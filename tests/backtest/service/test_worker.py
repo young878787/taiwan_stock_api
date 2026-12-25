@@ -105,6 +105,12 @@ def test_limitations_state_what_is_not_modelled(tmp_path):
         assert text in notes
     picked = engine.execute("backtest", resolved(strategy()), lambda *_: None, threading.Event()).result["limitations"]
     assert any("選股偏差" in note for note in picked)
+    assert not any("當沖" in note for note in picked)
+    tight = strategy(entry={"block": "always", "params": {}}, exits=[{"block": "stop_loss", "params": {"pct": 0.005}}],
+                     portfolio={"max_positions": 1, "reentry": "immediate"})
+    done = engine.execute("backtest", resolved(tight), lambda *_: None, threading.Event())
+    same_day = sum(a == b for a, b in zip(done.trades["entry_date"], done.trades["exit_date"], strict=True))
+    assert same_day > 0 and any(f"有 {same_day} 筆在進場當天就出場" in note for note in done.result["limitations"])
 
 
 def test_progress_is_visible_while_running(test_settings, user):

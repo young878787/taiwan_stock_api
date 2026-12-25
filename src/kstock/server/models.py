@@ -445,21 +445,6 @@ class ResearchReport(ContractModel):
     trades: list[CsvName]
 
 
-# ── 回測 ──
-
-
-class StrategyTemplate(ContractModel):
-    id: Literal["ema_cross", "macd_cross", "rsi_band", "breakout"]
-    title: str
-    description: str
-    params_schema: dict[str, Any]
-
-
-class StrategiesResponse(ContractModel):
-    schema_version: SchemaVersion
-    templates: list[StrategyTemplate]
-
-
 # ── 使用者資料清單 ──
 
 

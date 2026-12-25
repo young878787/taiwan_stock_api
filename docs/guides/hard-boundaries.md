@@ -69,6 +69,6 @@ HB-17～HB-22 的正確寫法見 [併發與排程使用手冊](concurrency.md)�
 | 成交量一律為股，張→股只在 Adapter 層 | 現有 normalizer 測試；新 adapter 需附單位測試（WP-A0 錄製樣本） |
 | 契約改動須附兩端實作的測試（檔案登錄與樣本一致性已由 HB-15 機器化） | 各 WP 驗收；前端由 WP-F1 起 |
 | 多 agent 檔案所有權（設計文件 §10.2「擁有路徑」） | PR 審查 |
-| 回測主數字為含成本淨績效、基準 TAIEX 含息報酬指數 | AGENTS 評估規則；WP-H 驗收測試 |
+| 回測主數字為含成本淨績效、基準 TAIEX 含息報酬指數 | AGENTS 評估規則；`tests/backtest/service/test_worker.py` |
 | commit 不署名 Claude／Anthropic 為共同作者 | 使用者全域規則 |
 | HB-12／HB-13（pytest）在 CI 執行 | **規劃中、暫不實作**（使用者 2026-12-21 決定）；目前 CI 只跑 lint，pytest 在本機 commit 前必跑 |

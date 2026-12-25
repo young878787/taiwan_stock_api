@@ -13,7 +13,7 @@ import {
   withUniverse,
   type FormValues,
 } from "../../../src/backtest/form/spec";
-import type { StrategySpecV2 } from "../../../src/data";
+import type { StrategySpec } from "../../../src/data";
 import { CATALOG, contract, FULL_SPEC, PRESET } from "./backtest_support";
 
 const base = (): FormValues => initialValues(CATALOG, PRESET);
@@ -113,14 +113,14 @@ describe("送出前檢查", () => {
 
 describe("設定 ↔ 表單", () => {
   it("來回一致；省略的參數補上預設值", () => {
-    const spec = validate(valuesFromSpec(FULL_SPEC, CATALOG), CATALOG).spec as StrategySpecV2;
+    const spec = validate(valuesFromSpec(FULL_SPEC, CATALOG), CATALOG).spec as StrategySpec;
     expect(spec).toMatchObject(FULL_SPEC);
     expect(spec.ranking?.params).toEqual({ days: 60, order: "high" });
     expect(validate(valuesFromSpec(spec, CATALOG), CATALOG).spec).toEqual(spec);
   });
 
   it("只有必填欄位的設定也能帶入", () => {
-    const minimal = contract<{ spec: StrategySpecV2 }>("examples/api/backtest_job/valid_legacy.json").spec;
+    const minimal = contract<{ spec: StrategySpec }>("examples/api/backtest_job/valid_legacy.json").spec;
     const { spec, errors } = validate(valuesFromSpec(minimal, CATALOG), CATALOG);
     expect(errors).toEqual({});
     expect(spec).toMatchObject(minimal);

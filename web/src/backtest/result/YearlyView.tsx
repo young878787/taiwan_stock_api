@@ -1,5 +1,5 @@
 /** 每年盈利：策略與大盤並列的長條圖，加上完整表格。 */
-import type { BacktestResultV2 } from "../../data";
+import type { BacktestResult } from "../../data";
 import { BENCHMARK_LABEL, count, percent, percentagePoints, tone, twd } from "../format";
 import { barPath, niceTicks } from "./axis";
 import { MARGIN, Tooltip, useCursor, useWidth, YAxis } from "./plot";
@@ -8,7 +8,7 @@ const HEIGHT = 220;
 const GAP = 2;
 const MAX_BAR = 24;
 
-type Year = BacktestResultV2["yearly"][number];
+type Year = BacktestResult["yearly"][number];
 const yearLabel = (row: Year): string => `${row.year}${row.partial ? "（未滿一年）" : ""}`;
 
 export function YearlyView({ yearly }: { yearly: readonly Year[] }) {

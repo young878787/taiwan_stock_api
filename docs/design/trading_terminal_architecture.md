@@ -257,9 +257,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 
 ### D8 回測：積木式 StrategySpec（JSON）+ 獨立回測服務
 
-> 2026-12-25 起改為第二版，做法與理由見[計畫書](../plans/active/2026-12-25-backtest-v2.md)。本節最前面是現行規格；其後「第一版」只留作歷史說明，成本表仍沿用。
-
-**第二版**
+> 2026-12-25 改為第二版，取代單檔模板回測；做法與理由見[計畫書](../plans/active/2026-12-25-backtest-v2.md)。
 
 - 策略由五種積木組成：宇宙、進場、過濾、排名、出場（`contracts/strategy_spec.schema.json`，`schema_version: 2`）。積木目錄 `contracts/strategy_blocks.json` 由程式的登錄產生，前端表單與最佳化範圍都以它為準。
 - 成交：策略觸發就成交，預設次日開盤；不模擬漲跌停與單量。每個欄位登錄可得時點，成交量、法人、融資券最早次日成交，選太早回 422。
@@ -267,11 +265,6 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 - 未解釋的價格跳動（普通股復權後仍超過 `price_limits.json` 的上限）報酬以 0 計並逐筆列出。
 - 執行在獨立的 `kstock-backtest.service`，以 PostgreSQL 當佇列；全服務一次 1 件、每人最多 5 件排隊、保存最近 200 筆。
 - 最佳化主數字用樣本外：保留期、滾動驗證、折減後 Sharpe、參數穩定度。
-
-**第一版（2026-12-25 以前）**
-
-- v1 只開放**模板**（EMA 交叉、MACD、RSI 區間、突破），以 `contracts/strategy_spec.schema.json` 描述；伺服器用 `kstock.indicators` + `kstock/backtest/engine.py` 執行。新增模板 = 加一個 Python 模組 + 註冊，前端表單由 schema 自動產生。
-- 評估規則完全沿用 AGENTS：t 收盤訊號 t+1 生效、報酬以復權計、基準 TAIEX 含息報酬指數、**主數字為淨績效**，免成本只作對照。
 - **成本依證券類別與期間計**（2026-12-21 使用者確認，[ADR 0006](../decisions/0006-cost-by-security-type.md)）：宇宙含 ETF，不能一律套股票的 0.3% 證交稅。成本表 `contracts/cost_schedule.json` 以「類別 × 生效區間」描述，回測依交易日查表：
 
   | 類別 | 手續費（買賣各） | 證交稅（賣出） | 備註 |
@@ -280,15 +273,13 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
   | ETF（股票型等） | 0.1425% | 0.1% | 來回 0.385% |
   | 債券 ETF | 0.1425% | 停徵 | 至 2036-12-31（延長 10 年的修正案 2026-12-22 立法院三讀通過；見下） |
   | ETN | 0.1425% | 0.1% | 同 ETF（櫃買中心 ETN 說明） |
-  | 現股當沖 | 0.1425% | 0.15% | 至 2027-12-31；v1 模板為 t+1 生效，不會產生當沖，僅列備查 |
+  | 現股當沖 | 0.1425% | 0.15% | 至 2027-12-31；進場當天就停損停利時屬當沖，回測仍以一般稅率計（保守），結果頁列出筆數 |
 
   類別判定依 instrument 表 `industry`（`ETF`／`上櫃ETF`／`上櫃指數股票型基金(ETF)` → ETF，其中代碼尾碼 `B` → 債券 ETF；`ETN`／`指數投資證券(ETN)` → ETN），判定不出時以股票稅率計（保守）。只看尾碼會誤判：特別股 `2882B` 國泰金乙特也以 B 結尾；槓桿／反向債券 ETF 尾碼為 L／R，不適用停徵。受益證券（REITs）稅率待查證，暫以股票計。
   債券 ETF 停徵延長案於 2026-12-22 三讀通過，成本表依 ADR 0007 第 6 條改為 2027-01-01～2036-12-31 停徵（`enacted`；查證當日尚未見總統公布）。同案把**主動式債券 ETF**（尾碼 `D`）自 2027-01-01 起納入停徵，v1 未另立類別，仍以 0.1% 保守計；槓桿／反向債券 ETF 不適用。
-- 結果固定附：`data_version`（資料最後日期 + 正本雜湊）、spec hash、執行指令等效參數 → 可重現（S6）。
-- **同標的買進持有對照**（2026-12-22 使用者同意）：`metrics.buy_and_hold`、`equity.buy_and_hold` 以同一個引擎、部位恆為 1 計算——同期間、同價格序列、同成本表與滑價；第一個可交易日收盤買進、損益自次日起；期末不賣出、不計出場成本（與策略期末持倉的處理一致）。主數字仍是策略淨績效。
-- 口徑不成立時明講：基準從缺時 `conventions.benchmark` 為 `unavailable`；正本沒有任何復權事件資料時 `conventions.returns` 為 `unadjusted_price_return`，畫面不得稱為復權含息。
-- 已知未建模，結果頁固定標註：漲跌停無法成交、手續費最低 20 元、零股與流動性衝擊。
-- 執行：程序內工作佇列（`ProcessPoolExecutor`，同時 1–2 個），狀態存 PostgreSQL `app.backtest_runs`，只有送件者看得到；不引入 Celery/Redis。
+- 結果固定附 `data_version`（資料最後日期＋正本雜湊）與 `spec_hash`，同設定、同資料可重現（S6）。
+- 對照：大盤為 TAIEX 含息報酬指數；單檔另列同標的買進持有。大盤資料不足時 `conventions.benchmark` 為 `unavailable`；沒有復權事件時 `conventions.returns` 為 `unadjusted_price_return`，畫面不得稱為含息。
+- 第一版的紀錄保留（`legacy`）：不顯示結果圖，可載入設定用現行引擎重跑。
 - qlab 因子投組回測 v1 只做**結果檢視**（讀既有報告與 trades CSV），不從前端觸發長時間 RD-Agent。
 
 ### D9 API 與唯一入口
@@ -534,10 +525,9 @@ offset  型別         內容
 | `contracts/fixtures/adjust/` | 復權樣本（前／向後復權因子、線條錨點換算，D3／D7） |
 | `contracts/fixtures/resample/` | 週／月 K 重採樣樣本（2026-12-22 新增，計畫 P5）：週＝ISO 週、月＝曆月，桶日期＝桶內最後交易日，無成交列不參與價格，先復權再重採樣，暫值量加總並標示 |
 | `contracts/fixtures/quotes/` | 最後交易日行情樣本（2026-12-22 新增）：除權息、停牌後復牌、當日無成交、首日上市、暫值、30 日均量視窗；後端 `kstock.serving.quotes` 與前端 `quoteOf` 共用 |
-| `contracts/fixtures/backtest/` | 回測樣本（2026-12-25 新增）：價格整理、撮合順序、記帳與指標，涵蓋 D8 第二版的成交規則 B1～B20 |
+| `contracts/fixtures/backtest/` | 回測樣本（2026-12-25 新增）：價格整理、撮合順序、記帳與指標，涵蓋成交規則 B1～B20 |
 | `contracts/tools/` | 參考實作（標準庫）與樣本產生腳本 `gen_fixtures.py`；正式程式不得 import（HB-14） |
 | `contracts/strategy_spec.schema.json` | 回測請求 v2（D8）：宇宙、期間、週期、五種積木、投組、成交、成本、資金 |
-| `contracts/strategy_spec_v1.schema.json` | 第一版回測請求；新執行路徑接手後移除 |
 | `contracts/optimize_spec.schema.json` | 參數最佳化請求：搜尋範圍、方法、目標、條件、驗證方式 |
 | `contracts/strategy_blocks.json` | 策略積木目錄：欄位可得時點、積木參數、指標定義。由 `uv run python -m kstock.backtest.blocks` 產生，不手改（測試比對）；Schema：`contracts/strategy_blocks.schema.json` |
 | `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |

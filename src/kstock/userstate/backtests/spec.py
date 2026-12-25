@@ -52,7 +52,7 @@ class CostSpecV2(ContractModel):
     category_override: Category | None = None
 
 
-class StrategySpecV2(ContractModel):
+class StrategySpec(ContractModel):
     """POST /api/v2/backtests 的請求本體；`model_dump()` 會補齊積木參數以外的預設值。"""
 
     schema_version: SpecVersion
@@ -94,7 +94,7 @@ class OptimizeSpec(ContractModel):
     """POST /api/v2/optimizations 的請求本體。"""
 
     schema_version: SchemaVersion
-    base: StrategySpecV2
+    base: StrategySpec
     space: Annotated[list[SearchAxis], Field(min_length=1, max_length=6)]
     method: Literal["grid", "random"] = "grid"
     max_trials: Annotated[JsonInt, Field(ge=2, le=5000)] = 1000

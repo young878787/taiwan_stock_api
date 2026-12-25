@@ -11,7 +11,7 @@ export type ExitReason = "signal" | "stop_loss" | "take_profit" | "trailing_stop
  * POST /api/v2/backtests、/api/v2/optimizations（202 或 200）與 GET /api/v2/backtests/{job_id}
  * 200＝相同設定、相同 data_version 已有結果，直接回既有工作。legacy＝第一版的紀錄：沒有 result，spec 已轉成 v2，可用新引擎重跑。取消的最佳化若已完成部分組合，result 仍有內容。
  */
-export interface BacktestJobV2 {
+export interface BacktestJob {
   job_id: string;
   kind: "backtest" | "optimization";
   state: "queued" | "running" | "done" | "failed" | "cancelled";
@@ -35,18 +35,18 @@ export interface BacktestJobV2 {
     total: number;
     label: string;
   } | null;
-  spec: StrategySpecV2 | OptimizeSpec;
+  spec: StrategySpec | OptimizeSpec;
   error: {
     error_type: string;
     message: string;
   } | null;
-  result: BacktestResultV2 | OptimizeResult | null;
+  result: BacktestResult | OptimizeResult | null;
 }
 /**
  * 回測 StrategySpec v2（五種積木、投組、只做多）
  * POST /api/v2/backtests 的請求本體。積木 id 與參數以 contracts/strategy_blocks.json 為準，由伺服器檢查（不符回 422）；欄位的可得時點決定最早能成交的時點，選太早也回 422。固定口徑：訊號與報酬用向後復權含息價，成交價、股數與手續費用原始價；基準為 TAIEX 報酬指數（含息）；策略觸發就成交，不模擬漲跌停與單量。
  */
-export interface StrategySpecV2 {
+export interface StrategySpec {
   schema_version: 2;
   /**
    * 給自己看的名稱；不影響結果，不計入 spec_hash
@@ -135,7 +135,7 @@ export interface BlockCall {
  * 回測結果 v2
  * GET /api/v2/backtests/{job_id} 在 kind=backtest、state=done 時的 result。金額單位為元，所有數字都已扣成本。交易明細另見 api/backtest_trades。
  */
-export interface BacktestResultV2 {
+export interface BacktestResult {
   schema_version: 2;
   data_version: DataVersion;
   /**

@@ -1,7 +1,7 @@
 /** 參數最佳化分頁：策略設定（與回測共用）、搜尋設定、進度與結果。 */
 import { useEffect, useState } from "preact/hooks";
 
-import type { ApiClient, OptimizeResult, OptimizeSpec, StrategyCatalog, StrategySpecV2 } from "../../data";
+import type { ApiClient, OptimizeResult, OptimizeSpec, StrategyCatalog, StrategySpec } from "../../data";
 import type { Errors, FormValues, Preset } from "../form/spec";
 import { FormShell, StrategyFields } from "../form/StrategyForm";
 import { JobStatus } from "../JobStatus";
@@ -24,7 +24,7 @@ interface Props {
   onValues(values: FormValues): void;
   onSearch(search: SearchValues): void;
   /** 用這份設定跑一般回測。 */
-  onRun(spec: StrategySpecV2): void;
+  onRun(spec: StrategySpec): void;
 }
 
 export function OptimizeView({ api, active, job, catalog, values, preset, search, onValues, onSearch, onRun }: Props) {

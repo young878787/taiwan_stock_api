@@ -12,7 +12,7 @@ from typing import Any
 from pydantic import TypeAdapter, ValidationError
 
 from kstock.userstate.backtests.catalog import BlockParam, StrategyBlock, StrategyCatalog
-from kstock.userstate.backtests.spec import BlockCall, StrategySpecV2
+from kstock.userstate.backtests.spec import BlockCall, StrategySpec
 from kstock.userstate.contract import Symbol
 
 FILE_NAME = "strategy_blocks.json"
@@ -83,7 +83,7 @@ def _call(call: BlockCall, kind: str, loc: tuple, catalog: StrategyCatalog) -> t
     return found, {"block": call.block, "params": params}
 
 
-def resolve(spec: StrategySpecV2, contracts_dir: Path) -> dict:
+def resolve(spec: StrategySpec, contracts_dir: Path) -> dict:
     """檢查並補齊全部預設值；回傳的內容足以重跑，格式仍符合 strategy_spec 契約。"""
     catalog = load_catalog(contracts_dir)
     if spec.period.start >= spec.period.end:

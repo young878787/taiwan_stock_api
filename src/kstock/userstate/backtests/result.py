@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from kstock.userstate.backtests.spec import Category, Execution, Objective, Scalar, SpecVersion, StrategySpecV2
+from kstock.userstate.backtests.spec import Category, Execution, Objective, Scalar, SpecVersion, StrategySpec
 from kstock.userstate.contract import (
     ContractModel,
     DataVersion,
@@ -154,7 +154,7 @@ class AnomalyRow(ContractModel):
     held: bool
 
 
-class BacktestResultV2(ContractModel):
+class BacktestResult(ContractModel):
     schema_version: SpecVersion
     data_version: DataVersion
     spec_hash: Sha256Hex
@@ -244,7 +244,7 @@ class Trial(ContractModel):
 
 class BestTrial(ContractModel):
     params: dict[str, Scalar]
-    spec: StrategySpecV2
+    spec: StrategySpec
     in_sample: TrialMetrics
     holdout: TrialMetrics | None
     holdout_benchmark: float | None

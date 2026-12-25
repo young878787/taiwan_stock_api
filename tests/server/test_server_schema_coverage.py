@@ -29,7 +29,7 @@ from server_support import (
 from kstock.backtest.blocks.check import resolve
 from kstock.db import open_database
 from kstock.server import create_app
-from kstock.userstate.backtests.spec import StrategySpecV2
+from kstock.userstate.backtests.spec import StrategySpec
 
 
 @dataclass(frozen=True)
@@ -226,7 +226,7 @@ _WRITE = ("PUT", "POST", "PATCH", "DELETE")
 
 def _seed_run(api, state: str) -> None:
     conf = api.app.state.settings
-    spec = resolve(StrategySpecV2.model_validate(_SPEC), conf.contracts_dir)
+    spec = resolve(StrategySpec.model_validate(_SPEC), conf.contracts_dir)
     created, _ = user_store(conf).backtests.submit(
         "backtest", spec, name="", spec_hash="0" * 64, data_version="2026-02-12+00000000", request_id=None
     )

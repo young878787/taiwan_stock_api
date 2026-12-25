@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../../../src/data/api";
 import { ApiError } from "../../../src/data/http";
 import { contractJson } from "./fixtures";
-import type { StrategySpecV2 } from "../../../src/data/types/backtest";
+import type { StrategySpec } from "../../../src/data/types/backtest";
 import type { Layout, Watchlist } from "../../../src/data/types/user";
 
 interface Call {
@@ -29,7 +29,7 @@ function stub(respond: (call: Call) => Response = () => Response.json({})) {
 
 const watchlist = contractJson<Watchlist>("examples/api/watchlist/valid_core.json");
 const layout = contractJson<Layout>("examples/api/layout/valid_default.json");
-const spec = contractJson<StrategySpecV2>("examples/strategy_spec/valid_portfolio_full.json");
+const spec = contractJson<StrategySpec>("examples/strategy_spec/valid_portfolio_full.json");
 
 const JOB = "7e1d2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b";
 

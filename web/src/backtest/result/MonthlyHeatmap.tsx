@@ -1,10 +1,10 @@
 /** 月報酬熱圖：格子裡直接寫數字，顏色只是輔助；漲紅跌綠、零為底色，分四級。 */
 import { useState } from "preact/hooks";
 
-import type { BacktestResultV2 } from "../../data";
+import type { BacktestResult } from "../../data";
 import { EMPTY, percent } from "../format";
 
-type Month = BacktestResultV2["monthly"][number];
+type Month = BacktestResult["monthly"][number];
 type View = "net" | "benchmark" | "excess";
 
 const VIEWS: [View, string][] = [

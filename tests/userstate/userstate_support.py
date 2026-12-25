@@ -12,17 +12,17 @@ from conftest import ensure_user
 
 from kstock.config.settings import Settings
 from kstock.userstate import (
-    BacktestJob,
-    BacktestResult,
     DrawingOpsRequest,
     DrawingOpsResponse,
     DrawingSet,
     Layout,
-    StrategySpec,
     UserStates,
     UserStateStore,
     Watchlist,
 )
+from kstock.userstate.backtests.job import BacktestJob
+from kstock.userstate.backtests.result import BacktestResult, OptimizeResult
+from kstock.userstate.backtests.spec import OptimizeSpec, StrategySpec
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 
@@ -33,9 +33,11 @@ CASES = {
     "drawing_ops_response": ("api/drawing_ops_response.schema.json", "api/drawing_ops_response", DrawingOpsResponse),
     "layout": ("api/layout.schema.json", "api/layout", Layout),
     "watchlist": ("api/watchlist.schema.json", "api/watchlist", Watchlist),
-    "backtest_job": ("api/backtest_job_v1.schema.json", "api/backtest_job_v1", BacktestJob),
-    "backtest_result": ("api/backtest_result_v1.schema.json", "api/backtest_result_v1", BacktestResult),
-    "strategy_spec": ("strategy_spec_v1.schema.json", "strategy_spec_v1", StrategySpec),
+    "backtest_job": ("api/backtest_job.schema.json", "api/backtest_job", BacktestJob),
+    "backtest_result": ("api/backtest_result.schema.json", "api/backtest_result", BacktestResult),
+    "strategy_spec": ("strategy_spec.schema.json", "strategy_spec", StrategySpec),
+    "optimize_spec": ("optimize_spec.schema.json", "optimize_spec", OptimizeSpec),
+    "optimize_result": ("api/optimize_result.schema.json", "api/optimize_result", OptimizeResult),
 }
 
 

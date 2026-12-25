@@ -1,5 +1,5 @@
 /** 最佳化表單的狀態邏輯（無 DOM）：可搜尋的參數、範圍展開、送出前檢查、把一組參數填回策略。 */
-import type { BlockParam, OptimizeSpec, StrategyCatalog, StrategySpecV2 } from "../../data";
+import type { BlockParam, OptimizeSpec, StrategyCatalog, StrategySpec } from "../../data";
 import { errorsFromServer, isPercent, toText, unitOf, usedBlocks, validate, type Errors, type FormValues } from "../form/spec";
 
 export type Objective = NonNullable<OptimizeSpec["objective"]>;
@@ -223,7 +223,7 @@ export function searchFromSpec(spec: OptimizeSpec, options: readonly Candidate[]
 }
 
 /** 把一組參數填進策略，拿去跑一般回測。 */
-export function applyParams(base: StrategySpecV2, params: Readonly<Record<string, Scalar>>): StrategySpecV2 {
+export function applyParams(base: StrategySpec, params: Readonly<Record<string, Scalar>>): StrategySpec {
   const spec = structuredClone(base) as unknown as Record<string, unknown>;
   for (const [path, value] of Object.entries(params)) {
     const steps = path.split(".");
@@ -232,5 +232,5 @@ export function applyParams(base: StrategySpecV2, params: Readonly<Record<string
     const target = path.startsWith("portfolio.") ? place : ((place.params ??= {}) as Record<string, unknown>);
     target[name] = value;
   }
-  return spec as unknown as StrategySpecV2;
+  return spec as unknown as StrategySpec;
 }

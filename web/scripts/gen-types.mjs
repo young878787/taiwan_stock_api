@@ -28,7 +28,7 @@ const GROUPS = {
   account: ["api/auth_user", "api/login_request", "api/password_request", "api/preference", "api/preference_request"],
   user: ["api/drawing_event", "api/drawing_ops_request", "api/drawing_ops_response", "api/layout", "api/layout_list", "api/watchlist", "api/watchlist_list", "drawing"],
   system: ["api/alerts", "api/job_runs", "api/logs", "api/system_status", "log_event"],
-  research: ["api/backtest_job_v1", "api/backtest_result_v1", "api/strategies_v1", "api/research_reports", "api/research_report", "strategy_spec_v1", "api/market_cap"],
+  research: ["api/research_reports", "api/research_report", "api/market_cap"],
   backtest: ["api/backtest_job", "api/backtest_list", "api/backtest_result", "api/backtest_trades", "api/backtest_update", "strategy_spec"],
   strategy: ["api/optimize_result", "api/strategies", "optimize_spec", "strategy_blocks"],
 };
@@ -50,14 +50,7 @@ const ROOT_NAMES = {
   "api/quotes": "QuotesResponse",
   "api/research_report": "ResearchReport",
   "api/research_reports": "ResearchReportsResponse",
-  "api/strategies_v1": "StrategiesResponse",
-  "api/backtest_job_v1": "BacktestJob",
-  "api/backtest_result_v1": "BacktestResult",
-  strategy_spec_v1: "StrategySpec",
   "api/strategies": "StrategyCatalogResponse",
-  "api/backtest_job": "BacktestJobV2",
-  "api/backtest_result": "BacktestResultV2",
-  strategy_spec: "StrategySpecV2",
   strategy_blocks: "StrategyCatalog",
   "api/symbol_list": "SymbolListResponse",
   "api/watchlist_list": "WatchlistListResponse",
@@ -72,7 +65,6 @@ const DEF_NAMES = {
   strategy_spec: { block: "BlockCall" },
   strategy_blocks: { available: "FieldAvailability", param: "BlockParam", block: "StrategyBlock" },
   optimize_spec: { axis: "SearchAxis" },
-  strategy_spec_v1: { ema_cross: "EmaCrossParams", macd_cross: "MacdCrossParams", rsi_band: "RsiBandParams", breakout: "BreakoutParams" },
 };
 /** 只有定義、本身不描述任何回應的 Schema。 */
 const DEFS_ONLY = new Set(["api/common"]);
@@ -91,19 +83,18 @@ const OPENAPI_SOURCES = {
 };
 /** 與 Schema 型別比對的項目（左欄為 Schema 型別名）。 */
 const OPENAPI_COMPARED = [
-  "AlertsResponse", "AuthUser", "BacktestJobV2", "BacktestList", "BacktestResultV2", "BacktestTrades", "BacktestUpdate", "BarsResponse", "BlockCall", "BlockParam", "ChipsResponse", "DrawingItem",
+  "AlertsResponse", "AuthUser", "BacktestJob", "BacktestList", "BacktestResult", "BacktestTrades", "BacktestUpdate", "BarsResponse", "BlockCall", "BlockParam", "ChipsResponse", "DrawingItem",
   "DrawingOp", "DrawingOpResult", "DrawingOpsRequest", "DrawingOpsResponse", "DrawingPoint", "DrawingSet", "DrawingStyle",
   "ErrorBody", "Indicator", "IndicatorCatalog", "IndicatorComputeRequest", "IndicatorComputeResponse", "IntradayBarsResponse",
   "JobRunsResponse", "Layout", "LayoutListResponse", "LiveFocusRequest", "LiveQuotesResponse", "LogEvent", "LoginRequest", "LogsResponse", "MarketCapResponse", "OptimizeResult", "OptimizeSpec", "Param",
   "PasswordRequest", "Preference", "PreferenceRequest", "QueryBarsResponse", "QueryChipsResponse", "QuotesResponse", "ResearchReport",
-  "ResearchReportsResponse", "SearchAxis", "StrategyBlock", "StrategyCatalog", "StrategySpecV2", "SymbolListResponse", "SymbolMeta", "SystemStatus",
+  "ResearchReportsResponse", "SearchAxis", "StrategyBlock", "StrategyCatalog", "StrategySpec", "SymbolListResponse", "SymbolMeta", "SystemStatus",
   "Watchlist", "WatchlistListResponse",
 ];
-/** 只有定義、OpenAPI 沒有對應元件；drawing_event 是 SSE 的 data，OpenAPI 只描述成字串。v1 是舊紀錄的格式，API 不再使用。 */
+/** 只有定義、OpenAPI 沒有對應元件；drawing_event 是 SSE 的 data，OpenAPI 只描述成字串。 */
 const OPENAPI_MISSING = new Set([
   "api/common", "api/drawing_event",
   "api/strategies", // 內容就是 strategy_blocks 的別名
-  "api/backtest_job_v1", "api/backtest_result_v1", "api/strategies_v1", "strategy_spec_v1",
 ]);
 
 const pascal = (s) => s.split(/[_\-/]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
@@ -113,7 +104,6 @@ function loadSchemas() {
     ...readdirSync(join(CONTRACTS, "api")).filter((f) => f.endsWith(".schema.json")).map((f) => `api/${f}`),
     "drawing.schema.json",
     "strategy_spec.schema.json",
-    "strategy_spec_v1.schema.json",
     "optimize_spec.schema.json",
     "strategy_blocks.schema.json",
     "log_event.schema.json", // logs.schema.json 引用

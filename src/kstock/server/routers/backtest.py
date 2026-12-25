@@ -16,10 +16,10 @@ from kstock.server.routers.common import AppSettings, require
 from kstock.server.routers.user.shared import DELETE_ERRORS, Store, deleted
 from kstock.storage.market_read import market_snapshot
 from kstock.userstate.backtests.catalog import StrategyCatalog
-from kstock.userstate.backtests.job import BacktestJobV2, BacktestList, BacktestUpdate
+from kstock.userstate.backtests.job import BacktestJob, BacktestList, BacktestUpdate
 from kstock.userstate.backtests.result import BacktestTrades
 from kstock.userstate.backtests.runs import RunActive, TooManyRuns, UserRuns
-from kstock.userstate.backtests.spec import OptimizeSpec, StrategySpecV2
+from kstock.userstate.backtests.spec import OptimizeSpec, StrategySpec
 
 router = APIRouter(prefix="/api/v2", tags=["backtest"])
 
@@ -27,7 +27,7 @@ JobIdPath = Annotated[str, Path(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-f
 SymbolQuery = Annotated[str | None, Query(pattern=r"^[0-9]{4}[0-9A-Z]{0,2}$")]
 Offset = Annotated[int, Query(ge=0, le=1_000_000)]
 SUBMIT_RESPONSES: dict[int | str, dict[str, Any]] = {
-    200: {"model": BacktestJobV2, "description": "相同設定、相同資料版本已有工作，直接回傳"},
+    200: {"model": BacktestJob, "description": "相同設定、相同資料版本已有工作，直接回傳"},
     **errors(413, 415, 422, 503),
     429: {"model": ErrorBody, "description": "排隊中的工作已達上限"},
 }
@@ -71,8 +71,8 @@ def list_strategies(request: Request, settings: AppSettings) -> Response:
     return cached(request, (settings.contracts_dir / FILE_NAME).read_bytes())
 
 
-@router.post("/backtests", status_code=202, response_model=BacktestJobV2, responses=SUBMIT_RESPONSES)
-def submit_backtest(spec: StrategySpecV2, settings: AppSettings, store: Store) -> Response:
+@router.post("/backtests", status_code=202, response_model=BacktestJob, responses=SUBMIT_RESPONSES)
+def submit_backtest(spec: StrategySpec, settings: AppSettings, store: Store) -> Response:
     try:
         resolved = resolve(spec, settings.contracts_dir)
         version = data_version(settings, resolved)
@@ -81,7 +81,7 @@ def submit_backtest(spec: StrategySpecV2, settings: AppSettings, store: Store) -
     return enqueue(store, "backtest", resolved, name=spec.name, digest=spec_hash(resolved), version=version)
 
 
-@router.post("/optimizations", status_code=202, response_model=BacktestJobV2, responses=SUBMIT_RESPONSES)
+@router.post("/optimizations", status_code=202, response_model=BacktestJob, responses=SUBMIT_RESPONSES)
 def submit_optimization(spec: OptimizeSpec, settings: AppSettings, store: Store) -> Response:
     """參數最佳化：進度、取消、結果與刪除共用 /backtests/{job_id}。"""
     try:
@@ -109,12 +109,12 @@ def list_backtests(
     return uncached({"total": total, "next_offset": end if end < total else None, "items": items})
 
 
-@router.get("/backtests/{job_id}", response_model=BacktestJobV2, responses=errors(404, 422))
+@router.get("/backtests/{job_id}", response_model=BacktestJob, responses=errors(404, 422))
 def get_backtest(job_id: JobIdPath, store: Store) -> Response:
     return uncached(_job(store.backtests, job_id))
 
 
-@router.patch("/backtests/{job_id}", response_model=BacktestJobV2, responses=errors(404, 413, 415, 422))
+@router.patch("/backtests/{job_id}", response_model=BacktestJob, responses=errors(404, 413, 415, 422))
 def update_backtest(job_id: JobIdPath, change: BacktestUpdate, store: Store) -> Response:
     """改名稱或釘選；釘選的紀錄不會被自動清除。"""
     store.backtests.update(job_id, name=change.name, pinned=change.pinned)
@@ -141,7 +141,7 @@ def get_backtest_trades(
 
 
 @router.post(
-    "/backtests/{job_id}/cancel", status_code=202, response_model=BacktestJobV2, responses={**errors(404, 422), **_ACTIVE}
+    "/backtests/{job_id}/cancel", status_code=202, response_model=BacktestJob, responses={**errors(404, 422), **_ACTIVE}
 )
 def cancel_backtest(job_id: JobIdPath, store: Store) -> Response:
     """排隊中的立即取消；執行中的在下一個檢查點停下，最佳化會保留已完成的組合。"""

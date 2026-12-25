@@ -298,7 +298,7 @@
         "title": "AuthUser",
         "type": "object"
       },
-      "BacktestJobV2": {
+      "BacktestJob": {
         "additionalProperties": false,
         "properties": {
           "data_version": {
@@ -316,7 +316,7 @@
           "error": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/JobErrorV2"
+                "$ref": "#/components/schemas/JobError"
               },
               {
                 "type": "null"
@@ -397,7 +397,7 @@
           "result": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/BacktestResultV2"
+                "$ref": "#/components/schemas/BacktestResult"
               },
               {
                 "$ref": "#/components/schemas/OptimizeResult"
@@ -411,7 +411,7 @@
           "spec": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/StrategySpecV2"
+                "$ref": "#/components/schemas/StrategySpec"
               },
               {
                 "$ref": "#/components/schemas/OptimizeSpec"
@@ -466,7 +466,7 @@
           "error",
           "result"
         ],
-        "title": "BacktestJobV2",
+        "title": "BacktestJob",
         "type": "object"
       },
       "BacktestList": {
@@ -523,7 +523,7 @@
           "error": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/JobErrorV2"
+                "$ref": "#/components/schemas/JobError"
               },
               {
                 "type": "null"
@@ -631,7 +631,7 @@
         "title": "BacktestListItem",
         "type": "object"
       },
-      "BacktestResultV2": {
+      "BacktestResult": {
         "additionalProperties": false,
         "properties": {
           "anomalies": {
@@ -741,7 +741,7 @@
           "anomalies",
           "limitations"
         ],
-        "title": "BacktestResultV2",
+        "title": "BacktestResult",
         "type": "object"
       },
       "BacktestTrades": {
@@ -1005,7 +1005,7 @@
             "type": "object"
           },
           "spec": {
-            "$ref": "#/components/schemas/StrategySpecV2"
+            "$ref": "#/components/schemas/StrategySpec"
           }
         },
         "required": [
@@ -2759,7 +2759,7 @@
         "title": "IntradayColumns",
         "type": "object"
       },
-      "JobErrorV2": {
+      "JobError": {
         "additionalProperties": false,
         "properties": {
           "error_type": {
@@ -2775,7 +2775,7 @@
           "error_type",
           "message"
         ],
-        "title": "JobErrorV2",
+        "title": "JobError",
         "type": "object"
       },
       "JobProgress": {
@@ -4462,7 +4462,7 @@
         "description": "POST /api/v2/optimizations 的請求本體。",
         "properties": {
           "base": {
-            "$ref": "#/components/schemas/StrategySpecV2"
+            "$ref": "#/components/schemas/StrategySpec"
           },
           "constraints": {
             "$ref": "#/components/schemas/OptimizeConstraints"
@@ -6133,7 +6133,7 @@
         "title": "StrategyCatalog",
         "type": "object"
       },
-      "StrategySpecV2": {
+      "StrategySpec": {
         "additionalProperties": false,
         "description": "POST /api/v2/backtests 的請求本體；`model_dump()` 會補齊積木參數以外的預設值。",
         "properties": {
@@ -6216,7 +6216,7 @@
           "period",
           "entry"
         ],
-        "title": "StrategySpecV2",
+        "title": "StrategySpec",
         "type": "object"
       },
       "SymbolListResponse": {
@@ -7716,7 +7716,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/StrategySpecV2"
+                "$ref": "#/components/schemas/StrategySpec"
               }
             }
           },
@@ -7727,7 +7727,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BacktestJobV2"
+                  "$ref": "#/components/schemas/BacktestJob"
                 }
               }
             },
@@ -7737,7 +7737,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BacktestJobV2"
+                  "$ref": "#/components/schemas/BacktestJob"
                 }
               }
             },
@@ -7914,7 +7914,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BacktestJobV2"
+                  "$ref": "#/components/schemas/BacktestJob"
                 }
               }
             },
@@ -7996,7 +7996,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BacktestJobV2"
+                  "$ref": "#/components/schemas/BacktestJob"
                 }
               }
             },
@@ -8090,7 +8090,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BacktestJobV2"
+                  "$ref": "#/components/schemas/BacktestJob"
                 }
               }
             },
@@ -9018,7 +9018,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BacktestJobV2"
+                  "$ref": "#/components/schemas/BacktestJob"
                 }
               }
             },
@@ -9028,7 +9028,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BacktestJobV2"
+                  "$ref": "#/components/schemas/BacktestJob"
                 }
               }
             },

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import type { AdjustView, ChartPort, ThemeName } from "../../chart";
-import { describeError, isoToDays, type BacktestResultV2, type BarColumns, type BarsLoader } from "../../data";
+import { describeError, isoToDays, type BacktestResult, type BarColumns, type BarsLoader } from "../../data";
 import { count, exitLabel, percent, tone, twd, type Trade } from "../format";
 import { markersOf, type TradesApi } from "./trades";
 
@@ -36,7 +36,7 @@ export interface Focus {
 }
 
 interface SymbolListProps {
-  symbols: BacktestResultV2["symbols"];
+  symbols: BacktestResult["symbols"];
   selected: string;
   onSelect(symbol: string): void;
 }
@@ -86,7 +86,7 @@ function SymbolList({ symbols, selected, onSelect }: SymbolListProps) {
 export interface TradeChartProps {
   api: TradesApi;
   jobId: string;
-  result: BacktestResultV2;
+  result: BacktestResult;
   focus: Focus;
   onFocus(focus: Focus): void;
   loader: BarsLoader;

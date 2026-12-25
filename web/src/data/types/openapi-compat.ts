@@ -8,13 +8,13 @@ import type {
   PreferenceRequest,
 } from "./account";
 import type {
-  BacktestJobV2,
+  BacktestJob,
   BacktestList,
-  BacktestResultV2,
+  BacktestResult,
   BacktestTrades,
   BacktestUpdate,
   BlockCall,
-  StrategySpecV2,
+  StrategySpec,
 } from "./backtest";
 import type {
   BarsResponse,
@@ -82,9 +82,9 @@ type Assert<T extends true> = T;
 export type OpenapiCompat = [
   Assert<Same<AlertsResponse, Api["AlertsResponse"]>>,
   Assert<Same<AuthUser, Api["AuthUser"]>>,
-  Assert<Same<BacktestJobV2, Backtest["BacktestJobV2"]>>,
+  Assert<Same<BacktestJob, Backtest["BacktestJob"]>>,
   Assert<Same<BacktestList, Backtest["BacktestList"]>>,
-  Assert<Same<BacktestResultV2, Backtest["BacktestResultV2"]>>,
+  Assert<Same<BacktestResult, Backtest["BacktestResult"]>>,
   Assert<Same<BacktestTrades, Backtest["BacktestTrades"]>>,
   Assert<Same<BacktestUpdate, Backtest["BacktestUpdate"]>>,
   Assert<Same<BarsResponse, Api["BarsResponse"]>>,
@@ -128,7 +128,7 @@ export type OpenapiCompat = [
   Assert<Same<SearchAxis, Backtest["SearchAxis"]>>,
   Assert<Same<StrategyBlock, Backtest["StrategyBlock"]>>,
   Assert<Same<StrategyCatalog, Backtest["StrategyCatalog"]>>,
-  Assert<Same<StrategySpecV2, Backtest["StrategySpecV2"]>>,
+  Assert<Same<StrategySpec, Backtest["StrategySpec"]>>,
   Assert<Same<SymbolListResponse, Api["SymbolListResponse"]>>,
   Assert<Same<SymbolMeta, Api["SymbolMeta"]>>,
   Assert<Same<SystemStatus, Api["SystemStatus"]>>,

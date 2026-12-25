@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from kstock.backtest.blocks.check import SpecError, load_catalog, param_value, resolve, spec_hash
 from kstock.userstate.backtests.catalog import BlockParam, StrategyCatalog
-from kstock.userstate.backtests.spec import OptimizeSpec, PortfolioSpec, StrategySpecV2
+from kstock.userstate.backtests.spec import OptimizeSpec, PortfolioSpec, StrategySpec
 
 _PLACES = {"universe": "宇宙", "entry": "進場", "ranking": "排名", "filters": "過濾", "exits": "出場"}
 _PORTFOLIO = {"max_positions": ("最多同時持有", "檔"), "reentry": ("停損停利後再進場", None)}
@@ -137,7 +137,7 @@ def params_at(document: Mapping[str, Any], point: tuple[int, ...]) -> dict[str, 
 def candidate(document: Mapping[str, Any], point: tuple[int, ...], contracts_dir: Path) -> dict[str, Any] | None:
     """一組參數的完整策略；參數互相矛盾（例：快線不小於慢線）時為 None。"""
     try:
-        return resolve(StrategySpecV2.model_validate(combine(document["base"], params_at(document, point))), contracts_dir)
+        return resolve(StrategySpec.model_validate(combine(document["base"], params_at(document, point))), contracts_dir)
     except SpecError:
         return None
 

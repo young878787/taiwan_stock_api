@@ -75,6 +75,9 @@ def limitations(
     if (trades["reason"] == DELISTED).any():
         notes.append("下市股以最後一個有價日的收盤價強制出場，實際可能拿不到這個價格。")
 
+    if same_day := int((trades["exit_row"] == trades["entry_row"]).sum()):
+        notes.append(f"有 {same_day} 筆在進場當天就出場，屬當沖；證交稅仍以一般稅率計，成本偏保守。")
+
     calls = [spec["universe"], spec["entry"], *spec["filters"], *spec["exits"], *([spec["ranking"]] if spec["ranking"] else [])]
     by_id = {block.id: block for block in catalog.blocks}
     used = {name for call in calls for name in by_id[call["block"]].fields}

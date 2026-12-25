@@ -18,7 +18,7 @@ from kstock.backtest.blocks.check import SpecError, resolve, spec_hash
 from kstock.backtest.blocks.evaluate import Evaluator, StrategyError, compute
 from kstock.backtest.engine import run_backtest
 from kstock.backtest.panel import View, load_panel
-from kstock.userstate.backtests.spec import StrategySpecV2
+from kstock.userstate.backtests.spec import StrategySpec
 
 COSTS = json.loads((CONTRACTS / "cost_schedule.json").read_text(encoding="utf-8"))["entries"]
 CUT = 200
@@ -35,7 +35,7 @@ def spec_of(**changes) -> dict:
         "portfolio": {"max_positions": 4},
         "capital_twd": 1_000_000.0,
     }
-    return resolve(StrategySpecV2.model_validate({**base, **changes}), CONTRACTS)
+    return resolve(StrategySpec.model_validate({**base, **changes}), CONTRACTS)
 
 
 _BUILT: dict[str, object] = {}  # 資料庫每個測試一個，所以只在第一次用到時建，之後共用面板
@@ -258,7 +258,7 @@ def test_hash_ignores_name_and_spelled_out_defaults():
 
 def test_resolved_settings_still_fit_the_contract():
     resolved = spec_of(ranking={"block": "bias"})
-    assert StrategySpecV2.model_validate(resolved).model_dump(mode="json") == resolved
+    assert StrategySpec.model_validate(resolved).model_dump(mode="json") == resolved
 
 
 def test_unknown_symbols_and_empty_periods_are_explained(panel):

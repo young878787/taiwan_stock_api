@@ -7,11 +7,10 @@
 | 檔案 | 內容 | 誰讀 |
 |---|---|---|
 | `indicators.json`（+ `.schema.json`） | 指標目錄：參數、輸出、暖機運算式、公式、容許誤差 | WP-C、WP-F2、`GET /api/v2/indicators` |
-| `cost_schedule.json`（+ `.schema.json`） | 成本表：類別（stock／etf／etn／bond_etf／day_trade_stock）× 生效區間、類別判定規則 | WP-H、kstock 回測引擎預設值 |
+| `cost_schedule.json`（+ `.schema.json`） | 成本表：類別（stock／etf／etn／bond_etf／day_trade_stock）× 生效區間、類別判定規則 | `kstock.backtest`、`engine.py` 的預設費率 |
 | `price_limits.json`（+ `.schema.json`） | 漲跌幅生效區間；只供判定異常價格（回測 B10），不模擬漲跌停成交 | `kstock.quality.price_jumps` |
 | `jobs.json`（+ `.schema.json`） | collector 工作表：觸發、重試、截止、連鎖、燈號截止（freshness） | WP-K、WP-J（`kstock.obs.health`） |
 | `strategy_spec.schema.json` | 回測請求 StrategySpec v2（五種積木、投組、只做多） | `kstock.backtest`、前端回測表單 |
-| `strategy_spec_v1.schema.json`、`api/*_v1.schema.json` | 第一版回測契約；新執行路徑接手後移除 | 第一版回測 |
 | `optimize_spec.schema.json` | 參數最佳化請求 | `kstock.backtest.optimize`、前端最佳化頁 |
 | `strategy_blocks.json`（+ `.schema.json`） | 策略積木目錄；由 `uv run python -m kstock.backtest.blocks` 產生，不手改 | 同上兩者 |
 | `drawing.schema.json` | 線條持久化（錨點為原始價＋交易日，畫在分K 上的另帶時刻） | WP-E、WP-F3 |

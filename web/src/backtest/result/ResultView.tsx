@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import type { ThemeName } from "../../chart";
-import { describeError, type BacktestResultV2, type BarsLoader, type StrategyCatalog } from "../../data";
+import { describeError, type BacktestResult, type BarsLoader, type StrategyCatalog } from "../../data";
 import {
   BENCHMARK_LABEL,
   CATEGORY_LABELS,
@@ -49,7 +49,7 @@ export function Tile({ label, value, note, hint, class: extra = "" }: TileProps)
   );
 }
 
-function Headline({ result, catalog }: { result: BacktestResultV2; catalog: StrategyCatalog }) {
+function Headline({ result, catalog }: { result: BacktestResult; catalog: StrategyCatalog }) {
   const { net, benchmark, excess_annual_return: excess } = result.metrics;
   const { orders } = result;
   const hint = (id: string) => definition(catalog, id);
@@ -73,7 +73,7 @@ function Headline({ result, catalog }: { result: BacktestResultV2; catalog: Stra
 }
 
 /** 沒有對照值的欄位顯示「—」。 */
-function MetricsTable({ result, catalog }: { result: BacktestResultV2; catalog: StrategyCatalog }) {
+function MetricsTable({ result, catalog }: { result: BacktestResult; catalog: StrategyCatalog }) {
   const { net, benchmark, buy_and_hold: held } = result.metrics;
   const { orders } = result;
   type Shared = "total_return" | "annual_return" | "sharpe" | "sortino" | "volatility" | "max_drawdown" | "longest_drawdown_days" | "calmar";
@@ -139,7 +139,7 @@ function MetricsTable({ result, catalog }: { result: BacktestResultV2; catalog: 
   );
 }
 
-function OrdersAndCosts({ result }: { result: BacktestResultV2 }) {
+function OrdersAndCosts({ result }: { result: BacktestResult }) {
   const { orders, metrics, costs_applied: costs, exit_reasons: reasons } = result;
   const { net } = metrics;
   return (
@@ -230,7 +230,7 @@ function OrdersAndCosts({ result }: { result: BacktestResultV2 }) {
 
 const ANOMALY = { limit: "超過當時漲跌幅上限，又沒有除權息或減資紀錄", relisted: "停止交易很久後恢復，價格不連續" } as const;
 
-function Anomalies({ items }: { items: BacktestResultV2["anomalies"] }) {
+function Anomalies({ items }: { items: BacktestResult["anomalies"] }) {
   if (items.length === 0) return null;
   const held = items.filter((item) => item.held).length;
   return (
@@ -277,7 +277,7 @@ function Anomalies({ items }: { items: BacktestResultV2["anomalies"] }) {
 export interface ResultViewProps {
   api: TradesApi;
   job: Job;
-  result: BacktestResultV2;
+  result: BacktestResult;
   catalog: StrategyCatalog;
   /** 省略時不顯示 K 線。 */
   loader: BarsLoader | undefined;

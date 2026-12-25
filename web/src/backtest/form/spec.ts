@@ -2,7 +2,7 @@
  * 策略表單的狀態邏輯（無 DOM）。積木與參數範圍來自 `GET /api/v2/strategies` 的目錄：新增積木不必改前端。
  * 送出前先在前端檢查，伺服器的 422 再對應回同一個欄位。
  */
-import type { BlockParam, StrategyBlock, StrategyCatalog, StrategySpecV2 } from "../../data";
+import type { BlockParam, StrategyBlock, StrategyCatalog, StrategySpec } from "../../data";
 
 export type BlockKind = StrategyBlock["kind"];
 /** 使用者輸入的文字；百分比參數以 % 顯示（契約存比率）。 */
@@ -146,7 +146,7 @@ export function withUniverse(values: FormValues, id: string, catalog: StrategyCa
 }
 
 /** 已補齊預設值的設定（歷史紀錄）→ 表單；目錄裡已經沒有的積木或參數以預設值代替。 */
-export function valuesFromSpec(spec: StrategySpecV2, catalog: StrategyCatalog): FormValues {
+export function valuesFromSpec(spec: StrategySpec, catalog: StrategyCatalog): FormValues {
   const call = (kind: BlockKind, given: { block: string; params?: Record<string, unknown> }): BlockValue => {
     const block = findBlock(catalog, kind, given.block);
     if (!block) return defaultBlock(catalog, kind);
@@ -195,7 +195,7 @@ export function tooLate(values: FormValues, catalog: StrategyCatalog, price: For
   return [...new Set(usedBlocks(values, catalog).filter(({ block }) => !accepts.includes(block.available)).map(({ block }) => block.title))];
 }
 
-export function validate(values: FormValues, catalog: StrategyCatalog): { spec: StrategySpecV2 | null; errors: Errors } {
+export function validate(values: FormValues, catalog: StrategyCatalog): { spec: StrategySpec | null; errors: Errors } {
   const errors: Errors = {};
   const calls: Record<string, { block: string; params: Record<string, number | string | string[]> }> = {};
   for (const { path, value, block } of usedBlocks(values, catalog)) {
@@ -235,7 +235,7 @@ export function validate(values: FormValues, catalog: StrategyCatalog): { spec: 
   if (Object.keys(errors).length > 0) return { spec: null, errors };
 
   const list = (prefix: string, count: number) => Array.from({ length: count }, (_, i) => calls[`${prefix}.${i}`] as { block: string });
-  const spec: StrategySpecV2 = {
+  const spec: StrategySpec = {
     schema_version: 2,
     name: values.name.trim(),
     universe: calls.universe as { block: string },

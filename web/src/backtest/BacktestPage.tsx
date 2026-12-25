@@ -5,11 +5,11 @@ import { createChartPort, type ThemeName } from "../chart";
 import {
   describeError,
   type ApiClient,
-  type BacktestResultV2,
+  type BacktestResult,
   type BarsLoader,
   type OptimizeSpec,
   type StrategyCatalog,
-  type StrategySpecV2,
+  type StrategySpec,
 } from "../data";
 import { errorsFromServer, followPreset, initialValues, validate, valuesFromSpec, type Errors, type FormValues, type Preset } from "./form/spec";
 import { FormShell, StrategyFields } from "./form/StrategyForm";
@@ -88,7 +88,7 @@ export function BacktestPage({ api, loader, createChart = createChartPort, theme
   };
 
   /** 用最佳化的一組參數跑完整期間的回測；表單也換成那組設定。 */
-  const runSpec = (spec: StrategySpecV2) => {
+  const runSpec = (spec: StrategySpec) => {
     if (!catalog) return;
     setErrors({});
     setValues(valuesFromSpec(spec, catalog));
@@ -112,7 +112,7 @@ export function BacktestPage({ api, loader, createChart = createChartPort, theme
         await optimization.start(() => Promise.resolve(job));
         return;
       }
-      setValues(valuesFromSpec(job.spec as StrategySpecV2, catalog));
+      setValues(valuesFromSpec(job.spec as StrategySpec, catalog));
       setSetup(true);
       setTab("run");
       if (job.legacy) setMessage("已帶入舊版紀錄的設定；舊版的結果不顯示，按「執行回測」用新引擎重跑。");
@@ -150,7 +150,7 @@ export function BacktestPage({ api, loader, createChart = createChartPort, theme
             key={done.job_id}
             api={api}
             job={done}
-            result={done.result as BacktestResultV2}
+            result={done.result as BacktestResult}
             catalog={catalog}
             loader={loader}
             createChart={createChart}

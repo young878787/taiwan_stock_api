@@ -1,5 +1,5 @@
 /** 顯示用格式：數字一律帶單位；沒有值時顯示「—」。 */
-import type { BacktestResultV2, BacktestTrades, ExitReason, StrategyCatalog } from "../data";
+import type { BacktestResult, BacktestTrades, ExitReason, StrategyCatalog } from "../data";
 
 export const EMPTY = "—";
 type Maybe = number | null | undefined;
@@ -44,7 +44,7 @@ export function shortTwd(value: number): string {
 /** 台股慣例：正紅負綠；零與缺值不上色。 */
 export const tone = (value: Maybe): string => (!value ? "" : value > 0 ? "bt-up" : "bt-down");
 
-export const CATEGORY_LABELS: Record<BacktestResultV2["costs_applied"][number]["category"], string> = {
+export const CATEGORY_LABELS: Record<BacktestResult["costs_applied"][number]["category"], string> = {
   stock: "股票",
   etf: "ETF",
   etn: "ETN",
@@ -70,7 +70,7 @@ export const BENCHMARK_LABEL = "大盤（TAIEX 報酬指數）";
 export const HELD_LABEL = "買進持有（同標的）";
 
 /** 報酬用的價格口徑；沒有任何復權事件資料時不得稱為含息。 */
-export const RETURN_BASIS: Record<BacktestResultV2["conventions"]["returns"], string> = {
+export const RETURN_BASIS: Record<BacktestResult["conventions"]["returns"], string> = {
   backward_adjusted_total_return: "向後復權含息價",
   unadjusted_price_return: "原始價（沒有復權事件資料，未含息、未處理減資分割）",
 };

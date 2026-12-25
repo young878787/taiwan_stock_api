@@ -1,5 +1,5 @@
 // 由 web/scripts/gen-types.mjs 從 contracts/ 的 JSON Schema 產生，勿手改；重產：pnpm -C web gen:types
-import type { StrategySpecV2 } from "./backtest";
+import type { StrategySpec } from "./backtest";
 import type { DataVersion, IsoDate } from "./market";
 
 /**
@@ -90,7 +90,7 @@ export interface OptimizeResult {
     params: {
       [k: string]: number | string | boolean;
     };
-    spec: StrategySpecV2;
+    spec: StrategySpec;
     in_sample: TrialMetrics;
     holdout: TrialMetrics | null;
     /**
@@ -183,7 +183,7 @@ export interface TrialMetrics {
  */
 export interface OptimizeSpec {
   schema_version: 1;
-  base: StrategySpecV2;
+  base: StrategySpec;
   /**
    * 要搜尋的參數；path 不可重複
    *

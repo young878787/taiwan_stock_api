@@ -19,7 +19,7 @@ from portfolio_market import seed_everything, sessions  # noqa: E402
 
 from kstock.backtest.blocks.check import resolve  # noqa: E402
 from kstock.config.settings import Settings  # noqa: E402
-from kstock.userstate.backtests.spec import StrategySpecV2  # noqa: E402
+from kstock.userstate.backtests.spec import StrategySpec  # noqa: E402
 
 DAYS: list[date] = sessions()
 START, END = DAYS[0].isoformat(), DAYS[-1].isoformat()
@@ -50,7 +50,7 @@ def portfolio(**changes) -> dict:
 
 
 def resolved(document: dict) -> dict:
-    return resolve(StrategySpecV2.model_validate(document), CONTRACTS)
+    return resolve(StrategySpec.model_validate(document), CONTRACTS)
 
 
 def seeded(tmp_path: Path) -> Settings:

@@ -6,15 +6,15 @@ from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
-from kstock.userstate.backtests.result import BacktestResultV2, Count, OptimizeResult, Ratio, Span
-from kstock.userstate.backtests.spec import OptimizeSpec, StrategySpecV2
+from kstock.userstate.backtests.result import BacktestResult, Count, OptimizeResult, Ratio, Span
+from kstock.userstate.backtests.spec import OptimizeSpec, StrategySpec
 from kstock.userstate.contract import ContractModel, DataVersion, DateTimeStr, JsonInt, UuidStr
 
 JobKind = Literal["backtest", "optimization"]
-JobStateV2 = Literal["queued", "running", "done", "failed", "cancelled"]
+JobState = Literal["queued", "running", "done", "failed", "cancelled"]
 
 
-class JobErrorV2(ContractModel):
+class JobError(ContractModel):
     error_type: str
     message: str
 
@@ -25,10 +25,10 @@ class JobProgress(ContractModel):
     label: str
 
 
-class BacktestJobV2(ContractModel):
+class BacktestJob(ContractModel):
     job_id: UuidStr
     kind: JobKind
-    state: JobStateV2
+    state: JobState
     name: str
     legacy: bool
     pinned: bool
@@ -39,12 +39,12 @@ class BacktestJobV2(ContractModel):
     data_version: DataVersion | None
     queue_position: Count | None
     progress: JobProgress | None
-    spec: StrategySpecV2 | OptimizeSpec
-    error: JobErrorV2 | None
-    result: BacktestResultV2 | OptimizeResult | None
+    spec: StrategySpec | OptimizeSpec
+    error: JobError | None
+    result: BacktestResult | OptimizeResult | None
 
     @model_validator(mode="after")
-    def _by_state(self) -> BacktestJobV2:
+    def _by_state(self) -> BacktestJob:
         if self.state == "done" and not self.legacy and self.result is None:
             raise ValueError("state=done 必須附 result")
         if self.state == "failed" and self.error is None:
@@ -65,7 +65,7 @@ class RunSummary(ContractModel):
 class BacktestListItem(ContractModel):
     job_id: UuidStr
     kind: JobKind
-    state: JobStateV2
+    state: JobState
     name: str
     label: str
     legacy: bool
@@ -74,7 +74,7 @@ class BacktestListItem(ContractModel):
     finished_at: DateTimeStr | None
     data_version: DataVersion | None
     progress: JobProgress | None
-    error: JobErrorV2 | None
+    error: JobError | None
     period: Span
     summary: RunSummary | None
 

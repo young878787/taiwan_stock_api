@@ -1,7 +1,7 @@
 /** 送出工作並輪詢到終態（無 DOM）。回測與最佳化共用。 */
-import { ApiError, type ApiClient, type BacktestJobV2 } from "../data";
+import { ApiError, type ApiClient, type BacktestJob } from "../data";
 
-export type Job = BacktestJobV2;
+export type Job = BacktestJob;
 export type JobApi = Pick<ApiClient, "getBacktest" | "cancelBacktest">;
 
 export interface FollowOptions {

@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
-import type { BacktestJobV2, BacktestList, BacktestResultV2, BacktestTrades, OptimizeResult, OptimizeSpec, StrategyCatalog, StrategySpecV2 } from "../../../src/data";
+import type { BacktestJob, BacktestList, BacktestResult, BacktestTrades, OptimizeResult, OptimizeSpec, StrategyCatalog, StrategySpec } from "../../../src/data";
 import { synthetic, type Dataset } from "../chart_mock";
 
-export type Job = BacktestJobV2;
+export type Job = BacktestJob;
 type Trade = BacktestTrades["items"][number];
 
 const CONTRACTS = new URL("../../../../contracts/", import.meta.url);
@@ -62,8 +62,8 @@ export interface Variant {
   adjusted?: boolean;
 }
 
-export function result({ benchmark = true, adjusted = true }: Variant = {}): BacktestResultV2 {
-  const base = contract<BacktestResultV2>("examples/api/backtest_result/valid_open_position.json");
+export function result({ benchmark = true, adjusted = true }: Variant = {}): BacktestResult {
+  const base = contract<BacktestResult>("examples/api/backtest_result/valid_open_position.json");
   const first = PERIOD[0]?.close as number;
   const curve = (scale: number) => PERIOD.map((b) => Math.round(CAPITAL * (1 + (b.close / first - 1) * scale)));
   const equity = curve(0.8);
@@ -153,7 +153,7 @@ export const job = (state: Job["state"], extra: Partial<Job> = {}): Job => ({
 });
 
 export interface Server {
-  submitted: StrategySpecV2[];
+  submitted: StrategySpec[];
   optimizations: OptimizeSpec[];
   /** 改動類請求：方法、路徑尾段與本體。 */
   changes: string[];
@@ -178,9 +178,9 @@ export async function serveBacktest(page: Page, replies: Job[], postError?: { st
     const [, , , , id, action] = url.pathname.split("/");
     const method = request.method();
     if (!id && method === "POST") {
-      server.submitted.push(request.postDataJSON() as StrategySpecV2);
+      server.submitted.push(request.postDataJSON() as StrategySpec);
       if (postError) return route.fulfill({ status: postError.status, json: { detail: postError.detail } });
-      return route.fulfill({ status: 202, json: job("queued", { spec: server.submitted.at(-1) as StrategySpecV2 }) });
+      return route.fulfill({ status: 202, json: job("queued", { spec: server.submitted.at(-1) as StrategySpec }) });
     }
     if (!id) return route.fulfill({ json: { total: server.history.length, next_offset: null, items: server.history } satisfies BacktestList });
     if (action === "trades") {

@@ -10,12 +10,10 @@ from server_support import CONTRACTS, clean_env, make_settings, schema_errors  #
 
 from kstock.server import models, openapi
 from kstock.userstate.backtests.catalog import StrategyCatalog
-from kstock.userstate.backtests.job import BacktestJobV2, BacktestList, BacktestUpdate
-from kstock.userstate.backtests.result import BacktestResultV2, BacktestTrades, OptimizeResult
-from kstock.userstate.backtests.spec import OptimizeSpec, StrategySpecV2
+from kstock.userstate.backtests.job import BacktestJob, BacktestList, BacktestUpdate
+from kstock.userstate.backtests.result import BacktestResult, BacktestTrades, OptimizeResult
+from kstock.userstate.backtests.spec import OptimizeSpec, StrategySpec
 from kstock.userstate import (
-    BacktestJob,
-    BacktestResult,
     DrawingEvent,
     DrawingOpsRequest,
     DrawingOpsResponse,
@@ -36,18 +34,16 @@ MODELS = {
     "api/password_request": models.PasswordRequest,
     "api/preference": Preference,
     "api/preference_request": PreferenceRequest,
-    "api/backtest_job": BacktestJobV2,
+    "api/backtest_job": BacktestJob,
     "api/backtest_list": BacktestList,
-    "api/backtest_result": BacktestResultV2,
+    "api/backtest_result": BacktestResult,
     "api/backtest_trades": BacktestTrades,
     "api/backtest_update": BacktestUpdate,
     "api/optimize_result": OptimizeResult,
     "api/strategies": StrategyCatalog,
     "optimize_spec": OptimizeSpec,
     "strategy_blocks": StrategyCatalog,
-    "strategy_spec": StrategySpecV2,
-    "api/backtest_job_v1": BacktestJob,
-    "api/backtest_result_v1": BacktestResult,
+    "strategy_spec": StrategySpec,
     "api/bars_json": models.BarsResponse,
     "api/chips_json": models.ChipsResponse,
     "api/drawing_event": DrawingEvent,
@@ -69,7 +65,6 @@ MODELS = {
     "api/quotes": models.QuotesResponse,
     "api/research_report": models.ResearchReport,
     "api/research_reports": models.ResearchReportsResponse,
-    "api/strategies_v1": models.StrategiesResponse,
     "api/symbol_list": models.SymbolListResponse,
     "api/symbol_meta": models.SymbolMeta,
     "api/system_status": models.SystemStatus,

@@ -1,7 +1,7 @@
 /** 交易明細：可篩選、排序、匯出 CSV；點一筆就在 K 線上看。 */
 import { useMemo, useState } from "preact/hooks";
 
-import type { BacktestResultV2 } from "../../data";
+import type { BacktestResult } from "../../data";
 import { saveCsv, toCsv } from "../download";
 import { count, EXIT_LABELS, exitLabel, percent, price, tone, twd, type Trade } from "../format";
 import { filterTrades, MAX_ROWS, sortTrades, tradeRows, type Sort, type SortKey, type TradeFilter } from "./trades";
@@ -24,7 +24,7 @@ interface TradesTableProps {
   /** 載入中已經拿到幾筆。 */
   loaded: number;
   error: string;
-  reasons: BacktestResultV2["exit_reasons"];
+  reasons: BacktestResult["exit_reasons"];
   fileName: string;
   onShow(trade: Trade): void;
 }

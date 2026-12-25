@@ -23,9 +23,9 @@ export interface components {
             slippage_bps: number;
             status: "enacted" | "pending_legislation";
         };
-        BacktestJobV2: {
+        BacktestJob: {
             data_version: string | null;
-            error: components["schemas"]["JobErrorV2"] | null;
+            error: components["schemas"]["JobError"] | null;
             finished_at: string | null;
             job_id: string;
             kind: "backtest" | "optimization";
@@ -35,8 +35,8 @@ export interface components {
             progress: components["schemas"]["JobProgress"] | null;
             queue_position: number | null;
             request_id: string | null;
-            result: components["schemas"]["BacktestResultV2"] | components["schemas"]["OptimizeResult"] | null;
-            spec: components["schemas"]["StrategySpecV2"] | components["schemas"]["OptimizeSpec"];
+            result: components["schemas"]["BacktestResult"] | components["schemas"]["OptimizeResult"] | null;
+            spec: components["schemas"]["StrategySpec"] | components["schemas"]["OptimizeSpec"];
             started_at: string | null;
             state: "queued" | "running" | "done" | "failed" | "cancelled";
             submitted_at: string;
@@ -48,7 +48,7 @@ export interface components {
         };
         BacktestListItem: {
             data_version: string | null;
-            error: components["schemas"]["JobErrorV2"] | null;
+            error: components["schemas"]["JobError"] | null;
             finished_at: string | null;
             job_id: string;
             kind: "backtest" | "optimization";
@@ -62,7 +62,7 @@ export interface components {
             submitted_at: string;
             summary: components["schemas"]["RunSummary"] | null;
         };
-        BacktestResultV2: {
+        BacktestResult: {
             anomalies: components["schemas"]["AnomalyRow"][];
             capital_twd: number;
             conventions: components["schemas"]["ConventionsV2"];
@@ -100,7 +100,7 @@ export interface components {
             params: {
                 [key: string]: number | string | boolean;
             };
-            spec: components["schemas"]["StrategySpecV2"];
+            spec: components["schemas"]["StrategySpec"];
         };
         BlockCall: {
             block: string;
@@ -196,7 +196,7 @@ export interface components {
             net_profit_twd: number;
             reason: "signal" | "stop_loss" | "take_profit" | "trailing_stop" | "max_hold" | "rank_out" | "delisted";
         };
-        JobErrorV2: {
+        JobError: {
             error_type: string;
             message: string;
         };
@@ -254,7 +254,7 @@ export interface components {
             walk_forward: components["schemas"]["WalkForward"] | null;
         };
         OptimizeSpec: {
-            base: components["schemas"]["StrategySpecV2"];
+            base: components["schemas"]["StrategySpec"];
             constraints?: components["schemas"]["OptimizeConstraints"];
             /** @default 1000 */
             max_trials?: number;
@@ -386,7 +386,7 @@ export interface components {
             /** @constant */
             schema_version: 1;
         };
-        StrategySpecV2: {
+        StrategySpec: {
             /** @default 1000000 */
             capital_twd?: number;
             cost?: components["schemas"]["CostSpecV2"];

@@ -4,7 +4,7 @@
  */
 import { useMemo, useState } from "preact/hooks";
 
-import type { BacktestResultV2 } from "../../data";
+import type { BacktestResult } from "../../data";
 import { BENCHMARK_LABEL, EMPTY, HELD_LABEL, percent, shortTwd, twd } from "../format";
 import { areaPath, linePath, monthEnds, niceTicks, yearStarts } from "./axis";
 import { MARGIN, Tooltip, useCursor, useWidth, YAxis } from "./plot";
@@ -20,7 +20,7 @@ const SERIES = [
   { key: "buy_and_hold", label: HELD_LABEL },
 ] as const;
 
-type Curve = BacktestResultV2["curve"];
+type Curve = BacktestResult["curve"];
 
 interface Props {
   curve: Curve;

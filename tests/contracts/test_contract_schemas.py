@@ -242,18 +242,6 @@ def test_layout_and_strategy_examples_reference_catalog():
         assert {i["id"] for i in load_json(ex)["indicators"]} <= ids
 
 
-def test_strategy_template_defaults_are_valid_params(registry):
-    """每個模板的參數預設值組起來本身就是合法 params（前端表單初始值）。"""
-    spec_schema = load_json(CONTRACTS / "strategy_spec_v1.schema.json")
-    validator = validator_for(CONTRACTS / "strategy_spec_v1.schema.json", registry)
-    for template in spec_schema["properties"]["template"]["enum"]:
-        props = spec_schema["$defs"][template]["properties"]
-        params = {k: v["default"] for k, v in props.items()}
-        spec = {"schema_version": 1, "template": template, "params": params,
-                "symbol": "2330", "start": "2020-01-02", "end": "2020-12-31"}
-        assert [e.message for e in validator.iter_errors(spec)] == [], template
-
-
 def test_log_examples_logger_matches_category():
     for ex in (EXAMPLES / "log_event").glob("valid_*.json"):
         doc = load_json(ex)
