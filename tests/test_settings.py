@@ -133,7 +133,7 @@ def test_live_env_overrides_and_hides_the_key(live_env):
 @pytest.mark.parametrize(
     ("name", "value"),
     [
-        ("SOURCE", "yahoo"),
+        ("SOURCE", "nowhere"),
         ("INTERVAL_S", "3"),  # 短於來源宣告的 5 秒
         ("INTERVAL_S", "90"),  # 大於放慢上限
         ("DAILY_REQUESTS", "4001"),

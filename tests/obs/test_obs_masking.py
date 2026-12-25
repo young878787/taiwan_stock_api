@@ -45,7 +45,7 @@ def capture(tmp_path, monkeypatch):
     ("message", "secret"),
     [
         ("GET https://api.vendor.test/v4/data?dataset=x&token=unknownTok123", "unknownTok123"),
-        ("FINMIND_TOKEN=left-in-env-42", "left-in-env-42"),
+        ("VENDOR_TOKEN=left-in-env-42", "left-in-env-42"),
         ("https://x.test/a?api_key=K-123456&b=1", "K-123456"),
         ("Authorization: Bearer eyJhbGciOi.payload.sig", "eyJhbGciOi.payload.sig"),
         ("headers={'Authorization': 'Basic dXNlcjpwYXNz'}", "dXNlcjpwYXNz"),

@@ -1,8 +1,8 @@
 # 官方全市場回補操作說明
 
-`python -m kstock.backfill` 用證交所／櫃買中心的逐日表回補 2008 年起的行情、法人、融資券、指數、除權息事件與發行股數（[ADR 0008](../decisions/0008-official-history-sources.md)）。官方列覆寫同鍵的舊來源（FinMind）列；官方沒列出的舊列原樣保留。舊指令的 `--official` 仍可帶，效果相同。
+`python -m kstock.backfill` 用證交所／櫃買中心的逐日表回補 2008 年起的行情、法人、融資券、指數、除權息事件與發行股數（[ADR 0008](../decisions/0008-official-history-sources.md)）。官方列覆寫同鍵的舊來源列；官方沒列出的舊列原樣保留。舊指令的 `--official` 仍可帶，效果相同。
 
-上櫃法人 2008-01～2014-11 官方沒有資料，庫內是停用前以 FinMind 補的列，**刪掉就補不回來**（[ADR 0015](../decisions/0015-official-only-sources.md)）。
+上櫃法人 2008-01～2014-11 官方沒有資料，庫內是舊資料商停用前補的列，**刪掉就補不回來**（[ADR 0015](../decisions/0015-official-only-sources.md)）。
 
 ## 執行前檢查
 
@@ -129,8 +129,8 @@ uv run python -m kstock.coverage --out data/quality/coverage_report.md   # 同�
 ```
 
   - 各市場 × 各年的缺日數與缺日清單。
-  - 「官方覆寫列數」與「回補前 FinMind vs 官方（抽樣 10 日）」：收盤與股數差異應為 0，不是 0 要逐筆查。
-  - 「官方當日未列出的 FinMind 列」：分類是推定，**要不要刪或改由使用者決定**。
+  - 「官方覆寫列數」，以及「回補前備份 vs 官方（抽樣 10 日）」：收盤與股數差異應為 0，不是 0 要逐筆查。
+  - 「官方當日未列出的舊列」：分類是推定，**要不要刪或改由使用者決定**。
 - [ ] 啟動 daemon，重建服務層：`uv run python -m kstock.ops rerun serving_rebuild`，再看 `uv run python -m kstock.ops status`。
 - [ ] `uv run python -m qlab verify-data`（預期結果見下一節）。
 

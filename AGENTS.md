@@ -45,7 +45,7 @@ adapters（TWSE／TPEx／ISIN 一覽表）→ normalizers → models/schema.py
 ```
 
 - **正本是 PostgreSQL，Parquet 是可重建的快取**（[ADR 0014](docs/decisions/0014-single-release-postgres.md)）：讀取（qlab、回測、分塊建置）照舊讀 Parquet；不要手改 `data/normalized/` 的檔案，會被資料庫重建蓋掉。手動重建：`uv run python -m kstock.ops rebuild-cache`（先停 collector）。
-- 寫入邏輯會與既有資料合併，鍵見 `models/schema.py` 的 `TABLE_KEYS`（多為 `(symbol, date)`）；同鍵依來源優先序 `twse = tpex > finmind > shioaji > 其他`，同級才 last-wins，低級只能補洞（`finmind`、`yfinance` 已停用，只剩庫內舊列，[ADR 0015](docs/decisions/0015-official-only-sources.md)）。同一天重跑是冪等更新而非 append，內容沒變不重寫檔案；`write_normalized` 回傳 `WriteStats`（新增／更新／被擋列數與前後雜湊）供 audit。
+- 寫入邏輯會與既有資料合併，鍵見 `models/schema.py` 的 `TABLE_KEYS`（多為 `(symbol, date)`）；同鍵依來源優先序 `twse = tpex > shioaji > 其他`（`SOURCE_PRIORITY`），同級才 last-wins，低級只能補洞（庫內已停用來源的舊列屬「其他」，[ADR 0015](docs/decisions/0015-official-only-sources.md)）。同一天重跑是冪等更新而非 append，內容沒變不重寫檔案；`write_normalized` 回傳 `WriteStats`（新增／更新／被擋列數與前後雜湊）供 audit。
 - **無 date 參考表**（instrument）用 `MarketStore.write_reference_table(table, df, subset)`：單檔 upsert、以 `subset`（instrument 用 `["symbol"]`）為冪等鍵；入庫 CLI：`uv run python -m kstock.instruments`（證交所 ISIN 一覽表；三個市場都過關才寫入）。
 
 ## 看盤終端（daemon／API v2／web）
@@ -113,7 +113,7 @@ uv run python -m qlab rdatest                      # LLM 結構化輸出實測�
 - **正式研究宇宙 = 市值前 100 名企業，逐時點（PIT）**（2026-12-22 使用者拍板，[ADR 0009](docs/decisions/0009-market-cap-universe.md)）：上市櫃普通股，市值＝快照日收盤 × 同日發行股數，日期 t 只用早於 t 的快照。不得拿今天的名單回測過去。
 - **舊口徑 tw100 = 代碼前 100 檔，只用來重現 2026-12-22 以前的報告**；其結論不能直接套到新宇宙。2026-08-31 對照實驗（`export-tw100 --order turnover`，成交金額前 100）：`volume_change_5d` 訊號在流動性前 100 失效（OOS IC -0.0178 t=-2.65 → +0.0002 t=0.03，2022 空年防禦也消失）——量能反轉 edge 綁定傳產/低覆蓋股，故維持代碼序宇宙。**`--order` 參數已移除**（2026-09-12 收斂），宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`（backtest `--top-symbols` = `code_first_n` 別名；rdagent `--universe tw100` 同義）。
 - **回測宇宙 ≠ 採集清單**（2026-09-12 分層收斂）：`data/universe/*.txt|csv` 是採集範圍 manifest（backfill 圈範圍用，如 top_liquidity_300.txt＝2026-08 近 5 日成交金額快照），**不是**回測宇宙；回測宇宙一律由 `UniverseSpec` 定義並記錄在報告 params 的「宇宙」鍵。設計全貌與幸存者偏差處理見 `docs/design/layering_and_universe_design.md`。
-- **PIT 宇宙（2026-09-13 起）**：`qlab backtest --pit-top-n N`（+`--pit-lookback/--pit-min-listed`）＝逐日以滾動流動性排名判定資格（無前視、下市退場、新上市股滿 min_listed 日入場）；靜態宇宙（`--top-symbols`）保留但報告固定標註倖存者偏差風險。2026-09-13 實測（444 檔、FinMind 除權息復權）：volume_change_5d（bottom，20 日再平衡）PIT 淨年化 +6.7% vs 靜態 +8.0%——**長期回測結論一律以 PIT（或 OOS）為準**，靜態宇宙數字僅供對照。
+- **PIT 宇宙（2026-09-13 起）**：`qlab backtest --pit-top-n N`（+`--pit-lookback/--pit-min-listed`）＝逐日以滾動流動性排名判定資格（無前視、下市退場、新上市股滿 min_listed 日入場）；靜態宇宙（`--top-symbols`）保留但報告固定標註倖存者偏差風險。2026-09-13 實測（444 檔、舊版除權息復權）：volume_change_5d（bottom，20 日再平衡）PIT 淨年化 +6.7% vs 靜態 +8.0%——**長期回測結論一律以 PIT（或 OOS）為準**，靜態宇宙數字僅供對照。
 - **下市清單/存在區間 manifest**：`data/universe/manifests/`（`kstock.universe_history` 產出）——官方「終止上市」清單（權威 delist_date）+ MI_INDEX 月抽樣存在區間。官方逐日表本來就含當時的下市股，回補不需要另給清單。
 
 ## 已知限制與陷阱
@@ -123,8 +123,8 @@ uv run python -m qlab rdatest                      # LLM 結構化輸出實測�
 - 歷史一日全市場列舉用官方逐日表：上市 TWSE MI_INDEX（2004-02-11 起）、上櫃 TPEx 新版網站 `afterTrading/dailyQuotes`（2007-04-23 起，免金鑰；2026-12-21 實測）。端點清單見 skill `twse-api`。
 - **TWSE 有突發式限流（HTTP 428）**：批次請求累積到一定量整批封鎖數分鐘（單發始終正常）；`kstock.universe_history` 內建 60/180/420s 退避 + checkpoint 續跑（`--resume`），下市清單另由官方「終止上市」CSV 端點取得（權威、含先停牌後下市者；Big5/民國年）。
 - **區間切割勿用純 gap 啟發式**：停牌（如 3018 隆銘綠能 2022-11 停牌、2023-07 恢復）造成的 gap 會誤判為代碼重用——`build_seen_intervals(terminated=官方清單)` 以下市事件為唯一斷點（2026-09-13 實測：純 gap 把 14 檔停牌恢復股切成假段）。
-- `hourly` 表只剩舊的 Yahoo 小時K，已停止更新：成交量不可靠（首根常為 0、加總僅日量 33–86%），且最後一根不含 13:25–13:30 收盤競價 → 不要用於量能策略或精確開收盤分析，這類需求以 daily 層為準。
-- 庫內 `source='finmind'` 的興櫃/上櫃時期列，`open` 欄位語意異常（非 tick 值、可落於 `[low,high]` 之外，2026-09 全庫掃描約 0.9%、51 檔，多為轉市前時期）→ **勿把 open 當精確成交價**（exec-timing 類分析以 close 為主）；open<=0/缺值已以 close 修補（2026-09-11，48 筆）。
+- `hourly` 表只剩舊的小時K，已停止更新：成交量不可靠（首根常為 0、加總僅日量 33–86%），且最後一根不含 13:25–13:30 收盤競價 → 不要用於量能策略或精確開收盤分析，這類需求以 daily 層為準。
+- 庫內非官方舊列（`source` 不是 `twse`／`tpex` 開頭）的興櫃/上櫃時期資料，`open` 欄位語意異常（非 tick 值、可落於 `[low,high]` 之外，2026-09 全庫掃描約 0.9%、51 檔，多為轉市前時期）→ **勿把 open 當精確成交價**（exec-timing 類分析以 close 為主）；open<=0/缺值已以 close 修補（2026-09-11，48 筆）。
 - Shioaji 相關 env（`SHIOAJI_*`）是第二階段保留欄位，目前無實作。
 
 ## 慣例

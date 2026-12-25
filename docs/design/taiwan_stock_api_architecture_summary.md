@@ -1,6 +1,6 @@
 # 台股 API 研究架構總結
 
-> 本文是專案初期的設計。FinMind 與 yfinance 已於 2026-12-25 移除（[ADR 0015](../decisions/0015-official-only-sources.md)），現行資料來源見 [ARCHITECTURE.md](../../ARCHITECTURE.md)。
+> 本文是專案初期的設計；資料來源已改寫為現況，只來自官方端點（[ADR 0015](../decisions/0015-official-only-sources.md)）。現行架構見 [ARCHITECTURE.md](../../ARCHITECTURE.md)。
 
 ## 一、目標
 
@@ -13,7 +13,7 @@
 - 取得盤中即時行情與分鐘級資料
 - 支援歷史回測與因子研究
 - 後續可直接接入自動下單
-- 資料來源可交叉校驗
+- 資料可校驗，更正有紀錄
 - 架構保持簡潔，不過度工程化
 - 適合 Python、Polars、Pandas、Qlib、Backtrader 等研究工具
 
@@ -27,11 +27,8 @@
 Shioaji
   └─ 即時行情 / 券商帳戶 / 自動下單
 
-FinMind
+TWSE／TPEx 官方端點
   └─ 主要歷史與研究資料來源
-
-TWSE OpenAPI
-  └─ 官方輔助資料來源 / 校驗 / 補資料
 
 Parquet
   └─ 原始與整理後歷史資料儲存
@@ -42,7 +39,7 @@ DuckDB
 
 推薦核心組合：
 
-> **Shioaji + FinMind + TWSE OpenAPI + Parquet + DuckDB**
+> **Shioaji + TWSE／TPEx 官方端點 + Parquet + DuckDB**
 
 ---
 
@@ -97,34 +94,24 @@ Broker / TWSE
 
 ---
 
-# 四、FinMind
+# 四、TWSE／TPEx 官方端點
 
-FinMind 作為主要研究資料來源。
+證交所與櫃買中心的官方端點是歷史與每日資料的唯一來源，端點清單見 skill `twse-api`。
 
 主要負責：
 
 ## 價格資料
 
-- 歷史日 K
-- 還原價格
-- Tick
-- 分鐘 K
+- 歷史日 K（逐日全市場表）
+- 除權息與減資事件（用來計算復權因子）
+- 大盤指數與含息報酬指數
 
 ## 籌碼資料
 
 - 三大法人
 - 融資融券
-- 借券
-- 當沖
 
-## 基本面
-
-- 月營收
-- 股利
-- 財報相關資料
-- PER / PBR 等估值資料
-
-## 股票資訊
+## 股票資訊（證交所 ISIN 一覽表）
 
 - 股票代碼
 - 股票名稱
@@ -133,45 +120,11 @@ FinMind 作為主要研究資料來源。
 
 ---
 
-# 五、TWSE OpenAPI
+# 五、官方值的更正
 
-TWSE OpenAPI 不作為主要資料來源。
+官方值會在發布後更正（成交量分段補齊、法人表更正），所以次一交易日重抓一次，不同時以新值覆寫，並留下 audit 紀錄。
 
-定位是：
-
-```text
-Official Fallback
-+
-Validation Source
-```
-
-主要用途：
-
-- 驗證 FinMind 資料
-- 補最新交易日資料
-- 查官方市場資訊
-- 查融資融券
-- 查三大法人
-- 查成交統計
-- 查本益比、殖利率
-- 查注意股、處置股
-- 當第三方 API 發生異常時使用
-
-如果需要上櫃資料，可另外整合：
-
-```text
-TPEx OpenAPI
-```
-
-形成：
-
-```text
-TWSE
-+
-TPEx
-```
-
-作為官方資料層。
+沒有第二來源做獨立校驗，防線是入庫檢查、次日重抓與覆蓋率報告。
 
 ---
 
@@ -183,16 +136,10 @@ TPEx
 Historical Research
         │
         ▼
-     FinMind
+   TWSE / TPEx
         │
         ▼
    Parquet / DuckDB
-
-
-Official Validation
-        │
-        ▼
-   TWSE / TPEx
 
 
 Realtime Market
@@ -285,12 +232,6 @@ ORDER BY date;
 data/
 │
 ├─ raw/
-│   │
-│   ├─ finmind/
-│   │   ├─ stock_price/
-│   │   ├─ institutional/
-│   │   ├─ margin/
-│   │   └─ fundamental/
 │   │
 │   ├─ twse/
 │   │   ├─ daily/
@@ -569,7 +510,6 @@ FEATURE
 例如：
 
 ```text
-raw/finmind/
 raw/twse/
 raw/shioaji/
 ```
@@ -639,8 +579,8 @@ volatility_20d
 src/
 │
 ├─ adapters/
-│   ├─ finmind.py
 │   ├─ twse.py
+│   ├─ tpex.py
 │   └─ shioaji.py
 │
 ├─ collectors/
@@ -683,15 +623,15 @@ src/
 錯誤：
 
 ```python
-FinMind API
+TWSE API
 → strategy.py
 ```
 
 推薦：
 
 ```text
-FinMind
 TWSE
+TPEx
 Shioaji
    │
    ▼
@@ -770,7 +710,7 @@ Execution
 # 十九、完整資料流
 
 ```text
-                    FinMind
+                  TWSE / TPEx
                        │
                        │
                        ▼
@@ -816,11 +756,6 @@ Execution
           │
           ▼
       Broker / TWSE
-
-
-TWSE OpenAPI
-      │
-      └──────── Validation / Fallback
 ```
 
 ---
@@ -833,10 +768,10 @@ TWSE OpenAPI
 14:00+
   │
   ▼
-FinMind Fetch
+TWSE / TPEx Fetch
   │
   ▼
-TWSE Validation
+Validation
   │
   ▼
 Normalize
@@ -898,11 +833,11 @@ normalized/tick/
 重要資料可以進行：
 
 ```text
-FinMind
+當日入庫值
    │
    │ compare
    ▼
-TWSE
+次一交易日重抓的官方值
 ```
 
 驗證：
@@ -924,8 +859,8 @@ data_quality_error
 2330
 2026-08-27
 
-FinMind close = 1230
-TWSE close = 1230
+當日入庫 close = 1230
+次日重抓 close = 1230
 
 PASS
 ```
@@ -1058,39 +993,19 @@ Shioaji
 
 ---
 
-## Main Data Provider
+## Data Provider
 
 ```text
-FinMind
+TWSE／TPEx 官方端點
 ```
 
 負責：
 
 - Historical Data
-- Technical Data
 - Institutional
 - Margin
-- Fundamental
-
----
-
-## Official Data Provider
-
-```text
-TWSE OpenAPI
-```
-
-負責：
-
-- Validation
-- Fallback
+- Instrument
 - Official Market Data
-
-必要時增加：
-
-```text
-TPEx OpenAPI
-```
 
 ---
 
@@ -1161,8 +1076,8 @@ Strategy
 直接依賴：
 
 ```text
-FinMind
 TWSE
+TPEx
 Shioaji API Schema
 ```
 
@@ -1171,7 +1086,7 @@ Shioaji API Schema
 這樣未來即使：
 
 ```text
-FinMind → TEJ
+TWSE → TEJ
 
 Shioaji → 其他券商
 
@@ -1185,13 +1100,13 @@ DuckDB → ClickHouse
 # 三十、目前最推薦的實作順序
 
 ```text
-1. FinMind Historical Downloader
+1. 官方逐日表 Downloader
         ↓
 2. Normalized Parquet Schema
         ↓
 3. DuckDB Query Layer
         ↓
-4. TWSE Validation
+4. 次日重抓校驗
         ↓
 5. Basic Backtest
         ↓
@@ -1207,7 +1122,7 @@ DuckDB → ClickHouse
 第一個真正應該完成的版本是：
 
 ```text
-FinMind
+TWSE / TPEx
    ↓
 Parquet
    ↓
