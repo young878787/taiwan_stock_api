@@ -359,7 +359,7 @@ class _Runner:
         remaining = sum(len(q) for q in self.queues.values())
         self.out(
             f"寫入 {table} {market} {items[0][0].period}～{items[-1][0].period}：{sum(f.height for _, f in items):,} 列"
-            f"（覆寫 FinMind 等 {stats.overridden if stats else 0:,}），剩 {remaining:,} 個單位"
+            f"（覆寫舊來源 {stats.overridden if stats else 0:,}），剩 {remaining:,} 個單位"
         )
 
     def _flush_all(self) -> None:
@@ -638,21 +638,8 @@ def status_lines(settings: Settings) -> list[str]:
     return lines
 
 
-def finmind_symbols(settings: Settings) -> list[str]:
-    """上櫃法人官方沒有的期間（2008-01～2014-11）有上櫃行情的代碼。"""
-    from kstock.backfill_units import FINMIND_OTC_INSTITUTIONAL as window
-
-    daily = MarketStore(settings_=settings)
-    symbols: set[str] = set()
-    for path in daily.normalized_files("daily"):
-        lazy = pl.scan_parquet(path, hive_partitioning=False)
-        found = lazy.filter((pl.col("market") == "OTC") & pl.col("date").is_between(*window)).select("symbol")
-        symbols |= set(found.unique().collect()["symbol"])
-    return sorted(symbols)
-
-
 def plan_lines(options: Options, settings: Settings, now: datetime) -> list[str]:
-    """不連網、不寫檔：各表 × 市場 × 年的請求數、各主機時間與 FinMind 補洞指令。"""
+    """不連網、不寫檔：各表 × 市場 × 年的請求數、各主機時間。"""
     store = MarketStore(settings_=settings)
     end = _clip_end(options, settings, now.date())
     known, closed = calendar_days(store)
@@ -695,17 +682,6 @@ def plan_lines(options: Options, settings: Settings, now: datetime) -> list[str]
         f"2012-05-02 前上市法人要三張分表（本次多 {split:,} 次）；指數按月查（上市每月 2 次）；"
         f"發行股數每市場每月 1 次（本次 {monthly:,} 次，已含在上列合計）。",
     ]
-    if "institutional" in options.tables and "OTC" in options.markets:
-        symbols = finmind_symbols(settings)
-        estimate = f"{len(symbols):,} 檔 × 7 年 ≈ {len(symbols) * 7:,} 次請求" if symbols else "官方價量回補後才有上櫃名單"
-        lines += [
-            "",
-            f"上櫃法人 2008-01～2014-11 官方沒有，由 FinMind 補（source='finmind'，本指令不執行；{estimate}，"
-            "免費額度約 600 次/時）。官方上櫃價量回補完成後、daemon 停止時執行：",
-            '  SYMBOLS="$(uv run python -m kstock.backfill --official --finmind-symbols)"',
-            '  uv run python -m kstock.backfill --start 2008-01-01 --end 2014-11-30 --tables institutional'
-            ' --symbols "$SYMBOLS" --resume-finmind',
-        ]
     if store.normalized_files("daily"):
         size = sum(p.stat().st_size for p in settings.normalized_dir.rglob("*.parquet"))
         lines += ["", f"第一次寫入前會備份 {settings.normalized_dir}（目前 {size / 1e6:.0f} MB）到 data/backups/。"]

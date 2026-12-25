@@ -136,7 +136,6 @@ def test_check_frame_rules():
     assert check_frame("daily", frame, DAY) == []
     off_open = frame.with_columns(pl.lit(99.0).alias("open"))
     assert check_frame("daily", off_open, DAY)
-    assert check_frame("daily", off_open.with_columns(pl.lit("finmind").alias("source")), DAY) == []
     no_trade = frame.with_columns([pl.lit(None, dtype=pl.Float64).alias(c) for c in ("open", "high", "low", "close")])
     assert check_frame("daily", no_trade, DAY) == []  # 有量無價
     assert check_frame("daily", frame.with_columns(pl.lit(0.0).alias("close")), DAY)

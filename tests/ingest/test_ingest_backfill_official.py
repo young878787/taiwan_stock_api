@@ -541,7 +541,7 @@ def test_dry_run_counts_without_network_or_files(rig):
     text = "\n".join(rig.output)
     # 上市：04-30 行情 1＋法人 3＋融資券 1；05-02 行情 1＋法人 1＋融資券 1；05-01 只探行情 1
     assert "上市主機請求：9" in text and "上櫃主機請求：5" in text
-    assert "31 小時" in text and "FinMind" in text
+    assert "31 小時" in text and "FinMind" not in text
 
 
 def test_fixture_templates_exist():
@@ -561,8 +561,9 @@ def cli(test_settings, monkeypatch):
     return seen
 
 
-def test_cli_official_defaults_and_exit_code(cli):
-    assert backfill.main(["--official"]) == 3
+@pytest.mark.parametrize("argv", [[], ["--official"]])  # --official 是相容旗標
+def test_cli_defaults_and_exit_code(cli, argv):
+    assert backfill.main(argv) == 3
     assert cli["run"] == Options()
 
 
@@ -580,6 +581,7 @@ def test_cli_official_passes_every_option(cli):
     "extra",
     [
         "--tables hourly", "--markets EMG", "--until 7pm", "--start 2010-13-01", "--symbols 2330", "--sleep 0",
+        "--write-raw", "--delisted-csv x.csv", "--resume-finmind", "--finmind-symbols",
         "--dry-run --accept-quarantine 2015-03-02", "--no-such",
     ],
 )
@@ -591,21 +593,9 @@ def test_cli_official_rejects_bad_input(cli, extra):
     assert code not in (0, 3) and "run" not in cli
 
 
-@pytest.mark.parametrize("flag", ["--refetch", "--status", "--max-requests 3", "--markets TSE"])
-def test_cli_official_only_flags_need_official(cli, flag):
-    assert backfill.main(flag.split()) == 1 and not cli
-
-
-def test_cli_accept_status_and_finmind_symbols(cli, test_settings, capsys):
+def test_cli_accept_and_status(cli, capsys):
     assert backfill.main(["--official", "--accept-quarantine", "2015-03-02", "--accept-quarantine", "margin:OTC:2016-01-04"]) == 0
     assert cli["accept"] == ["2015-03-02", "margin:OTC:2016-01-04"]
-    MarketStore(settings_=test_settings).write_normalized(
-        "daily", make_daily_bars("8069", ["2010-03-01"], [50.0], market="OTC")
-    )
-    MarketStore(settings_=test_settings).write_normalized("daily", make_daily_bars("2330", ["2010-03-01"], [60.0]))
-    capsys.readouterr()
-    assert backfill.main(["--official", "--finmind-symbols"]) == 0
-    assert capsys.readouterr().out == "8069\n"
     assert backfill.main(["--official", "--status"]) == 0
     assert "checkpoint" in capsys.readouterr().out
     assert "run" not in cli
