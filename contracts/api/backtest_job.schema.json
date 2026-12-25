@@ -1,12 +1,26 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kstock.local/contracts/api/backtest_job.schema.json",
-  "title": "POST /api/v2/backtests（202）與 GET /api/v2/backtests/{job_id}",
-  "description": "POST 回 {job_id, state=queued}；GET 回完整狀態。spec 為 contracts/strategy_spec.schema.json。",
+  "title": "POST /api/v2/backtests、/api/v2/optimizations（202 或 200）與 GET /api/v2/backtests/{job_id}",
+  "description": "200＝相同設定、相同 data_version 已有結果，直接回既有工作。legacy＝第一版的紀錄：沒有 result，spec 已轉成 v2，可用新引擎重跑。取消的最佳化若已完成部分組合，result 仍有內容。",
   "type": "object",
   "required": [
     "job_id",
-    "state"
+    "kind",
+    "state",
+    "name",
+    "legacy",
+    "pinned",
+    "submitted_at",
+    "started_at",
+    "finished_at",
+    "request_id",
+    "data_version",
+    "queue_position",
+    "progress",
+    "spec",
+    "error",
+    "result"
   ],
   "additionalProperties": false,
   "properties": {
@@ -14,13 +28,29 @@
       "type": "string",
       "format": "uuid"
     },
+    "kind": {
+      "enum": [
+        "backtest",
+        "optimization"
+      ]
+    },
     "state": {
       "enum": [
         "queued",
         "running",
         "done",
-        "failed"
+        "failed",
+        "cancelled"
       ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "legacy": {
+      "type": "boolean"
+    },
+    "pinned": {
+      "type": "boolean"
     },
     "submitted_at": {
       "type": "string",
@@ -41,33 +71,99 @@
       "format": "date-time"
     },
     "request_id": {
-      "type": "string"
-    },
-    "spec": {
-      "$ref": "https://kstock.local/contracts/strategy_spec.schema.json"
-    },
-    "error": {
       "type": [
-        "object",
+        "string",
+        "null"
+      ]
+    },
+    "data_version": {
+      "anyOf": [
+        {
+          "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/data_version"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "第一版早期的紀錄可能沒有"
+    },
+    "queue_position": {
+      "type": [
+        "integer",
         "null"
       ],
-      "required": [
-        "error_type",
-        "message"
-      ],
-      "properties": {
-        "error_type": {
-          "type": "string"
+      "minimum": 0,
+      "description": "前面還有幾件；0＝下一件。只有 queued 才有"
+    },
+    "progress": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "done",
+            "total",
+            "label"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "done": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "label": {
+              "type": "string"
+            }
+          }
         },
-        "message": {
-          "type": "string"
+        {
+          "type": "null"
         }
-      }
+      ]
+    },
+    "spec": {
+      "anyOf": [
+        {
+          "$ref": "https://kstock.local/contracts/strategy_spec.schema.json"
+        },
+        {
+          "$ref": "https://kstock.local/contracts/optimize_spec.schema.json"
+        }
+      ]
+    },
+    "error": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "error_type",
+            "message"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "error_type": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "result": {
       "anyOf": [
         {
           "$ref": "backtest_result.schema.json"
+        },
+        {
+          "$ref": "optimize_result.schema.json"
         },
         {
           "type": "null"
@@ -81,16 +177,17 @@
         "properties": {
           "state": {
             "const": "done"
+          },
+          "legacy": {
+            "const": false
           }
         },
         "required": [
-          "state"
+          "state",
+          "legacy"
         ]
       },
       "then": {
-        "required": [
-          "result"
-        ],
         "properties": {
           "result": {
             "type": "object"
@@ -110,9 +207,6 @@
         ]
       },
       "then": {
-        "required": [
-          "error"
-        ],
         "properties": {
           "error": {
             "type": "object"

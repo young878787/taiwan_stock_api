@@ -20,6 +20,16 @@ snapshots:
       style: secondary
       start: 5
       end: 19
+  import backtest_ref:
+    labels:
+    - source: import backtest_ref
+      style: primary
+      start: 0
+      end: 19
+    - source: backtest_ref
+      style: secondary
+      start: 7
+      end: 19
   "import contracts.tools.gen_fixtures\n":
     labels:
     - source: import contracts.tools.gen_fixtures

@@ -142,9 +142,75 @@
         "title": "AlertsResponse",
         "type": "object"
       },
-      "AppliedCost": {
+      "AnomalyRow": {
         "additionalProperties": false,
         "properties": {
+          "adjusted_return": {
+            "title": "Adjusted Return",
+            "type": "number"
+          },
+          "close": {
+            "title": "Close",
+            "type": "number"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "held": {
+            "title": "Held",
+            "type": "boolean"
+          },
+          "prev_close": {
+            "title": "Prev Close",
+            "type": "number"
+          },
+          "prev_date": {
+            "format": "date",
+            "title": "Prev Date",
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "limit",
+              "relisted"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "date",
+          "prev_date",
+          "prev_close",
+          "close",
+          "adjusted_return",
+          "reason",
+          "held"
+        ],
+        "title": "AnomalyRow",
+        "type": "object"
+      },
+      "AppliedCostV2": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "stock",
+              "etf",
+              "etn",
+              "bond_etf"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
           "commission_rate": {
             "title": "Commission Rate",
             "type": "number"
@@ -166,6 +232,10 @@
             ],
             "title": "Effective To"
           },
+          "min_commission_twd": {
+            "title": "Min Commission Twd",
+            "type": "number"
+          },
           "sell_tax_rate": {
             "title": "Sell Tax Rate",
             "type": "number"
@@ -184,13 +254,16 @@
           }
         },
         "required": [
+          "category",
           "effective_from",
           "effective_to",
           "commission_rate",
           "sell_tax_rate",
+          "slippage_bps",
+          "min_commission_twd",
           "status"
         ],
-        "title": "AppliedCost",
+        "title": "AppliedCostV2",
         "type": "object"
       },
       "AuthUser": {
@@ -227,8 +300,19 @@
       },
       "BacktestJob": {
         "additionalProperties": false,
-        "description": "POST /api/v2/backtests（202）與 GET /api/v2/backtests/{job_id} 的回應。",
         "properties": {
+          "data_version": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Version"
+          },
           "error": {
             "anyOf": [
               {
@@ -257,9 +341,58 @@
             "title": "Job Id",
             "type": "string"
           },
-          "request_id": {
-            "title": "Request Id",
+          "kind": {
+            "enum": [
+              "backtest",
+              "optimization"
+            ],
+            "title": "Kind",
             "type": "string"
+          },
+          "legacy": {
+            "title": "Legacy",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pinned": {
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queue_position": {
+            "anyOf": [
+              {
+                "ge": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue Position"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
           },
           "result": {
             "anyOf": [
@@ -267,12 +400,24 @@
                 "$ref": "#/components/schemas/BacktestResult"
               },
               {
+                "$ref": "#/components/schemas/OptimizeResult"
+              },
+              {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Result"
           },
           "spec": {
-            "$ref": "#/components/schemas/StrategySpec"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StrategySpec"
+              },
+              {
+                "$ref": "#/components/schemas/OptimizeSpec"
+              }
+            ],
+            "title": "Spec"
           },
           "started_at": {
             "anyOf": [
@@ -291,7 +436,8 @@
               "queued",
               "running",
               "done",
-              "failed"
+              "failed",
+              "cancelled"
             ],
             "title": "State",
             "type": "string"
@@ -304,42 +450,225 @@
         },
         "required": [
           "job_id",
-          "state"
+          "kind",
+          "state",
+          "name",
+          "legacy",
+          "pinned",
+          "submitted_at",
+          "started_at",
+          "finished_at",
+          "request_id",
+          "data_version",
+          "queue_position",
+          "progress",
+          "spec",
+          "error",
+          "result"
         ],
         "title": "BacktestJob",
+        "type": "object"
+      },
+      "BacktestList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_offset": {
+            "anyOf": [
+              {
+                "ge": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Offset"
+          },
+          "total": {
+            "ge": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "next_offset",
+          "items"
+        ],
+        "title": "BacktestList",
+        "type": "object"
+      },
+      "BacktestListItem": {
+        "additionalProperties": false,
+        "properties": {
+          "data_version": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Version"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobError"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "job_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "backtest",
+              "optimization"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "legacy": {
+            "title": "Legacy",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/Span"
+          },
+          "pinned": {
+            "title": "Pinned",
+            "type": "boolean"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "submitted_at": {
+            "format": "date-time",
+            "title": "Submitted At",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "job_id",
+          "kind",
+          "state",
+          "name",
+          "label",
+          "legacy",
+          "pinned",
+          "submitted_at",
+          "finished_at",
+          "data_version",
+          "progress",
+          "error",
+          "period",
+          "summary"
+        ],
+        "title": "BacktestListItem",
         "type": "object"
       },
       "BacktestResult": {
         "additionalProperties": false,
         "properties": {
-          "category": {
-            "enum": [
-              "stock",
-              "etf",
-              "etn",
-              "bond_etf"
-            ],
-            "title": "Category",
-            "type": "string"
+          "anomalies": {
+            "items": {
+              "$ref": "#/components/schemas/AnomalyRow"
+            },
+            "title": "Anomalies",
+            "type": "array"
+          },
+          "capital_twd": {
+            "title": "Capital Twd",
+            "type": "number"
           },
           "conventions": {
-            "$ref": "#/components/schemas/Conventions"
+            "$ref": "#/components/schemas/ConventionsV2"
           },
           "costs_applied": {
             "items": {
-              "$ref": "#/components/schemas/AppliedCost"
+              "$ref": "#/components/schemas/AppliedCostV2"
             },
-            "minItems": 1,
             "title": "Costs Applied",
             "type": "array"
+          },
+          "curve": {
+            "$ref": "#/components/schemas/ResultCurve"
           },
           "data_version": {
             "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
             "title": "Data Version",
             "type": "string"
           },
-          "equity": {
-            "$ref": "#/components/schemas/EquityCurve"
+          "exit_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ExitReasonRow"
+            },
+            "title": "Exit Reasons",
+            "type": "array"
           },
           "limitations": {
             "items": {
@@ -350,13 +679,23 @@
             "type": "array"
           },
           "metrics": {
-            "$ref": "#/components/schemas/ResultMetrics"
+            "$ref": "#/components/schemas/ResultMetricsV2"
+          },
+          "monthly": {
+            "items": {
+              "$ref": "#/components/schemas/MonthRow"
+            },
+            "title": "Monthly",
+            "type": "array"
+          },
+          "orders": {
+            "$ref": "#/components/schemas/OrderStats"
           },
           "period": {
-            "$ref": "#/components/schemas/ResultPeriod"
+            "$ref": "#/components/schemas/ResultPeriodV2"
           },
           "schema_version": {
-            "const": 1,
+            "const": 2,
             "title": "Schema Version",
             "type": "integer"
           },
@@ -365,16 +704,21 @@
             "title": "Spec Hash",
             "type": "string"
           },
-          "symbol": {
-            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
-            "title": "Symbol",
-            "type": "string"
-          },
-          "trades": {
+          "symbols": {
             "items": {
-              "$ref": "#/components/schemas/Trade"
+              "$ref": "#/components/schemas/SymbolRow"
             },
-            "title": "Trades",
+            "title": "Symbols",
+            "type": "array"
+          },
+          "universe": {
+            "$ref": "#/components/schemas/ResultUniverse"
+          },
+          "yearly": {
+            "items": {
+              "$ref": "#/components/schemas/YearRow"
+            },
+            "title": "Yearly",
             "type": "array"
           }
         },
@@ -382,17 +726,81 @@
           "schema_version",
           "data_version",
           "spec_hash",
-          "symbol",
-          "category",
+          "universe",
           "period",
           "conventions",
           "costs_applied",
+          "capital_twd",
           "metrics",
-          "equity",
-          "trades",
+          "orders",
+          "curve",
+          "yearly",
+          "monthly",
+          "symbols",
+          "exit_reasons",
+          "anomalies",
           "limitations"
         ],
         "title": "BacktestResult",
+        "type": "object"
+      },
+      "BacktestTrades": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TradeRow"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "job_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "limit": {
+            "ge": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "ge": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "ge": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "total",
+          "offset",
+          "limit",
+          "items"
+        ],
+        "title": "BacktestTrades",
+        "type": "object"
+      },
+      "BacktestUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH 的本體：改名稱或釘選，至少給一項。",
+        "properties": {
+          "name": {
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          },
+          "pinned": {
+            "title": "Pinned",
+            "type": "boolean"
+          }
+        },
+        "title": "BacktestUpdate",
         "type": "object"
       },
       "BarsColumns": {
@@ -549,6 +957,351 @@
         "title": "BarsResponse",
         "type": "object"
       },
+      "BestTrial": {
+        "additionalProperties": false,
+        "properties": {
+          "holdout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrialMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holdout_benchmark": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holdout Benchmark"
+          },
+          "in_sample": {
+            "$ref": "#/components/schemas/TrialMetrics"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/StrategySpec"
+          }
+        },
+        "required": [
+          "params",
+          "spec",
+          "in_sample",
+          "holdout",
+          "holdout_benchmark"
+        ],
+        "title": "BestTrial",
+        "type": "object"
+      },
+      "BlockCall": {
+        "additionalProperties": false,
+        "description": "用哪個積木、給什麼參數；省略的參數用目錄的預設值。",
+        "properties": {
+          "block": {
+            "pattern": "^[a-z][a-z0-9_]{1,40}$",
+            "title": "Block",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "block"
+        ],
+        "title": "BlockCall",
+        "type": "object"
+      },
+      "BlockParam": {
+        "additionalProperties": false,
+        "properties": {
+          "choices": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Choice"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Choices"
+          },
+          "default": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "name": {
+            "pattern": "^[a-z][a-z0-9_]{0,40}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "int",
+              "float",
+              "choice",
+              "symbols"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "type",
+          "default",
+          "min",
+          "max",
+          "step",
+          "unit",
+          "choices",
+          "description"
+        ],
+        "title": "BlockParam",
+        "type": "object"
+      },
+      "CatalogExecution": {
+        "additionalProperties": false,
+        "properties": {
+          "accepts": {
+            "items": {
+              "enum": [
+                "prior",
+                "close",
+                "evening"
+              ],
+              "type": "string"
+            },
+            "title": "Accepts",
+            "type": "array"
+          },
+          "id": {
+            "enum": [
+              "next_open",
+              "next_close",
+              "same_close"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "accepts"
+        ],
+        "title": "CatalogExecution",
+        "type": "object"
+      },
+      "CatalogField": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "enum": [
+              "prior",
+              "close",
+              "evening"
+            ],
+            "title": "Available",
+            "type": "string"
+          },
+          "available_text": {
+            "title": "Available Text",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "available",
+          "available_text",
+          "source"
+        ],
+        "title": "CatalogField",
+        "type": "object"
+      },
+      "CatalogMetric": {
+        "additionalProperties": false,
+        "properties": {
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "definition"
+        ],
+        "title": "CatalogMetric",
+        "type": "object"
+      },
+      "Choice": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "title"
+        ],
+        "title": "Choice",
+        "type": "object"
+      },
       "ChunkInfo": {
         "additionalProperties": false,
         "properties": {
@@ -617,13 +1370,12 @@
         "title": "ChunkInfo",
         "type": "object"
       },
-      "Conventions": {
+      "ConventionsV2": {
         "additionalProperties": false,
         "properties": {
           "benchmark": {
             "enum": [
               "taiex_total_return",
-              "equal_weight_fallback",
               "unavailable"
             ],
             "title": "Benchmark",
@@ -635,7 +1387,11 @@
             "type": "string"
           },
           "execution": {
-            "const": "signal_t_close_effective_t1",
+            "enum": [
+              "next_open",
+              "next_close",
+              "same_close"
+            ],
             "title": "Execution",
             "type": "string"
           },
@@ -654,10 +1410,10 @@
           "benchmark",
           "direction"
         ],
-        "title": "Conventions",
+        "title": "ConventionsV2",
         "type": "object"
       },
-      "CostSpec": {
+      "CostSpecV2": {
         "additionalProperties": false,
         "properties": {
           "category_override": {
@@ -677,21 +1433,139 @@
             ],
             "title": "Category Override"
           },
+          "commission_discount": {
+            "default": 1.0,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Commission Discount",
+            "type": "number"
+          },
+          "min_commission_twd": {
+            "default": 20.0,
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Min Commission Twd",
+            "type": "number"
+          },
           "schedule": {
             "const": "cost_schedule.json@1",
             "default": "cost_schedule.json@1",
             "title": "Schedule",
             "type": "string"
+          }
+        },
+        "title": "CostSpecV2",
+        "type": "object"
+      },
+      "CurveMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "annual_return": {
+            "title": "Annual Return",
+            "type": "number"
           },
-          "slippage_bps": {
-            "default": 0.0,
-            "maximum": 200.0,
+          "calmar": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calmar"
+          },
+          "longest_drawdown_days": {
+            "ge": 0,
+            "title": "Longest Drawdown Days",
+            "type": "integer"
+          },
+          "max_drawdown": {
+            "maximum": 1.0,
             "minimum": 0.0,
-            "title": "Slippage Bps",
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "sharpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharpe"
+          },
+          "sortino": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sortino"
+          },
+          "total_return": {
+            "title": "Total Return",
+            "type": "number"
+          },
+          "volatility": {
+            "minimum": 0.0,
+            "title": "Volatility",
             "type": "number"
           }
         },
-        "title": "CostSpec",
+        "required": [
+          "total_return",
+          "annual_return",
+          "sharpe",
+          "sortino",
+          "volatility",
+          "max_drawdown",
+          "longest_drawdown_days",
+          "calmar"
+        ],
+        "title": "CurveMetrics",
+        "type": "object"
+      },
+      "DeflatedSharpe": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_max": {
+            "title": "Expected Max",
+            "type": "number"
+          },
+          "observed": {
+            "title": "Observed",
+            "type": "number"
+          },
+          "probability": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Probability",
+            "type": "number"
+          },
+          "significant": {
+            "title": "Significant",
+            "type": "boolean"
+          },
+          "trials": {
+            "ge": 0,
+            "title": "Trials",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "trials",
+          "observed",
+          "expected_max",
+          "probability",
+          "significant"
+        ],
+        "title": "DeflatedSharpe",
         "type": "object"
       },
       "DrawingItem": {
@@ -1104,63 +1978,6 @@
         "title": "DrawingStyle",
         "type": "object"
       },
-      "EquityCurve": {
-        "additionalProperties": false,
-        "properties": {
-          "benchmark": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "title": "Benchmark",
-            "type": "array"
-          },
-          "buy_and_hold": {
-            "items": {
-              "type": "number"
-            },
-            "title": "Buy And Hold",
-            "type": "array"
-          },
-          "date": {
-            "items": {
-              "format": "date",
-              "type": "string"
-            },
-            "title": "Date",
-            "type": "array"
-          },
-          "gross": {
-            "items": {
-              "type": "number"
-            },
-            "title": "Gross",
-            "type": "array"
-          },
-          "net": {
-            "items": {
-              "type": "number"
-            },
-            "title": "Net",
-            "type": "array"
-          }
-        },
-        "required": [
-          "date",
-          "net",
-          "gross",
-          "buy_and_hold",
-          "benchmark"
-        ],
-        "title": "EquityCurve",
-        "type": "object"
-      },
       "ErrorBody": {
         "additionalProperties": false,
         "properties": {
@@ -1185,6 +2002,73 @@
           "detail"
         ],
         "title": "ErrorBody",
+        "type": "object"
+      },
+      "ExecutionSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "lot": {
+            "default": 1,
+            "enum": [
+              1,
+              1000
+            ],
+            "title": "Lot",
+            "type": "integer"
+          },
+          "price": {
+            "default": "next_open",
+            "enum": [
+              "next_open",
+              "next_close",
+              "same_close"
+            ],
+            "title": "Price",
+            "type": "string"
+          },
+          "slippage_bps": {
+            "default": 0.0,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Slippage Bps",
+            "type": "number"
+          }
+        },
+        "title": "ExecutionSpec",
+        "type": "object"
+      },
+      "ExitReasonRow": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "ge": 0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "net_profit_twd": {
+            "title": "Net Profit Twd",
+            "type": "number"
+          },
+          "reason": {
+            "enum": [
+              "signal",
+              "stop_loss",
+              "take_profit",
+              "trailing_stop",
+              "max_hold",
+              "rank_out",
+              "delisted"
+            ],
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "count",
+          "net_profit_twd"
+        ],
+        "title": "ExitReasonRow",
         "type": "object"
       },
       "HealthReason": {
@@ -1876,7 +2760,7 @@
         "type": "object"
       },
       "JobError": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "error_type": {
             "title": "Error Type",
@@ -1892,6 +2776,32 @@
           "message"
         ],
         "title": "JobError",
+        "type": "object"
+      },
+      "JobProgress": {
+        "additionalProperties": false,
+        "properties": {
+          "done": {
+            "ge": 0,
+            "title": "Done",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "total": {
+            "ge": 0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total",
+          "label"
+        ],
+        "title": "JobProgress",
         "type": "object"
       },
       "JobRun": {
@@ -3223,6 +4133,551 @@
         "title": "MarketCapResponse",
         "type": "object"
       },
+      "MonthRow": {
+        "additionalProperties": false,
+        "properties": {
+          "benchmark_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Return"
+          },
+          "month": {
+            "ge": 1,
+            "le": 12,
+            "title": "Month",
+            "type": "integer"
+          },
+          "net_return": {
+            "title": "Net Return",
+            "type": "number"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "month",
+          "net_return",
+          "benchmark_return"
+        ],
+        "title": "MonthRow",
+        "type": "object"
+      },
+      "NetMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "annual_return": {
+            "title": "Annual Return",
+            "type": "number"
+          },
+          "calmar": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calmar"
+          },
+          "commission_twd": {
+            "minimum": 0.0,
+            "title": "Commission Twd",
+            "type": "number"
+          },
+          "exposure": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Exposure",
+            "type": "number"
+          },
+          "longest_drawdown_days": {
+            "ge": 0,
+            "title": "Longest Drawdown Days",
+            "type": "integer"
+          },
+          "max_drawdown": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "net_profit_twd": {
+            "title": "Net Profit Twd",
+            "type": "number"
+          },
+          "sharpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharpe"
+          },
+          "slippage_twd": {
+            "minimum": 0.0,
+            "title": "Slippage Twd",
+            "type": "number"
+          },
+          "sortino": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sortino"
+          },
+          "tax_twd": {
+            "minimum": 0.0,
+            "title": "Tax Twd",
+            "type": "number"
+          },
+          "total_cost_twd": {
+            "minimum": 0.0,
+            "title": "Total Cost Twd",
+            "type": "number"
+          },
+          "total_return": {
+            "title": "Total Return",
+            "type": "number"
+          },
+          "turnover_annual": {
+            "minimum": 0.0,
+            "title": "Turnover Annual",
+            "type": "number"
+          },
+          "volatility": {
+            "minimum": 0.0,
+            "title": "Volatility",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_return",
+          "annual_return",
+          "sharpe",
+          "sortino",
+          "volatility",
+          "max_drawdown",
+          "longest_drawdown_days",
+          "calmar",
+          "net_profit_twd",
+          "exposure",
+          "turnover_annual",
+          "total_cost_twd",
+          "commission_twd",
+          "tax_twd",
+          "slippage_twd"
+        ],
+        "title": "NetMetrics",
+        "type": "object"
+      },
+      "OptimizeConstraints": {
+        "additionalProperties": false,
+        "properties": {
+          "max_drawdown": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Drawdown"
+          },
+          "min_trades": {
+            "default": 30,
+            "ge": 0,
+            "le": 100000,
+            "title": "Min Trades",
+            "type": "integer"
+          }
+        },
+        "title": "OptimizeConstraints",
+        "type": "object"
+      },
+      "OptimizeResult": {
+        "additionalProperties": false,
+        "properties": {
+          "axes": {
+            "items": {
+              "$ref": "#/components/schemas/ResultAxis"
+            },
+            "title": "Axes",
+            "type": "array"
+          },
+          "best": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BestTrial"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "completed": {
+            "ge": 0,
+            "title": "Completed",
+            "type": "integer"
+          },
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "deflated_sharpe": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeflatedSharpe"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holdout_views": {
+            "ge": 0,
+            "title": "Holdout Views",
+            "type": "integer"
+          },
+          "invalid": {
+            "ge": 0,
+            "title": "Invalid",
+            "type": "integer"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Limitations",
+            "type": "array"
+          },
+          "objective": {
+            "enum": [
+              "sharpe",
+              "annual_return",
+              "calmar",
+              "sortino",
+              "profit_factor"
+            ],
+            "title": "Objective",
+            "type": "string"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "periods": {
+            "$ref": "#/components/schemas/SearchPeriods"
+          },
+          "planned": {
+            "ge": 0,
+            "title": "Planned",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "spec_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Spec Hash",
+            "type": "string"
+          },
+          "stability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stability"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trials": {
+            "items": {
+              "$ref": "#/components/schemas/Trial"
+            },
+            "title": "Trials",
+            "type": "array"
+          },
+          "walk_forward": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WalkForward"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "data_version",
+          "spec_hash",
+          "objective",
+          "partial",
+          "planned",
+          "completed",
+          "invalid",
+          "periods",
+          "axes",
+          "trials",
+          "best",
+          "walk_forward",
+          "deflated_sharpe",
+          "stability",
+          "holdout_views",
+          "limitations"
+        ],
+        "title": "OptimizeResult",
+        "type": "object"
+      },
+      "OptimizeSpec": {
+        "additionalProperties": false,
+        "description": "POST /api/v2/optimizations 的請求本體。",
+        "properties": {
+          "base": {
+            "$ref": "#/components/schemas/StrategySpec"
+          },
+          "constraints": {
+            "$ref": "#/components/schemas/OptimizeConstraints"
+          },
+          "max_trials": {
+            "default": 1000,
+            "ge": 2,
+            "le": 5000,
+            "title": "Max Trials",
+            "type": "integer"
+          },
+          "method": {
+            "default": "grid",
+            "enum": [
+              "grid",
+              "random"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "objective": {
+            "default": "sharpe",
+            "enum": [
+              "sharpe",
+              "annual_return",
+              "calmar",
+              "sortino",
+              "profit_factor"
+            ],
+            "title": "Objective",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "seed": {
+            "default": 1,
+            "ge": 0,
+            "le": 2147483647,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "space": {
+            "items": {
+              "$ref": "#/components/schemas/SearchAxis"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Space",
+            "type": "array"
+          },
+          "validation": {
+            "$ref": "#/components/schemas/OptimizeValidation"
+          }
+        },
+        "required": [
+          "schema_version",
+          "base",
+          "space"
+        ],
+        "title": "OptimizeSpec",
+        "type": "object"
+      },
+      "OptimizeValidation": {
+        "additionalProperties": false,
+        "properties": {
+          "holdout_years": {
+            "default": 2,
+            "ge": 0,
+            "le": 10,
+            "title": "Holdout Years",
+            "type": "integer"
+          },
+          "test_years": {
+            "default": 1,
+            "ge": 1,
+            "le": 5,
+            "title": "Test Years",
+            "type": "integer"
+          },
+          "train_years": {
+            "default": 5,
+            "ge": 1,
+            "le": 15,
+            "title": "Train Years",
+            "type": "integer"
+          },
+          "walk_forward": {
+            "default": true,
+            "title": "Walk Forward",
+            "type": "boolean"
+          }
+        },
+        "title": "OptimizeValidation",
+        "type": "object"
+      },
+      "OrderStats": {
+        "additionalProperties": false,
+        "properties": {
+          "avg_holding_days": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Holding Days"
+          },
+          "avg_loss_twd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Loss Twd"
+          },
+          "avg_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Return"
+          },
+          "avg_win_twd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Win Twd"
+          },
+          "buy_orders": {
+            "ge": 0,
+            "title": "Buy Orders",
+            "type": "integer"
+          },
+          "closed_trades": {
+            "ge": 0,
+            "title": "Closed Trades",
+            "type": "integer"
+          },
+          "open_positions": {
+            "ge": 0,
+            "title": "Open Positions",
+            "type": "integer"
+          },
+          "profit_factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit Factor"
+          },
+          "sell_orders": {
+            "ge": 0,
+            "title": "Sell Orders",
+            "type": "integer"
+          },
+          "unfilled_cash": {
+            "ge": 0,
+            "title": "Unfilled Cash",
+            "type": "integer"
+          },
+          "unfilled_lot": {
+            "ge": 0,
+            "title": "Unfilled Lot",
+            "type": "integer"
+          },
+          "win_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate"
+          }
+        },
+        "required": [
+          "closed_trades",
+          "open_positions",
+          "buy_orders",
+          "sell_orders",
+          "unfilled_cash",
+          "unfilled_lot",
+          "win_rate",
+          "profit_factor",
+          "avg_win_twd",
+          "avg_loss_twd",
+          "avg_return",
+          "avg_holding_days"
+        ],
+        "title": "OrderStats",
+        "type": "object"
+      },
       "PaneState": {
         "additionalProperties": false,
         "properties": {
@@ -3264,72 +4719,27 @@
         "title": "PasswordRequest",
         "type": "object"
       },
-      "PerformanceMetrics": {
+      "PortfolioSpec": {
         "additionalProperties": false,
         "properties": {
-          "annual_return": {
-            "title": "Annual Return",
-            "type": "number"
-          },
-          "exposure": {
-            "anyOf": [
-              {
-                "maximum": 1.0,
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Exposure"
-          },
-          "max_drawdown": {
-            "maximum": 1.0,
-            "minimum": 0.0,
-            "title": "Max Drawdown",
-            "type": "number"
-          },
-          "sharpe": {
-            "title": "Sharpe",
-            "type": "number"
-          },
-          "total_return": {
-            "title": "Total Return",
-            "type": "number"
-          },
-          "trade_count": {
-            "ge": 0,
-            "title": "Trade Count",
+          "max_positions": {
+            "default": 1,
+            "ge": 1,
+            "le": 200,
+            "title": "Max Positions",
             "type": "integer"
           },
-          "volatility": {
-            "minimum": 0.0,
-            "title": "Volatility",
-            "type": "number"
-          },
-          "win_rate": {
-            "anyOf": [
-              {
-                "maximum": 1.0,
-                "minimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
+          "reentry": {
+            "default": "after_reset",
+            "enum": [
+              "after_reset",
+              "immediate"
             ],
-            "title": "Win Rate"
+            "title": "Reentry",
+            "type": "string"
           }
         },
-        "required": [
-          "total_return",
-          "annual_return",
-          "sharpe",
-          "max_drawdown",
-          "volatility"
-        ],
-        "title": "PerformanceMetrics",
+        "title": "PortfolioSpec",
         "type": "object"
       },
       "Preference": {
@@ -4143,14 +5553,129 @@
         "title": "ResearchReportsResponse",
         "type": "object"
       },
-      "ResultMetrics": {
+      "ResultAxis": {
         "additionalProperties": false,
-        "description": "主結論以 net 與 excess_annual_return_net 為準；gross 只回答訊號有無 alpha。",
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "values": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "path",
+          "title",
+          "unit",
+          "values"
+        ],
+        "title": "ResultAxis",
+        "type": "object"
+      },
+      "ResultCurve": {
+        "additionalProperties": false,
+        "properties": {
+          "benchmark": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Benchmark",
+            "type": "array"
+          },
+          "buy_and_hold": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buy And Hold"
+          },
+          "date": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Date",
+            "type": "array"
+          },
+          "drawdown": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Drawdown",
+            "type": "array"
+          },
+          "equity": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Equity",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "equity",
+          "benchmark",
+          "buy_and_hold",
+          "drawdown"
+        ],
+        "title": "ResultCurve",
+        "type": "object"
+      },
+      "ResultMetricsV2": {
+        "additionalProperties": false,
         "properties": {
           "benchmark": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/PerformanceMetrics"
+                "$ref": "#/components/schemas/CurveMetrics"
               },
               {
                 "type": "null"
@@ -4158,9 +5683,16 @@
             ]
           },
           "buy_and_hold": {
-            "$ref": "#/components/schemas/PerformanceMetrics"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CurveMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
-          "excess_annual_return_net": {
+          "excess_annual_return": {
             "anyOf": [
               {
                 "type": "number"
@@ -4169,25 +5701,22 @@
                 "type": "null"
               }
             ],
-            "title": "Excess Annual Return Net"
-          },
-          "gross": {
-            "$ref": "#/components/schemas/PerformanceMetrics"
+            "title": "Excess Annual Return"
           },
           "net": {
-            "$ref": "#/components/schemas/PerformanceMetrics"
+            "$ref": "#/components/schemas/NetMetrics"
           }
         },
         "required": [
           "net",
-          "gross",
+          "benchmark",
           "buy_and_hold",
-          "benchmark"
+          "excess_annual_return"
         ],
-        "title": "ResultMetrics",
+        "title": "ResultMetricsV2",
         "type": "object"
       },
-      "ResultPeriod": {
+      "ResultPeriodV2": {
         "additionalProperties": false,
         "properties": {
           "bars": {
@@ -4211,125 +5740,330 @@
           "end",
           "bars"
         ],
-        "title": "ResultPeriod",
+        "title": "ResultPeriodV2",
         "type": "object"
       },
-      "StrategiesResponse": {
+      "ResultUniverse": {
         "additionalProperties": false,
         "properties": {
-          "schema_version": {
-            "const": 1,
-            "title": "Schema Version",
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "symbols": {
+            "ge": 0,
+            "title": "Symbols",
             "type": "integer"
           },
-          "templates": {
+          "traded": {
+            "ge": 0,
+            "title": "Traded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "symbols",
+          "traded"
+        ],
+        "title": "ResultUniverse",
+        "type": "object"
+      },
+      "RunSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "annual_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annual Return"
+          },
+          "closed_trades": {
+            "anyOf": [
+              {
+                "ge": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Trades"
+          },
+          "max_drawdown": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Drawdown"
+          },
+          "net_profit_twd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Profit Twd"
+          },
+          "sharpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharpe"
+          },
+          "total_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Return"
+          },
+          "trials": {
+            "anyOf": [
+              {
+                "ge": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trials"
+          }
+        },
+        "required": [
+          "net_profit_twd",
+          "total_return",
+          "annual_return",
+          "sharpe",
+          "max_drawdown",
+          "closed_trades",
+          "trials"
+        ],
+        "title": "RunSummary",
+        "type": "object"
+      },
+      "SearchAxis": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.[0-7]|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+            "title": "Path",
+            "type": "string"
+          },
+          "values": {
             "items": {
-              "$ref": "#/components/schemas/StrategyTemplate"
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
             },
-            "title": "Templates",
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Values",
             "type": "array"
           }
         },
         "required": [
-          "schema_version",
-          "templates"
+          "path",
+          "values"
         ],
-        "title": "StrategiesResponse",
+        "title": "SearchAxis",
         "type": "object"
       },
-      "StrategySpec": {
+      "SearchPeriods": {
         "additionalProperties": false,
-        "description": "POST /api/v2/backtests 的請求本體；`model_dump()` 會補齊預設值。",
         "properties": {
-          "cost": {
-            "$ref": "#/components/schemas/CostSpec"
+          "holdout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Span"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
-          "direction": {
-            "const": "long_only",
-            "default": "long_only",
-            "title": "Direction",
-            "type": "string"
-          },
+          "search": {
+            "$ref": "#/components/schemas/Span"
+          }
+        },
+        "required": [
+          "search",
+          "holdout"
+        ],
+        "title": "SearchPeriods",
+        "type": "object"
+      },
+      "Span": {
+        "additionalProperties": false,
+        "properties": {
           "end": {
             "format": "date",
             "title": "End",
             "type": "string"
           },
-          "initial_capital_twd": {
-            "default": 1000000.0,
-            "exclusiveMinimum": 0.0,
-            "title": "Initial Capital Twd",
-            "type": "number"
-          },
-          "params": {
-            "additionalProperties": true,
-            "title": "Params",
-            "type": "object"
-          },
-          "position_size": {
-            "const": "all_in",
-            "default": "all_in",
-            "title": "Position Size",
+          "start": {
+            "format": "date",
+            "title": "Start",
             "type": "string"
-          },
-          "schema_version": {
-            "const": 1,
-            "title": "Schema Version",
-            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "Span",
+        "type": "object"
+      },
+      "SpecPeriod": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "format": "date",
+            "title": "End",
+            "type": "string"
           },
           "start": {
             "format": "date",
             "title": "Start",
             "type": "string"
-          },
-          "symbol": {
-            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
-            "title": "Symbol",
-            "type": "string"
-          },
-          "template": {
-            "enum": [
-              "ema_cross",
-              "macd_cross",
-              "rsi_band",
-              "breakout"
-            ],
-            "title": "Template",
-            "type": "string"
           }
         },
         "required": [
-          "schema_version",
-          "template",
-          "params",
-          "symbol",
           "start",
           "end"
         ],
-        "title": "StrategySpec",
+        "title": "SpecPeriod",
         "type": "object"
       },
-      "StrategyTemplate": {
+      "Stability": {
         "additionalProperties": false,
         "properties": {
+          "best": {
+            "title": "Best",
+            "type": "number"
+          },
+          "neighbor_median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Neighbor Median"
+          },
+          "neighbors": {
+            "ge": 0,
+            "title": "Neighbors",
+            "type": "integer"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "best",
+          "neighbor_median",
+          "neighbors",
+          "warning"
+        ],
+        "title": "Stability",
+        "type": "object"
+      },
+      "StrategyBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "enum": [
+              "prior",
+              "close",
+              "evening"
+            ],
+            "title": "Available",
+            "type": "string"
+          },
           "description": {
             "title": "Description",
             "type": "string"
           },
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
           "id": {
-            "enum": [
-              "ema_cross",
-              "macd_cross",
-              "rsi_band",
-              "breakout"
-            ],
+            "pattern": "^[a-z][a-z0-9_]{1,40}$",
             "title": "Id",
             "type": "string"
           },
-          "params_schema": {
-            "additionalProperties": true,
-            "title": "Params Schema",
-            "type": "object"
+          "kind": {
+            "enum": [
+              "universe",
+              "entry",
+              "filter",
+              "ranking",
+              "exit"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "ordered": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "title": "Ordered",
+            "type": "array"
+          },
+          "params": {
+            "items": {
+              "$ref": "#/components/schemas/BlockParam"
+            },
+            "title": "Params",
+            "type": "array"
           },
           "title": {
             "title": "Title",
@@ -4338,11 +6072,149 @@
         },
         "required": [
           "id",
+          "kind",
           "title",
           "description",
-          "params_schema"
+          "fields",
+          "available",
+          "params",
+          "ordered"
         ],
-        "title": "StrategyTemplate",
+        "title": "StrategyBlock",
+        "type": "object"
+      },
+      "StrategyCatalog": {
+        "additionalProperties": false,
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/StrategyBlock"
+            },
+            "minItems": 1,
+            "title": "Blocks",
+            "type": "array"
+          },
+          "executions": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogExecution"
+            },
+            "title": "Executions",
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogField"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogMetric"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "fields",
+          "executions",
+          "blocks",
+          "metrics"
+        ],
+        "title": "StrategyCatalog",
+        "type": "object"
+      },
+      "StrategySpec": {
+        "additionalProperties": false,
+        "description": "POST /api/v2/backtests 的請求本體；`model_dump()` 會補齊積木參數以外的預設值。",
+        "properties": {
+          "capital_twd": {
+            "default": 1000000.0,
+            "maximum": 1000000000000.0,
+            "minimum": 1000.0,
+            "title": "Capital Twd",
+            "type": "number"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/CostSpecV2"
+          },
+          "entry": {
+            "$ref": "#/components/schemas/BlockCall"
+          },
+          "execution": {
+            "$ref": "#/components/schemas/ExecutionSpec"
+          },
+          "exits": {
+            "items": {
+              "$ref": "#/components/schemas/BlockCall"
+            },
+            "maxItems": 8,
+            "title": "Exits",
+            "type": "array"
+          },
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/BlockCall"
+            },
+            "maxItems": 8,
+            "title": "Filters",
+            "type": "array"
+          },
+          "name": {
+            "default": "",
+            "maxLength": 60,
+            "title": "Name",
+            "type": "string"
+          },
+          "period": {
+            "$ref": "#/components/schemas/SpecPeriod"
+          },
+          "portfolio": {
+            "$ref": "#/components/schemas/PortfolioSpec"
+          },
+          "ranking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockCall"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "schema_version": {
+            "const": 2,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "timeframe": {
+            "default": "1d",
+            "enum": [
+              "1d",
+              "1w",
+              "1mo"
+            ],
+            "title": "Timeframe",
+            "type": "string"
+          },
+          "universe": {
+            "$ref": "#/components/schemas/BlockCall"
+          }
+        },
+        "required": [
+          "schema_version",
+          "universe",
+          "period",
+          "entry"
+        ],
+        "title": "StrategySpec",
         "type": "object"
       },
       "SymbolListResponse": {
@@ -4603,6 +6475,67 @@
         "title": "SymbolMeta",
         "type": "object"
       },
+      "SymbolRow": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "stock",
+              "etf",
+              "etn",
+              "bond_etf"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "closed_trades": {
+            "ge": 0,
+            "title": "Closed Trades",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net_profit_twd": {
+            "title": "Net Profit Twd",
+            "type": "number"
+          },
+          "open": {
+            "title": "Open",
+            "type": "boolean"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
+          },
+          "win_rate": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate"
+          }
+        },
+        "required": [
+          "symbol",
+          "name",
+          "category",
+          "closed_trades",
+          "open",
+          "net_profit_twd",
+          "win_rate"
+        ],
+        "title": "SymbolRow",
+        "type": "object"
+      },
       "SystemStatus": {
         "additionalProperties": false,
         "properties": {
@@ -4746,18 +6679,51 @@
         "title": "TableStatus",
         "type": "object"
       },
-      "Trade": {
+      "TradeRow": {
         "additionalProperties": false,
         "properties": {
+          "entry_amount": {
+            "title": "Entry Amount",
+            "type": "number"
+          },
+          "entry_cost": {
+            "title": "Entry Cost",
+            "type": "number"
+          },
           "entry_date": {
             "format": "date",
             "title": "Entry Date",
             "type": "string"
           },
-          "entry_price_raw": {
-            "exclusiveMinimum": 0.0,
-            "title": "Entry Price Raw",
+          "entry_price": {
+            "title": "Entry Price",
             "type": "number"
+          },
+          "entry_shares": {
+            "title": "Entry Shares",
+            "type": "number"
+          },
+          "exit_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Amount"
+          },
+          "exit_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Cost"
           },
           "exit_date": {
             "anyOf": [
@@ -4771,7 +6737,7 @@
             ],
             "title": "Exit Date"
           },
-          "exit_price_raw": {
+          "exit_price": {
             "anyOf": [
               {
                 "type": "number"
@@ -4780,20 +6746,69 @@
                 "type": "null"
               }
             ],
-            "title": "Exit Price Raw"
+            "title": "Exit Price"
+          },
+          "exit_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "signal",
+                  "stop_loss",
+                  "take_profit",
+                  "trailing_stop",
+                  "max_hold",
+                  "rank_out",
+                  "delisted"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Reason"
+          },
+          "exit_shares": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Shares"
           },
           "holding_days": {
             "ge": 0,
             "title": "Holding Days",
             "type": "integer"
           },
-          "return_gross": {
-            "title": "Return Gross",
+          "id": {
+            "ge": 0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_price": {
+            "title": "Last Price",
             "type": "number"
           },
-          "return_net": {
-            "title": "Return Net",
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net_profit_twd": {
+            "title": "Net Profit Twd",
             "type": "number"
+          },
+          "net_return": {
+            "title": "Net Return",
+            "type": "number"
+          },
+          "signal_date": {
+            "format": "date",
+            "title": "Signal Date",
+            "type": "string"
           },
           "status": {
             "enum": [
@@ -4802,19 +6817,331 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "symbol": {
+            "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+            "title": "Symbol",
+            "type": "string"
           }
         },
         "required": [
+          "id",
+          "symbol",
+          "name",
+          "status",
+          "signal_date",
           "entry_date",
-          "entry_price_raw",
+          "entry_price",
+          "entry_shares",
+          "entry_amount",
+          "entry_cost",
           "exit_date",
-          "exit_price_raw",
+          "exit_price",
+          "exit_shares",
+          "exit_amount",
+          "exit_cost",
+          "exit_reason",
+          "last_price",
           "holding_days",
-          "return_gross",
-          "return_net",
-          "status"
+          "net_profit_twd",
+          "net_return"
         ],
-        "title": "Trade",
+        "title": "TradeRow",
+        "type": "object"
+      },
+      "Trial": {
+        "additionalProperties": false,
+        "properties": {
+          "eligible": {
+            "title": "Eligible",
+            "type": "boolean"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/TrialMetrics"
+          },
+          "objective": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Objective"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                }
+              ]
+            },
+            "title": "Params",
+            "type": "object"
+          },
+          "rank": {
+            "ge": 1,
+            "title": "Rank",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rank",
+          "params",
+          "objective",
+          "eligible",
+          "metrics"
+        ],
+        "title": "Trial",
+        "type": "object"
+      },
+      "TrialMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "annual_return": {
+            "title": "Annual Return",
+            "type": "number"
+          },
+          "calmar": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calmar"
+          },
+          "closed_trades": {
+            "ge": 0,
+            "title": "Closed Trades",
+            "type": "integer"
+          },
+          "max_drawdown": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "profit_factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit Factor"
+          },
+          "sharpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharpe"
+          },
+          "sortino": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sortino"
+          },
+          "total_return": {
+            "title": "Total Return",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_return",
+          "annual_return",
+          "sharpe",
+          "sortino",
+          "calmar",
+          "max_drawdown",
+          "profit_factor",
+          "closed_trades"
+        ],
+        "title": "TrialMetrics",
+        "type": "object"
+      },
+      "WalkForward": {
+        "additionalProperties": false,
+        "properties": {
+          "benchmark_annual_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Annual Return"
+          },
+          "curve": {
+            "$ref": "#/components/schemas/WalkForwardCurve"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/TrialMetrics"
+          },
+          "windows": {
+            "items": {
+              "$ref": "#/components/schemas/WalkForwardWindow"
+            },
+            "title": "Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "windows",
+          "metrics",
+          "benchmark_annual_return",
+          "curve"
+        ],
+        "title": "WalkForward",
+        "type": "object"
+      },
+      "WalkForwardCurve": {
+        "additionalProperties": false,
+        "properties": {
+          "benchmark": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Benchmark",
+            "type": "array"
+          },
+          "date": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Date",
+            "type": "array"
+          },
+          "equity": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Equity",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "equity",
+          "benchmark"
+        ],
+        "title": "WalkForwardCurve",
+        "type": "object"
+      },
+      "WalkForwardWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "params": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params"
+          },
+          "test": {
+            "$ref": "#/components/schemas/Span"
+          },
+          "test_benchmark_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Test Benchmark Return"
+          },
+          "test_closed_trades": {
+            "ge": 0,
+            "title": "Test Closed Trades",
+            "type": "integer"
+          },
+          "test_return": {
+            "title": "Test Return",
+            "type": "number"
+          },
+          "train": {
+            "$ref": "#/components/schemas/Span"
+          },
+          "train_objective": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Train Objective"
+          }
+        },
+        "required": [
+          "train",
+          "test",
+          "params",
+          "train_objective",
+          "test_return",
+          "test_benchmark_return",
+          "test_closed_trades"
+        ],
+        "title": "WalkForwardWindow",
         "type": "object"
       },
       "Watchlist": {
@@ -4920,6 +7247,72 @@
           "symbols"
         ],
         "title": "WatchlistSection",
+        "type": "object"
+      },
+      "YearRow": {
+        "additionalProperties": false,
+        "properties": {
+          "benchmark_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Return"
+          },
+          "closed_trades": {
+            "ge": 0,
+            "title": "Closed Trades",
+            "type": "integer"
+          },
+          "excess_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Excess Return"
+          },
+          "max_drawdown": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "net_profit_twd": {
+            "title": "Net Profit Twd",
+            "type": "number"
+          },
+          "net_return": {
+            "title": "Net Return",
+            "type": "number"
+          },
+          "partial": {
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "partial",
+          "net_profit_twd",
+          "net_return",
+          "benchmark_return",
+          "excess_return",
+          "max_drawdown",
+          "closed_trades"
+        ],
+        "title": "YearRow",
         "type": "object"
       }
     }
@@ -5240,6 +7633,81 @@
       }
     },
     "/api/v2/backtests": {
+      "get": {
+        "operationId": "list_backtests_api_v2_backtests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "List Backtests",
+        "tags": [
+          "backtest"
+        ]
+      },
       "post": {
         "operationId": "submit_backtest_api_v2_backtests_post",
         "requestBody": {
@@ -5253,7 +7721,276 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestJob"
+                }
+              }
+            },
+            "description": "相同設定、相同資料版本已有工作，直接回傳"
+          },
           "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "請求本體過大"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "排隊中的工作已達上限"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置，或資料庫連不上"
+          }
+        },
+        "summary": "Submit Backtest",
+        "tags": [
+          "backtest"
+        ]
+      }
+    },
+    "/api/v2/backtests/{job_id}": {
+      "delete": {
+        "operationId": "delete_backtest_api_v2_backtests__job_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "工作目前的狀態不允許這個操作"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Delete Backtest",
+        "tags": [
+          "backtest"
+        ]
+      },
+      "get": {
+        "operationId": "get_backtest_api_v2_backtests__job_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Get Backtest",
+        "tags": [
+          "backtest"
+        ]
+      },
+      "patch": {
+        "description": "改名稱或釘選；釘選的紀錄不會被自動清除。",
+        "operationId": "update_backtest_api_v2_backtests__job_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BacktestUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
             "content": {
               "application/json": {
                 "schema": {
@@ -5322,37 +8059,18 @@
               }
             },
             "description": "參數或本體不合格式"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "回測佇列已滿"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorBody"
-                }
-              }
-            },
-            "description": "資料尚未建置，或資料庫連不上"
           }
         },
-        "summary": "Submit Backtest",
+        "summary": "Update Backtest",
         "tags": [
           "backtest"
         ]
       }
     },
-    "/api/v2/backtests/{job_id}": {
-      "get": {
-        "operationId": "get_backtest_api_v2_backtests__job_id__get",
+    "/api/v2/backtests/{job_id}/cancel": {
+      "post": {
+        "description": "排隊中的立即取消；執行中的在下一個檢查點停下，最佳化會保留已完成的組合。",
+        "operationId": "cancel_backtest_api_v2_backtests__job_id__cancel_post",
         "parameters": [
           {
             "in": "path",
@@ -5366,11 +8084,136 @@
           }
         ],
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BacktestJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "查無資料"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "工作目前的狀態不允許這個操作"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Cancel Backtest",
+        "tags": [
+          "backtest"
+        ]
+      }
+    },
+    "/api/v2/backtests/{job_id}/trades": {
+      "get": {
+        "description": "交易明細，依買進日排序；尚未完成或第一版的紀錄沒有明細，回空清單。",
+        "operationId": "get_backtest_trades_api_v2_backtests__job_id__trades_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "maximum": 5000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestTrades"
                 }
               }
             },
@@ -5417,7 +8260,7 @@
             "description": "參數或本體不合格式"
           }
         },
-        "summary": "Get Backtest",
+        "summary": "Get Backtest Trades",
         "tags": [
           "backtest"
         ]
@@ -6151,6 +8994,118 @@
         "summary": "Get Live Quotes",
         "tags": [
           "live"
+        ]
+      }
+    },
+    "/api/v2/optimizations": {
+      "post": {
+        "description": "參數最佳化：進度、取消、結果與刪除共用 /backtests/{job_id}。",
+        "operationId": "submit_optimization_api_v2_optimizations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OptimizeSpec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestJob"
+                }
+              }
+            },
+            "description": "相同設定、相同資料版本已有工作，直接回傳"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestJob"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "請求本體過大"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "排隊中的工作已達上限"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置，或資料庫連不上"
+          }
+        },
+        "summary": "Submit Optimization",
+        "tags": [
+          "backtest"
         ]
       }
     },
@@ -6906,13 +9861,14 @@
     },
     "/api/v2/strategies": {
       "get": {
+        "description": "積木目錄：每個積木的參數、用到的欄位與最早成交時點。",
         "operationId": "list_strategies_api_v2_strategies_get",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StrategiesResponse"
+                  "$ref": "#/components/schemas/StrategyCatalog"
                 }
               }
             },

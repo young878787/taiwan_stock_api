@@ -1,6 +1,6 @@
 """證券成本類別與升降單位表的判定（規則與產業名單見 contracts/cost_schedule.json classification）。
 
-服務層 meta 與回測（WP-H）共用；判定不出的一律視為股票（高估成本、保守）。
+服務層 meta 與回測共用；判定不出的一律視為股票（高估成本、保守）。
 """
 
 from __future__ import annotations

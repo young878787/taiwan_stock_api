@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createDrawingLayer } from "../../../src/chart/kline/drawing_layer";
 import { createMarkerLayer } from "../../../src/chart/kline/marker_layer";
-import { placeMarkers } from "../../../src/chart/model/markers";
+import { markerGaps, markerText, placeMarkers } from "../../../src/chart/model/markers";
 import { buildBars } from "../../../src/chart/model/series";
 import { createTimeline } from "../../../src/chart/model/timeline";
 import type { DailyInterval, ChartMarker } from "../../../src/chart/port";
@@ -70,6 +70,22 @@ describe("placeMarkers", () => {
     ];
     expect(placeMarkers(outside, ctx, bars)).toEqual([]);
     expect(placeMarkers(markers, ctx, [])).toEqual([]);
+  });
+});
+
+describe("標記的說明文字", () => {
+  const exit: ChartMarker = { date: "2024-01-02", kind: "exit", priceRaw: 150, label: "賣 150.00｜+5.02%｜停損" };
+
+  it("放得下才寫完整說明，再窄就一個字，最窄只留三角形", () => {
+    expect(markerText(exit, Infinity)).toBe(exit.label);
+    expect(markerText(exit, 60)).toBe("賣");
+    expect(markerText(exit, 10)).toBe("");
+    expect(markerText({ date: "2024-01-02", kind: "entry", priceRaw: 1 }, 60)).toBe("買");
+  });
+
+  it("距離只看同一側的鄰居", () => {
+    const at = (kind: ChartMarker["kind"], dataIndex: number) => ({ marker: { ...exit, kind }, dataIndex, value: 1, anchor: 1 });
+    expect(markerGaps([at("entry", 0), at("exit", 3), at("entry", 10), at("entry", 14)])).toEqual([10, Infinity, 4, 4]);
   });
 });
 

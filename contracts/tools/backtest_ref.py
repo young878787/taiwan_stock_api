@@ -1,0 +1,461 @@
+"""回測第二版的參考實作：逐日、逐檔直譯計畫書 2.4 的 B1～B20（docs/plans 的 2026-12-25-backtest-v2）。
+
+只用標準庫，不求效能。用途：產生 contracts/fixtures/backtest/ 的黃金樣本，並在測試與真實資料上核對
+`kstock.backtest.sim`。正式程式不得 import 本模組（rule: contract-tools-not-imported）。
+
+三個步驟：
+- `prepare(market)`：原始列 → 依交易日對齊的價格、復權因子、最後有價日、異常清單（B4、B5、B8、B9、B10）。
+- `simulate(panel, signals, settings)`：逐日撮合與記帳（B1～B3、B6、B7、B11～B20）。
+- `summarise(...)`：計畫書 2.5 的指標。
+
+每個交易日的順序（先後會影響現金，屬於契約）：
+1. 次日開盤成交：先賣後買　2. 盤中停損、停利、移動停損　3. 次日收盤成交：先賣後買
+4. 收盤訊號　5. 當日收盤（盤後定價）成交：先賣後買　6. 最後有價日強制出場　7. 以收盤計價
+"""
+
+from __future__ import annotations
+
+import math
+from datetime import date
+
+RELISTED_AFTER = 250  # 連續缺席超過這麼多交易日，前後視為不同的證券
+DELISTED_AFTER = 20  # 距資料末端缺席這麼多交易日以上，視為下市
+BLOCKING = ("stop_loss", "take_profit", "trailing_stop", "max_hold")  # 出場後進場條件要先消失過
+
+
+# ---------------------------------------------------------------- 價格整理
+
+
+def _backward_factor(events: list[dict], day: str) -> float:
+    factor = 1.0
+    for event in sorted(events, key=lambda e: e["ex_date"]):
+        if event["ex_date"] <= day:
+            factor *= 1.0 / (event["ref_price"] / event["prev_close"])
+    return factor
+
+
+def _limit(limits: dict, day: str) -> float:
+    rates = [e["limit"] for e in limits["entries"] if e["effective_from"] <= day]
+    return rates[-1] if rates else limits["entries"][0]["limit"]
+
+
+def _listed_rows(rows: list[list]) -> list[list]:
+    """B8：第一筆官方行情以前的列（興櫃）不用；完全沒有官方行情的標的原樣保留。"""
+    official = [r[0] for r in rows if r[5].startswith(("twse", "tpex"))]
+    return [r for r in rows if not official or r[0] >= min(official)]
+
+
+def _segments(rows: list[list], at: dict[str, int]) -> list[int]:
+    """每一列屬於第幾段掛牌期間。"""
+    out: list[int] = []
+    for i, row in enumerate(rows):
+        absent = at[row[0]] - at[rows[i - 1][0]] - 1 if i else 0
+        out.append((out[-1] if out else 0) + (absent > RELISTED_AFTER))
+    return out
+
+
+def _jumps(item: dict, rows: list[list], segments: list[int], sessions: list[str], limits: dict) -> list[dict]:
+    """B10：普通股復權後仍超過漲跌幅上限的跳動。ETF 不判定（B5）。"""
+    if not item["common"] or item["category"] != "stock":
+        return []
+    found, previous, nth = [], None, 0
+    for i, row in enumerate(rows):
+        if row[4] is None:
+            continue
+        adjusted = row[4] * _backward_factor(item["events"], row[0])
+        if previous is None:
+            previous, nth = (i, adjusted), 1
+            continue
+        at, before = previous
+        change = adjusted / before - 1.0
+        relisted = segments[i] != segments[at]
+        nth = 0 if relisted else nth
+        rate, listed_days = _limit(limits, row[0]), i - at
+        fresh = nth < limits["new_listing"]["no_limit_days"] and (segments[i] > 0 or rows[0][0] > sessions[0])
+        beyond = (
+            change > (1.0 + rate) ** listed_days - 1.0 + limits["tolerance"]
+            or change < (1.0 - rate) ** listed_days - 1.0 - limits["tolerance"]
+        )
+        if relisted or (beyond and not fresh):
+            found.append(
+                {
+                    "symbol": item["symbol"],
+                    "date": row[0],
+                    "prev_date": rows[at][0],
+                    "prev_close": rows[at][4],
+                    "close": row[4],
+                    "adjusted_return": change,
+                    "reason": "relisted" if relisted else "limit",
+                }
+            )
+        previous, nth = (i, adjusted), nth + 1
+    return found
+
+
+def prepare(market: dict) -> dict:
+    """`market`：sessions、limits、symbols（symbol、category、common、rows、events）。沒有價格的格子為 None。"""
+    sessions = market["sessions"]
+    at = {day: i for i, day in enumerate(sessions)}
+    panel: dict = {"sessions": sessions, "symbols": [], "categories": [], "excluded": {}, "anomalies": []}
+    for name in ("open", "high", "low", "close", "factor", "final"):
+        panel[name] = []
+    for item in sorted(market["symbols"], key=lambda s: s["symbol"]):
+        rows = _listed_rows(item["rows"])
+        segments = _segments(rows, at)
+        jumps = _jumps(item, rows, segments, sessions, market["limits"])
+        columns: dict[str, list] = {name: [None] * len(sessions) for name in ("open", "high", "low", "close")}
+        final = [False] * len(sessions)
+        for row in rows:
+            if row[4] is not None:
+                for name, value in zip(columns, row[1:5]):
+                    columns[name][at[row[0]]] = value
+        for segment in sorted(set(segments)):
+            own = [r for r, s in zip(rows, segments) if s == segment]
+            priced = [r[0] for r in own if r[4] is not None]
+            ended = segment != segments[-1] or len(sessions) - 1 - at[own[-1][0]] >= DELISTED_AFTER
+            if priced and ended:
+                final[at[priced[-1]]] = True
+        factor = []
+        for day in sessions:
+            value = _backward_factor(item["events"], day)
+            for jump in jumps:
+                if jump["date"] <= day:
+                    value *= 1.0 / (1.0 + jump["adjusted_return"])
+            factor.append(value)
+        panel["symbols"].append(item["symbol"])
+        panel["categories"].append(item["category"])
+        for name, values in columns.items():
+            panel[name].append(values)
+        panel["factor"].append(factor)
+        panel["final"].append(final)
+        panel["anomalies"] += jumps
+        if len(rows) < len(item["rows"]):
+            panel["excluded"][item["symbol"]] = len(item["rows"]) - len(rows)
+    return panel
+
+
+# ---------------------------------------------------------------- 撮合與記帳
+
+
+class _Book:
+    def __init__(self, panel: dict, settings: dict) -> None:
+        self.p, self.s = panel, settings
+        self.cash = float(settings["capital_twd"])
+        self.held: list[dict] = []  # 依買進順序
+        self.waiting: list[tuple[int, int]] = []  # 停牌中的買單（標的, 訊號日），保留名額
+        self.queue: list[tuple[int, int]] = []  # 最近一次訊號的買單，依排名
+        self.blocked: set[int] = set()
+        self.trades: list[dict] = []
+        self.unfilled: list[dict] = []
+        self.last_fail: dict[int, int] = {}
+        self.signals_seen = 0
+
+    def rates(self, j: int, t: int) -> tuple[float, float]:
+        """（手續費率, 證交稅率），依類別與成交日（B16）。"""
+        day, category = self.p["sessions"][t], self.p["categories"][j]
+        for e in self.s["costs"]:
+            if e["category"] == category and e["effective_from"] <= day and (e["effective_to"] or "9999") >= day:
+                return e["commission_rate"] * self.s["commission_discount"], e["sell_tax_rate"]
+        raise ValueError(f"成本表沒有 {category} {day}")
+
+    def shares_at(self, trade: dict, t: int) -> float:
+        """股利再投入、分割與減資後的等效股數（B9）。"""
+        factor = self.p["factor"][trade["j"]]
+        return trade["entry_shares"] * (factor[t] / factor[trade["entry_t"]])
+
+    def value(self, trade: dict, t: int, prices: list | None) -> float:
+        """持股市值；當天沒有價格就用最後收盤（B6）。"""
+        price = prices[trade["j"]][t] if prices is not None else None
+        if price is not None:
+            return self.shares_at(trade, t) * price
+        return self.shares_at(trade, trade["last_t"]) * trade["last_close"]
+
+    # ── 買 ──
+
+    def _size(self, budget: float, price: float, rate: float) -> int:
+        """含手續費不超過預算的最大股數，取整到交易單位（B15、B16）。"""
+        lot, minimum = self.s["lot"], self.s["min_commission_twd"]
+        most = min(budget / (price * (1.0 + rate)), (budget - minimum) / price)
+        shares = math.floor(most / lot) * lot
+        while shares > 0 and shares * price + max(minimum, shares * price * rate) > budget:
+            shares -= lot
+        return max(shares, 0)
+
+    def buy(self, j: int, signal_t: int, t: int, raw: float, equity: float) -> None:
+        price = raw * (1.0 + self.s["slippage"])
+        rate, _ = self.rates(j, t)
+        target = equity / self.s["max_positions"]
+        shares = self._size(min(target, self.cash), price, rate)
+        if shares < self.s["lot"]:
+            affordable = self._size(target, price, rate) >= self.s["lot"]
+            if self.last_fail.get(j, -9) < self.signals_seen - 1:  # 連續沒買成只記一次
+                reason = "insufficient_cash" if affordable else "below_one_lot"
+                self.unfilled.append({"date": self.p["sessions"][t], "symbol": self.p["symbols"][j], "reason": reason})
+            self.last_fail[j] = self.signals_seen
+            return
+        amount = shares * price
+        cost = max(self.s["min_commission_twd"], amount * rate)
+        self.cash -= amount + cost
+        trade = {
+            "j": j,
+            "signal_t": signal_t,
+            "entry_t": t,
+            "entry_price": price,
+            "entry_shares": shares,
+            "entry_amount": amount,
+            "entry_cost": cost,
+            "entry_slippage": shares * raw * self.s["slippage"],
+            "exit_t": None,
+            "exit_reason": None,
+            "pending": None,
+            "peak": price * self.p["factor"][j][t],
+            "last_t": t,
+            "last_close": self.p["close"][j][t],
+        }
+        self.held.append(trade)
+        self.trades.append(trade)
+
+    # ── 賣 ──
+
+    def sell(self, trade: dict, t: int, raw: float, reason: str) -> None:
+        price = raw * (1.0 - self.s["slippage"])
+        shares = self.shares_at(trade, t)
+        rate, tax_rate = self.rates(trade["j"], t)
+        amount = shares * price
+        commission, tax = max(self.s["min_commission_twd"], amount * rate), amount * tax_rate
+        self.cash += amount - commission - tax
+        trade.update(
+            exit_t=t,
+            exit_price=price,
+            exit_shares=shares,
+            exit_amount=amount,
+            exit_commission=commission,
+            exit_tax=tax,
+            exit_slippage=shares * raw * self.s["slippage"],
+            exit_reason=reason,
+        )
+        self.held.remove(trade)
+        if reason in BLOCKING and self.s["reentry"] == "after_reset":
+            self.blocked.add(trade["j"])
+
+    # ── 每日步驟 ──
+
+    def execute(self, t: int, prices: list) -> None:
+        for trade in list(self.held):  # 先賣後買（B14）；沒有價格就等下一個有價日（B3）
+            if trade["pending"] and prices[trade["j"]][t] is not None:
+                self.sell(trade, t, prices[trade["j"]][t], trade["pending"])
+        equity = self.cash
+        for trade in self.held:
+            equity += self.value(trade, t, prices)
+        orders, self.waiting, self.queue = [*self.waiting, *self.queue], [], []
+        for j, signal_t in orders:
+            if len(self.held) + len(self.waiting) >= self.s["max_positions"]:
+                break
+            if prices[j][t] is None:
+                # 訊號日就是最後有價日，而且缺席已久：確定等不到，取消
+                if not (self.p["final"][j][signal_t] and t - signal_t >= DELISTED_AFTER):
+                    self.waiting.append((j, signal_t))
+            else:
+                self.buy(j, signal_t, t, prices[j][t], equity)
+
+    def intraday(self, t: int) -> None:
+        """B11、B12：用當日開高低判斷；停損先於停利，跳空以開盤價成交。"""
+        stop, take, trail = self.s["stop_loss"], self.s["take_profit"], self.s["trailing_stop"]
+        for trade in list(self.held):
+            j = trade["j"]
+            if self.p["close"][j][t] is None:
+                continue
+            factor = self.p["factor"][j][t]
+            entry = trade["entry_price"] * self.p["factor"][j][trade["entry_t"]]
+            opened, high, low = (self.p[name][j][t] for name in ("open", "high", "low"))
+            floor, reason = -math.inf, None
+            if stop is not None:
+                floor, reason = entry * (1.0 - stop) / factor, "stop_loss"
+            if trail is not None and trade["peak"] * (1.0 - trail) / factor > floor:
+                floor, reason = trade["peak"] * (1.0 - trail) / factor, "trailing_stop"
+            ceiling = entry * (1.0 + take) / factor if take is not None else math.inf
+            if opened <= floor:
+                self.sell(trade, t, opened, reason)
+            elif opened >= ceiling:
+                self.sell(trade, t, opened, "take_profit")
+            elif low <= floor:
+                self.sell(trade, t, floor, reason)
+            elif high >= ceiling:
+                self.sell(trade, t, ceiling, "take_profit")
+            else:
+                trade["peak"] = max(trade["peak"], high * factor)
+
+    def delist(self, t: int) -> None:
+        """B7：最後有價日以收盤價強制出場。"""
+        for trade in list(self.held):
+            if self.p["final"][trade["j"]][t]:
+                self.sell(trade, t, self.p["close"][trade["j"]][t], "delisted")
+
+    def signal(self, t: int, signals: dict) -> None:
+        close = self.p["close"]
+        if signals["signal_day"][t]:
+            self.signals_seen += 1
+            pool = [
+                (-signals["score"][j][t], j)
+                for j in range(len(close))
+                if signals["pool"][j][t] and close[j][t] is not None and signals["score"][j][t] is not None
+            ]
+            ranks = {j: i + 1 for i, (_, j) in enumerate(sorted(pool))}  # 同分依代碼（B13）
+            for trade in self.held:
+                if trade["pending"] or close[trade["j"]][t] is None:
+                    continue
+                if signals["exit"][trade["j"]][t]:
+                    trade["pending"] = "signal"
+                elif self.s["rank_out"] is not None and ranks.get(trade["j"], math.inf) > self.s["rank_out"]:
+                    trade["pending"] = "rank_out"
+            busy = {trade["j"] for trade in self.held} | {j for j, _ in self.waiting}
+            for j in range(len(close)):
+                if close[j][t] is not None and not signals["entry"][j][t]:
+                    self.blocked.discard(j)
+            self.queue = [
+                (j, t)
+                for _, j in sorted(pool)
+                if signals["entry"][j][t]
+                and signals["allow"][j][t]
+                and j not in busy
+                and j not in self.blocked
+            ]
+        if self.s["max_hold"] is not None:
+            for trade in self.held:
+                if not trade["pending"] and t - trade["entry_t"] >= self.s["max_hold"]:
+                    trade["pending"] = "max_hold"
+
+
+def simulate(panel: dict, signals: dict, settings: dict) -> dict:
+    """`signals` 的每個矩陣都是 [標的][交易日]；`settings` 欄位見 `_Book` 的用法。"""
+    book, days = _Book(panel, settings), len(panel["sessions"])
+    equity, cash = [], []
+    for t in range(days):
+        if settings["execution"] == "next_open":
+            book.execute(t, panel["open"])
+        book.intraday(t)
+        if settings["execution"] == "next_close":
+            book.execute(t, panel["close"])
+        book.signal(t, signals)
+        if settings["execution"] == "same_close":
+            book.execute(t, panel["close"])
+        book.delist(t)
+        total = book.cash
+        for trade in book.held:
+            if panel["close"][trade["j"]][t] is not None:
+                trade["last_t"], trade["last_close"] = t, panel["close"][trade["j"]][t]
+            total += book.value(trade, t, None)
+        equity.append(total)
+        cash.append(book.cash)
+    return {
+        "equity": equity,
+        "cash": cash,
+        "trades": [_trade_row(panel, trade, book, days - 1) for trade in book.trades],
+        "unfilled": book.unfilled,
+    }
+
+
+def _trade_row(panel: dict, trade: dict, book: _Book, last: int) -> dict:
+    sessions, closed = panel["sessions"], trade["exit_t"] is not None
+    paid = trade["entry_amount"] + trade["entry_cost"]
+    row = {
+        "symbol": panel["symbols"][trade["j"]],
+        "status": "closed" if closed else "open",
+        "signal_date": sessions[trade["signal_t"]],
+        "entry_date": sessions[trade["entry_t"]],
+        "entry_price": trade["entry_price"],
+        "entry_shares": trade["entry_shares"],
+        "entry_amount": trade["entry_amount"],
+        "entry_cost": trade["entry_cost"],
+        "exit_date": sessions[trade["exit_t"]] if closed else None,
+        "exit_price": trade.get("exit_price"),
+        "exit_shares": trade.get("exit_shares"),
+        "exit_amount": trade.get("exit_amount"),
+        "exit_cost": trade["exit_commission"] + trade["exit_tax"] if closed else None,
+        "exit_reason": trade["exit_reason"],
+        "last_price": trade["exit_price"] if closed else trade["last_close"],
+        "holding_days": (trade["exit_t"] if closed else last) - trade["entry_t"],
+    }
+    if closed:
+        profit = trade["exit_amount"] - row["exit_cost"] - paid
+    else:
+        profit = book.value(trade, last, None) - paid
+    return {**row, "net_profit_twd": profit, "net_return": profit / paid}
+
+
+# ---------------------------------------------------------------- 指標（計畫書 2.5）
+
+
+def curve_metrics(sessions: list[str], equity: list[float], base: float) -> dict:
+    """日報酬自第二個交易日起算；第一天收盤前的成本併入第一筆日報酬。"""
+    total = equity[-1] / base - 1.0
+    days = (date.fromisoformat(sessions[-1]) - date.fromisoformat(sessions[0])).days
+    annual = (1.0 + total) ** (365.25 / days) - 1.0 if days else 0.0
+    before = [base, *equity[1:-1]]
+    returns = [now / then - 1.0 for now, then in zip(equity[1:], before)]
+    mean = math.fsum(returns) / len(returns)
+    std = math.sqrt(math.fsum((r - mean) ** 2 for r in returns) / (len(returns) - 1)) if len(returns) > 1 else 0.0
+    downside = math.sqrt(math.fsum(min(r, 0.0) ** 2 for r in returns) / len(returns))
+    peak, peak_day, worst, longest = base, sessions[0], 0.0, 0
+    for day, value in zip(sessions, equity):
+        if value >= peak:
+            peak, peak_day = value, day
+        else:
+            worst = max(worst, 1.0 - value / peak)
+            longest = max(longest, (date.fromisoformat(day) - date.fromisoformat(peak_day)).days)
+    return {
+        "total_return": total,
+        "annual_return": annual,
+        "sharpe": mean / std * math.sqrt(252) if std > 0 else None,
+        "sortino": mean / downside * math.sqrt(252) if downside > 0 else None,
+        "volatility": std * math.sqrt(252),
+        "max_drawdown": worst,
+        "longest_drawdown_days": longest,
+        "calmar": annual / worst if worst > 0 else None,
+    }
+
+
+def order_stats(trades: list[dict], unfilled: list[dict]) -> dict:
+    closed = [t for t in trades if t["status"] == "closed"]
+    wins = [t["net_profit_twd"] for t in closed if t["net_profit_twd"] > 0]
+    losses = [t["net_profit_twd"] for t in closed if t["net_profit_twd"] <= 0]
+    count = len(closed)
+    return {
+        "closed_trades": count,
+        "open_positions": len(trades) - count,
+        "buy_orders": len(trades),
+        "sell_orders": count,
+        "unfilled_cash": sum(u["reason"] == "insufficient_cash" for u in unfilled),
+        "unfilled_lot": sum(u["reason"] == "below_one_lot" for u in unfilled),
+        "win_rate": len(wins) / count if count else None,
+        "profit_factor": math.fsum(wins) / -math.fsum(losses) if losses and math.fsum(losses) < 0 else None,
+        "avg_win_twd": math.fsum(wins) / len(wins) if wins else None,
+        "avg_loss_twd": math.fsum(losses) / len(losses) if losses else None,
+        "avg_return": math.fsum(t["net_return"] for t in closed) / count if count else None,
+        "avg_holding_days": sum(t["holding_days"] for t in closed) / count if count else None,
+    }
+
+
+def periods(sessions: list[str], equity: list[float], base: float, width: int) -> list[dict]:
+    """逐年（width=4）或逐月（width=7）：報酬以前一期期末權益為底；MDD 只看期內。"""
+    rows: list[dict] = []
+    opening = base
+    for key in sorted({day[:width] for day in sessions}):
+        own = [value for day, value in zip(sessions, equity) if day[:width] == key]
+        peak, worst = opening, 0.0
+        for value in own:
+            peak = max(peak, value)
+            worst = max(worst, 1.0 - value / peak)
+        rows.append({"period": key, "net_profit_twd": own[-1] - opening, "net_return": own[-1] / opening - 1.0, "max_drawdown": worst})
+        opening = own[-1]
+    return rows
+
+
+def summarise(panel: dict, outcome: dict, capital: float) -> dict:
+    sessions, equity = panel["sessions"], outcome["equity"]
+    return {
+        "metrics": curve_metrics(sessions, equity, capital),
+        "orders": order_stats(outcome["trades"], outcome["unfilled"]),
+        "yearly": periods(sessions, equity, capital, 4),
+        "monthly": periods(sessions, equity, capital, 7),
+    }

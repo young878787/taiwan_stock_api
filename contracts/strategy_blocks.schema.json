@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/strategy_blocks.schema.json",
+  "title": "策略積木目錄",
+  "description": "由 `python -m kstock.backtest.blocks` 依程式裡的登錄產生，不手改；前端表單、最佳化範圍與伺服器的參數檢查都以它為準。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "fields",
+    "executions",
+    "blocks",
+    "metrics"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "available",
+          "available_text",
+          "source"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "available": {
+            "$ref": "#/$defs/available"
+          },
+          "available_text": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "策略可用的資料欄位與可得時點"
+    },
+    "executions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "accepts"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "next_open",
+              "next_close",
+              "same_close"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "accepts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/available"
+            }
+          }
+        }
+      }
+    },
+    "blocks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/block"
+      }
+    },
+    "metrics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "definition"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "definition": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "結果頁各指標的定義"
+    }
+  },
+  "$defs": {
+    "available": {
+      "enum": [
+        "prior",
+        "close",
+        "evening"
+      ],
+      "description": "prior＝早於當日；close＝當日收盤；evening＝當日傍晚以後才公布，最早次日成交"
+    },
+    "param": {
+      "type": "object",
+      "required": [
+        "name",
+        "title",
+        "type",
+        "default",
+        "min",
+        "max",
+        "step",
+        "unit",
+        "choices",
+        "description"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,40}$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "int",
+            "float",
+            "choice",
+            "symbols"
+          ]
+        },
+        "default": {
+          "type": [
+            "number",
+            "string",
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "step": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "percent＝存小數、畫面以 % 顯示；其他原樣顯示"
+        },
+        "choices": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "required": [
+              "value",
+              "title"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "block": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "description",
+        "fields",
+        "available",
+        "params",
+        "ordered"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,40}$"
+        },
+        "kind": {
+          "enum": [
+            "universe",
+            "entry",
+            "filter",
+            "ranking",
+            "exit"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "available": {
+          "$ref": "#/$defs/available"
+        },
+        "params": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/param"
+          }
+        },
+        "ordered": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 2,
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "[a, b]：參數 a 必須小於 b"
+        }
+      }
+    }
+  }
+}

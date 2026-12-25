@@ -1,0 +1,37 @@
+{
+ "endpoint": "twse/twt84u",
+ "files": [
+  {
+   "file": "20100624.json",
+   "url": "https://www.twse.com.tw/rwd/zh/variation/TWT84U?date=20100624&selectType=ALL&response=json",
+   "fetched_at": "2026-12-25T15:11:57+08:00",
+   "http_status": 200,
+   "original_rows": [
+    5100
+   ],
+   "kept_rows": [
+    3
+   ],
+   "trimmed": true,
+   "trim_rule": "只留 0050、2330、2357",
+   "synthetic": false,
+   "note": "2357 減資後恢復買賣日"
+  },
+  {
+   "file": "20161223.json",
+   "url": "https://www.twse.com.tw/rwd/zh/variation/TWT84U?date=20161223&selectType=ALL&response=json",
+   "fetched_at": "2026-12-25T15:32:48+08:00",
+   "http_status": 200,
+   "original_rows": [
+    10973
+   ],
+   "kept_rows": [
+    3
+   ],
+   "trimmed": true,
+   "trim_rule": "只留 0050、2330、3701",
+   "synthetic": false,
+   "note": "較晚的欄位配置；3701 停牌後恢復買賣日"
+  }
+ ]
+}

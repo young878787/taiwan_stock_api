@@ -19,7 +19,7 @@ from server_support import (
 )
 
 from kstock.server import create_app
-from kstock.userstate import UserStates, UserStateStore
+from kstock.userstate import UserStateStore
 
 _WL = f"/api/v2/user/watchlists/{WATCHLIST_ID}"
 
@@ -200,20 +200,19 @@ def test_server_library_errors_go_to_jsonl_masked(settings, capsys, name):  # no
     assert not logging.getLogger(name).filters  # 關機後還原
 
 
-def test_startup_interrupts_unfinished_runs(settings):  # noqa: F811
-    store = user_store(settings)
-    examples = sorted((settings.contracts_dir / "examples" / "strategy_spec").glob("valid_*.json"))
-    spec = json.loads(examples[0].read_text("utf-8"))
-    run = store.create_backtest_run(spec, spec_hash="0" * 64)
+def test_restarting_the_api_leaves_backtests_alone(settings):  # noqa: F811
+    """計算在獨立的回測服務；API 重啟不得影響排隊或執行中的工作。"""
+    runs = user_store(settings).backtests
+    job_id, _ = runs.submit("backtest", {}, name="", spec_hash="0" * 64, data_version="2026-12-24+00000000", request_id=None)
     with make_client(settings):
-        assert store.get_backtest_run(run.job_id).state == "failed"
+        assert runs.get(job_id)["state"] == "queued"
 
 
 def test_startup_failure_is_logged(settings, monkeypatch):  # noqa: F811
-    def boom(self):
+    def boom(settings):
         raise RuntimeError("資料庫壞了")
 
-    monkeypatch.setattr(UserStates, "fail_interrupted_runs", boom)
+    monkeypatch.setattr("kstock.server.app.open_database", boom)
     with pytest.raises(RuntimeError), make_client(settings):
         pass
     assert [e for e in events(settings) if e["event"] == "startup_failed" and "資料庫壞了" in e["exc"]]

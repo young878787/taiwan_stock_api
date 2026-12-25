@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "base": {
+    "schema_version": 2,
+    "universe": {
+      "block": "symbols",
+      "params": {
+        "symbols": [
+          "2330"
+        ]
+      }
+    },
+    "period": {
+      "start": "2016-01-04",
+      "end": "2026-12-18"
+    },
+    "entry": {
+      "block": "ema_cross",
+      "params": {
+        "fast": 12,
+        "slow": 26
+      }
+    },
+    "exits": [
+      {
+        "block": "signal_off",
+        "params": {}
+      }
+    ]
+  },
+  "space": [
+    {
+      "path": "entry.fast",
+      "values": [
+        5,
+        10,
+        15
+      ]
+    },
+    {
+      "path": "entry.slow",
+      "values": [
+        20,
+        40,
+        60
+      ]
+    }
+  ]
+}

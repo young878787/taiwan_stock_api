@@ -8,6 +8,15 @@ import type {
   PreferenceRequest,
 } from "./account";
 import type {
+  BacktestJob,
+  BacktestList,
+  BacktestResult,
+  BacktestTrades,
+  BacktestUpdate,
+  BlockCall,
+  StrategySpec,
+} from "./backtest";
+import type {
   BarsResponse,
   ChipsResponse,
   ErrorBody,
@@ -26,14 +35,18 @@ import type {
   SymbolMeta,
 } from "./market";
 import type {
-  BacktestJob,
-  BacktestResult,
   MarketCapResponse,
   ResearchReport,
   ResearchReportsResponse,
-  StrategiesResponse,
-  StrategySpec,
 } from "./research";
+import type {
+  BlockParam,
+  OptimizeResult,
+  OptimizeSpec,
+  SearchAxis,
+  StrategyBlock,
+  StrategyCatalog,
+} from "./strategy";
 import type {
   AlertsResponse,
   JobRunsResponse,
@@ -55,9 +68,11 @@ import type {
   Watchlist,
   WatchlistListResponse,
 } from "./user";
-import type { components } from "./openapi";
+import type { components as ApiComponents } from "./openapi";
+import type { components as BacktestComponents } from "./openapi-backtest";
 
-type Api = components["schemas"];
+type Api = ApiComponents["schemas"];
+type Backtest = BacktestComponents["schemas"];
 /** 連同所有巢狀欄位改為必填：抓出「一邊少了選填欄位」這種單靠可指派性看不出的差異。 */
 type Deep<T> = T extends object ? { [K in keyof T]-?: Deep<T[K]> } : T;
 type Mutual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -67,9 +82,14 @@ type Assert<T extends true> = T;
 export type OpenapiCompat = [
   Assert<Same<AlertsResponse, Api["AlertsResponse"]>>,
   Assert<Same<AuthUser, Api["AuthUser"]>>,
-  Assert<Same<Omit<BacktestJob, "spec">, Omit<Api["BacktestJob"], "spec">>>,
-  Assert<Same<BacktestResult, Api["BacktestResult"]>>,
+  Assert<Same<BacktestJob, Backtest["BacktestJob"]>>,
+  Assert<Same<BacktestList, Backtest["BacktestList"]>>,
+  Assert<Same<BacktestResult, Backtest["BacktestResult"]>>,
+  Assert<Same<BacktestTrades, Backtest["BacktestTrades"]>>,
+  Assert<Same<BacktestUpdate, Backtest["BacktestUpdate"]>>,
   Assert<Same<BarsResponse, Api["BarsResponse"]>>,
+  Assert<Same<BlockCall, Backtest["BlockCall"]>>,
+  Assert<Same<BlockParam, Backtest["BlockParam"]>>,
   Assert<Same<ChipsResponse, Api["InstitutionalChips"] | Api["MarginChips"]>>,
   Assert<Same<DrawingItem, Api["DrawingItem"]>>,
   Assert<Same<DrawingOp, Api["DrawingOp"]>>,
@@ -94,6 +114,8 @@ export type OpenapiCompat = [
   Assert<Same<LoginRequest, Api["LoginRequest"]>>,
   Assert<Same<LogsResponse, Api["LogsResponse"]>>,
   Assert<Same<MarketCapResponse, Api["MarketCapResponse"]>>,
+  Assert<Same<OptimizeResult, Backtest["OptimizeResult"]>>,
+  Assert<Same<OptimizeSpec, Backtest["OptimizeSpec"]>>,
   Assert<Same<Param, Api["IndicatorParam"]>>,
   Assert<Same<PasswordRequest, Api["PasswordRequest"]>>,
   Assert<Same<Preference, Api["Preference"]>>,
@@ -103,8 +125,10 @@ export type OpenapiCompat = [
   Assert<Same<QuotesResponse, Api["QuotesResponse"]>>,
   Assert<Same<ResearchReport, Api["ResearchReport"]>>,
   Assert<Same<ResearchReportsResponse, Api["ResearchReportsResponse"]>>,
-  Assert<Same<StrategiesResponse, Api["StrategiesResponse"]>>,
-  Assert<Same<Omit<StrategySpec, "params">, Omit<Api["StrategySpec"], "params">>>,
+  Assert<Same<SearchAxis, Backtest["SearchAxis"]>>,
+  Assert<Same<StrategyBlock, Backtest["StrategyBlock"]>>,
+  Assert<Same<StrategyCatalog, Backtest["StrategyCatalog"]>>,
+  Assert<Same<StrategySpec, Backtest["StrategySpec"]>>,
   Assert<Same<SymbolListResponse, Api["SymbolListResponse"]>>,
   Assert<Same<SymbolMeta, Api["SymbolMeta"]>>,
   Assert<Same<SystemStatus, Api["SystemStatus"]>>,

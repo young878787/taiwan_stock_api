@@ -16,7 +16,12 @@ dependencies = [
   "uvicorn>=0.30.0",
   "brotli>=1.1.0",
   "psycopg[binary,pool]>=3.3.0",
+  "numba==0.68.1",
+  "numpy>=2.0",
 ]
+
+[project.scripts]
+kbt = "kstock.backtest.cli.main:main"
 
 [dependency-groups]
 ai = [

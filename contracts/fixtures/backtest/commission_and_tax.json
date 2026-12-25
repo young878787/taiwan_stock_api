@@ -1,0 +1,227 @@
+{
+  "case": "commission_and_tax",
+  "covers": ["B16"],
+  "description": "手續費打折後低於 20 元以 20 元計；債券 ETF 2017-01-01 起停徵證交稅，股票與 ETF 稅率不同。",
+  "market": {
+    "sessions": ["2016-12-26", "2016-12-27", "2016-12-28", "2016-12-29", "2016-12-30", "2017-01-02", "2017-01-03", "2017-01-04"],
+    "symbols": [
+      {
+        "symbol": "00679B",
+        "category": "bond_etf",
+        "common": false,
+        "rows": [
+          ["2016-12-26", 40.0, 40.0, 40.0, 40.0, "twse"],
+          ["2016-12-27", 40.0, 40.0, 40.0, 40.0, "twse"],
+          ["2016-12-28", 40.5, 40.5, 40.5, 40.5, "twse"],
+          ["2016-12-29", 40.5, 40.5, 40.5, 40.5, "twse"],
+          ["2016-12-30", 40.5, 40.5, 40.5, 40.5, "twse"],
+          ["2017-01-02", 41.0, 41.0, 41.0, 41.0, "twse"],
+          ["2017-01-03", 41.0, 41.0, 41.0, 41.0, "twse"],
+          ["2017-01-04", 41.0, 41.0, 41.0, 41.0, "twse"]
+        ],
+        "events": []
+      },
+      {
+        "symbol": "0050",
+        "category": "etf",
+        "common": false,
+        "rows": [
+          ["2016-12-26", 70.0, 70.0, 70.0, 70.0, "twse"],
+          ["2016-12-27", 70.0, 70.0, 70.0, 70.0, "twse"],
+          ["2016-12-28", 71.0, 71.0, 71.0, 71.0, "twse"],
+          ["2016-12-29", 71.0, 71.0, 71.0, 71.0, "twse"],
+          ["2016-12-30", 72.0, 72.0, 72.0, 72.0, "twse"],
+          ["2017-01-02", 72.0, 72.0, 72.0, 72.0, "twse"],
+          ["2017-01-03", 72.0, 72.0, 72.0, 72.0, "twse"],
+          ["2017-01-04", 72.0, 72.0, 72.0, 72.0, "twse"]
+        ],
+        "events": []
+      },
+      {
+        "symbol": "1101",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2016-12-26", 35.0, 35.0, 35.0, 35.0, "twse"],
+          ["2016-12-27", 35.0, 35.0, 35.0, 35.0, "twse"],
+          ["2016-12-28", 35.5, 35.5, 35.5, 35.5, "twse"],
+          ["2016-12-29", 36.0, 36.0, 36.0, 36.0, "twse"],
+          ["2016-12-30", 36.0, 36.0, 36.0, 36.0, "twse"],
+          ["2017-01-02", 36.5, 36.5, 36.5, 36.5, "twse"],
+          ["2017-01-03", 36.5, 36.5, 36.5, 36.5, "twse"],
+          ["2017-01-04", 36.5, 36.5, 36.5, 36.5, "twse"]
+        ],
+        "events": []
+      }
+    ]
+  },
+  "signals": {
+    "entry": [
+      [1, 0, 0, 0, 0, 0, 0, 0],
+      [1, 0, 0, 1, 0, 0, 0, 0],
+      [1, 0, 0, 0, 0, 0, 0, 0]
+    ],
+    "exit": [
+      [0, 0, 0, 0, 1, 0, 0, 0],
+      [0, 0, 1, 0, 0, 1, 0, 0],
+      [0, 0, 0, 0, 1, 0, 0, 0]
+    ],
+    "allow": [
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "pool": [
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "score": [
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    ],
+    "signal_day": [1, 1, 1, 1, 1, 1, 1, 1]
+  },
+  "settings": {
+    "capital_twd": 60000.0,
+    "max_positions": 3,
+    "reentry": "immediate",
+    "execution": "next_open",
+    "lot": 1,
+    "slippage": 0.0,
+    "commission_discount": 0.28,
+    "min_commission_twd": 20.0,
+    "stop_loss": null,
+    "take_profit": null,
+    "trailing_stop": null,
+    "max_hold": null,
+    "rank_out": null
+  },
+  "expected": {
+    "excluded": {},
+    "anomalies": [],
+    "final": [
+      [],
+      [],
+      []
+    ],
+    "equity": [60000.0, 59940.0, 60759.5, 61004.2905, 61269.2905, 61680.8555, 61660.8555, 61660.8555],
+    "cash": [60000.0, 80.0, 80.0, 20249.2905, 19.790499999999156, 41221.8555, 61660.8555, 61660.8555],
+    "trades": [
+      {
+        "symbol": "0050",
+        "status": "closed",
+        "signal_date": "2016-12-26",
+        "entry_date": "2016-12-27",
+        "entry_price": 70.0,
+        "entry_shares": 285,
+        "entry_amount": 19950.0,
+        "entry_cost": 20.0,
+        "exit_date": "2017-01-02",
+        "exit_price": 72.0,
+        "exit_shares": 285.0,
+        "exit_amount": 20520.0,
+        "exit_cost": 40.519999999999996,
+        "exit_reason": "signal",
+        "last_price": 72.0,
+        "holding_days": 4,
+        "net_profit_twd": 509.47999999999956,
+        "net_return": 0.025512268402603885
+      },
+      {
+        "symbol": "00679B",
+        "status": "closed",
+        "signal_date": "2016-12-26",
+        "entry_date": "2016-12-27",
+        "entry_price": 40.0,
+        "entry_shares": 499,
+        "entry_amount": 19960.0,
+        "entry_cost": 20.0,
+        "exit_date": "2016-12-29",
+        "exit_price": 40.5,
+        "exit_shares": 499.0,
+        "exit_amount": 20209.5,
+        "exit_cost": 40.209500000000006,
+        "exit_reason": "signal",
+        "last_price": 40.5,
+        "holding_days": 2,
+        "net_profit_twd": 189.29049999999916,
+        "net_return": 0.009473998998998957
+      },
+      {
+        "symbol": "1101",
+        "status": "closed",
+        "signal_date": "2016-12-26",
+        "entry_date": "2016-12-27",
+        "entry_price": 35.0,
+        "entry_shares": 570,
+        "entry_amount": 19950.0,
+        "entry_cost": 20.0,
+        "exit_date": "2017-01-02",
+        "exit_price": 36.5,
+        "exit_shares": 570.0,
+        "exit_amount": 20805.0,
+        "exit_cost": 82.41499999999999,
+        "exit_reason": "signal",
+        "last_price": 36.5,
+        "holding_days": 4,
+        "net_profit_twd": 752.5849999999991,
+        "net_return": 0.03768577866800196
+      },
+      {
+        "symbol": "00679B",
+        "status": "closed",
+        "signal_date": "2016-12-29",
+        "entry_date": "2016-12-30",
+        "entry_price": 40.5,
+        "entry_shares": 499,
+        "entry_amount": 20209.5,
+        "entry_cost": 20.0,
+        "exit_date": "2017-01-03",
+        "exit_price": 41.0,
+        "exit_shares": 499.0,
+        "exit_amount": 20459.0,
+        "exit_cost": 20.0,
+        "exit_reason": "signal",
+        "last_price": 41.0,
+        "holding_days": 2,
+        "net_profit_twd": 209.5,
+        "net_return": 0.010356163029239477
+      }
+    ],
+    "unfilled": [],
+    "metrics": {
+      "total_return": 0.027680924999999856,
+      "annual_return": 2.028650516923275,
+      "sharpe": 12.023033595970992,
+      "sortino": 156.60058839119964,
+      "volatility": 0.08215591023458767,
+      "max_drawdown": 0.0010000000000000009,
+      "longest_drawdown_days": 2,
+      "calmar": 2028.6505169232732
+    },
+    "orders": {
+      "closed_trades": 4,
+      "open_positions": 0,
+      "buy_orders": 4,
+      "sell_orders": 4,
+      "unfilled_cash": 0,
+      "unfilled_lot": 0,
+      "win_rate": 1.0,
+      "profit_factor": null,
+      "avg_win_twd": 415.21387499999946,
+      "avg_loss_twd": null,
+      "avg_return": 0.02075705227471107,
+      "avg_holding_days": 3.0
+    },
+    "yearly": [
+      {"period": "2016", "net_profit_twd": 1269.2905000000028, "net_return": 0.0211548416666667, "max_drawdown": 0.0010000000000000009},
+      {"period": "2017", "net_profit_twd": 391.56499999999505, "net_return": 0.006390885169463401, "max_drawdown": 0.00032424971796962687}
+    ],
+    "monthly": [
+      {"period": "2016-12", "net_profit_twd": 1269.2905000000028, "net_return": 0.0211548416666667, "max_drawdown": 0.0010000000000000009},
+      {"period": "2017-01", "net_profit_twd": 391.56499999999505, "net_return": 0.006390885169463401, "max_drawdown": 0.00032424971796962687}
+    ]
+  }
+}

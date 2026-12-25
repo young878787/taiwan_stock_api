@@ -1,0 +1,51 @@
+# kstock 回測服務（ADR 0016）：從資料庫的佇列一次取一件計算。當掉或超過記憶體上限都不影響看盤。
+# 佔位同 kstock-collector.service。
+[Unit]
+Description=kstock 回測服務
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=@KSTOCK_ROOT@
+EnvironmentFile=@KSTOCK_ROOT@/.env
+# 編譯結果的快取：程式目錄在正式環境是唯讀，放資料目錄；刪掉只會讓下次啟動多花幾秒重新編譯
+Environment=NUMBA_CACHE_DIR=@KSTOCK_DATA_DIR@/run/numba
+Environment=TZ=Asia/Taipei
+ExecStart=@KSTOCK_ROOT@/.venv/bin/python -m kstock.backtest.worker
+# 被強制結束（例如記憶體超過上限）時，立刻把執行到一半的工作標為失敗並寫明原因
+ExecStopPost=@KSTOCK_ROOT@/.venv/bin/python -m kstock.backtest.worker --recover
+
+Restart=always
+RestartSec=10
+TimeoutStopSec=90
+# 全市場面板約 1.4 GB，加上最佳化的訊號快取；不准用 swap，超過就由系統終止這個服務，不拖慢整台機器
+MemoryMax=5G
+MemorySwapMax=0
+LimitCORE=0
+# 計算會用滿 CPU：看盤與採集優先
+Nice=10
+CPUWeight=20
+
+NoNewPrivileges=yes
+# 檔案系統的隔離（ProtectSystem、ReadWritePaths、PrivateTmp 等）在使用者層會被 systemd 略過，寫明是為了記錄意圖
+ProtectSystem=strict
+ProtectHome=read-only
+# logs/、run/（編譯快取、服務鎖）要寫
+ReadWritePaths=@KSTOCK_DATA_DIR@
+# 正本與服務層只有 collector 能寫（單一寫入者）
+ReadOnlyPaths=-@KSTOCK_DATA_DIR@/normalized -@KSTOCK_DATA_DIR@/serve
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+# 不能開 MemoryDenyWriteExecute：Numba 要用可寫可執行記憶體放編譯結果
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+
+[Install]
+WantedBy=default.target

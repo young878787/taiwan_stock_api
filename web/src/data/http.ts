@@ -31,7 +31,7 @@ export interface HttpOptions {
 export type Query = Record<string, string | number | boolean | undefined>;
 
 export interface HttpRequest {
-  method?: "GET" | "POST" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   query?: Query;
   body?: unknown;
   /** 帶 If-None-Match；此時 304 不視為錯誤。 */
@@ -110,4 +110,14 @@ export function createHttp(options: HttpOptions): Send {
       throw new ApiError(status, messageOf(error), response.headers.get("X-Request-ID"));
     }
   };
+}
+
+/** 給使用者看的一句話；伺服器內部錯誤附請求編號，方便查日誌。 */
+export function describeError(error: unknown): string {
+  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : String(error);
+  const detail = typeof error.detail === "string" ? error.detail : "請求內容不合格式";
+  if (error.status === 0) return "連不上伺服器";
+  if (error.status === 401) return "登入已失效，請重新登入";
+  if (error.status < 500 || error.status === 503) return detail;
+  return `伺服器回應 ${error.status}：${detail}${error.requestId ? `（請求編號 ${error.requestId}）` : ""}`;
 }

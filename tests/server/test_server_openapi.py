@@ -9,9 +9,11 @@ from pydantic import TypeAdapter, ValidationError
 from server_support import CONTRACTS, clean_env, make_settings, schema_errors  # noqa: F401
 
 from kstock.server import models, openapi
+from kstock.userstate.backtests.catalog import StrategyCatalog
+from kstock.userstate.backtests.job import BacktestJob, BacktestList, BacktestUpdate
+from kstock.userstate.backtests.result import BacktestResult, BacktestTrades, OptimizeResult
+from kstock.userstate.backtests.spec import OptimizeSpec, StrategySpec
 from kstock.userstate import (
-    BacktestJob,
-    BacktestResult,
     DrawingEvent,
     DrawingOpsRequest,
     DrawingOpsResponse,
@@ -33,7 +35,15 @@ MODELS = {
     "api/preference": Preference,
     "api/preference_request": PreferenceRequest,
     "api/backtest_job": BacktestJob,
+    "api/backtest_list": BacktestList,
     "api/backtest_result": BacktestResult,
+    "api/backtest_trades": BacktestTrades,
+    "api/backtest_update": BacktestUpdate,
+    "api/optimize_result": OptimizeResult,
+    "api/strategies": StrategyCatalog,
+    "optimize_spec": OptimizeSpec,
+    "strategy_blocks": StrategyCatalog,
+    "strategy_spec": StrategySpec,
     "api/bars_json": models.BarsResponse,
     "api/chips_json": models.ChipsResponse,
     "api/drawing_event": DrawingEvent,
@@ -55,7 +65,6 @@ MODELS = {
     "api/quotes": models.QuotesResponse,
     "api/research_report": models.ResearchReport,
     "api/research_reports": models.ResearchReportsResponse,
-    "api/strategies": models.StrategiesResponse,
     "api/symbol_list": models.SymbolListResponse,
     "api/symbol_meta": models.SymbolMeta,
     "api/system_status": models.SystemStatus,
@@ -128,7 +137,13 @@ def test_openapi_lists_the_endpoints():
         "POST /api/v2/indicators/compute",
         "GET /api/v2/strategies",
         "POST /api/v2/backtests",
+        "POST /api/v2/optimizations",
+        "GET /api/v2/backtests",
         "GET /api/v2/backtests/{job_id}",
+        "PATCH /api/v2/backtests/{job_id}",
+        "DELETE /api/v2/backtests/{job_id}",
+        "GET /api/v2/backtests/{job_id}/trades",
+        "POST /api/v2/backtests/{job_id}/cancel",
         "GET /api/v2/research/reports",
         "GET /api/v2/research/reports/{name}",
         "GET /api/v2/research/reports/{name}/trades/{file}",

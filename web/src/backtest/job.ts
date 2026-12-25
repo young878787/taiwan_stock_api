@@ -1,11 +1,12 @@
-/** 送出回測並輪詢到終態（無 DOM）。 */
-import { ApiError, type ApiClient, type BacktestJob, type StrategySpec } from "../data";
+/** 送出工作並輪詢到終態（無 DOM）。回測與最佳化共用。 */
+import { ApiError, type ApiClient, type BacktestJob } from "../data";
 
-export type JobApi = Pick<ApiClient, "submitBacktest" | "getBacktest">;
+export type Job = BacktestJob;
+export type JobApi = Pick<ApiClient, "getBacktest" | "cancelBacktest">;
 
-export interface RunOptions {
+export interface FollowOptions {
   signal: AbortSignal;
-  onUpdate(job: BacktestJob): void;
+  onUpdate(job: Job): void;
   intervalMs?: number;
   sleep?(ms: number, signal: AbortSignal): Promise<void>;
 }
@@ -14,6 +15,7 @@ export interface RunOptions {
 const MAX_RETRIES = 5;
 
 const aborted = () => new DOMException("已取消", "AbortError");
+export const isActive = (state: Job["state"]): boolean => state === "queued" || state === "running";
 
 function delay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -30,15 +32,21 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/** 連不上或伺服器錯誤：工作仍在伺服器上跑，值得再問一次。 */
+/** 連不上或伺服器錯誤：工作仍在回測服務上跑，值得再問一次。 */
 const isTransient = (error: unknown): boolean => error instanceof ApiError && (error.status === 0 || error.status >= 500);
 
-export async function runBacktest(api: JobApi, spec: StrategySpec, options: RunOptions): Promise<BacktestJob> {
+/** `first` 取得第一次的狀態：送出新工作，或接著看一件已經在跑的。 */
+export async function followJob(
+  api: Pick<JobApi, "getBacktest">,
+  first: (signal: AbortSignal) => Promise<Job>,
+  options: FollowOptions,
+): Promise<Job> {
   const { signal, onUpdate, intervalMs = 700, sleep = delay } = options;
-  let job = await api.submitBacktest(spec, signal);
+  let job = await first(signal);
+  if (signal.aborted) throw aborted();
   onUpdate(job);
   let failures = 0;
-  while (job.state === "queued" || job.state === "running") {
+  while (isActive(job.state)) {
     await sleep(intervalMs, signal);
     if (signal.aborted) throw aborted();
     try {
@@ -53,11 +61,11 @@ export async function runBacktest(api: JobApi, spec: StrategySpec, options: RunO
   return job;
 }
 
-export function describeError(error: unknown): string {
-  if (!(error instanceof ApiError)) return error instanceof Error ? error.message : String(error);
-  const detail = typeof error.detail === "string" ? error.detail : "請求內容不合格式";
-  if (error.status === 0) return "連不上伺服器";
-  if (error.status === 401) return "未授權：請檢查 API token";
-  if (error.status === 404 || error.status === 429 || error.status === 503) return detail;
-  return `伺服器回應 ${error.status}：${detail}${error.requestId ? `（請求編號 ${error.requestId}）` : ""}`;
+/** 進行中的一句話。 */
+export function describeProgress(job: Job | null): string {
+  if (!job) return "送出中…";
+  if (job.state === "queued") return job.queue_position ? `排隊中，前面還有 ${job.queue_position} 件` : "排隊中，下一件就是這件";
+  const { progress } = job;
+  if (!progress) return "準備資料中…";
+  return progress.total > 1 ? `${progress.label}（${progress.done.toLocaleString("en-US")}／${progress.total.toLocaleString("en-US")}）` : progress.label;
 }

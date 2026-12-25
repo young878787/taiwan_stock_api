@@ -1,0 +1,79 @@
+{
+  "schema_version": 2,
+  "name": "市值前 100 動能",
+  "universe": {
+    "block": "mcap_top",
+    "params": {
+      "n": 100
+    }
+  },
+  "period": {
+    "start": "2013-01-01",
+    "end": "2026-12-24"
+  },
+  "timeframe": "1w",
+  "entry": {
+    "block": "ma_bull",
+    "params": {
+      "short": 5,
+      "mid": 20,
+      "long": 60
+    }
+  },
+  "filters": [
+    {
+      "block": "inst_net_buy",
+      "params": {
+        "days": 5,
+        "min_ratio": 0.05
+      }
+    },
+    {
+      "block": "min_turnover",
+      "params": {
+        "days": 20,
+        "amount": 50000000
+      }
+    }
+  ],
+  "ranking": {
+    "block": "momentum",
+    "params": {
+      "days": 60
+    }
+  },
+  "exits": [
+    {
+      "block": "signal_off",
+      "params": {}
+    },
+    {
+      "block": "stop_loss",
+      "params": {
+        "pct": 0.1
+      }
+    },
+    {
+      "block": "rank_out",
+      "params": {
+        "n": 30
+      }
+    }
+  ],
+  "portfolio": {
+    "max_positions": 10,
+    "reentry": "immediate"
+  },
+  "execution": {
+    "price": "next_open",
+    "lot": 1000,
+    "slippage_bps": 10
+  },
+  "cost": {
+    "schedule": "cost_schedule.json@1",
+    "commission_discount": 0.28,
+    "min_commission_twd": 20,
+    "category_override": null
+  },
+  "capital_twd": 10000000
+}

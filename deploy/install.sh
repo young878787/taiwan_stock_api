@@ -8,7 +8,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 PYTHON=$ROOT/.venv/bin/python
 UNIT_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
-UNITS=(kstock-collector.service kstock-api.service)
+UNITS=(kstock-collector.service kstock-api.service kstock-backtest.service)
 HEALTH_WAIT_S=60
 
 step() { printf '\n== %s\n' "$*"; }
@@ -55,7 +55,7 @@ install -m 644 "${UNITS[@]/#/$rendered/}" "$UNIT_DIR/"
 systemctl --user daemon-reload
 systemctl --user enable "${UNITS[@]}"
 # collector 送出 READY 才算啟動完成；起不來時這裡就會失敗
-systemctl --user restart "${UNITS[@]}" || fail "服務起不來：journalctl --user -u kstock-collector -u kstock-api -n 50"
+systemctl --user restart "${UNITS[@]}" || fail "服務起不來：journalctl --user -u kstock-collector -u kstock-api -u kstock-backtest -n 50"
 
 step "檢查健康"
 port=$(sed -n 's/^ExecStart=.*--port \([0-9]*\).*/\1/p' "$rendered/kstock-api.service")

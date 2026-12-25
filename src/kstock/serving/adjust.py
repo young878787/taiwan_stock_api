@@ -69,6 +69,25 @@ def backward_factors(dates: pl.Series | Sequence[date], events: pl.DataFrame) ->
     return _factors(dates, events, "backward")
 
 
+def backward_factor_frame(rows: pl.DataFrame, events: pl.DataFrame) -> pl.DataFrame:
+    """多檔一起算：`rows`（symbol、date，其他欄位原樣保留）附上向後復權因子 `factor`，列序不變。
+
+    與逐檔呼叫 `backward_factors` 同義（累乘順序也相同，測試逐位元比對）；事件的檢查規則一樣。
+    """
+    checked = [_ratios(own) for own in events.partition_by("symbol")]
+    symbols = [own["symbol"][0] for own in events.partition_by("symbol")]
+    parts = [
+        pl.DataFrame({"date": days, "factor": (1.0 / ratios).cum_prod()}).with_columns(pl.lit(symbol).alias("symbol"))
+        for symbol, (days, ratios) in zip(symbols, checked, strict=True)
+    ]
+    if not parts:
+        return rows.with_columns(pl.lit(1.0).alias("factor"))
+    table = pl.concat(parts).sort("date")
+    indexed = rows.with_row_index("_order").sort("date")
+    joined = indexed.join_asof(table, on="date", by="symbol", strategy="backward", check_sortedness=False)
+    return joined.sort("_order").drop("_order").with_columns(pl.col("factor").fill_null(1.0))
+
+
 def adjust_bars(df: pl.DataFrame, events: pl.DataFrame, mode: str) -> pl.DataFrame:
     """單一標的的日 K → 開高低收乘上因子並附 `factor` 欄；`mode` 為 forward 或 backward。
 

@@ -1,0 +1,124 @@
+{
+  "case": "open_position_at_end",
+  "covers": ["B18", "B9"],
+  "description": "期末仍持有：以最後收盤計價、不計出場成本、不算完整交易；期間的除息與分割反映在等效股數。",
+  "market": {
+    "sessions": ["2023-05-02", "2023-05-03", "2023-05-04", "2023-05-05", "2023-05-08", "2023-05-09", "2023-05-10", "2023-05-11"],
+    "symbols": [
+      {
+        "symbol": "1101",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2023-05-02", 200.0, 200.0, 200.0, 200.0, "twse"],
+          ["2023-05-03", 200.0, 200.0, 200.0, 200.0, "twse"],
+          ["2023-05-04", 202.0, 202.0, 202.0, 202.0, "twse"],
+          ["2023-05-05", 196.0, 196.0, 196.0, 196.0, "twse"],
+          ["2023-05-08", 198.0, 198.0, 198.0, 198.0, "twse"],
+          ["2023-05-09", 49.5, 49.5, 49.5, 49.5, "twse"],
+          ["2023-05-10", 50.0, 50.0, 50.0, 50.0, "twse"],
+          ["2023-05-11", 51.0, 51.0, 51.0, 51.0, "twse"]
+        ],
+        "events": [
+          {"ex_date": "2023-05-05", "prev_close": 202.0, "ref_price": 194.0},
+          {"ex_date": "2023-05-09", "prev_close": 198.0, "ref_price": 49.5}
+        ]
+      }
+    ]
+  },
+  "signals": {
+    "entry": [
+      [1, 0, 0, 0, 0, 0, 0, 0]
+    ],
+    "exit": [
+      [0, 0, 0, 0, 0, 0, 0, 0]
+    ],
+    "allow": [
+      [1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "pool": [
+      [1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "score": [
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    ],
+    "signal_day": [1, 1, 1, 1, 1, 1, 1, 1]
+  },
+  "settings": {
+    "capital_twd": 1000000.0,
+    "max_positions": 1,
+    "reentry": "after_reset",
+    "execution": "next_open",
+    "lot": 1,
+    "slippage": 0.0,
+    "commission_discount": 1.0,
+    "min_commission_twd": 20.0,
+    "stop_loss": null,
+    "take_profit": null,
+    "trailing_stop": null,
+    "max_hold": null,
+    "rank_out": null
+  },
+  "expected": {
+    "excluded": {},
+    "anomalies": [],
+    "final": [
+      []
+    ],
+    "equity": [1000000.0, 998577.28, 1008561.28, 1018956.9913402062, 1029352.7026804124, 1029352.7026804124, 1039748.4140206187, 1060539.836701031],
+    "cash": [1000000.0, 177.28000000002794, 177.28000000002794, 177.28000000002794, 177.28000000002794, 177.28000000002794, 177.28000000002794, 177.28000000002794],
+    "trades": [
+      {
+        "symbol": "1101",
+        "status": "open",
+        "signal_date": "2023-05-02",
+        "entry_date": "2023-05-03",
+        "entry_price": 200.0,
+        "entry_shares": 4992,
+        "entry_amount": 998400.0,
+        "entry_cost": 1422.72,
+        "exit_date": null,
+        "exit_price": null,
+        "exit_shares": null,
+        "exit_amount": null,
+        "exit_cost": null,
+        "exit_reason": null,
+        "last_price": 51.0,
+        "holding_days": 6,
+        "net_profit_twd": 60539.836701031076,
+        "net_return": 0.0605505711062768
+      }
+    ],
+    "unfilled": [],
+    "metrics": {
+      "total_return": 0.060539836701031025,
+      "annual_return": 9.863510757039698,
+      "sharpe": 18.55712900119386,
+      "sortino": 249.583070256628,
+      "volatility": 0.11480875916506135,
+      "max_drawdown": 0.0014227199999999884,
+      "longest_drawdown_days": 1,
+      "calmar": 6932.854501967905
+    },
+    "orders": {
+      "closed_trades": 0,
+      "open_positions": 1,
+      "buy_orders": 1,
+      "sell_orders": 0,
+      "unfilled_cash": 0,
+      "unfilled_lot": 0,
+      "win_rate": null,
+      "profit_factor": null,
+      "avg_win_twd": null,
+      "avg_loss_twd": null,
+      "avg_return": null,
+      "avg_holding_days": null
+    },
+    "yearly": [
+      {"period": "2023", "net_profit_twd": 60539.836701031076, "net_return": 0.060539836701031025, "max_drawdown": 0.0014227199999999884}
+    ],
+    "monthly": [
+      {"period": "2023-05", "net_profit_twd": 60539.836701031076, "net_return": 0.060539836701031025, "max_drawdown": 0.0014227199999999884}
+    ]
+  }
+}

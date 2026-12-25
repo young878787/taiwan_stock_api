@@ -2,8 +2,8 @@
 import type { VNode } from "preact";
 import { describe, expect, it } from "vitest";
 
-import { parseInline, parseMarkdown } from "../../../src/backtest/report/markdown";
-import { MarkdownView } from "../../../src/backtest/report/MarkdownView";
+import { parseInline, parseMarkdown } from "../../../src/research/markdown";
+import { MarkdownView } from "../../../src/research/MarkdownView";
 
 const REPORT = `# 投組回測報告
 

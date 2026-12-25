@@ -41,7 +41,7 @@ adapters（TWSE／TPEx／ISIN 一覽表）→ normalizers → models/schema.py
   → MarketStore：正本寫 PostgreSQL 的 market schema，同一次寫入更新 Parquet 快取檔
                  data/normalized/<table>/year=YYYY/data.parquet（無 date 表為單檔 <table>/data.parquet）
   → DuckStore：view 直接 read_parquet(glob)，不落 .db 檔（register_view 支援兩種版式）
-  → features（技術指標）/ backtest（向量化引擎）
+  → features（技術指標）/ backtest（網頁與 kbt 的投組回測；engine.py 只給 qlab）
 ```
 
 - **正本是 PostgreSQL，Parquet 是可重建的快取**（[ADR 0014](docs/decisions/0014-single-release-postgres.md)）：讀取（qlab、回測、分塊建置）照舊讀 Parquet；不要手改 `data/normalized/` 的檔案，會被資料庫重建蓋掉。手動重建：`uv run python -m kstock.ops rebuild-cache`（先停 collector）。
@@ -52,6 +52,8 @@ adapters（TWSE／TPEx／ISIN 一覽表）→ normalizers → models/schema.py
 
 ```bash
 uv run python -m kstock.daemon                  # 常駐採集（依 contracts/jobs.json）
+uv run python -m kstock.backtest.worker         # 回測服務：從佇列一次取一件計算
+uv run kbt run <策略>                           # 命令列回測；另有 new/list/fields/check/optimize/history/show/compare/status
 uv run python -m kstock.server                  # 前端、K 線分塊與 API v2，http://localhost:8010
 uv run python -m kstock.server.openapi --check  # contracts/openapi.v2.json 是否最新
 uv run python -m kstock.ops status              # 燈號；另有 jobs/logs/payload/rerun/alerts/rebuild-cache
@@ -103,9 +105,11 @@ uv run python -m qlab rdatest                      # LLM 結構化輸出實測�
 - **策略可否交易，一律以含成本（淨）績效判斷**：台股成本（純現金）= 手續費 0.1425%×2 + 證交稅 0.3%（賣出）= 來回 0.585%，另可計滑價（`--slippage`）；**ETF 證交稅為 0.1%**（債券 ETF 停徵、現股當沖 0.15%，皆有法定期限），宇宙含 ETF 時須依證券類別計稅（見 skill `tw-market-quant`）；借貸成本（融資/借券資金費）不計。免成本結果（`backtest --gross`）只回答「訊號有沒有 alpha」，不回答「能不能賺」。
 - **報酬一律以復權價計（`$close × $factor`，向後調整、含股息）**（2026-08-31 起）：除息日原始價回落不得視為虧損；交易明細（`--trades`）的成交價為原始價、報酬為復權口徑。殘留減資/分割復權跳動為已知限制。
 - **回測基準定格臺灣大盤**（2026-08-31 起）：backtest / OOS 報告的基準 = **TAIEX 報酬指數（含息）**（正本 `index_daily` 的 `TAIEX_TRI`，由 `qlab/backtest/benchmark.py` 讀取，不連網），與策略復權含息口徑對齊；正本沒有資料才 fallback 宇宙等權。勿拿等權基準當主要對照（2021-2026 等權遠強於加權指數，會低估超額門檻）。
-- **執行時點慣例**：回測隱含「t 日收盤價成交」＝台股盤後定價口徑（14:00–14:30 委託、14:30 以當日收盤價一次撮合；13:40–14:30 是盤後零股，勿混淆）；執行風險診斷用 `exec-timing`（對照 t+1 開盤/收盤，拆解隔夜段 vs 日內段貢獻）。
+- **執行時點慣例**：回測隱含「t 日收盤價成交」＝台股盤後定價口徑（14:00–14:30 委託、14:30 以當日收盤價一次撮合；13:40–14:30 是盤後零股，勿混淆）；執行風險診斷用 `exec-timing`（對照 t+1 開盤/收盤，拆解隔夜段 vs 日內段貢獻）。以上是 qlab 的口徑；**網頁回測預設次日開盤成交**，法人、融資券、成交量類條件不能選當日成交。
 - **IC 顯著 ≠ 可獲利**：短週期反轉的換倉成本侵蝕可達年化 15–28pp（實測 5 日再平衡 88% 換倉把 +19.5% 淨吃成 -7.9%）。降成本的手段：拉長再平衡（預設 20 日）、緩衝帶、降低換倉。
-- 無前視偏差由 `kstock/backtest/engine.py` 保證（t 日收盤訊號、t+1 日生效）；測試有對應驗證（`test_portfolio_backtest_no_lookahead`）。
+- **網頁回測與 `kbt` 用同一份引擎，與 qlab 是兩套系統**（[ADR 0016](docs/decisions/0016-backtest-v2.md)、[0017](docs/decisions/0017-backtest-cli.md)）：成交時點、記帳與指標定義不同，數字不能互相對照；`kstock/backtest/engine.py` 凍結給 qlab，不修改。
+- **`kbt`（`src/kstock/backtest/{cli,strategy}`）不得連資料庫**：第一次連線會自動升級資料庫結構。策略放 `strategy/<名稱>/`，只有 CLI 會載入 `strategy.py`；手冊見 `docs/guides/backtest_cli.md`。
+- qlab 的無前視偏差由 `kstock/backtest/engine.py` 保證（t 日收盤訊號、t+1 日生效）；測試有對應驗證（`test_portfolio_backtest_no_lookahead`）。
 - `--direction auto` 以**全樣本** IC 決定買方方向，是 in-sample 判斷；正式評估須指定 `top`/`bottom` 或用樣本外 IC。
 - LLM 因子的 `result.h5` index 不可信（見過 3 層重複名稱如 `(instrument, datetime, instrument)`）——讀取一律經 `_normalize_factor_frame` 正規化，壞 index 靜默跳過。
 - 因子值與價格壞資料：`$factor` 跳變造成 `inf`（殘留案例多為減資/分割/面額變更）；舊來源停牌日的 close=0 列已清除（2026-08，112 筆），qlab 載入端仍保留非正值→缺價防禦；新增分析記得防禦 `inf`。

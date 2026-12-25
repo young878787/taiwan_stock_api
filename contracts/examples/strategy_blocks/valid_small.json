@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "fields": [
+    {
+      "id": "close",
+      "title": "收盤價（復權）",
+      "available": "close",
+      "available_text": "當日收盤",
+      "source": "daily"
+    }
+  ],
+  "executions": [
+    {
+      "id": "next_open",
+      "title": "次日開盤",
+      "accepts": [
+        "prior",
+        "close",
+        "evening"
+      ]
+    }
+  ],
+  "blocks": [
+    {
+      "id": "ema_cross",
+      "kind": "entry",
+      "title": "EMA 交叉",
+      "description": "快線在慢線之上。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "fast",
+          "title": "快線",
+          "type": "int",
+          "default": 12,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "slow",
+          "title": "慢線",
+          "type": "int",
+          "default": 26,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": [
+        [
+          "fast",
+          "slow"
+        ]
+      ]
+    }
+  ],
+  "metrics": [
+    {
+      "id": "sharpe",
+      "title": "Sharpe",
+      "definition": "日報酬平均 ÷ 標準差 × √252，無風險利率 0"
+    }
+  ]
+}

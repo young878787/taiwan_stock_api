@@ -1,0 +1,52 @@
+{
+  "job_id": "44444444-4444-4444-8444-444444444444",
+  "total": 2,
+  "offset": 0,
+  "limit": 100,
+  "items": [
+    {
+      "id": 1,
+      "symbol": "2330",
+      "name": "台積電",
+      "status": "closed",
+      "signal_date": "2016-02-01",
+      "entry_date": "2016-02-02",
+      "entry_price": 142.0,
+      "entry_shares": 7032,
+      "entry_amount": 998544.0,
+      "entry_cost": 1422.93,
+      "exit_date": "2016-05-10",
+      "exit_price": 150.0,
+      "exit_shares": 7032,
+      "exit_amount": 1054800.0,
+      "exit_cost": 4667.49,
+      "exit_reason": "signal",
+      "last_price": 150.0,
+      "holding_days": 66,
+      "net_profit_twd": 50165.58,
+      "net_return": 0.050167
+    },
+    {
+      "id": 2,
+      "symbol": "2330",
+      "name": "台積電",
+      "status": "open",
+      "signal_date": "2026-12-01",
+      "entry_date": "2026-12-02",
+      "entry_price": 1500.0,
+      "entry_shares": 700,
+      "entry_amount": 1050000.0,
+      "entry_cost": 1496.25,
+      "exit_date": null,
+      "exit_price": null,
+      "exit_shares": null,
+      "exit_amount": null,
+      "exit_cost": null,
+      "exit_reason": null,
+      "last_price": 1510.0,
+      "holding_days": 16,
+      "net_profit_twd": 5503.75,
+      "net_return": 0.005234
+    }
+  ]
+}

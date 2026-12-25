@@ -29,6 +29,15 @@ ENTRY = DEPLOY / "drills" / "drill_entry.py"
 PYTHON = ROOT / ".venv" / "bin" / "python"
 UNIT_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "systemd" / "user"
 COLLECTOR, API = "kstock-drill-collector.service", "kstock-drill-api.service"
+BACKTEST = "kstock-drill-backtest.service"
+_ROLES = {COLLECTOR: "collector", API: "api", BACKTEST: "backtest"}
+SPEC = {
+    "schema_version": 2,
+    "universe": {"block": "symbols", "params": {"symbols": ["2330"]}},
+    "period": {"start": "2026-12-18", "end": "2026-12-22"},
+    "entry": {"block": "ema_cross", "params": {"fast": 2, "slow": 3}},
+    "exits": [{"block": "signal_off", "params": {}}],
+}
 PORT = 18010
 # 停止後 unit 會被回收、`systemctl show` 只剩預設值，改由 ExecStopPost 把結束狀態印進 journal
 _REPORT_EXIT = 'ExecStopPost=/bin/sh -c \'echo "drill-exit result=$SERVICE_RESULT code=$EXIT_CODE status=$EXIT_STATUS"\''
@@ -148,7 +157,7 @@ class Drill:
         }
 
     def render(self, unit: str, env: dict[str, str], overrides: tuple[str, ...] = ()) -> str:
-        role = "api" if unit == API else "collector"
+        role = _ROLES[unit]
         template = (DEPLOY / f"kstock-{role}.service").read_text(encoding="utf-8")
         env_file = self.dir / f"{role}.env"
         env_file.write_text("".join(f"{k}={v}\n" for k, v in env.items()), encoding="utf-8")
@@ -159,6 +168,8 @@ class Drill:
                 line = f"EnvironmentFile={env_file}"
             elif line.startswith("ExecStart="):
                 line = f"ExecStart={PYTHON} {ENTRY} {role}"
+            elif line.startswith("ExecStopPost="):
+                line = f"ExecStopPost={PYTHON} {ENTRY} {role} --recover"
             elif line.startswith("SystemCallFilter=") and env["KSTOCK_DRILL_LANDLOCK"]:
                 line += "\nSystemCallFilter=@sandbox"  # 演練的 Landlock 呼叫需要
             elif line == "[Install]":
@@ -207,6 +218,17 @@ class Drill:
         runs = self.runs()
         return bool(runs) and all(r["state"] not in ("scheduled", "running", "retry_wait") for r in runs)
 
+    def backtest(self, spec: dict = SPEC, timeout: float = 90) -> dict:
+        """送出一件回測並等到結束。"""
+        job = self.client.post("/api/v2/backtests", json=spec).raise_for_status().json()
+        url = f"/api/v2/backtests/{job['job_id']}"
+
+        def finished() -> dict | None:
+            state = self.client.get(url).raise_for_status().json()
+            return state if state["state"] in ("done", "failed", "cancelled") else None
+
+        return wait_until(finished, timeout, 0.5, "回測完成")
+
     def create_user(self) -> None:
         from kstock.db import close_all
         from kstock.userstate import Accounts
@@ -252,7 +274,7 @@ class Drill:
 
 def cleanup() -> str:
     """停掉並移除所有演練 unit；回傳清理後的清單。"""
-    for unit in (API, COLLECTOR):
+    for unit in _ROLES:
         systemctl("stop", unit, check=False)
         (UNIT_DIR / unit).unlink(missing_ok=True)
     systemctl("daemon-reload")

@@ -1,0 +1,147 @@
+{
+  "case": "insufficient_cash",
+  "covers": ["B13", "B15"],
+  "description": "部位上漲後，分配金額買得起 1 張但現金不夠：記為現金不足，連續多天只記一次。",
+  "market": {
+    "sessions": ["2022-03-01", "2022-03-02", "2022-03-03", "2022-03-04", "2022-03-07", "2022-03-08", "2022-03-09", "2022-03-10", "2022-03-11"],
+    "symbols": [
+      {
+        "symbol": "1101",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2022-03-01", 40.0, 40.0, 40.0, 40.0, "twse"],
+          ["2022-03-02", 40.0, 40.0, 40.0, 40.0, "twse"],
+          ["2022-03-03", 44.0, 44.0, 44.0, 44.0, "twse"],
+          ["2022-03-04", 48.0, 48.0, 48.0, 48.0, "twse"],
+          ["2022-03-07", 52.5, 52.5, 52.5, 52.5, "twse"],
+          ["2022-03-08", 57.5, 57.5, 57.5, 57.5, "twse"],
+          ["2022-03-09", 58.5, 58.5, 58.5, 58.5, "twse"],
+          ["2022-03-10", 58.5, 58.5, 58.5, 58.5, "twse"],
+          ["2022-03-11", 58.5, 58.5, 58.5, 58.5, "twse"]
+        ],
+        "events": []
+      },
+      {
+        "symbol": "1102",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2022-03-01", 150.0, 150.0, 150.0, 150.0, "twse"],
+          ["2022-03-02", 150.0, 150.0, 150.0, 150.0, "twse"],
+          ["2022-03-03", 150.0, 150.0, 150.0, 150.0, "twse"],
+          ["2022-03-04", 150.0, 150.0, 150.0, 150.0, "twse"],
+          ["2022-03-07", 150.0, 150.0, 150.0, 150.0, "twse"],
+          ["2022-03-08", 150.0, 150.0, 150.0, 150.0, "twse"],
+          ["2022-03-09", 150.0, 150.0, 150.0, 150.0, "twse"],
+          ["2022-03-10", 150.0, 150.0, 150.0, 150.0, "twse"],
+          ["2022-03-11", 150.0, 150.0, 150.0, 150.0, "twse"]
+        ],
+        "events": []
+      }
+    ]
+  },
+  "signals": {
+    "entry": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [0, 0, 0, 0, 0, 1, 1, 1, 1]
+    ],
+    "exit": [
+      [0, 0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0, 0]
+    ],
+    "allow": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "pool": [
+      [1, 1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "score": [
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    ],
+    "signal_day": [1, 1, 1, 1, 1, 1, 1, 1, 1]
+  },
+  "settings": {
+    "capital_twd": 250000.0,
+    "max_positions": 2,
+    "reentry": "after_reset",
+    "execution": "next_open",
+    "lot": 1000,
+    "slippage": 0.0,
+    "commission_discount": 1.0,
+    "min_commission_twd": 20.0,
+    "stop_loss": null,
+    "take_profit": null,
+    "trailing_stop": null,
+    "max_hold": null,
+    "rank_out": null
+  },
+  "expected": {
+    "excluded": {},
+    "anomalies": [],
+    "final": [
+      [],
+      []
+    ],
+    "equity": [250000.0, 249829.0, 261829.0, 273829.0, 287329.0, 302329.0, 305329.0, 305329.0, 305329.0],
+    "cash": [250000.0, 129829.0, 129829.0, 129829.0, 129829.0, 129829.0, 129829.0, 129829.0, 129829.0],
+    "trades": [
+      {
+        "symbol": "1101",
+        "status": "open",
+        "signal_date": "2022-03-01",
+        "entry_date": "2022-03-02",
+        "entry_price": 40.0,
+        "entry_shares": 3000,
+        "entry_amount": 120000.0,
+        "entry_cost": 171.0,
+        "exit_date": null,
+        "exit_price": null,
+        "exit_shares": null,
+        "exit_amount": null,
+        "exit_cost": null,
+        "exit_reason": null,
+        "last_price": 58.5,
+        "holding_days": 7,
+        "net_profit_twd": 55329.0,
+        "net_return": 0.46041890306313504
+      }
+    ],
+    "unfilled": [
+      {"date": "2022-03-09", "symbol": "1102", "reason": "insufficient_cash"}
+    ],
+    "metrics": {
+      "total_return": 0.22131600000000007,
+      "annual_return": 1482.8650450800335,
+      "sharpe": 16.140246799237758,
+      "sortino": 1678.8969600006503,
+      "volatility": 0.39932385047766344,
+      "max_drawdown": 0.0006840000000000179,
+      "longest_drawdown_days": 1,
+      "calmar": 2167931.3524561324
+    },
+    "orders": {
+      "closed_trades": 0,
+      "open_positions": 1,
+      "buy_orders": 1,
+      "sell_orders": 0,
+      "unfilled_cash": 1,
+      "unfilled_lot": 0,
+      "win_rate": null,
+      "profit_factor": null,
+      "avg_win_twd": null,
+      "avg_loss_twd": null,
+      "avg_return": null,
+      "avg_holding_days": null
+    },
+    "yearly": [
+      {"period": "2022", "net_profit_twd": 55329.0, "net_return": 0.22131600000000007, "max_drawdown": 0.0006840000000000179}
+    ],
+    "monthly": [
+      {"period": "2022-03", "net_profit_twd": 55329.0, "net_return": 0.22131600000000007, "max_drawdown": 0.0006840000000000179}
+    ]
+  }
+}

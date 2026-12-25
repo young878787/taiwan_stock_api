@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { describeError, runBacktest } from "../../../src/backtest/job";
-import { ApiError, type BacktestJob } from "../../../src/data";
-import { job, RESULT, SPEC } from "./backtest_support";
+import { describeProgress, followJob } from "../../../src/backtest/job";
+import { ApiError, describeError, type BacktestJob } from "../../../src/data";
+import { job, RESULT } from "./backtest_support";
 
 function fakeApi(replies: (BacktestJob | Error)[]) {
   const calls: string[] = [];
@@ -12,17 +12,17 @@ function fakeApi(replies: (BacktestJob | Error)[]) {
     if (!reply) throw new Error("沒有更多回應");
     return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply);
   };
-  return { calls, api: { submitBacktest: () => next("submit"), getBacktest: () => next("get") } };
+  return { calls, submit: () => next("submit"), api: { getBacktest: () => next("get") } };
 }
 
 const run = (replies: (BacktestJob | Error)[], signal = new AbortController().signal) => {
-  const { api, calls } = fakeApi(replies);
+  const { api, submit, calls } = fakeApi(replies);
   const states: string[] = [];
-  const done = runBacktest(api, SPEC, { signal, onUpdate: (j) => states.push(j.state), sleep: async () => {} });
+  const done = followJob(api, submit, { signal, onUpdate: (j) => states.push(j.state), sleep: async () => {} });
   return { done, states, calls };
 };
 
-describe("runBacktest", () => {
+describe("followJob", () => {
   it("送出後輪詢到完成", async () => {
     const { done, states, calls } = run([job("queued"), job("running"), job("done", { result: RESULT })]);
     expect((await done).result).toEqual(RESULT);
@@ -53,8 +53,8 @@ describe("runBacktest", () => {
 
   it("取消後不再輪詢", async () => {
     const controller = new AbortController();
-    const { api, calls } = fakeApi([job("queued"), job("running")]);
-    const done = runBacktest(api, SPEC, { signal: controller.signal, onUpdate: () => controller.abort(), intervalMs: 10_000 });
+    const { api, submit, calls } = fakeApi([job("queued"), job("running")]);
+    const done = followJob(api, submit, { signal: controller.signal, onUpdate: () => controller.abort(), intervalMs: 10_000 });
     await expect(done).rejects.toMatchObject({ name: "AbortError" });
     expect(calls).toEqual(["submit"]);
   });
@@ -64,8 +64,16 @@ it.each([
   [new ApiError(429, "回測佇列已滿（上限 8 件）", null), "回測佇列已滿（上限 8 件）"],
   [new ApiError(503, "尚無日K資料", null), "尚無日K資料"],
   [new ApiError(0, "Failed to fetch", null), "連不上伺服器"],
-  [new ApiError(401, "請先登入", null), "未授權"],
+  [new ApiError(401, "請先登入", null), "登入已失效"],
   [new ApiError(500, "Internal Server Error", "req-9"), "req-9"],
 ])("describeError：%s", (error, expected) => {
   expect(describeError(error)).toContain(expected);
+});
+
+it("進行中的說明：排隊位置、準備資料、進度", () => {
+  expect(describeProgress(null)).toContain("送出中");
+  expect(describeProgress(job("queued", { queue_position: 2 }))).toContain("前面還有 2 件");
+  expect(describeProgress(job("queued"))).toContain("下一件");
+  expect(describeProgress(job("running"))).toContain("準備資料");
+  expect(describeProgress(job("running", { progress: { done: 1200, total: 5000, label: "搜尋參數" } }))).toBe("搜尋參數（1,200／5,000）");
 });

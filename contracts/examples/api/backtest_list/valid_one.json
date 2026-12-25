@@ -1,0 +1,33 @@
+{
+  "total": 1,
+  "next_offset": null,
+  "items": [
+    {
+      "job_id": "44444444-4444-4444-8444-444444444444",
+      "kind": "backtest",
+      "state": "done",
+      "name": "",
+      "label": "2330｜EMA 交叉",
+      "legacy": false,
+      "pinned": true,
+      "submitted_at": "2026-12-25T10:00:00+08:00",
+      "finished_at": "2026-12-25T10:00:02+08:00",
+      "data_version": "2026-12-24+3f2a9c1d",
+      "progress": null,
+      "error": null,
+      "period": {
+        "start": "2016-01-04",
+        "end": "2026-12-18"
+      },
+      "summary": {
+        "net_profit_twd": 41200,
+        "total_return": 0.0412,
+        "annual_return": 0.5,
+        "sharpe": 1.2,
+        "max_drawdown": 0.01,
+        "closed_trades": 0,
+        "trials": null
+      }
+    }
+  ]
+}

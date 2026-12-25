@@ -24,44 +24,10 @@ export interface components {
         AlertsResponse: {
             alerts: components["schemas"]["Alert"][];
         };
-        AppliedCost: {
-            commission_rate: number;
-            effective_from: string;
-            effective_to: string | null;
-            sell_tax_rate: number;
-            slippage_bps?: number;
-            status: "enacted" | "pending_legislation";
-        };
         AuthUser: {
             role: "admin" | "member";
             user_id: string;
             username: string;
-        };
-        BacktestJob: {
-            error?: components["schemas"]["JobError"] | null;
-            finished_at?: string | null;
-            job_id: string;
-            request_id?: string;
-            result?: components["schemas"]["BacktestResult"] | null;
-            spec?: components["schemas"]["StrategySpec"];
-            started_at?: string | null;
-            state: "queued" | "running" | "done" | "failed";
-            submitted_at?: string;
-        };
-        BacktestResult: {
-            category: "stock" | "etf" | "etn" | "bond_etf";
-            conventions: components["schemas"]["Conventions"];
-            costs_applied: components["schemas"]["AppliedCost"][];
-            data_version: string;
-            equity: components["schemas"]["EquityCurve"];
-            limitations: string[];
-            metrics: components["schemas"]["ResultMetrics"];
-            period: components["schemas"]["ResultPeriod"];
-            /** @constant */
-            schema_version: 1;
-            spec_hash: string;
-            symbol: string;
-            trades: components["schemas"]["Trade"][];
         };
         BarsColumns: {
             close: (number | null)[];
@@ -90,24 +56,6 @@ export interface components {
             rows: number;
             sha256: string;
             url: string;
-        };
-        Conventions: {
-            benchmark: "taiex_total_return" | "equal_weight_fallback" | "unavailable";
-            /** @constant */
-            direction: "long_only";
-            /** @constant */
-            execution: "signal_t_close_effective_t1";
-            returns: "backward_adjusted_total_return" | "unadjusted_price_return";
-        };
-        CostSpec: {
-            category_override?: ("stock" | "etf" | "etn" | "bond_etf") | null;
-            /**
-             * @default cost_schedule.json@1
-             * @constant
-             */
-            schedule?: "cost_schedule.json@1";
-            /** @default 0 */
-            slippage_bps?: number;
         };
         DrawingItem: {
             created_at: string;
@@ -183,13 +131,6 @@ export interface components {
             fill?: string;
             font_size?: number;
             width?: number;
-        };
-        EquityCurve: {
-            benchmark: (number | null)[];
-            buy_and_hold: number[];
-            date: string[];
-            gross: number[];
-            net: number[];
         };
         ErrorBody: {
             detail: string | unknown[];
@@ -312,12 +253,6 @@ export interface components {
             open: number[];
             time: string[];
             volume_shares: number[];
-        };
-        JobError: {
-            error_type: string;
-            message: string;
-        } & {
-            [key: string]: unknown;
         };
         JobRun: {
             attempt: number;
@@ -528,16 +463,6 @@ export interface components {
             current_password: string;
             new_password: string;
         };
-        PerformanceMetrics: {
-            annual_return: number;
-            exposure?: number | null;
-            max_drawdown: number;
-            sharpe: number;
-            total_return: number;
-            trade_count?: number;
-            volatility: number;
-            win_rate?: number | null;
-        };
         Preference: {
             key: "drawing_defaults" | "first_run" | "indicator_favorites" | "indicator_templates" | "recent_symbols" | "theme" | "watchlist_view";
             updated_at: string | null;
@@ -638,55 +563,6 @@ export interface components {
         ResearchReportsResponse: {
             reports: components["schemas"]["ResearchReportSummary"][];
         };
-        ResultMetrics: {
-            benchmark: components["schemas"]["PerformanceMetrics"] | null;
-            buy_and_hold: components["schemas"]["PerformanceMetrics"];
-            excess_annual_return_net?: number | null;
-            gross: components["schemas"]["PerformanceMetrics"];
-            net: components["schemas"]["PerformanceMetrics"];
-        };
-        ResultPeriod: {
-            bars: number;
-            end: string;
-            start: string;
-        };
-        StrategiesResponse: {
-            /** @constant */
-            schema_version: 1;
-            templates: components["schemas"]["StrategyTemplate"][];
-        };
-        StrategySpec: {
-            cost?: components["schemas"]["CostSpec"];
-            /**
-             * @default long_only
-             * @constant
-             */
-            direction?: "long_only";
-            end: string;
-            /** @default 1000000 */
-            initial_capital_twd?: number;
-            params: {
-                [key: string]: unknown;
-            };
-            /**
-             * @default all_in
-             * @constant
-             */
-            position_size?: "all_in";
-            /** @constant */
-            schema_version: 1;
-            start: string;
-            symbol: string;
-            template: "ema_cross" | "macd_cross" | "rsi_band" | "breakout";
-        };
-        StrategyTemplate: {
-            description: string;
-            id: "ema_cross" | "macd_cross" | "rsi_band" | "breakout";
-            params_schema: {
-                [key: string]: unknown;
-            };
-            title: string;
-        };
         SymbolListResponse: {
             data_version: string;
             /** @constant */
@@ -736,16 +612,6 @@ export interface components {
             last_date: string | null;
             light: "green" | "yellow" | "red";
             table: string;
-        };
-        Trade: {
-            entry_date: string;
-            entry_price_raw: number;
-            exit_date: string | null;
-            exit_price_raw: number | null;
-            holding_days: number;
-            return_gross: number;
-            return_net: number;
-            status: "closed" | "open";
         };
         Watchlist: {
             id: string;

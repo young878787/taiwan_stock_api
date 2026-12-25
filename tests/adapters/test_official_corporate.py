@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from kstock.adapters import resume_base
 from kstock.adapters.official_corporate import ENDPOINTS, parse_roc_date
 from kstock.obs import UpstreamSchemaChanged
 
@@ -200,3 +201,39 @@ def test_request_params_date_format():
     start, end = date(2026, 1, 1), date(2026, 12, 31)
     assert ENDPOINTS["TWT49U"].params(start, end) == {"startDate": "20260101", "endDate": "20261231", "response": "json"}
     assert ENDPOINTS["revivt"].params(start, end) == {"startDate": "2026/01/01", "endDate": "2026/12/31", "response": "json"}
+
+
+# ---------------------------------------------------------------- 恢復交易日的官方基準價（resume_base）
+
+
+def test_resume_base_of_a_listed_stock_is_the_adjusted_reference():
+    bases = resume_base.parse(load("twse/twt84u/20100624.json"), "TSE", date(2010, 6, 24))
+    assert bases["2357"] == 225.0  # 停牌前收盤 50.40；減資後的官方平盤基準
+
+
+def test_resume_base_reads_the_later_twse_layout():
+    bases = resume_base.parse(load("twse/twt84u/20161223.json"), "TSE", date(2016, 12, 23))
+    assert (bases["3701"], bases["2330"]) == (5.37, 179.0)  # 「開盤競價基準」的本日欄；前日欄的 3701 是 --
+
+
+def test_resume_base_of_an_otc_stock_is_close_minus_change():
+    bases = resume_base.parse(load("tpex/daily_quotes/20080328.json"), "OTC", date(2008, 3, 28))
+    assert bases["4506"] == 15.05  # 15.95 − 0.90
+
+
+@pytest.mark.parametrize(
+    ("market", "path", "day"),
+    [("TSE", "twse/twt84u/20100624.json", date(2010, 6, 25)), ("OTC", "tpex/daily_quotes/20080328.json", date(2008, 3, 31))],
+)
+def test_resume_base_rejects_another_day(market, path, day):
+    with pytest.raises(UpstreamSchemaChanged):
+        resume_base.parse(load(path), market, day)
+
+
+def test_resume_base_rejects_a_changed_layout():
+    payload = load("twse/twt84u/20100624.json")
+    payload["fields"][3] = "昨收"
+    with pytest.raises(UpstreamSchemaChanged):
+        resume_base.parse(payload, "TSE", date(2010, 6, 24))
+    with pytest.raises(UpstreamSchemaChanged):
+        resume_base.parse({"stat": "查詢日期錯誤"}, "TSE", date(2010, 6, 24))

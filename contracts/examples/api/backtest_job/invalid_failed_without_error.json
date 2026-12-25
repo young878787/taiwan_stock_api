@@ -1,4 +1,45 @@
 {
-  "job_id": "7e1d2c3b-4a5f-4e6d-8c7b-9a0f1e2d3c4b",
-  "state": "failed"
+  "job_id": "44444444-4444-4444-8444-444444444444",
+  "kind": "backtest",
+  "state": "failed",
+  "name": "",
+  "legacy": false,
+  "pinned": false,
+  "submitted_at": "2026-12-25T10:00:00+08:00",
+  "started_at": null,
+  "finished_at": null,
+  "request_id": "req-1",
+  "data_version": "2026-12-24+3f2a9c1d",
+  "queue_position": 0,
+  "progress": null,
+  "spec": {
+    "schema_version": 2,
+    "universe": {
+      "block": "symbols",
+      "params": {
+        "symbols": [
+          "2330"
+        ]
+      }
+    },
+    "period": {
+      "start": "2016-01-04",
+      "end": "2026-12-18"
+    },
+    "entry": {
+      "block": "ema_cross",
+      "params": {
+        "fast": 12,
+        "slow": 26
+      }
+    },
+    "exits": [
+      {
+        "block": "signal_off",
+        "params": {}
+      }
+    ]
+  },
+  "error": null,
+  "result": null
 }

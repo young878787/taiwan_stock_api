@@ -35,7 +35,7 @@ uv run pytest --collect-only -q | tail -1
 | TWSE | `TWSEAdapter`（逐檔逐月）、`WholeMarketQuotes`（MI_INDEX 一日全市場）、`STOCK_DAY_ALL` | MI_INDEX 可直接升格為每日主路徑 |
 | TPEx | **已解（2026-12-21 實測）**：新版網站 `www/zh-tw/afterTrading/dailyQuotes` 等免金鑰端點，行情 2007-04-23 起（[ADR 0008](../decisions/0008-official-history-sources.md)） | 尚無 adapter；WP-A0 錄製樣本 |
 | 指標 | `features/technical.py`（SMA、RSI 以 ewm 近似且補 50、量比） | **定義與看盤慣例不同**，不能直接拿來對齊前端（見 D6） |
-| 回測 | `kstock/backtest/engine.py`（向量化、t 收盤訊號 t+1 生效）、`qlab/backtest/`（因子投組、淨績效、TAIEX TRI 基準、PIT） | 回測核心已具備，缺「參數化入口 + 結果 API」 |
+| 回測 | `kstock/backtest/engine.py`（向量化、t 收盤訊號 t+1 生效）、`qlab/backtest/`（因子投組、淨績效、TAIEX TRI 基準、PIT） | 網頁回測已於 2026-12-25 另寫投組引擎（D8），`engine.py` 只給 qlab |
 | FastAPI | 只有作業支線的日K 增刪改查（v1；2026-12-25 已刪除） | **不擴充**，新服務另起 v2（見 D9） |
 | 前端 | 無 | 全新 |
 | Shioaji | 設定欄位保留、無實作、未安裝、憑證空 | 輔助來源，需使用者提供憑證與同意加依賴 |
@@ -53,7 +53,7 @@ uv run pytest --collect-only -q | tail -1
 4. 加 EMA、SMA、MACD、RSI、KD、BOLL、VOL；改參數**當下**重算重繪。
 5. 畫趨勢線、水平線、射線、平行通道、費波納契回撤、矩形、文字、**多空部位規劃工具**（進場／停損／目標＋風險報酬比、以張計的部位與金額）。線條自動存檔、跨裝置還原。
 6. 自選股清單、多版面。
-7. 選一個策略模板（例：EMA 交叉、MACD 翻正）設定參數 → 送出回測 → 看淨值曲線 vs TAIEX 含息報酬指數、MDD、換倉、**含成本**年化，以及 K 線上的進出場標記。
+7. 用積木組出策略（宇宙、進場、過濾、排名、出場）→ 送出回測 → 看淨值曲線 vs TAIEX 含息報酬指數、每年盈利、MDD、Sharpe、逐筆損益，以及 K 線上的進出場標記；也可以最佳化參數，並用樣本外驗證。
 8. 檢視既有 qlab 因子回測結果（報告與交易明細）。
 
 ### 2.2 可量測的成功標準
@@ -80,7 +80,7 @@ uv run pytest --collect-only -q | tail -1
 - **監控與告警**（狀態頁、`/metrics`、webhook）、**分類結構化日誌**與除錯工具 `kstock.ops`。
 - 服務層（預建二進位分塊 + 快取策略）、FastAPI v2。
 - Web 終端：K 線、週月重採樣、復權切換、§2.1 列出的指標與繪圖工具、自選股、版面、線條持久化與多裝置同步、K 棒重播（日K 歷史練盤，[ADR 0010](../decisions/0010-terminal-ui-upgrade.md)）。
-- 回測：單標的 StrategySpec 模板回測（伺服器執行）、qlab 結果檢視。
+- 回測：積木式投組回測與參數最佳化（獨立服務執行，D8）、qlab 結果檢視。
 
 ### 3.2 v1 不做（明確排除）
 
@@ -254,10 +254,16 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 - 理由：前復權序列每逢除息就整段改變，若存復權座標，舊線條會漂移。
 - 手繪工具的點可帶 `offset`（相對當日 K 棒中心 −0.5～0.5 根），避免只能落在整根而呈鋸齒。
 
-### D8 回測：模板 StrategySpec（JSON）+ 背景工作
+### D8 回測：積木式 StrategySpec（JSON）+ 獨立回測服務
 
-- v1 只開放**模板**（EMA 交叉、MACD、RSI 區間、突破），以 `contracts/strategy_spec.schema.json` 描述；伺服器用 `kstock.indicators` + `kstock/backtest/engine.py` 執行。新增模板 = 加一個 Python 模組 + 註冊，前端表單由 schema 自動產生。
-- 評估規則完全沿用 AGENTS：t 收盤訊號 t+1 生效、報酬以復權計、基準 TAIEX 含息報酬指數、**主數字為淨績效**，免成本只作對照。
+> 2026-12-25 改為第二版，取代單檔模板回測；理由見 [ADR 0016](../decisions/0016-backtest-v2.md)，規則細節見[計畫書](../plans/completed/2026-12-25-backtest-v2.md) §2。
+
+- 策略由五種積木組成：宇宙、進場、過濾、排名、出場（`contracts/strategy_spec.schema.json`，`schema_version: 2`）。積木目錄 `contracts/strategy_blocks.json` 由程式的登錄產生，前端表單與最佳化範圍都以它為準。
+- 成交：策略觸發就成交，預設次日開盤；不模擬漲跌停與單量。每個欄位登錄可得時點，成交量、法人、融資券最早次日成交，選太早回 422。
+- 記帳：現金、股數、手續費（可打折、最低 20 元）、證交稅依類別與成交日查表、滑價；訊號與報酬用含息復權價，成交價與股數用原始價。年化用日曆天。
+- 未解釋的價格跳動（普通股復權後仍超過 `price_limits.json` 的上限）報酬以 0 計並逐筆列出。
+- 執行在獨立的 `kstock-backtest.service`，以 PostgreSQL 當佇列；全服務一次 1 件、每人最多 5 件排隊、保存最近 200 筆。
+- 最佳化主數字用樣本外：保留期、滾動驗證、折減後 Sharpe、參數穩定度。
 - **成本依證券類別與期間計**（2026-12-21 使用者確認，[ADR 0006](../decisions/0006-cost-by-security-type.md)）：宇宙含 ETF，不能一律套股票的 0.3% 證交稅。成本表 `contracts/cost_schedule.json` 以「類別 × 生效區間」描述，回測依交易日查表：
 
   | 類別 | 手續費（買賣各） | 證交稅（賣出） | 備註 |
@@ -266,15 +272,13 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
   | ETF（股票型等） | 0.1425% | 0.1% | 來回 0.385% |
   | 債券 ETF | 0.1425% | 停徵 | 至 2036-12-31（延長 10 年的修正案 2026-12-22 立法院三讀通過；見下） |
   | ETN | 0.1425% | 0.1% | 同 ETF（櫃買中心 ETN 說明） |
-  | 現股當沖 | 0.1425% | 0.15% | 至 2027-12-31；v1 模板為 t+1 生效，不會產生當沖，僅列備查 |
+  | 現股當沖 | 0.1425% | 0.15% | 至 2027-12-31；進場當天就停損停利時屬當沖，回測仍以一般稅率計（保守），結果頁列出筆數 |
 
   類別判定依 instrument 表 `industry`（`ETF`／`上櫃ETF`／`上櫃指數股票型基金(ETF)` → ETF，其中代碼尾碼 `B` → 債券 ETF；`ETN`／`指數投資證券(ETN)` → ETN），判定不出時以股票稅率計（保守）。只看尾碼會誤判：特別股 `2882B` 國泰金乙特也以 B 結尾；槓桿／反向債券 ETF 尾碼為 L／R，不適用停徵。受益證券（REITs）稅率待查證，暫以股票計。
   債券 ETF 停徵延長案於 2026-12-22 三讀通過，成本表依 ADR 0007 第 6 條改為 2027-01-01～2036-12-31 停徵（`enacted`；查證當日尚未見總統公布）。同案把**主動式債券 ETF**（尾碼 `D`）自 2027-01-01 起納入停徵，v1 未另立類別，仍以 0.1% 保守計；槓桿／反向債券 ETF 不適用。
-- 結果固定附：`data_version`（資料最後日期 + 正本雜湊）、spec hash、執行指令等效參數 → 可重現（S6）。
-- **同標的買進持有對照**（2026-12-22 使用者同意）：`metrics.buy_and_hold`、`equity.buy_and_hold` 以同一個引擎、部位恆為 1 計算——同期間、同價格序列、同成本表與滑價；第一個可交易日收盤買進、損益自次日起；期末不賣出、不計出場成本（與策略期末持倉的處理一致）。主數字仍是策略淨績效。
-- 口徑不成立時明講：基準從缺時 `conventions.benchmark` 為 `unavailable`；正本沒有任何復權事件資料時 `conventions.returns` 為 `unadjusted_price_return`，畫面不得稱為復權含息。
-- 已知未建模，結果頁固定標註：漲跌停無法成交、手續費最低 20 元、零股與流動性衝擊。
-- 執行：程序內工作佇列（`ProcessPoolExecutor`，同時 1–2 個），狀態存 PostgreSQL `app.backtest_runs`，只有送件者看得到；不引入 Celery/Redis。
+- 結果固定附 `data_version`（資料最後日期＋正本雜湊）與 `spec_hash`，同設定、同資料可重現（S6）。
+- 對照：大盤為 TAIEX 含息報酬指數；單檔另列同標的買進持有。大盤資料不足時 `conventions.benchmark` 為 `unavailable`；沒有復權事件時 `conventions.returns` 為 `unadjusted_price_return`，畫面不得稱為含息。
+- 第一版的紀錄保留（`legacy`）：不顯示結果圖，可載入設定用現行引擎重跑。
 - qlab 因子投組回測 v1 只做**結果檢視**（讀既有報告與 trades CSV），不從前端觸發長時間 RD-Agent。
 
 ### D9 API 與唯一入口
@@ -289,7 +293,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 
 | 項目 | 內容 |
 |---|---|
-| 程序 | 兩個常駐 systemd 服務（使用者層）：`kstock-collector`（`python -m kstock.daemon`；採集、入庫、服務層重建）、`kstock-api`（uvicorn）。開機自啟 |
+| 程序 | 三個常駐 systemd 服務（使用者層）：`kstock-collector`（`python -m kstock.daemon`；採集、入庫、服務層重建）、`kstock-api`（uvicorn）、`kstock-backtest`（`python -m kstock.backtest.worker`；見 D8）。開機自啟 |
 | 單一寫入者 | **只有 collector 寫行情（PostgreSQL 與 Parquet）與 `data/serve`**；API 與回測只讀。手動 CLI（`kstock.ops rerun`、`kstock.backfill`）要先拿同一把鎖 `data/run/collector.lock`（flock）才寫，collector 運行中則排隊，不會兩邊同時寫 |
 | 自我恢復 | `Restart=always`、`RestartSec=10`；`WatchdogSec=120`，collector 每 30 s 以 sd_notify 送心跳（標準庫 socket 實作，不加依賴）。主迴圈卡住 → systemd 砍掉重啟 |
 | 排程器 | asyncio 單執行緒排程，依交易日曆觸發；工作本體丟到 worker 執行緒或子程序，每個工作有 timeout（預設 15 min），逾時視為失敗 |
@@ -446,9 +450,16 @@ uv run python -m kstock.ops alerts --open
 | GET | `/api/v2/universe/market-cap?date&limit&market=all\|TSE\|OTC` | 市值前 N 名普通股（收盤原始價 × 同日發行股數；無可用快照 503、早於第一個快照 404） | ETag |
 | GET | `/api/v2/indicators` | 指標目錄（即 `indicators.json`） | ETag |
 | POST | `/api/v2/indicators/compute` | 後端計算（給不想在前端算的呼叫端） | — |
-| GET | `/api/v2/strategies` | 可用模板與 JSON Schema | ETag |
-| POST | `/api/v2/backtests` | 送出回測 → `202 {job_id}` | — |
-| GET | `/api/v2/backtests/{job_id}` | 狀態與結果（指標、淨值序列、交易明細） | — |
+| GET | `/api/v2/strategies` | 積木目錄（即 `strategy_blocks.json`） | ETag |
+| POST | `/api/v2/backtests` | 送出回測 → 202；相同設定且 `data_version` 相同時回 200 與既有工作；每人最多 5 件排隊，超過回 429 | no-store |
+| POST | `/api/v2/optimizations` | 送出參數最佳化 → 202；規則同上，查詢、取消、刪除與回測共用 | no-store |
+| GET | `/api/v2/backtests?offset&limit` | 自己的歷史紀錄，新的在前 | no-store |
+| GET | `/api/v2/backtests/{job_id}` | 狀態、進度、摘要與曲線 | no-store |
+| PATCH | `/api/v2/backtests/{job_id}` | 改名稱、釘選（釘選的不清除） | no-store |
+| GET | `/api/v2/backtests/{job_id}/trades?symbol&offset&limit` | 交易明細 | no-store |
+| POST | `/api/v2/backtests/{job_id}/cancel` | 取消排隊中或執行中的工作；已結束回 409 | no-store |
+| DELETE | `/api/v2/backtests/{job_id}` | 刪除已結束的紀錄；執行中回 409 | — |
+| POST | `/api/v2/optimizations` | 送出最佳化，其餘操作與回測共用 | no-store |
 | GET | `/api/v2/research/reports` 、`/{name}`、`/{name}/trades/{file}` | qlab 報告清單、單篇、交易明細 CSV（`text/csv`） | ETag |
 | POST | `/api/v2/auth/login` | 帳密登入，成功時設定登入 Cookie；同一帳號 15 分鐘內錯 5 次回 429 | no-store |
 | POST | `/api/v2/auth/logout`、`/api/v2/auth/password` | 登出這個瀏覽器；改密碼（其他裝置全部登出） | no-store |
@@ -513,9 +524,13 @@ offset  型別         內容
 | `contracts/fixtures/adjust/` | 復權樣本（前／向後復權因子、線條錨點換算，D3／D7） |
 | `contracts/fixtures/resample/` | 週／月 K 重採樣樣本（2026-12-22 新增，計畫 P5）：週＝ISO 週、月＝曆月，桶日期＝桶內最後交易日，無成交列不參與價格，先復權再重採樣，暫值量加總並標示 |
 | `contracts/fixtures/quotes/` | 最後交易日行情樣本（2026-12-22 新增）：除權息、停牌後復牌、當日無成交、首日上市、暫值、30 日均量視窗；後端 `kstock.serving.quotes` 與前端 `quoteOf` 共用 |
+| `contracts/fixtures/backtest/` | 回測樣本（2026-12-25 新增）：價格整理、撮合順序、記帳與指標，涵蓋成交規則 B1～B20 |
 | `contracts/tools/` | 參考實作（標準庫）與樣本產生腳本 `gen_fixtures.py`；正式程式不得 import（HB-14） |
-| `contracts/strategy_spec.schema.json` | 回測模板參數 Schema（D8；v1 只做多） |
+| `contracts/strategy_spec.schema.json` | 回測請求 v2（D8）：宇宙、期間、週期、五種積木、投組、成交、成本、資金 |
+| `contracts/optimize_spec.schema.json` | 參數最佳化請求：搜尋範圍、方法、目標、條件、驗證方式 |
+| `contracts/strategy_blocks.json` | 策略積木目錄：欄位可得時點、積木參數、指標定義。由 `uv run python -m kstock.backtest.blocks` 產生，不手改（測試比對）；Schema：`contracts/strategy_blocks.schema.json` |
 | `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |
+| `contracts/price_limits.json` | 漲跌幅生效區間（2026-12-25 新增）：只供回測判定異常價格，不模擬漲跌停成交；Schema：`contracts/price_limits.schema.json` |
 | `contracts/drawing.schema.json` | 線條格式 v2（D7）：24 種工具、版本號 `rev`、增量欄位、非整根位置 `offset`、分K 錨點的選填時刻 `clock`（日K 忽略；省略＝當日第一根）；v1 線條內容不變即合法 |
 | `contracts/api/` | API v2 請求／回應 Schema（§6.1）與共用定義 |
 | `contracts/examples/` | 每個 Schema 的 `valid_*`／`invalid_*` 範例 |
@@ -711,6 +726,6 @@ flowchart TD
 | Q6 | 部署 | 單機自架，uvicorn + systemd，預設只綁本機；2026-12-25 起 API 直接送出前端並負責登入（ADR 0014） |
 | Q7 | Shioaji | M3 才接；需你自行填 `.env` 憑證並同意加入 `shioaji` 依賴 |
 | Q8 | 新聞來源 | 公開資訊觀測站重大訊息（官方，`ajax_t51sb10`／OpenAPI `t187ap04_L`）；媒體新聞無官方來源，舊資料商新聞資料集選配、只存標題與連結；Shioaji 經確認有新聞 API 再併入 |
-| Q9 | 回測 v1 範圍 | 單標的模板回測 + qlab 結果檢視；投組參數化延至 M4 |
+| Q9 | 回測 v1 範圍 | 單標的模板回測 + qlab 結果檢視；投組參數化延至 M4（2026-12-25 由 ADR 0016 改為投組回測） |
 | Q10 | 採集服務形態（使用者追加） | 常駐 daemon + 內建排程 + 啟動補跑 + systemd 看門狗（D10）；監控燈號與告警（D11） |
 | Q11 | 日誌（使用者追加） | 分類 JSONL、依日切檔與保留期、`run_id` 串連、錯誤分類、現場保存、`kstock.ops` 除錯 CLI（D12） |

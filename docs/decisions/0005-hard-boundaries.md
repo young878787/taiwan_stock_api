@@ -1,6 +1,6 @@
 # 0005 共通硬邊界（多 agent 實作前的固定檢查）
 
-- 狀態：採用（第 1 條由 [0013](0013-concurrency-boundaries.md)、[0014](0014-single-release-postgres.md) 補充）
+- 狀態：採用（第 1 條由 [0013](0013-concurrency-boundaries.md)、[0014](0014-single-release-postgres.md)、[0016](0016-backtest-v2.md) 補充）
 - 日期：2026-12-21
 - 來源：使用者 2026-12-21 要求「先立共通硬邊界（lint、ast-grep 等固定檢查）」；架構依據 [ADR 0004](0004-trading-terminal-architecture.md)
 

@@ -167,6 +167,8 @@ describe("網址與狀態說明", () => {
   it("看盤頁網址帶標的；不合格式的忽略", () => {
     expect(parseRoute(chartHash("00981A"))).toEqual({ page: "chart", runId: "", symbol: "00981A" });
     expect(parseRoute("#/?symbol=00981a").symbol).toBe("00981A");
+    expect(parseRoute("#/research").page).toBe("research");
+    expect(parseRoute("#/constructor").page).toBe("chart");
     expect(parseRoute("#/?symbol=<script>").symbol).toBe("");
     expect(parseRoute("#/system?run=r-1&symbol=2330")).toEqual({ page: "system", runId: "r-1", symbol: "" });
   });

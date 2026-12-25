@@ -1,97 +1,217 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kstock.local/contracts/strategy_spec.schema.json",
-  "title": "回測 StrategySpec v1（D8，模板式、只做多）",
-  "description": "POST /api/v2/backtests 的請求本體。固定口徑（不開放設定，結果頁照列）：t 日收盤訊號、t+1 日生效（盤後定價收盤成交口徑）；報酬以向後復權含息價計；基準為 TAIEX 報酬指數（含息）；主數字為淨績效；成本依 contracts/cost_schedule.json 按證券類別與成交日查表。v1 只做多（direction 固定 long_only），放空列為後續版本。",
+  "title": "回測 StrategySpec v2（五種積木、投組、只做多）",
+  "description": "POST /api/v2/backtests 的請求本體。積木 id 與參數以 contracts/strategy_blocks.json 為準，由伺服器檢查（不符回 422）；欄位的可得時點決定最早能成交的時點，選太早也回 422。固定口徑：訊號與報酬用向後復權含息價，成交價、股數與手續費用原始價；基準為 TAIEX 報酬指數（含息）；策略觸發就成交，不模擬漲跌停與單量。",
   "type": "object",
-  "required": ["schema_version", "template", "params", "symbol", "start", "end"],
+  "required": [
+    "schema_version",
+    "universe",
+    "period",
+    "entry"
+  ],
   "additionalProperties": false,
   "properties": {
-    "schema_version": {"const": 1},
-    "template": {"enum": ["ema_cross", "macd_cross", "rsi_band", "breakout"]},
-    "params": {"type": "object"},
-    "symbol": {"type": "string", "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$", "description": "台股代碼：4 碼股票、5–6 碼 ETF（如 00878、00679B）"},
-    "start": {"type": "string", "format": "date"},
-    "end": {"type": "string", "format": "date"},
-    "direction": {"const": "long_only", "default": "long_only"},
-    "position_size": {"const": "all_in", "default": "all_in", "description": "v1：訊號為 1 時全額持有、0 時空手（無槓桿、無加碼）"},
-    "cost": {
+    "schema_version": {
+      "const": 2
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 60,
+      "default": "",
+      "description": "給自己看的名稱；不影響結果，不計入 spec_hash"
+    },
+    "universe": {
+      "$ref": "#/$defs/block",
+      "description": "哪些股票有資格；資格只影響買進，已持有的不會因為離開宇宙而賣出"
+    },
+    "period": {
       "type": "object",
+      "required": [
+        "start",
+        "end"
+      ],
       "additionalProperties": false,
       "properties": {
-        "schedule": {"const": "cost_schedule.json@1", "default": "cost_schedule.json@1"},
-        "category_override": {"enum": ["stock", "etf", "etn", "bond_etf", null], "default": null, "description": "null＝依 instrument 自動判定"},
-        "slippage_bps": {"type": "number", "minimum": 0, "maximum": 200, "default": 0, "description": "單邊滑價（基點），買賣各扣"}
+        "start": {
+          "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+        },
+        "end": {
+          "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+        }
+      }
+    },
+    "timeframe": {
+      "enum": [
+        "1d",
+        "1w",
+        "1mo"
+      ],
+      "default": "1d",
+      "description": "指標與訊號的週期；週、月訊號在該週期最後一個交易日收盤才成立。持倉、停損、淨值一律逐日"
+    },
+    "entry": {
+      "$ref": "#/$defs/block",
+      "description": "進場條件"
+    },
+    "filters": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/block"
+      },
+      "default": [],
+      "description": "全部成立才買"
+    },
+    "ranking": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/block"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "名額不足時先買誰；null＝依代碼順序"
+    },
+    "exits": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/block"
+      },
+      "description": "任一成立就賣；同一種積木只能出現一次",
+      "default": []
+    },
+    "portfolio": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "max_positions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 1,
+          "description": "最多同時持有幾檔；每檔金額＝成交當時權益 ÷ 這個數字"
+        },
+        "reentry": {
+          "enum": [
+            "after_reset",
+            "immediate"
+          ],
+          "default": "after_reset",
+          "description": "非反向訊號出場後：after_reset＝進場條件要先消失過才能再買同一檔；immediate＝條件還在就能再買"
+        }
       },
       "default": {}
     },
-    "initial_capital_twd": {"type": "number", "exclusiveMinimum": 0, "default": 1000000, "description": "僅用於換算金額欄；v1 不建模最低手續費與整張限制"}
-  },
-  "allOf": [
-    {
-      "if": {"properties": {"template": {"const": "ema_cross"}}},
-      "then": {"properties": {"params": {"$ref": "#/$defs/ema_cross"}}}
+    "execution": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "price": {
+          "enum": [
+            "next_open",
+            "next_close",
+            "same_close"
+          ],
+          "default": "next_open",
+          "description": "next_open＝次日開盤；next_close＝次日收盤；same_close＝當日盤後定價（只限用價格與市值的策略）"
+        },
+        "lot": {
+          "enum": [
+            1,
+            1000
+          ],
+          "default": 1,
+          "description": "交易單位（股）；不足 1 單位就不買並記錄"
+        },
+        "slippage_bps": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200,
+          "default": 0,
+          "description": "單邊滑價（基點）：買進加、賣出減"
+        }
+      },
+      "default": {}
     },
-    {
-      "if": {"properties": {"template": {"const": "macd_cross"}}},
-      "then": {"properties": {"params": {"$ref": "#/$defs/macd_cross"}}}
+    "cost": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "schedule": {
+          "const": "cost_schedule.json@1",
+          "default": "cost_schedule.json@1"
+        },
+        "commission_discount": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "default": 1,
+          "description": "手續費折數：1＝不打折、0.28＝2.8 折"
+        },
+        "min_commission_twd": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 20
+        },
+        "category_override": {
+          "enum": [
+            "stock",
+            "etf",
+            "etn",
+            "bond_etf",
+            null
+          ],
+          "default": null,
+          "description": "null＝依 instrument 自動判定；指定時套用到全部標的"
+        }
+      },
+      "default": {}
     },
-    {
-      "if": {"properties": {"template": {"const": "rsi_band"}}},
-      "then": {"properties": {"params": {"$ref": "#/$defs/rsi_band"}}}
-    },
-    {
-      "if": {"properties": {"template": {"const": "breakout"}}},
-      "then": {"properties": {"params": {"$ref": "#/$defs/breakout"}}}
+    "capital_twd": {
+      "type": "number",
+      "minimum": 1000,
+      "maximum": 1000000000000.0,
+      "default": 1000000,
+      "description": "期初資金（元）"
     }
-  ],
+  },
   "$defs": {
-    "period": {"type": "integer", "minimum": 1, "maximum": 500},
-    "ema_cross": {
-      "title": "EMA 交叉",
-      "description": "EMA(fast) > EMA(slow) 時持有，否則空手；暖機期（任一為 null）空手。fast 必須小於 slow。",
+    "block": {
       "type": "object",
-      "required": ["fast", "slow"],
+      "required": [
+        "block"
+      ],
       "additionalProperties": false,
       "properties": {
-        "fast": {"$ref": "#/$defs/period", "default": 12},
-        "slow": {"$ref": "#/$defs/period", "default": 26}
-      }
-    },
-    "macd_cross": {
-      "title": "MACD 交叉",
-      "description": "rule=dif_above_signal：dif > signal（即 hist > 0）時持有；rule=dif_above_zero：dif > 0 時持有；暖機期空手。fast < slow 由伺服器檢查。",
-      "type": "object",
-      "required": ["fast", "slow", "signal", "rule"],
-      "additionalProperties": false,
-      "properties": {
-        "fast": {"$ref": "#/$defs/period", "default": 12},
-        "slow": {"$ref": "#/$defs/period", "default": 26},
-        "signal": {"$ref": "#/$defs/period", "default": 9},
-        "rule": {"enum": ["dif_above_signal", "dif_above_zero"], "default": "dif_above_signal"}
-      }
-    },
-    "rsi_band": {
-      "title": "RSI 區間",
-      "description": "RSI 由下往上穿越 buy_below 後進場、持有至 RSI 由下往上穿越 sell_above 出場（有狀態）；buy_below < sell_above 由伺服器檢查。",
-      "type": "object",
-      "required": ["n", "buy_below", "sell_above"],
-      "additionalProperties": false,
-      "properties": {
-        "n": {"$ref": "#/$defs/period", "default": 14},
-        "buy_below": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 100, "default": 30},
-        "sell_above": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 100, "default": 70}
-      }
-    },
-    "breakout": {
-      "title": "通道突破",
-      "description": "收盤價 > 前 entry_n 根（不含當根）最高收盤時進場；收盤價 < 前 exit_n 根（不含當根）最低收盤時出場（有狀態）。",
-      "type": "object",
-      "required": ["entry_n", "exit_n"],
-      "additionalProperties": false,
-      "properties": {
-        "entry_n": {"$ref": "#/$defs/period", "default": 20},
-        "exit_n": {"$ref": "#/$defs/period", "default": 10}
+        "block": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{1,40}$",
+          "description": "積木 id"
+        },
+        "params": {
+          "type": "object",
+          "default": {},
+          "additionalProperties": {
+            "type": [
+              "number",
+              "string",
+              "boolean",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": "省略的參數用目錄的預設值"
+        }
       }
     }
   }

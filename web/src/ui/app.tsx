@@ -10,6 +10,7 @@ import { openIndicators } from "./indicators/entry";
 import { navEscape, navKey } from "./nav/keys";
 import type { Services } from "./services";
 import { keyAction } from "./state/keyboard";
+import { ResearchPane } from "./research_pane";
 import { StatusBar } from "./system/status_bar";
 import { SystemPane } from "./system_pane";
 import { DrawingOverlay } from "./drawing/drawing_overlay";
@@ -102,6 +103,7 @@ export function App({ services }: { services: Services }) {
           <SideRail current={tab} onSelect={setTab} />
         </div>
         <BacktestPane services={services} active={page === "backtest"} />
+        {page === "research" && <ResearchPane services={services} />}
         {page === "system" && <SystemPane services={services} />}
       </main>
       <StatusBar services={services} />

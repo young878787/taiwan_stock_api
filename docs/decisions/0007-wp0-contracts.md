@@ -1,6 +1,6 @@
 # 0007 WP0 契約定案：參考實作獨立、API 以 Schema 為規格、v1 只做多
 
-- 狀態：採用（落實 [0004](0004-trading-terminal-architecture.md) 第 6、7、8 條的契約；第 6 條為暫定假設，延長案三讀後依結果修正成本表）
+- 狀態：採用（落實 [0004](0004-trading-terminal-architecture.md) 第 6、7、8 條的契約；第 6 條為暫定假設，延長案三讀後依結果修正成本表）；第 7 條的適用範圍被 [0016](0016-backtest-v2.md) 修改（`engine.py` 只給 qlab）
 - 日期：2026-12-21
 - 來源：使用者 2026-12-21「詳細先實作契約定案，有問題即時提出」；同日回覆：jsonschema 加入 dev 群組、回測引擎成本與 Sharpe 現在就修、StrategySpec v1 只做多
 

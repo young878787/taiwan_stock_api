@@ -6,7 +6,7 @@
 
 ## A. 正式版
 
-階段：兩個使用者層 systemd 服務（API、collector）加系統的 PostgreSQL。
+階段：三個使用者層 systemd 服務（API、collector、回測）加系統的 PostgreSQL。
 決策見 [0014](../decisions/0014-single-release-postgres.md)；安裝步驟見[維運手冊](../guides/operations.md)。
 
 ![正式版架構](images/environments-1.png)
@@ -22,6 +22,7 @@ flowchart TD
   Dist[("web/dist<br/>前端成品（install.sh 建置）")]
   Api["API v2　127.0.0.1:8010<br/>kstock-api.service<br/>python -m kstock.server"]
   Collector["collector 排程採集<br/>kstock-collector.service<br/>python -m kstock.daemon"]
+  Backtest["回測計算，一次一件<br/>kstock-backtest.service<br/>python -m kstock.backtest.worker"]
   Official[["證交所、櫃買"]]
   Mis[["證交所 MIS<br/>盤中行情（預設關閉）"]]
   App[("PostgreSQL app<br/>帳號、自選、版面、線條、回測")]
@@ -45,6 +46,8 @@ flowchart TD
   Api -- "讀" --> Normalized
   Api -- "寫" --> RawMis
   Api -. "盤中輪詢" .-> Mis
+  Backtest -- "認領佇列、寫回結果" --> App
+  Backtest -- "讀" --> Normalized
   Collector -. "依排程抓取" .-> Official
   Collector -- "寫" --> Ops
   Collector -- "寫（持有鎖）" --> Market
@@ -98,7 +101,7 @@ flowchart TD
 現況的查法：
 
 ```bash
-systemctl --user cat kstock-api kstock-collector      # unit 內容與啟動參數
+systemctl --user cat kstock-api kstock-collector kstock-backtest  # unit 內容與啟動參數
 ss -ltnp | grep -E ':(5173|8010|5432)\b'              # 哪些埠有服務
 ```
 

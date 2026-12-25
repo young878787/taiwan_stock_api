@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 from userstate_support import CASES, CONTRACTS, example, example_files, load_json, schema_errors
 
-from kstock.userstate import DrawingSet, Layout, StrategySpec, Watchlist
+from kstock.userstate import DrawingSet, Layout, Watchlist
 
 SCHEMA_ONLY = {"skip_catalog": True}
 
@@ -149,21 +149,6 @@ def test_json_schema_has_no_null_default_on_non_nullable_fields(mode):
             for name, prop in owner.get("properties", {}).items():
                 if "default" in prop and prop["default"] is None:
                     assert {"type": "null"} in prop["anyOf"], f"{owner['title']}.{name}"
-
-
-def test_strategy_spec_omitted_and_explicit_defaults_serialize_identically():
-    """spec_hash 依「補預設值」後的內容計算：省略與明寫預設值必須序列化成相同文字。"""
-    minimal = example("strategy_spec", "valid_ema_cross_minimal.json")
-    explicit = minimal | {
-        "direction": "long_only",
-        "position_size": "all_in",
-        "cost": {"schedule": "cost_schedule.json@1", "category_override": None, "slippage_bps": 0},
-        "initial_capital_twd": 1_000_000,
-    }
-    canonical = [
-        json.dumps(StrategySpec.model_validate(doc).model_dump(mode="json"), sort_keys=True) for doc in (minimal, explicit)
-    ]
-    assert canonical[0] == canonical[1]
 
 
 # ---------------------------------------------------------------- 指標目錄

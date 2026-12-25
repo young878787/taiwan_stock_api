@@ -19,6 +19,24 @@
    "synthetic": false
   },
   {
+   "file": "20080328.json",
+   "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2008/03/28&response=json",
+   "fetched_at": "2026-12-25T15:13:30+08:00",
+   "http_status": 200,
+   "original_rows": [
+    943,
+    10
+   ],
+   "kept_rows": [
+    3,
+    0
+   ],
+   "trimmed": true,
+   "trim_rule": "只留 4506、5347、6488、8069",
+   "synthetic": false,
+   "note": "4506 減資後恢復買賣日"
+  },
+  {
    "file": "20100104.json",
    "url": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2010/01/04&response=json",
    "fetched_at": "2026-12-22T07:45:11+08:00",

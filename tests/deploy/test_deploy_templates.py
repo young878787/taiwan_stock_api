@@ -9,12 +9,13 @@ from pathlib import Path
 
 import pytest
 
+from kstock.backtest.worker.service import GRACE_S
 from kstock.config.settings import PROJECT_ROOT
 from kstock.daemon.service import HEARTBEAT_INTERVAL, STOP_TIMEOUT_S, TICK_S
 from kstock.server.app import create_app
 
 DEPLOY = PROJECT_ROOT / "deploy"
-UNITS = ("kstock-collector.service", "kstock-api.service")
+UNITS = ("kstock-collector.service", "kstock-api.service", "kstock-backtest.service")
 
 
 def unit(name: str) -> dict[str, dict[str, str]]:
@@ -55,10 +56,23 @@ def test_collector_watchdog_and_stop_timeouts_fit_the_daemon():
     assert int(service["TimeoutStopSec"]) > STOP_TIMEOUT_S, "systemd 不得早於 daemon 的停機寬限動手"
 
 
-def test_api_listens_locally_and_cannot_write_the_market_files():
+def test_api_listens_locally():
     service = unit("kstock-api.service")["Service"]
     assert re.search(r"--host (\S+) --port (\d+)", service["ExecStart"]).groups() == ("127.0.0.1", "8010")
-    assert service["ReadOnlyPaths"].split() == ["-@KSTOCK_DATA_DIR@/normalized", "-@KSTOCK_DATA_DIR@/serve"]
+
+
+@pytest.mark.parametrize("name", ["kstock-api.service", "kstock-backtest.service"])
+def test_only_the_collector_writes_the_market_files(name):
+    assert unit(name)["Service"]["ReadOnlyPaths"].split() == ["-@KSTOCK_DATA_DIR@/normalized", "-@KSTOCK_DATA_DIR@/serve"]
+
+
+def test_backtest_worker_yields_to_the_terminal_and_reports_being_killed():
+    service = unit("kstock-backtest.service")["Service"]
+    assert (service["MemoryMax"], service["MemorySwapMax"]) == ("5G", "0"), "超過上限要立刻終止，不得先用 swap 拖慢整台機器"
+    assert int(service["Nice"]) > 0 and int(service["CPUWeight"]) < 100
+    assert service["ExecStopPost"] == service["ExecStart"] + " --recover"
+    assert int(service["TimeoutStopSec"]) > GRACE_S, "停止時要等得到執行中的工作在檢查點停下"
+    assert "NUMBA_CACHE_DIR=@KSTOCK_DATA_DIR@/run/numba" in (DEPLOY / "kstock-backtest.service").read_text(encoding="utf-8")
 
 
 def test_api_refuses_other_addresses_without_a_certificate(test_settings):

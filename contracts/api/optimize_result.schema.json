@@ -1,0 +1,547 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/optimize_result.schema.json",
+  "title": "參數最佳化結果",
+  "description": "kind=optimization、state=done（或取消前已完成部分組合）時的 result。主結論看 holdout 與 walk_forward；trials 是樣本內。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "data_version",
+    "spec_hash",
+    "objective",
+    "partial",
+    "planned",
+    "completed",
+    "invalid",
+    "periods",
+    "axes",
+    "trials",
+    "best",
+    "walk_forward",
+    "deflated_sharpe",
+    "stability",
+    "holdout_views",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "data_version": {
+      "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/data_version"
+    },
+    "spec_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "objective": {
+      "enum": [
+        "sharpe",
+        "annual_return",
+        "calmar",
+        "sortino",
+        "profit_factor"
+      ]
+    },
+    "partial": {
+      "type": "boolean",
+      "description": "取消時只完成部分組合"
+    },
+    "planned": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "completed": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "試了幾組"
+    },
+    "invalid": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "參數互相矛盾而沒跑的組合"
+    },
+    "periods": {
+      "type": "object",
+      "required": [
+        "search",
+        "holdout"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "search": {
+          "type": "object",
+          "required": [
+            "start",
+            "end"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "start": {
+              "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+            },
+            "end": {
+              "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+            }
+          }
+        },
+        "holdout": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "start",
+                "end"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "start": {
+                  "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+                },
+                "end": {
+                  "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "axes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "title",
+          "unit",
+          "values"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "string",
+                "boolean"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "trials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rank",
+          "params",
+          "objective",
+          "eligible",
+          "metrics"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "string",
+                "boolean"
+              ]
+            },
+            "description": "path → 值"
+          },
+          "objective": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "eligible": {
+            "type": "boolean",
+            "description": "符合條件（最少交易筆數、最大 MDD）"
+          },
+          "metrics": {
+            "$ref": "#/$defs/trial_metrics"
+          }
+        }
+      },
+      "description": "樣本內，依目標由好到壞；不合條件者排後面"
+    },
+    "best": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "params",
+            "spec",
+            "in_sample",
+            "holdout",
+            "holdout_benchmark"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "params": {
+              "type": "object",
+              "additionalProperties": {
+                "type": [
+                  "number",
+                  "string",
+                  "boolean"
+                ]
+              },
+              "description": "path → 值"
+            },
+            "spec": {
+              "$ref": "https://kstock.local/contracts/strategy_spec.schema.json"
+            },
+            "in_sample": {
+              "$ref": "#/$defs/trial_metrics"
+            },
+            "holdout": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/trial_metrics"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "holdout_benchmark": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "保留期大盤年化"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "walk_forward": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "windows",
+            "metrics",
+            "benchmark_annual_return",
+            "curve"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "windows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "train",
+                  "test",
+                  "params",
+                  "train_objective",
+                  "test_return",
+                  "test_benchmark_return",
+                  "test_closed_trades"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "train": {
+                    "type": "object",
+                    "required": [
+                      "start",
+                      "end"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "start": {
+                        "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+                      },
+                      "end": {
+                        "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+                      }
+                    }
+                  },
+                  "test": {
+                    "type": "object",
+                    "required": [
+                      "start",
+                      "end"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "start": {
+                        "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+                      },
+                      "end": {
+                        "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+                      }
+                    }
+                  },
+                  "params": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": [
+                            "number",
+                            "string",
+                            "boolean"
+                          ]
+                        },
+                        "description": "path → 值"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "train_objective": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "test_return": {
+                    "type": "number"
+                  },
+                  "test_benchmark_return": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "test_closed_trades": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            },
+            "metrics": {
+              "$ref": "#/$defs/trial_metrics"
+            },
+            "benchmark_annual_return": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "curve": {
+              "type": "object",
+              "required": [
+                "date",
+                "equity",
+                "benchmark"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "date": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "https://kstock.local/contracts/api/common.schema.json#/$defs/date"
+                  }
+                },
+                "equity": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "起點 1.0；各段樣本外接成一條"
+                },
+                "benchmark": {
+                  "type": "array",
+                  "items": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "deflated_sharpe": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "trials",
+            "observed",
+            "expected_max",
+            "probability",
+            "significant"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "trials": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "計入折減的組數"
+            },
+            "observed": {
+              "type": "number",
+              "description": "最佳組合的樣本內年化 Sharpe"
+            },
+            "expected_max": {
+              "type": "number",
+              "description": "純靠運氣、試這麼多組時預期會出現的最高年化 Sharpe"
+            },
+            "probability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "折減後 Sharpe：真實 Sharpe 大於運氣門檻的機率"
+            },
+            "significant": {
+              "type": "boolean",
+              "description": "probability ≥ 0.95"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stability": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "best",
+            "neighbor_median",
+            "neighbors",
+            "warning"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "best": {
+              "type": "number"
+            },
+            "neighbor_median": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "neighbors": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "warning": {
+              "type": "boolean",
+              "description": "相鄰參數的中位數不到最佳值的一半，或為負"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "holdout_views": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "這個帳號第幾次查看這段保留期：同一個宇宙、保留期重疊、仍保存的最佳化紀錄都算；0＝沒有保留期"
+    },
+    "limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "trial_metrics": {
+      "type": "object",
+      "required": [
+        "total_return",
+        "annual_return",
+        "sharpe",
+        "sortino",
+        "calmar",
+        "max_drawdown",
+        "profit_factor",
+        "closed_trades"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "total_return": {
+          "type": "number"
+        },
+        "annual_return": {
+          "type": "number"
+        },
+        "sharpe": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sortino": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "calmar": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "max_drawdown": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "profit_factor": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "closed_trades": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

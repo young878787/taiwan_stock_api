@@ -119,6 +119,21 @@ systemctl --user start kstock-collector
 
 2026-12-25 改存 PostgreSQL **以前**的備份裡沒有 `market.dump`，只能拿來比對；要還原請用每週的行情備份（[維運手冊 §6](operations.md#6-備份與還原)）。
 
+## 補回早期減資調整
+
+官方減資表上市自 2011 年、上櫃自 2013 年才查得到。更早的減資在正本裡沒有事件，復權後會出現假的暴漲（2357 於 2010-06-24 單日 +377%）。這個指令改用恢復買賣日的官方平盤基準補進 `adj_event`，只需要跑一次：
+
+```bash
+systemctl --user stop kstock-collector                       # 單一寫入者：先停 collector
+uv run python -m kstock.backfill --repair-events --dry-run   # 只列候選筆數與請求數
+uv run python -m kstock.backfill --repair-events             # 每主機間隔 6 秒，約 15 分鐘；14:00–19:30 不執行
+systemctl --user start kstock-collector
+```
+
+- 中途被限流會先寫入已取得的部分並以代碼 3 結束；稍後重跑同一指令，已補的不會重複。
+- 影響：前復權 K 線、網頁回測，以及**之後重新匯出**的 qlab `$factor`（同樣讀 `adj_event`）；既有的 h5 與舊報告不變。
+- 補不到的跳動由回測規則處理：普通股復權後仍超過漲跌幅上限的報酬以 0 計，並逐筆列在結果頁。
+
 ## 完成後驗證清單
 
 - [ ] `--status`：沒有 `failed`／`quarantined`（或每一筆都有解釋）。

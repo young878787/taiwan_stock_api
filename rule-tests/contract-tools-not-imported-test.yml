@@ -15,3 +15,4 @@ invalid:
     from contracts.tools.adjust_ref import forward_factor
   - |
     import contracts.tools.gen_fixtures
+  - import backtest_ref

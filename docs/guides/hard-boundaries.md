@@ -1,6 +1,6 @@
 # 共通硬邊界
 
-現行規則以此為準；理由見 [ADR 0005](../decisions/0005-hard-boundaries.md)（HB-14／HB-15 見 [ADR 0007](../decisions/0007-wp0-contracts.md)，HB-17～HB-22 見 [ADR 0013](../decisions/0013-concurrency-boundaries.md)，HB-23／HB-24 見 [ADR 0014](../decisions/0014-single-release-postgres.md)），架構背景見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。
+現行規則以此為準；理由見 [ADR 0005](../decisions/0005-hard-boundaries.md)（HB-14／HB-15 見 [ADR 0007](../decisions/0007-wp0-contracts.md)，HB-17～HB-22 見 [ADR 0013](../decisions/0013-concurrency-boundaries.md)，HB-23／HB-24 見 [ADR 0014](../decisions/0014-single-release-postgres.md)，HB-25 見 [ADR 0016](../decisions/0016-backtest-v2.md)），架構背景見 [ADR 0004](../decisions/0004-trading-terminal-architecture.md)。
 
 **硬邊界**＝違反時會被機器擋下來的規則。所有人與所有 agent（含多 agent 平行實作）共用同一套，commit 前必須全綠：
 
@@ -17,7 +17,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 
 ## 一、專案硬邊界
 
-「服務層」＝ `src/kstock/{daemon,ingest,live,serving,server,obs,indicators,userstate}`（ADR 0004 的新模組）。
+「服務層」＝ `src/kstock/{daemon,ingest,live,serving,server,obs,indicators,userstate}`、`src/kstock/backtest/worker`（ADR 0004 的新模組）。
 
 | 編號 | 邊界 | 範圍 | 強制方式 |
 |---|---|---|---|
@@ -25,7 +25,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 | HB-02 | Parquet 與 `market` 資料表只能經 `kstock.storage` 寫入（資料庫與快取檔同步、原子寫入、冪等、來源優先序、單一寫入者） | `src/kstock`（`storage/` 除外） | `rule:parquet-write-via-store` |
 | HB-03 | DuckDB 只開記憶體連線，不落檔 | `src` | `rule:duckdb-in-memory-only` |
 | HB-04 | 服務層不得 `print`，一律走 `kstock.obs` logger | 服務層 | `rule:service-no-print` |
-| HB-05 | 服務層取現在／今天必須帶 Asia/Taipei 時區 | 服務層 + `ops` | `rule:service-taipei-clock` |
+| HB-05 | 服務層取現在／今天必須帶 Asia/Taipei 時區 | 服務層 + `ops`、`src/kstock/backtest/{cli,strategy}` | `rule:service-taipei-clock` |
 | HB-06 | 不得 `except …: pass` 靜默吞例外 | `src/kstock` | `rule:kstock-no-silent-except` |
 | HB-07 | 日誌 handler／formatter 只在 `kstock.obs` 設定 | `src/kstock`（`obs/` 除外） | `rule:logging-setup-only-in-obs` |
 | HB-08 | 依賴方向 qlab → kstock，kstock 不得 import qlab | `src/kstock` | `rule:kstock-no-qlab-import` |
@@ -45,6 +45,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 | HB-22 | 前端不得有沒人接的 Promise，不得把 async 函式當一般回呼 | `web/src` | `web/eslint.config.js`（不在 CI） |
 | HB-23 | `src` 不得使用 sqlite3：狀態一律存 PostgreSQL | `src` | `rule:no-sqlite` |
 | HB-24 | `kstock.db` 是最底層：只依賴標準庫、psycopg 與 `kstock.config` | `src/kstock/db` | `rule:db-is-lowest-layer` |
+| HB-25 | qlab 只能用 `kstock.backtest.engine`，不得 import 網頁回測的其他模組 | `src/qlab` | `rule:qlab-backtest-engine-only` |
 
 HB-17～HB-22 的正確寫法見 [併發與排程使用手冊](concurrency.md)。
 
@@ -69,6 +70,6 @@ HB-17～HB-22 的正確寫法見 [併發與排程使用手冊](concurrency.md)�
 | 成交量一律為股，張→股只在 Adapter 層 | 現有 normalizer 測試；新 adapter 需附單位測試（WP-A0 錄製樣本） |
 | 契約改動須附兩端實作的測試（檔案登錄與樣本一致性已由 HB-15 機器化） | 各 WP 驗收；前端由 WP-F1 起 |
 | 多 agent 檔案所有權（設計文件 §10.2「擁有路徑」） | PR 審查 |
-| 回測主數字為含成本淨績效、基準 TAIEX 含息報酬指數 | AGENTS 評估規則；WP-H 驗收測試 |
+| 回測主數字為含成本淨績效、基準 TAIEX 含息報酬指數 | AGENTS 評估規則；`tests/backtest/service/test_worker.py` |
 | commit 不署名 Claude／Anthropic 為共同作者 | 使用者全域規則 |
 | HB-12／HB-13（pytest）在 CI 執行 | **規劃中、暫不實作**（使用者 2026-12-21 決定）；目前 CI 只跑 lint，pytest 在本機 commit 前必跑 |

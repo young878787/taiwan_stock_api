@@ -94,6 +94,7 @@ export function commandsOf(services: Services, { openIndicators, narrow }: Optio
     { id: "fullscreen", name: "全螢幕", keywords: "fullscreen", run: () => void toggleFullscreen() },
     { id: "page:chart", name: "看盤頁", keywords: "圖表 chart", run: goPage("#/") },
     { id: "page:backtest", name: "回測頁", keywords: "backtest", run: goPage("#/backtest") },
+    { id: "page:research", name: "量化研究頁", keywords: "研究報告 因子 qlab research", run: goPage("#/research") },
     { id: "page:system", name: "系統頁", keywords: "狀態 日誌 system", run: goPage("#/system") },
     ...(narrow ? [] : [{ id: "help", name: "快捷鍵說明", keywords: "鍵盤 說明 help", keys: "?", run: () => (drawing.help.value = true) }]),
   ];

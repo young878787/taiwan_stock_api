@@ -12,6 +12,7 @@ kstock 看盤終端的常駐行程怎麼裝、怎麼看、壞了怎麼辦。設�
 | PostgreSQL 16 | 系統的 `postgresql.service` | 行情正本、使用者資料、維運狀態 |
 | collector | `kstock-collector.service`（使用者層） | 排程抓資料、重建服務層；**唯一**寫行情與 `serve/` 的行程 |
 | API | `kstock-api.service`（使用者層） | `http://localhost:8010`：前端、K 線分塊、API 與登入 |
+| 回測 | `kstock-backtest.service`（使用者層） | 從資料庫的佇列一次取一件回測計算；停掉不影響看盤，工作會留在佇列 |
 
 | PostgreSQL schema | 內容 | 要備份 |
 |---|---|---|
@@ -25,6 +26,7 @@ kstock 看盤終端的常駐行程怎麼裝、怎麼看、壞了怎麼辦。設�
 | `serve/` | 服務層分塊 | 否（`ops rerun serving_rebuild` 重建） |
 | `backups/postgres/` | 每日自動備份（`KSTOCK_BACKUP_DIR` 可改到別處） | 它就是備份 |
 | `universe/` | 宇宙清單與下市 manifest | 是 |
+| `run/` | 服務鎖、回測的編譯快取（`numba/`） | 否（自動重建） |
 | `raw/mis/` | 盤中行情留檔（每次請求一行，收盤入庫後壓縮） | 選擇性（刪了就不能重做那天的分K） |
 | `quality/` | 盤中分K 每日核對報告 | 否 |
 | `quarantine/` | 閘門擋下的批次 | 否 |
@@ -58,7 +60,7 @@ deploy/install.sh                                     # 建置前端、安裝 un
 
 - `.env` 必填 `KSTOCK_DB_PASSWORD`。systemd 與手動 CLI 讀同一個檔：一行一個 `KEY=VALUE`，**值後面不要接 `#` 註解**（systemd 會把註解算進值）、不要寫 `export`（該行會被忽略）。
 - `install.sh` 可重複執行；任何一步失敗就停下並說明原因，修好後重跑。
-- 兩個 unit 直接用 `.venv/bin/python`（不經 `uv run`），systemd 看到的主行程就是服務本身。
+- 三個 unit 都直接用 `.venv/bin/python`（不經 `uv run`），systemd 看到的主行程就是服務本身。
 
 ### 2.3 帳號
 
@@ -171,15 +173,16 @@ deploy/install.sh          # 建置前端、更新 unit、重啟、檢查健康
 
 - 只下 `uv sync` 會把 `--all-groups` 之外的群組（qlab／rdagent）從同一個 `.venv` 移除。
 - 升級若含資料庫結構變更，先手動備份一次（§6）。
-- 重啟時執行中的工作會記為「daemon 重啟時中斷」並自動補跑，不必挑時間；避開 08:59～23:45 比較單純（盤中會斷一小段行情）。
+- 重啟時執行中的回測會標為失敗，重新送出即可；排隊中的回測不受影響。
+- 重啟時執行中的採集工作會記為「daemon 重啟時中斷」並自動補跑，不必挑時間；避開 08:59～23:45 比較單純（盤中會斷一小段行情）。
 - 已開著的分頁要重新整理才會換成新前端。
 
 ## 5. 停止與移除
 
 ```bash
-systemctl --user stop kstock-collector kstock-api                  # 暫停
-systemctl --user disable --now kstock-collector kstock-api         # 停用
-rm ~/.config/systemd/user/kstock-{collector,api}.service && systemctl --user daemon-reload
+systemctl --user stop kstock-collector kstock-api kstock-backtest           # 暫停
+systemctl --user disable --now kstock-collector kstock-api kstock-backtest  # 停用
+rm ~/.config/systemd/user/kstock-{collector,api,backtest}.service && systemctl --user daemon-reload
 ```
 
 資料庫與資料目錄不會被移除。
@@ -199,14 +202,14 @@ collector 每天 03:30 執行 `database_backup`（`pg_dump`，服務在跑也安
 還原。**先把備份還原到另一個資料庫看過，再動正式的**；下面的指令會用備份蓋掉現有內容：
 
 ```bash
-systemctl --user stop kstock-collector kstock-api
+systemctl --user stop kstock-collector kstock-api kstock-backtest
 set -a; . ./.env; set +a; export PGPASSWORD=$KSTOCK_DB_PASSWORD     # 帶入連線設定
 restore() { pg_restore --clean --if-exists --no-owner -h "$KSTOCK_DB_HOST" -p "$KSTOCK_DB_PORT" \
   -U "$KSTOCK_DB_USER" -d "$KSTOCK_DB_NAME" "$1"; }
 restore data/backups/postgres/state-<日期>.dump
 restore data/backups/postgres/market-<日期>.dump                    # 只要還原個人資料時跳過這行與下一行
 .venv/bin/python -m kstock.ops rebuild-cache                        # 由資料庫重建 Parquet
-systemctl --user start kstock-collector kstock-api
+systemctl --user start kstock-collector kstock-api kstock-backtest
 .venv/bin/python -m kstock.ops rerun serving_rebuild
 ```
 
@@ -408,7 +411,7 @@ systemctl status postgresql@16-main              # 系統層服務
 
 - 訊息說缺 `KSTOCK_DB_PASSWORD`：`.env` 沒填。說密碼驗證失敗：`.env` 與角色的密碼不同，用 `sudo -u postgres psql -c '\password kstock'` 重設。
 - 訊息說「資料庫的結構比程式新」：跑到舊程式，回到最新版再啟動。
-- qlab、回測引擎與 DuckDB 查詢讀 Parquet，資料庫停著也能用。
+- qlab 與 DuckDB 查詢讀 Parquet，資料庫停著也能用。網頁回測要資料庫：服務會每 10 秒重試，排隊中的工作都還在。
 
 ### 8.10 行情的快取檔與資料庫不符
 
@@ -422,7 +425,26 @@ systemctl --user start kstock-collector
 
 訊息說「有 N 個檔案不在資料庫裡」：有人把檔案放進 `data/normalized/`。寫入會被擋下，把那些檔案移走再重試。
 
-### 8.11 開發工具與正式服務共用資料
+### 8.11 回測一直排隊或失敗
+
+```bash
+systemctl --user status kstock-backtest                                                       # 有沒有在跑、記憶體用量
+.venv/bin/python -m kstock.ops logs --category backtest --since 1d --level WARNING              # 失敗原因與完整錯誤
+```
+
+| 失敗的 `error_type` | 意思 | 怎麼做 |
+|---|---|---|
+| `invalid_data` | 這份資料做不了（代碼沒有日K、期間太短、復權事件有誤） | 照訊息改設定 |
+| `timeout` | 單次回測超過 3 分鐘、最佳化超過 60 分鐘 | 縮小宇宙、縮短期間或減少組合數 |
+| `out_of_memory` | 超過服務的記憶體上限（`MemoryMax=5G`） | 同上；看盤不受影響，服務 10 秒後自動恢復 |
+| `interrupted` | 服務在執行途中停止或重啟 | 重新送出 |
+| `bug` | 程式錯誤 | 上面的日誌有完整 traceback |
+
+- 全部人的工作排同一條隊，一次只跑一件；每人最多 5 件在排隊或執行。
+- 日誌出現 `already_running`：另有一個回測服務占著 `data/run/backtest.lock`，同時只能有一個。
+- 升級後第一次啟動要重新編譯，第一件工作會多等幾秒。
+
+### 8.12 開發工具與正式服務共用資料
 
 `pnpm -C web dev`（5173，含改程式用的側欄工具）把請求轉給同一個 8010，也要登入。**登入誰，就改到誰的資料**；要試驗就另建一個帳號，並用無痕視窗登入（同一個瀏覽器的 5173 與 8010 共用登入，換人會一起換）。5173 只綁本機，不得開放到區網。
 
@@ -433,7 +455,7 @@ systemctl --user start kstock-collector
 禁止對外連線。腳本在 [`deploy/drills/`](../../deploy/drills/)：
 
 ```bash
-.venv/bin/python deploy/drills/run_drills.py --workdir <空資料夾> [typhoon quarantine kill watchdog catchup database schema dead]
+.venv/bin/python deploy/drills/run_drills.py --workdir <空資料夾> [backtest typhoon quarantine kill watchdog catchup database schema dead]
 ```
 
 | 項目 | 結果 |
@@ -446,7 +468,7 @@ systemctl --user start kstock-collector
 | collector 死掉且不重啟 | API 294.3 秒後紅燈（`heartbeat_stale`）；**沒有任何告警** |
 | 颱風停市 | 16:00 紅燈；`mark_closed.py` ＋ `rerun` → `skipped_holiday`、綠燈 |
 | 閘門隔離 | 紅燈；上游恢復後重跑成功、移走批次 → 綠燈 |
-| API 服務內跑回測（spawn 子行程） | 完成（`state=done`） |
+| 回測服務超過記憶體上限（演練設 1 GB） | 1.0 秒後工作標為 `out_of_memory`；期間 API 照常回應（19 次、最慢 18 ms）；服務自動重啟，下一件正常完成 |
 | 停止服務（SIGTERM） | collector 0.1～0.3 秒、API 0.2 秒，systemd 都視為正常停止 |
 | 備份與還原（全部正式資料的副本） | 備份 38.5 秒：狀態 0.2 MB、行情 303 MB；還原約 17 秒，全部表的列數與雜湊相符 |
 
@@ -464,4 +486,4 @@ API 在全市場服務層上 1,200 個請求、32 併發，峰值 452 MiB；逐�
 `MemoryMax=2G`。`weekly_refresh` 的覆蓋率統計在合成全市場資料上 maxrss 1.0 GiB。
 
 沙箱限制：使用者層 unit 會略過 `ProtectSystem`、`ReadWritePaths` 等檔案系統選項，寫在範本裡只是記錄意圖。
-演練以 Landlock 模擬寫入限制、以 `strace` 稽核（`deploy/drills/audit_sandbox.py`，2026-12-22）：collector 與 API 只寫資料目錄，API 不寫 `normalized/` 與 `serve/`。
+演練以 Landlock 模擬寫入限制、以 `strace` 稽核（`deploy/drills/audit_sandbox.py`，2026-12-22；2026-12-25 加入回測服務重跑）：collector、API 與回測服務只寫資料目錄，API 與回測服務不寫 `normalized/` 與 `serve/`。

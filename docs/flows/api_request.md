@@ -4,7 +4,7 @@
 
 ## E. 一個 API 請求
 
-階段：守門在事件迴圈，只有查登入狀態會到 threadpool 讀資料庫；路由在 threadpool，可以讀資料庫與檔案；回測另開子程序。
+階段：守門在事件迴圈，只有查登入狀態會到 threadpool 讀資料庫；路由在 threadpool，可以讀資料庫與檔案；回測只寫進佇列，由獨立的回測服務計算。
 決策見 [0014](../decisions/0014-single-release-postgres.md)。
 
 ![API 請求流程](images/api_request-1.png)
@@ -25,7 +25,8 @@ flowchart TD
   Chunk["K 線分塊<br/>server/static/chunks.py"]
   Live["live.py<br/>→ live/service.py（見 F）"]
   User["user/、auth/<br/>→ userstate/（綁定使用者）"]
-  Backtest["backtest.py<br/>→ backtest/jobs.py（子程序）"]
+  Backtest["backtest.py：檢查設定、寫入佇列<br/>→ userstate/backtests/runs.py"]
+  Worker["回測服務（獨立行程）<br/>backtest/worker/"]
   System["system.py（明細限管理者）<br/>→ server/sources.py"]
   Hub["EventHub 推送 SSE<br/>user/events.py（線條只送本人）"]
   Pg[("PostgreSQL<br/>market、app、ops")]
@@ -53,13 +54,16 @@ flowchart TD
   User --> Pg
   User -.-> Hub
   Backtest --> Pg
-  Backtest --> Normalized
+  Pg -. "認領一件" .-> Worker
+  Worker -. "進度與結果" .-> Pg
+  Worker --> Normalized
   System --> Pg
 ```
 
 </details>
 
 - API 對行情（`market` schema、`data/normalized/`）與 `data/serve/` 只讀；會寫的只有 `app` schema、`raw/mis/`、日誌，以及盤中請求達每日上限時寫進 `ops` schema 的告警。
+- 回測與參數最佳化（`POST /optimizations`）走同一條路：同一張佇列表、同一個服務，全服務一次一件。
 - 圖中省略：本體超過 1 MiB 回 413、一般使用者讀管理者端點回 403、別人的資料回 404、資料庫連不上回 503；`research.py` 讀 `data/qlab/` 的報告，`indicators.py` 讀 `contracts/`。
 - 路由預設要登入：新路由放在 `/api`、`/serve`、`/metrics` 底下就受保護，不靠各自宣告。
 

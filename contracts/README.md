@@ -7,9 +7,12 @@
 | 檔案 | 內容 | 誰讀 |
 |---|---|---|
 | `indicators.json`（+ `.schema.json`） | 指標目錄：參數、輸出、暖機運算式、公式、容許誤差 | WP-C、WP-F2、`GET /api/v2/indicators` |
-| `cost_schedule.json`（+ `.schema.json`） | 成本表：類別（stock／etf／etn／bond_etf／day_trade_stock）× 生效區間、類別判定規則 | WP-H、kstock 回測引擎預設值 |
+| `cost_schedule.json`（+ `.schema.json`） | 成本表：類別（stock／etf／etn／bond_etf／day_trade_stock）× 生效區間、類別判定規則 | `kstock.backtest`、`engine.py` 的預設費率 |
+| `price_limits.json`（+ `.schema.json`） | 漲跌幅生效區間；只供判定異常價格（回測 B10），不模擬漲跌停成交 | `kstock.quality.price_jumps` |
 | `jobs.json`（+ `.schema.json`） | collector 工作表：觸發、重試、截止、連鎖、燈號截止（freshness） | WP-K、WP-J（`kstock.obs.health`） |
-| `strategy_spec.schema.json` | 回測請求 StrategySpec v1（模板式、只做多） | WP-H、前端回測表單 |
+| `strategy_spec.schema.json` | 回測請求 StrategySpec v2（五種積木、投組、只做多） | `kstock.backtest`、前端回測表單 |
+| `optimize_spec.schema.json` | 參數最佳化請求 | `kstock.backtest.optimize`、前端最佳化頁 |
+| `strategy_blocks.json`（+ `.schema.json`） | 策略積木目錄；由 `uv run python -m kstock.backtest.blocks` 產生，不手改 | 同上兩者 |
 | `drawing.schema.json` | 線條持久化（錨點為原始價＋交易日，畫在分K 上的另帶時刻） | WP-E、WP-F3 |
 | `log_event.schema.json` | JSONL 日誌事件欄位與 `error_type` | WP-J、`kstock.ops` |
 | `api/*.schema.json` | API v2 請求／回應（共用定義 `api/common.schema.json`） | WP-D（測試以此驗證回應）、WP-F1 |
@@ -20,7 +23,8 @@
 | `fixtures/adjust/` | 復權樣本：前／向後復權因子、線條錨點換算 | WP-B、WP-F1、WP-F3 |
 | `fixtures/resample/` | 週／月重採樣樣本：分桶、無成交、先復權再重採樣、暫值標示 | WP-F2、WP-D |
 | `fixtures/quotes/` | 最後交易日行情樣本：漲跌基準（除權息、停牌、首日上市）、均量視窗、缺值與暫值 | `kstock.serving.quotes`、前端 `quoteOf` |
-| `tools/` | 參考實作（`kbr1.py`、`indicators_ref.py`、`adjust_ref.py`、`resample_ref.py`、`quotes_ref.py`）與樣本產生腳本 `gen_fixtures.py` | 只給樣本產生與 `tests/contracts/` 使用 |
+| `fixtures/backtest/` | 回測撮合與記帳樣本：每例標明涵蓋計畫書 2.4 的哪幾條規則（B1～B20），含完整交易、權益與指標 | `kstock.backtest` |
+| `tools/` | 參考實作（`kbr1.py`、`indicators_ref.py`、`adjust_ref.py`、`resample_ref.py`、`quotes_ref.py`、`backtest_ref.py`）、回測案例 `backtest_cases.py` 與樣本產生腳本 `gen_fixtures.py` | 只給樣本產生與 `tests/contracts/` 使用 |
 | `openapi.v2.json` | 由程式產生（`uv run python -m kstock.server.openapi`） | 前端型別產生 |
 
 ## 使用規則

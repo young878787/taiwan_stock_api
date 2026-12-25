@@ -34,6 +34,7 @@ deploy/install.sh                                     # 建置前端、安裝使
 | 指令 | 用途 |
 |---|---|
 | `uv run python -m kstock.daemon` | 常駐採集：依 `contracts/jobs.json` 每日抓官方資料、重建服務層 |
+| `uv run python -m kstock.backtest.worker` | 回測服務：從佇列一次取一件計算（正式版由 systemd 常駐） |
 | `uv run python -m kstock.ops status` | 燈號、各工作最近一次結果；另有 `jobs`、`logs`、`payload`、`rerun`、`alerts` |
 | `uv run python -m kstock.backfill --dry-run` | 官方全市場歷史回補的請求量與時間預估（見[回補指南](docs/guides/backfill.md)） |
 | `pnpm -C web lint && pnpm -C web test && pnpm -C web build` | 前端檢查；`pnpm -C web test:e2e` 跑 Playwright |
@@ -49,6 +50,19 @@ deploy/install.sh                                     # 建置前端、安裝使
 | 復原、重做（線條；剛移除的自選、指標、副圖也能復原） | `Ctrl+Z`、`Ctrl+Y` |
 
 三大法人與融資融券在指標對話框的「籌碼」；比較、K 棒重播在頂欄。比較用收盤價計算，未含息。
+
+### 命令列回測（kbt）
+
+策略寫成 Python 檔、股票與期間寫在 `config.toml`，用法類似 Freqtrade。只讀本機行情，不需要登入、網頁或資料庫連線：
+
+```bash
+uv run kbt new my_idea        # 建立 strategy/my_idea/（附註解，馬上能跑）
+uv run kbt run my_idea        # 回測，結果存到 data/backtests/
+uv run kbt optimize my_idea   # 參數最佳化，主數字是樣本外績效
+uv run kbt compare last <另一份編號>
+```
+
+用法、欄位說明與限制見[使用手冊](docs/guides/backtest_cli.md)。
 
 ### 市值前 100 名企業
 
@@ -84,7 +98,8 @@ curl -b "$J" "http://localhost:8010/api/v2/query/chips?kind=institutional&symbol
 | `src/kstock/normalizers/` | 成交量單位、價格還原等標準化 |
 | `src/kstock/storage/` | 行情正本（PostgreSQL）、Parquet 快取檔、DuckDB 查詢層 |
 | `src/kstock/features/` | 技術指標（回報率、MA、RSI 等） |
-| `src/kstock/backtest/` | 向量化回測引擎 |
+| `src/kstock/backtest/` | 投組回測（積木、模擬、網頁的常駐服務、命令列工具 `kbt`），以及 qlab 用的向量化引擎 |
+| `strategy/` | `kbt` 的策略：一個資料夾一個策略（`strategy.py`＋`config.toml`）；`volume_change_5d/` 是 qlab 的因子與舊報告 |
 | `src/kstock/pipeline/` | 資料更新管道（下載 → 標準化 → 寫入） |
 | `src/kstock/{db,obs,ingest,live,serving,indicators,userstate,server,daemon,ops}/` | 看盤終端的後端，職責見 [ARCHITECTURE.md](ARCHITECTURE.md) |
 | `web/`、`contracts/`、`deploy/` | 前端、跨語言契約、部署範本 |

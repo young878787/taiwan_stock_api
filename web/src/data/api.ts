@@ -1,6 +1,7 @@
 /** API v2 型別化用戶端（設計文件 §6.1 全部端點）。 */
 import { createHttp, type HttpOptions, type Query } from "./http";
 import type { AuthUser, LoginRequest, PasswordRequest, Preference, PreferenceRequest } from "./types/account";
+import type { BacktestJob, BacktestList, BacktestTrades, BacktestUpdate, StrategySpec } from "./types/backtest";
 import type {
   BarsResponse,
   ChipsResponse,
@@ -15,7 +16,8 @@ import type {
   SymbolListResponse,
   SymbolMeta,
 } from "./types/market";
-import type { BacktestJob, MarketCapResponse, ResearchReport, ResearchReportsResponse, StrategiesResponse, StrategySpec } from "./types/research";
+import type { MarketCapResponse, ResearchReport, ResearchReportsResponse } from "./types/research";
+import type { OptimizeSpec, StrategyCatalog } from "./types/strategy";
 import type { AlertsResponse, JobRunsResponse, LogsResponse, SystemStatus } from "./types/system";
 import type { DrawingOpsRequest, DrawingOpsResponse, DrawingSet, Layout, LayoutListResponse, Watchlist, WatchlistListResponse } from "./types/user";
 
@@ -77,6 +79,8 @@ export function createApiClient(options: HttpOptions = {}) {
   });
   const WATCHLISTS = "/api/v2/user/watchlists";
   const LAYOUTS = "/api/v2/user/layouts";
+  const BACKTESTS = "/api/v2/backtests";
+  const runPath = (jobId: string) => `${BACKTESTS}/${id(jobId)}`;
   const preferencePath = (key: Preference["key"]) => `/api/v2/user/preferences/${key}`;
   const drawingsPath = (symbol: string) => `/api/v2/user/drawings/${id(symbol)}`;
 
@@ -122,9 +126,20 @@ export function createApiClient(options: HttpOptions = {}) {
     computeIndicators: (request: IndicatorComputeRequest, signal?: AbortSignal) =>
       post<IndicatorComputeResponse>("/api/v2/indicators/compute", request, signal),
 
-    getStrategies: (signal?: AbortSignal) => get<StrategiesResponse>("/api/v2/strategies", undefined, signal),
-    submitBacktest: (spec: StrategySpec, signal?: AbortSignal) => post<BacktestJob>("/api/v2/backtests", spec, signal),
-    getBacktest: (jobId: string, signal?: AbortSignal) => get<BacktestJob>(`/api/v2/backtests/${id(jobId)}`, undefined, signal),
+    /** 策略積木目錄：表單依它產生。 */
+    getStrategies: (signal?: AbortSignal) => get<StrategyCatalog>("/api/v2/strategies", undefined, signal),
+    submitBacktest: (spec: StrategySpec, signal?: AbortSignal) => post<BacktestJob>(BACKTESTS, spec, signal),
+    /** 之後的查詢、取消、刪除與回測共用。 */
+    submitOptimization: (spec: OptimizeSpec, signal?: AbortSignal) => post<BacktestJob>("/api/v2/optimizations", spec, signal),
+    listBacktests: (query: { offset?: number; limit?: number } = {}, signal?: AbortSignal) => get<BacktestList>(BACKTESTS, query, signal),
+    getBacktest: (jobId: string, signal?: AbortSignal) => get<BacktestJob>(runPath(jobId), undefined, signal),
+    /** 一次最多 5,000 筆。 */
+    getBacktestTrades: (jobId: string, query: { symbol?: string; offset?: number; limit?: number } = {}, signal?: AbortSignal) =>
+      get<BacktestTrades>(`${runPath(jobId)}/trades`, query, signal),
+    updateBacktest: (jobId: string, change: BacktestUpdate) =>
+      send(runPath(jobId), { method: "PATCH", body: change }, json<BacktestJob>),
+    cancelBacktest: (jobId: string) => post<BacktestJob>(`${runPath(jobId)}/cancel`, {}),
+    deleteBacktest: (jobId: string) => remove(runPath(jobId)),
     listResearchReports: (signal?: AbortSignal) => get<ResearchReportsResponse>("/api/v2/research/reports", undefined, signal),
     getResearchReport: (name: string, signal?: AbortSignal) =>
       get<ResearchReport>(`/api/v2/research/reports/${id(name)}`, undefined, signal),

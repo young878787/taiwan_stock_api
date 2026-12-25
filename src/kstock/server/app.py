@@ -12,10 +12,9 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 
-from kstock.backtest.jobs import BacktestQueue
 from kstock.config.settings import Settings
 from kstock.config.settings import settings as default_settings
-from kstock.db import DatabaseBusy, DatabaseUnavailable
+from kstock.db import DatabaseBusy, DatabaseUnavailable, open_database
 from kstock.live.service import LiveService
 from kstock.obs import get_logger, log_event, setup_logging, shutdown_logging
 from kstock.server import server_logs
@@ -44,13 +43,11 @@ async def _lifespan(app: FastAPI):
     server_logs.capture()
     try:
         states: UserStates = app.state.user_states
-        interrupted = states.fail_interrupted_runs()
-        queue = BacktestQueue(settings)
+        open_database(settings)  # 連不上就不啟動，由 systemd 重試
     except Exception as exc:
         # 保留日誌設定，讓 uvicorn 接下來的啟動失敗訊息也經過遮罩
         log_event(_log, "ERROR", "startup_failed", f"{type(exc).__name__}: {exc}", exc_info=exc)
         raise
-    app.state.backtest_queue = queue
     watch = SessionWatch(app.state.accounts, app.state.event_hub)
     watch.start()
     if settings.live_source != "off":
@@ -61,7 +58,7 @@ async def _lifespan(app: FastAPI):
         )
         if live_service.start():
             app.state.live = live_service
-    log_event(_log, "INFO", "server_started", "API 啟動", interrupted_runs=interrupted)
+    log_event(_log, "INFO", "server_started", "API 啟動")
     try:
         yield
     finally:
@@ -70,7 +67,6 @@ async def _lifespan(app: FastAPI):
             app.state.live = None
         app.state.event_hub.close()
         watch.close()
-        app.state.backtest_queue.close()
         log_event(_log, "INFO", "server_stopped", "API 停止")
         server_logs.release()
         shutdown_logging()

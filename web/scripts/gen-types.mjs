@@ -28,7 +28,9 @@ const GROUPS = {
   account: ["api/auth_user", "api/login_request", "api/password_request", "api/preference", "api/preference_request"],
   user: ["api/drawing_event", "api/drawing_ops_request", "api/drawing_ops_response", "api/layout", "api/layout_list", "api/watchlist", "api/watchlist_list", "drawing"],
   system: ["api/alerts", "api/job_runs", "api/logs", "api/system_status", "log_event"],
-  research: ["api/backtest_job", "api/backtest_result", "api/strategies", "api/research_reports", "api/research_report", "strategy_spec", "api/market_cap"],
+  research: ["api/research_reports", "api/research_report", "api/market_cap"],
+  backtest: ["api/backtest_job", "api/backtest_list", "api/backtest_result", "api/backtest_trades", "api/backtest_update", "strategy_spec"],
+  strategy: ["api/optimize_result", "api/strategies", "optimize_spec", "strategy_blocks"],
 };
 
 /** 預設型別名＝檔名轉 PascalCase；這裡只列例外。 */
@@ -48,7 +50,8 @@ const ROOT_NAMES = {
   "api/quotes": "QuotesResponse",
   "api/research_report": "ResearchReport",
   "api/research_reports": "ResearchReportsResponse",
-  "api/strategies": "StrategiesResponse",
+  "api/strategies": "StrategyCatalogResponse",
+  strategy_blocks: "StrategyCatalog",
   "api/symbol_list": "SymbolListResponse",
   "api/watchlist_list": "WatchlistListResponse",
   drawing: "DrawingSet",
@@ -59,7 +62,9 @@ const DEF_NAMES = {
   drawing: { point: "DrawingPoint", style: "DrawingStyle", item: "DrawingItem" },
   "api/drawing_ops_request": { op: "DrawingOp" },
   "api/drawing_ops_response": { result: "DrawingOpResult" },
-  strategy_spec: { ema_cross: "EmaCrossParams", macd_cross: "MacdCrossParams", rsi_band: "RsiBandParams", breakout: "BreakoutParams" },
+  strategy_spec: { block: "BlockCall" },
+  strategy_blocks: { available: "FieldAvailability", param: "BlockParam", block: "StrategyBlock" },
+  optimize_spec: { axis: "SearchAxis" },
 };
 /** 只有定義、本身不描述任何回應的 Schema。 */
 const DEFS_ONLY = new Set(["api/common"]);
@@ -78,21 +83,19 @@ const OPENAPI_SOURCES = {
 };
 /** 與 Schema 型別比對的項目（左欄為 Schema 型別名）。 */
 const OPENAPI_COMPARED = [
-  "AlertsResponse", "AuthUser", "BacktestJob", "BacktestResult", "BarsResponse", "ChipsResponse", "DrawingItem",
+  "AlertsResponse", "AuthUser", "BacktestJob", "BacktestList", "BacktestResult", "BacktestTrades", "BacktestUpdate", "BarsResponse", "BlockCall", "BlockParam", "ChipsResponse", "DrawingItem",
   "DrawingOp", "DrawingOpResult", "DrawingOpsRequest", "DrawingOpsResponse", "DrawingPoint", "DrawingSet", "DrawingStyle",
   "ErrorBody", "Indicator", "IndicatorCatalog", "IndicatorComputeRequest", "IndicatorComputeResponse", "IntradayBarsResponse",
-  "JobRunsResponse", "Layout", "LayoutListResponse", "LiveFocusRequest", "LiveQuotesResponse", "LogEvent", "LoginRequest", "LogsResponse", "MarketCapResponse", "Param",
+  "JobRunsResponse", "Layout", "LayoutListResponse", "LiveFocusRequest", "LiveQuotesResponse", "LogEvent", "LoginRequest", "LogsResponse", "MarketCapResponse", "OptimizeResult", "OptimizeSpec", "Param",
   "PasswordRequest", "Preference", "PreferenceRequest", "QueryBarsResponse", "QueryChipsResponse", "QuotesResponse", "ResearchReport",
-  "ResearchReportsResponse", "StrategiesResponse", "StrategySpec", "SymbolListResponse", "SymbolMeta", "SystemStatus",
+  "ResearchReportsResponse", "SearchAxis", "StrategyBlock", "StrategyCatalog", "StrategySpec", "SymbolListResponse", "SymbolMeta", "SystemStatus",
   "Watchlist", "WatchlistListResponse",
 ];
-/**
- * 不比對的欄位：StrategySpec.params 在手寫 Schema 是依 template 區分的聯集，API 模型是 dict、
- * 由伺服器依 template 驗證（一致性由 tests/server 以 contracts/examples 雙向檢查）；BacktestJob.spec 即 StrategySpec。
- */
-const OPENAPI_OMITTED = { StrategySpec: "params", BacktestJob: "spec" };
-/** 只有定義、OpenAPI 沒有對應元件。 */
-const OPENAPI_MISSING = new Set(["api/common", "api/drawing_event"]); // 後者是 SSE 的 data，OpenAPI 只描述成字串
+/** 只有定義、OpenAPI 沒有對應元件；drawing_event 是 SSE 的 data，OpenAPI 只描述成字串。 */
+const OPENAPI_MISSING = new Set([
+  "api/common", "api/drawing_event",
+  "api/strategies", // 內容就是 strategy_blocks 的別名
+]);
 
 const pascal = (s) => s.split(/[_\-/]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
 
@@ -101,6 +104,8 @@ function loadSchemas() {
     ...readdirSync(join(CONTRACTS, "api")).filter((f) => f.endsWith(".schema.json")).map((f) => `api/${f}`),
     "drawing.schema.json",
     "strategy_spec.schema.json",
+    "optimize_spec.schema.json",
+    "strategy_blocks.schema.json",
     "log_event.schema.json", // logs.schema.json 引用
     "indicators.schema.json", // GET /api/v2/indicators 回傳指標目錄本身
   ].sort();
@@ -223,19 +228,32 @@ function stripDocs(node) {
   return Object.fromEntries(entries.map(([k, v]) => [k, stripDocs(v)]));
 }
 
+/** `roots` 與它們引用到的元件的型別。只產元件：paths 展開後超過單檔行數上限，且本體型別都是元件。 */
+async function openapiTypes(doc, roots) {
+  const all = doc.components.schemas;
+  const picked = new Set(roots);
+  for (const name of picked) {
+    for (const [, ref] of JSON.stringify(all[name]).matchAll(/#\/components\/schemas\/(\w+)/g)) picked.add(ref);
+  }
+  const schemas = Object.fromEntries(Object.entries(all).filter(([name]) => picked.has(name)));
+  const ast = await openapiTS(
+    { openapi: doc.openapi, info: doc.info, paths: {}, components: { schemas: stripDocs(schemas) } },
+    { defaultNonNullable: false },
+  );
+  return astToString(ast).replace(/^ *\/\*\* @enum \{\w+\} \*\/\n/gm, ""); // 只重述型別的註解，佔行數
+}
+
 async function generateOpenapi(schemas, names) {
   const doc = JSON.parse(readFileSync(join(CONTRACTS, "openapi.v2.json"), "utf-8"));
   const components = doc.components.schemas;
-  // 只產元件：paths 展開後超過單檔行數上限，且本體型別都是元件
-  const ast = await openapiTS(
-    { openapi: doc.openapi, info: doc.info, paths: {}, components: { schemas: stripDocs(components) } },
-    { defaultNonNullable: false },
-  );
   for (const { key, id } of schemas.filter((s) => !OPENAPI_MISSING.has(s.key))) {
     const name = names.get(id).name;
     if (!OPENAPI_COMPARED.includes(name)) throw new Error(`契約 ${key} 尚未列入 OPENAPI_COMPARED`);
   }
   const groupOf = new Map([...names.values()].map(({ name, group }) => [name, group]));
+  // 全部元件放一檔會超過單檔行數上限：回測與最佳化的另放一檔
+  const fileOf = (name) => (["backtest", "strategy"].includes(groupOf.get(name)) ? "Backtest" : "Api");
+  const roots = { Api: [], Backtest: [] };
   const imports = [];
   const checks = [];
   const covered = new Set();
@@ -245,10 +263,10 @@ async function generateOpenapi(schemas, names) {
     for (const source of sources) {
       if (!(source in components)) throw new Error(`openapi.v2.json 缺元件 ${source}`);
       covered.add(source);
+      roots[fileOf(name)].push(source);
     }
     imports.push([group, name]);
-    const omit = (type) => (OPENAPI_OMITTED[name] ? `Omit<${type}, "${OPENAPI_OMITTED[name]}">` : type);
-    checks.push(`  Assert<Same<${omit(name)}, ${omit(sources.map((source) => `Api["${source}"]`).join(" | "))}>>,\n`);
+    checks.push(`  Assert<Same<${name}, ${sources.map((source) => `${fileOf(name)}["${source}"]`).join(" | ")}>>,\n`);
   }
   const bodies = JSON.stringify(Object.values(doc.paths)).matchAll(/#\/components\/schemas\/(\w+)/g);
   const unchecked = [...new Set([...bodies].map((m) => m[1]))].filter((name) => !covered.has(name));
@@ -261,9 +279,11 @@ async function generateOpenapi(schemas, names) {
     return `import type {\n  ${list},\n} from "./${group}";\n`;
   });
   const compat = `${banner}// tsc 型別檢查即測試：任一行不成立，代表 API 實作與手寫 Schema 的型別分歧。
-${importLines.join("")}import type { components } from "./openapi";
+${importLines.join("")}import type { components as ApiComponents } from "./openapi";
+import type { components as BacktestComponents } from "./openapi-backtest";
 
-type Api = components["schemas"];
+type Api = ApiComponents["schemas"];
+type Backtest = BacktestComponents["schemas"];
 /** 連同所有巢狀欄位改為必填：抓出「一邊少了選填欄位」這種單靠可指派性看不出的差異。 */
 type Deep<T> = T extends object ? { [K in keyof T]-?: Deep<T[K]> } : T;
 type Mutual<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -273,8 +293,11 @@ type Assert<T extends true> = T;
 export type OpenapiCompat = [
 ${checks.join("")}];
 `;
-  const code = astToString(ast).replace(/^ *\/\*\* @enum \{\w+\} \*\/\n/gm, ""); // 只重述型別的註解，佔行數
-  return { "openapi.ts": `${banner}${code}`, "openapi-compat.ts": compat };
+  return {
+    "openapi.ts": banner + (await openapiTypes(doc, roots.Api)),
+    "openapi-backtest.ts": banner + (await openapiTypes(doc, roots.Backtest)),
+    "openapi-compat.ts": compat,
+  };
 }
 
 async function compileGroup(defs, imports) {

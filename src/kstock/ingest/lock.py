@@ -33,11 +33,11 @@ def lock_path(settings: Settings) -> Path:
     return Path(settings.run_dir) / LOCK_NAME
 
 
-class CollectorLock:
-    """需要自己控制生命週期時用（daemon 的非同步等待）；一般情況用 `collector_lock`。"""
+class FileLock:
+    """flock 檔案鎖；同一台機器上只有一個行程能持有。"""
 
-    def __init__(self, settings: Settings) -> None:
-        self.path = lock_path(settings)
+    def __init__(self, path: Path) -> None:
+        self.path = path
         self._fd: int | None = None
 
     def acquire(self) -> bool:
@@ -59,6 +59,13 @@ class CollectorLock:
             return
         os.close(self._fd)  # 關閉即解鎖
         self._fd = None
+
+
+class CollectorLock(FileLock):
+    """需要自己控制生命週期時用（daemon 的非同步等待）；一般情況用 `collector_lock`。"""
+
+    def __init__(self, settings: Settings) -> None:
+        super().__init__(lock_path(settings))
 
 
 def is_locked(settings: Settings) -> bool:
