@@ -1,10 +1,10 @@
-"""沙箱稽核：以 strace 記下 collector 與 API 實際寫了哪些路徑、開了哪些裝置。
+"""沙箱稽核：以 strace 記下 collector、API 與回測服務實際寫了哪些路徑、開了哪些裝置。
 
     .venv/bin/python deploy/drills/audit_sandbox.py --workdir <空資料夾>
 
 使用者 systemd 套不上掛載類的沙箱選項，這裡直接驗證它們的前提：
   ProtectSystem／ProtectHome／ReadWritePaths  寫入只落在資料目錄（與 PrivateTmp 的 /tmp）
-  ReadOnlyPaths（API）                        API 不寫 normalized/ 與 serve/
+  ReadOnlyPaths（API、回測服務）               不寫 normalized/ 與 serve/
   PrivateDevices                              只用到標準裝置
   ProtectKernelTunables／ControlGroups        不寫 /proc/sys、/sys
 不經 systemd、不需要 sudo、不連外網；約 2 分鐘。
@@ -124,23 +124,11 @@ def api(drill: Drill) -> list[Path]:
     ):
         _call(drill, client, "GET", f"/api/v2/{path}")
     _call(drill, client, "GET", "/metrics")
-    _backtest(drill, client)
-    code = process.stop()
-    drill.log(f"API 收 SIGTERM：strace 回報結束碼 {code}")
-    return [process.trace]
-
-
-def _backtest(drill: Drill, client: httpx.Client) -> None:
-    """回測在 spawn 子行程執行（multiprocessing 會用到 /dev/shm），一併稽核。"""
-    spec = {"schema_version": 1, "template": "ema_cross", "params": {"fast": 2, "slow": 3}, "symbol": "2330",
-            "start": "2026-12-18", "end": "2026-12-22"}
-    job = client.post("/api/v2/backtests", json=spec).raise_for_status().json()
-
-    def finished() -> dict | None:
-        state = client.get(f"/api/v2/backtests/{job['job_id']}").json()
-        return state if state["state"] in ("done", "failed") else None
-
-    drill.log(f"  回測子行程：state={wait_until(finished, 60, 0.5, '回測完成')['state']}")
+    worker = Traced(drill, "backtest", "backtest", None)
+    drill.log(f"  回測服務：state={drill.backtest(timeout=180)['state']}")  # strace 下編譯較慢
+    codes = process.stop(), worker.stop()
+    drill.log(f"API 與回測服務收 SIGTERM：strace 回報結束碼 {codes}")
+    return [process.trace, worker.trace]
 
 
 def _call(drill: Drill, client: httpx.Client, method: str, url: str, **kwargs) -> None:
@@ -161,12 +149,15 @@ def main() -> int:
     try:
         bad = report(drill, "collector", collector(drill), {"資料目錄": drill.data, "/tmp": tmp})
         traces = api(drill)
-        bad += report(drill, "API", traces, {"資料目錄": drill.data, "/tmp": tmp})
-        written = writes_and_devices(traces[0])[0]
-        read_only = [p for p in written for d in ("normalized", "serve") if Path(p).is_relative_to(drill.data / d)]
-        drill.log(f"API 寫 normalized/、serve/ 的路徑：{read_only}")
-        outside = sorted({str(Path(p).relative_to(drill.data).parts[0]) for p in written if Path(p).is_relative_to(drill.data)})
-        drill.log(f"API 在資料目錄下寫過的第一層：{outside}")
+        read_only = []
+        for label, trace in zip(("API", "回測服務"), traces, strict=True):
+            bad += report(drill, label, [trace], {"資料目錄": drill.data, "/tmp": tmp})
+            written = writes_and_devices(trace)[0]
+            found = [p for p in written for d in ("normalized", "serve") if Path(p).is_relative_to(drill.data / d)]
+            drill.log(f"{label} 寫 normalized/、serve/ 的路徑：{found}")
+            read_only += found
+            outside = sorted({str(Path(p).relative_to(drill.data).parts[0]) for p in written if Path(p).is_relative_to(drill.data)})
+            drill.log(f"{label} 在資料目錄下寫過的第一層：{outside}")
     finally:
         drill.close()
     drill.log(f"===== 稽核{'通過' if not bad and not read_only else '失敗'}")

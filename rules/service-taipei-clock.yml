@@ -6,6 +6,7 @@ note: |
   為什麼：排程、交易日判定、截止時間都以台北時間計；主機時區或 UTC 一錯，14:30 的工作就會錯天觸發。
   正確做法：datetime.now(ZoneInfo("Asia/Taipei"))（kstock.obs 提供共用時鐘後改用該函式，測試可注入假時鐘）。
 files:
+  - "src/kstock/backtest/worker/**/*.py"
   - "src/kstock/daemon/**/*.py"
   - "src/kstock/ingest/**/*.py"
   - "src/kstock/live/**/*.py"

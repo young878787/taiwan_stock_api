@@ -26,7 +26,10 @@ from server_support import (
     watchlist_doc,
 )
 
+from kstock.backtest.blocks.check import resolve
+from kstock.db import open_database
 from kstock.server import create_app
+from kstock.userstate.backtests.spec import StrategySpecV2
 
 
 @dataclass(frozen=True)
@@ -57,6 +60,8 @@ _COMPUTE = "/api/v2/indicators/compute"
 _STRATEGIES = "/api/v2/strategies"
 _BACKTESTS = "/api/v2/backtests"
 _BACKTEST = "/api/v2/backtests/{job_id}"
+_BACKTEST_TRADES = "/api/v2/backtests/{job_id}/trades"
+_BACKTEST_CANCEL = "/api/v2/backtests/{job_id}/cancel"
 _REPORTS = "/api/v2/research/reports"
 _REPORT = "/api/v2/research/reports/{name}"
 _TRADES = "/api/v2/research/reports/{name}/trades/{file}"
@@ -86,14 +91,16 @@ _CLIENT = "aaaaaaaa-0000-4000-8000-000000000001"
 _OP = {"op_id": "bbbbbbbb-0000-4000-8000-000000000001", "type": "delete", "id": ITEM_ID, "base_rev": 1}
 _REQUEST = {"symbol": "2330", "indicators": [{"id": "sma", "params": {"n": 5}}]}
 _JOB_ID = "44444444-4444-4444-8444-444444444444"
+_JOB = f"/api/v2/backtests/{_JOB_ID}"
 _SPEC = {
-    "schema_version": 1,
-    "template": "breakout",
-    "params": {"entry_n": 5, "exit_n": 3},
-    "symbol": "2330",
-    "start": "2026-01-02",
-    "end": "2026-02-12",
+    "schema_version": 2,
+    "universe": {"block": "symbols", "params": {"symbols": ["2330"]}},
+    "period": {"start": "2026-01-02", "end": "2026-02-12"},
+    "entry": {"block": "breakout", "params": {"entry_n": 5, "exit_n": 3}},
+    "exits": [{"block": "signal_off", "params": {}}],
 }
+_UNKNOWN_SYMBOL = {**_SPEC, "universe": {"block": "symbols", "params": {"symbols": ["9999"]}}}
+_BAD_BLOCK = {**_SPEC, "entry": {"block": "breakout", "params": {"entry_n": 0}}}
 
 CASES = [
     _case("POST", _LOGIN, 200, "api/auth_user", body={"username": "OWNER", "password": USER_PASSWORD}),
@@ -140,13 +147,24 @@ CASES = [
     _case("POST", _COMPUTE, 200, "api/indicator_compute_response", body=_REQUEST),
     _case("POST", _COMPUTE, 404, body={**_REQUEST, "symbol": "9999"}),
     _case("POST", _COMPUTE, 422, body={**_REQUEST, "indicators": [{"id": "sma", "params": {"n": 0}}]}),
-    _case("GET", _STRATEGIES, 200, "api/strategies_v1"),
-    _case("POST", _BACKTESTS, 202, "api/backtest_job_v1", body=_SPEC),
-    _case("POST", _BACKTESTS, 404, body={**_SPEC, "symbol": "9999"}),
-    _case("POST", _BACKTESTS, 422, body={**_SPEC, "params": {"entry_n": 0, "exit_n": 3}}),
-    _case("GET", _BACKTEST, 200, "api/backtest_job_v1", path=f"{_BACKTESTS}/{_JOB_ID}"),
+    _case("GET", _STRATEGIES, 200, "api/strategies"),
+    _case("POST", _BACKTESTS, 202, "api/backtest_job", body=_SPEC),
+    _case("POST", _BACKTESTS, 422, body=_UNKNOWN_SYMBOL),
+    _case("POST", _BACKTESTS, 422, body=_BAD_BLOCK),
+    _case("GET", _BACKTESTS, 200, "api/backtest_list"),
+    _case("GET", _BACKTESTS, 422, path=f"{_BACKTESTS}?limit=101"),
+    _case("GET", _BACKTEST, 200, "api/backtest_job", path=_JOB),
     _case("GET", _BACKTEST, 404, path=f"{_BACKTESTS}/{_UNKNOWN_ID}"),
     _case("GET", _BACKTEST, 422, path=f"{_BACKTESTS}/not-a-uuid"),
+    _case("PATCH", _BACKTEST, 200, "api/backtest_job", path=_JOB, body={"pinned": True}),
+    _case("PATCH", _BACKTEST, 404, path=f"{_BACKTESTS}/{_UNKNOWN_ID}", body={"pinned": True}),
+    _case("PATCH", _BACKTEST, 422, path=_JOB, body={}),
+    _case("GET", _BACKTEST_TRADES, 200, "api/backtest_trades", path=f"{_JOB}/trades"),
+    _case("GET", _BACKTEST_TRADES, 404, path=f"{_BACKTESTS}/{_UNKNOWN_ID}/trades"),
+    _case("POST", _BACKTEST_CANCEL, 202, "api/backtest_job", path=f"{_JOB}/cancel", body={}),
+    _case("POST", _BACKTEST_CANCEL, 404, path=f"{_BACKTESTS}/{_UNKNOWN_ID}/cancel", body={}),
+    _case("DELETE", _BACKTEST, 204, "empty", path=_JOB),
+    _case("DELETE", _BACKTEST, 404, path=f"{_BACKTESTS}/{_UNKNOWN_ID}"),
     _case("GET", _REPORTS, 200, "api/research_reports"),
     _case("GET", _REPORT, 200, "api/research_report", path=f"{_REPORTS}/backtest_report.md"),
     _case("GET", _REPORT, 404, path=f"{_REPORTS}/nope.md"),
@@ -194,7 +212,17 @@ CASES = [
     _case("GET", _SERVE, 404, path="/serve/bars/daily/2330.tail.0000000000000000.kbr"),
 ]
 
-_WRITE = ("PUT", "POST", "DELETE")
+_WRITE = ("PUT", "POST", "PATCH", "DELETE")
+
+
+def _seed_run(api, state: str) -> None:
+    conf = api.app.state.settings
+    spec = resolve(StrategySpecV2.model_validate(_SPEC), conf.contracts_dir)
+    created, _ = user_store(conf).backtests.submit(
+        "backtest", spec, name="", spec_hash="0" * 64, data_version="2026-02-12+00000000", request_id=None
+    )
+    with open_database(conf).connection() as conn:
+        conn.execute("UPDATE app.backtest_runs SET job_id = %s, state = %s WHERE job_id = %s", (_JOB_ID, state, created))
 
 
 def _routes() -> set[tuple[str, str]]:
@@ -222,7 +250,7 @@ def test_response_matches_contract(client, case):  # noqa: F811
     if case.route == _MARKET_CAP and case.status != 503:
         seed_market_cap(client.app.state.settings)
     if _JOB_ID in case.path:
-        user_store(client.app.state.settings).create_backtest_run(_SPEC, spec_hash="0" * 64, job_id=_JOB_ID)
+        _seed_run(client, state="cancelled" if case.method == "DELETE" else "queued")
     if case.check == "sse":  # 串流不會自己結束：稍後由伺服器端關閉，TestClient 才拿得到回應
         threading.Timer(0.2, client.app.state.event_hub.close).start()
     path = chunk_url(client) if case.path == "{chunk}" else case.path

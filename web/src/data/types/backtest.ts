@@ -139,7 +139,7 @@ export interface BacktestResultV2 {
   schema_version: 2;
   data_version: DataVersion;
   /**
-   * 正規化 StrategySpec（補預設值、鍵排序、去掉 name）的 sha256
+   * 正規化 StrategySpec（補預設值、鍵排序、去掉 name）加上計算規則版本的 sha256
    */
   spec_hash: string;
   universe: {

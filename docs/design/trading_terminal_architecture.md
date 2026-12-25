@@ -303,7 +303,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 
 | 項目 | 內容 |
 |---|---|
-| 程序 | 兩個常駐 systemd 服務（使用者層）：`kstock-collector`（`python -m kstock.daemon`；採集、入庫、服務層重建）、`kstock-api`（uvicorn）。開機自啟 |
+| 程序 | 三個常駐 systemd 服務（使用者層）：`kstock-collector`（`python -m kstock.daemon`；採集、入庫、服務層重建）、`kstock-api`（uvicorn）、`kstock-backtest`（`python -m kstock.backtest.worker`；見 D8）。開機自啟 |
 | 單一寫入者 | **只有 collector 寫行情（PostgreSQL 與 Parquet）與 `data/serve`**；API 與回測只讀。手動 CLI（`kstock.ops rerun`、`kstock.backfill`）要先拿同一把鎖 `data/run/collector.lock`（flock）才寫，collector 運行中則排隊，不會兩邊同時寫 |
 | 自我恢復 | `Restart=always`、`RestartSec=10`；`WatchdogSec=120`，collector 每 30 s 以 sd_notify 送心跳（標準庫 socket 實作，不加依賴）。主迴圈卡住 → systemd 砍掉重啟 |
 | 排程器 | asyncio 單執行緒排程，依交易日曆觸發；工作本體丟到 worker 執行緒或子程序，每個工作有 timeout（預設 15 min），逾時視為失敗 |

@@ -52,6 +52,7 @@ adapters（FinMind/TWSE/yfinance）→ normalizers → models/schema.py
 
 ```bash
 uv run python -m kstock.daemon                  # 常駐採集（依 contracts/jobs.json）
+uv run python -m kstock.backtest.worker         # 回測服務：從佇列一次取一件計算
 uv run python -m kstock.server                  # 前端、K 線分塊與 API v2，http://localhost:8010
 uv run python -m kstock.server.openapi --check  # contracts/openapi.v2.json 是否最新
 uv run python -m kstock.ops status              # 燈號；另有 jobs/logs/payload/rerun/alerts/rebuild-cache

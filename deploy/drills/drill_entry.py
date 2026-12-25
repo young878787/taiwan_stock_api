@@ -1,4 +1,4 @@
-"""演練行程的入口：`drill_entry.py collector｜api｜ops <參數…>`。
+"""演練行程的入口：`drill_entry.py collector｜api｜backtest｜ops <參數…>`。
 
 跑的是正式的 daemon／API／ops 主程式，只替換四件事：時鐘（固定偏移）、官方端點（錄製樣本）、
 部分工作（見 `drill_registry`）、品質閘門的列數下限（樣本是裁切過的）。非本機連線一律拒絕。
@@ -7,7 +7,7 @@
   KSTOCK_DRILL_WORKDIR   演練工作目錄；資料目錄必須在它之下（保護真實資料）
   KSTOCK_DRILL_OFFSET_S  虛擬時間 − 實際時間（秒）
   KSTOCK_DRILL_JOBS      real｜fake｜production
-  KSTOCK_DRILL_FLAGS     旗標檔資料夾（slow-<工作>、block-loop、rename-close）
+  KSTOCK_DRILL_FLAGS     旗標檔資料夾（slow-<工作>、block-loop、rename-close、hog-memory）
   KSTOCK_DRILL_PORT      API 埠號
   KSTOCK_DRILL_LANDLOCK  以 `:` 分隔的可寫路徑；空＝不限制
 """
@@ -156,6 +156,25 @@ def _api() -> None:
     entry.main(["--host", "127.0.0.1", "--port", os.environ["KSTOCK_DRILL_PORT"]])
 
 
+def _backtest(rest: list[str]) -> int:
+    from kstock.backtest.worker import __main__ as entry
+    from kstock.backtest.worker.engine import Engine
+
+    execute = Engine.execute
+
+    def hungry(self, *args):
+        flag = _flags() / "hog-memory"
+        if flag.exists():
+            flag.unlink()
+            held = []
+            while True:  # 用到超過 MemoryMax 為止
+                held.append(b"x" * 2**24)
+        return execute(self, *args)
+
+    Engine.execute = hungry
+    return entry.main(rest)
+
+
 def main(argv: list[str]) -> int:
     _guard_network()
     from kstock.config.settings import settings
@@ -168,6 +187,8 @@ def main(argv: list[str]) -> int:
     if role == "api":
         _api()
         return 0
+    if role == "backtest":
+        return _backtest(rest)
     if role == "ops":
         from kstock.ops.cli import main as ops
 

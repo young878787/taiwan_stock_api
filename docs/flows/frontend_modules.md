@@ -80,7 +80,7 @@ flowchart TD
 | 市值 | `ui/watchlist/use_detail.ts` | `GET /universe/market-cap` | `universe/market_cap.py` | `normalized/issued_shares`、`daily`（快取） |
 | 自選清單、版面 | `ui/state/collection.ts` | `/user/watchlists`、`/user/layouts` | `server/routers/user/documents.py` | `app.watchlists`、`app.layouts` |
 | 畫線 | `chart/model/drawing/store.ts`、`data/outbox.ts` | `/user/drawings/{symbol}`、`…/ops` | `server/routers/user/drawings.py`、`userstate/drawing_ops.py` | `app.drawing_items` |
-| 回測 | `backtest/job.ts`、`backtest/BacktestPage.tsx` | `GET /strategies`、`/backtests` | `backtest/jobs.py`、`backtest/run.py` | `normalized/`；結果存 `app.backtest_runs` |
+| 回測 | `backtest/job.ts`、`backtest/BacktestPage.tsx` | `GET /strategies`、`/backtests` | `server/routers/backtest.py`、`backtest/worker/` | `normalized/`；結果存 `app.backtest_runs` |
 | 研究報告 | `backtest/report/` | `GET /research/reports` | `server/routers/research.py` | `qlab/*.md`、CSV |
 | 燈號與系統頁 | `ui/state/status.ts`、`ui/system/` | `GET /system/status`、`jobs`、`alerts`、`logs` | `server/routers/system.py`、`obs/health.py` | `ops` schema、`logs/` |
 

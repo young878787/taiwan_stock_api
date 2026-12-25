@@ -7,6 +7,7 @@ note: |
   正確做法：logger = logging.getLogger("kstock.<category>.<module>")，事件名用固定 snake_case（event=...）。
   CLI 給人看的輸出放 kstock.ops 或既有 CLI 模組，不在本規則範圍。
 files:
+  - "src/kstock/backtest/worker/**/*.py"
   - "src/kstock/daemon/**/*.py"
   - "src/kstock/ingest/**/*.py"
   - "src/kstock/live/**/*.py"

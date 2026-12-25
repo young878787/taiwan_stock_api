@@ -13,9 +13,9 @@
 | 新增定時或盤後工作 | 寫同步函式 `job(ctx: JobContext) -> JobResult`，在 `contracts/jobs.json` 登錄時間、重試、逾時與連鎖，再到 `daemon/registry.py` 註冊。不自己排程、不自己拿鎖 | `src/kstock/ingest/daily_prices.py` |
 | 打官方端點 | 用 `ctx` 提供的 `OfficialClient`，**逐筆依序**打。間隔由它控制，重試由 daemon 決定 | `src/kstock/adapters/official.py` |
 | 新增 API 路由 | 寫 `def`，不寫 `async def`；FastAPI 會放到執行緒池 | `src/kstock/server/routers/` |
-| API 裡跑很久的計算 | 送進有容量上限的佇列，立刻回 job id，由前端輪詢 | `src/kstock/backtest/jobs.py` 的 `BacktestQueue` |
+| API 收到、要跑很久的計算 | 寫進資料庫的佇列（限制每人件數），立刻回 job id；由獨立服務認領執行，前端輪詢 | `src/kstock/userstate/backtests/runs.py` 的 `UserRuns.submit`、`RunQueue.claim` |
 | 本機大量讀寫檔案 | `with ThreadPoolExecutor(max_workers=N)`，逐一取 `future.result()` 並隔離單筆失敗 | `src/kstock/serving/build.py` |
-| 吃滿 CPU 又可能卡死的計算 | 單程序的 `ProcessPoolExecutor(max_workers=1)`，逾時就砍掉重建 | `src/kstock/backtest/jobs.py` 的 `_compute` |
+| 吃滿 CPU 又可能卡死的計算 | 放在自己的常駐程序：一條工作執行緒計算，主執行緒每秒回報進度、處理取消與逾時；停不下來就結束程序，由 systemd 重啟 | `src/kstock/backtest/worker/service.py` 的 `Worker` |
 | 常駐輪詢 | 一條 `daemon=True` 執行緒，以 `Event.wait(秒)` 等待，停機時 `set()` 就會醒 | `src/kstock/live/service.py` 的 `_run` |
 | 從執行緒推給瀏覽器 | `EventHub.publish…`，內部走 `call_soon_threadsafe`；執行緒不得直接碰 `asyncio.Queue` | `src/kstock/server/routers/user/events.py` |
 | 寫行情或 `data/serve` | 在 collector 鎖內寫，行情一律經 `MarketStore`；工作由 daemon 執行時已經持鎖 | `src/kstock/ingest/lock.py`、`src/kstock/storage/market.py` |
@@ -61,7 +61,7 @@ commit 前仍要跑[硬邊界全套](hard-boundaries.md)。
 - **執行緒脈絡**：自己開的執行緒不會帶到 `run_id`，要用 `contextvars.copy_context().run`；子程序則要傳 `current_context()` 過去重建（`src/kstock/obs/context.py`）。
 - **PostgreSQL 交易**：每個交易占一條連線（API 上限 8 條），交易內不要打網路、不要算很久。
 - **共享狀態**：兩條執行緒都會碰的欄位用 `threading.Lock` 保護，鎖內不做網路請求。
-- **`queue.SimpleQueue` 沒有上限參數**，lint 不擋；使用時要像 `BacktestQueue` 一樣，在入口檢查容量。
+- **`queue.SimpleQueue` 沒有上限參數**，lint 不擋；使用時要在入口檢查容量。
 - **前端迴圈裡的 `await`**：不設 lint。現有 8 處都必須依序，例如線條先送再讀。新寫的迴圈若各圈互不相依，改用 `Promise.all`。
 - **時間相關的測試**：注入 `clock`、`sleep` 或 `waiter` 用假時鐘推進，不要真的等，也不要斷言實際耗時。
 

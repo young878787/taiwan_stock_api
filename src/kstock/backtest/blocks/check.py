@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -14,6 +16,7 @@ from kstock.userstate.backtests.spec import BlockCall, StrategySpecV2
 from kstock.userstate.contract import Symbol
 
 FILE_NAME = "strategy_blocks.json"
+RULES_VERSION = 1  # 撮合、指標或積木的算法改變時加一：同樣的設定才會重算，不會拿到舊結果
 BLOCKING_EXITS = {"stop_loss", "take_profit", "trailing_stop", "max_hold"}  # 出場後進場條件要先消失過
 _SYMBOLS = TypeAdapter(list[Symbol])
 
@@ -128,6 +131,27 @@ def resolve(spec: StrategySpecV2, contracts_dir: Path) -> dict:
 
 def spec_hash(resolved: dict) -> str:
     """同一組設定的雜湊；名稱不影響結果，不列入。"""
-    content = {key: value for key, value in resolved.items() if key != "name"}
+    content = {**{key: value for key, value in resolved.items() if key != "name"}, "rules": RULES_VERSION}
     text = json.dumps(content, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def universe_label(call: Mapping[str, Any], catalog: StrategyCatalog) -> str:
+    params = call["params"]
+    if call["block"] == "symbols":
+        symbols = params["symbols"]
+        return "、".join(symbols) if len(symbols) <= 3 else f"{symbols[0]} 等 {len(symbols)} 檔"
+    title = next((item.title for item in catalog.blocks if item.id == call["block"]), call["block"])
+    return title.replace(" N ", f" {params['n']} ") if "n" in params else title
+
+
+def label(spec: Mapping[str, Any], contracts_dir: Path) -> str:
+    """一行說明：宇宙｜進場與參數｜週期。第一版轉過來、參數沒有補齊的設定也可以用。"""
+    catalog = load_catalog(contracts_dir)
+    entry = spec["entry"]
+    title = next((item.title for item in catalog.blocks if item.id == entry["block"]), entry["block"])
+    numbers = "/".join(f"{value:g}" for value in entry["params"].values() if isinstance(value, int | float))
+    parts = [universe_label(spec["universe"], catalog), f"{title} {numbers}".strip()]
+    if spec["timeframe"] != "1d":
+        parts.append({"1w": "週線", "1mo": "月線"}[spec["timeframe"]])
+    return "｜".join(parts)

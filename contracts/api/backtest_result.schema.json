@@ -34,7 +34,7 @@
     "spec_hash": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$",
-      "description": "正規化 StrategySpec（補預設值、鍵排序、去掉 name）的 sha256"
+      "description": "正規化 StrategySpec（補預設值、鍵排序、去掉 name）加上計算規則版本的 sha256"
     },
     "universe": {
       "type": "object",

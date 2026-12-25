@@ -9,7 +9,7 @@ adapters（FinMind／TWSE／yfinance）→ normalizers → models/schema.py
   → features（技術指標）／ backtest（向量化引擎）
 ```
 
-看盤終端（兩個常駐行程加 PostgreSQL；collector 是行情與 `serve/` 的唯一寫入者）：
+看盤終端（三個常駐行程加 PostgreSQL；collector 是行情與 `serve/` 的唯一寫入者）：
 
 ```
 官方端點（TWSE／TPEx）→ ingest（閘門、audit、collector 鎖）→ PostgreSQL market ＋ data/normalized/
@@ -17,6 +17,7 @@ adapters（FinMind／TWSE／yfinance）→ normalizers → models/schema.py
   → server（登入、前端、分塊、API v2，都在 http://localhost:8010）→ web/
 盤中（預設關閉）：證交所 MIS → live（API 程序內輪詢、組 15 分K）→ SSE → web/
   └ 留檔 data/raw/mis/ ─ 收盤後 collector 的 intraday_bars 與官方日K 核對 → bars_15m
+回測：server 寫入佇列（app.backtest_runs）→ backtest/worker（獨立行程）讀 data/normalized/ 計算 → 結果寫回同一張表
 daemon 排程呼叫入庫與重建兩步；狀態寫 PostgreSQL ops schema，server 與 ops 讀它顯示燈號
 使用者資料（帳號、自選、版面、線條、回測、偏好）在 PostgreSQL app schema，由 server 讀寫
 ```
@@ -31,7 +32,7 @@ daemon 排程呼叫入庫與重建兩步；狀態寫 PostgreSQL ops schema，ser
 | `src/kstock/db/` | 最底層：PostgreSQL 連線池、交易、結構遷移（`migrations/`）、`pg_dump` 備份；只依賴 psycopg 與 `kstock.config` |
 | `src/kstock/storage/` | 行情儲存：`market`（正本寫入，與 Parquet 快取檔同步、當機復原、核對）、`market_read`（單檔與跨標的查詢）、`parquet`（讀快取檔）、`duckdb`（查詢層） |
 | `src/kstock/features/` | 技術指標 |
-| `src/kstock/backtest/` | 向量化回測引擎（t 日收盤訊號、t+1 日生效）；`run_strategy` 依 `contracts/strategy_spec.schema.json` 跑模板策略（`templates/`、`costs`、`trades`），`jobs` 是 API 用的程序內佇列 |
+| `src/kstock/backtest/` | 網頁的投組回測：`panel/`（正本 → 交易日 × 標的矩陣、欄位可得時點）→ `blocks/`（策略積木與目錄、設定檢查）→ `sim/`（Numba 逐日撮合、績效指標）→ `worker/`（常駐服務與報告組裝，`python -m kstock.backtest.worker`）。`engine.py` 是凍結的向量化引擎，只給 qlab 用 |
 | `src/kstock/obs/` | 跨層的日誌、錯誤分類、指標、告警、健康規則；只依賴標準庫、`kstock.config` 與 `kstock.db` |
 | `src/kstock/ingest/` | 每日工作本體：價量、籌碼、除權息、日曆、跨來源比對；品質閘門、audit、collector 鎖 |
 | `src/kstock/live/` | 盤中行情：輪詢節流、名單、記憶體組 15 分K、留檔（以上在 API 程序內），以及收盤後的核對入庫 `settle`（由 collector 執行） |

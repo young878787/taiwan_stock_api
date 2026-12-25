@@ -18,7 +18,7 @@ from kstock.userstate.models import (
     Watchlist,
 )
 from kstock.userstate.passwords import HashBusy, PasswordRejected
-from kstock.userstate.store import BacktestRun, InvalidTransition, UserStates, UserStateStore
+from kstock.userstate.store import UserStates, UserStateStore
 
 __all__ = [
     "Account",
@@ -26,7 +26,6 @@ __all__ = [
     "Accounts",
     "BacktestJob",
     "BacktestResult",
-    "BacktestRun",
     "CostSpec",
     "DrawingEvent",
     "DrawingItem",
@@ -34,7 +33,6 @@ __all__ = [
     "DrawingOpsResponse",
     "DrawingSet",
     "HashBusy",
-    "InvalidTransition",
     "JobError",
     "Layout",
     "LayoutIndicator",

@@ -4,7 +4,7 @@
 
 ## E. 一個 API 請求
 
-階段：守門在事件迴圈，只有查登入狀態會到 threadpool 讀資料庫；路由在 threadpool，可以讀資料庫與檔案；回測另開子程序。
+階段：守門在事件迴圈，只有查登入狀態會到 threadpool 讀資料庫；路由在 threadpool，可以讀資料庫與檔案；回測只寫進佇列，由獨立的回測服務計算。
 決策見 [0014](../decisions/0014-single-release-postgres.md)。
 
 ![API 請求流程](images/api_request-1.png)
@@ -25,7 +25,8 @@ flowchart TD
   Chunk["K 線分塊<br/>server/static/chunks.py"]
   Live["live.py<br/>→ live/service.py（見 F）"]
   User["user/、auth/<br/>→ userstate/（綁定使用者）"]
-  Backtest["backtest.py<br/>→ backtest/jobs.py（子程序）"]
+  Backtest["backtest.py：檢查設定、寫入佇列<br/>→ userstate/backtests/runs.py"]
+  Worker["回測服務（獨立行程）<br/>backtest/worker/"]
   System["system.py（明細限管理者）<br/>→ server/sources.py"]
   Hub["EventHub 推送 SSE<br/>user/events.py（線條只送本人）"]
   Pg[("PostgreSQL<br/>market、app、ops")]
@@ -53,7 +54,9 @@ flowchart TD
   User --> Pg
   User -.-> Hub
   Backtest --> Pg
-  Backtest --> Normalized
+  Pg -. "認領一件" .-> Worker
+  Worker -. "進度與結果" .-> Pg
+  Worker --> Normalized
   System --> Pg
 ```
 

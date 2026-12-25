@@ -17,7 +17,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 
 ## 一、專案硬邊界
 
-「服務層」＝ `src/kstock/{daemon,ingest,live,serving,server,obs,indicators,userstate}`（ADR 0004 的新模組）。
+「服務層」＝ `src/kstock/{daemon,ingest,live,serving,server,obs,indicators,userstate}`、`src/kstock/backtest/worker`（ADR 0004 的新模組）。
 
 | 編號 | 邊界 | 範圍 | 強制方式 |
 |---|---|---|---|

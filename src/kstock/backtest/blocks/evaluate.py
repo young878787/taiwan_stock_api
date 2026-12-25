@@ -133,7 +133,7 @@ class Evaluator:
     """一份面板的訊號計算；可由多條執行緒同時使用。"""
 
     def __init__(self, panel: Panel, cost_entries: list[dict], *, cache_bytes: int = _CACHE_BYTES) -> None:
-        self.panel = panel
+        self.panel, self.cost_entries = panel, cost_entries
         # 成本表自 2008 年起，早於它的交易日不會被回測，費率留空即可
         first = min(entry["effective_from"] for entry in cost_entries)
         start = next((i for i, day in enumerate(panel.days) if day.isoformat() >= first), len(panel.days))

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import drill_harness as harness
 import polars as pl
-from drill_harness import API, COLLECTOR, Drill, journal, show, wait_until
+from drill_harness import API, BACKTEST, COLLECTOR, Drill, journal, show, wait_until
 
 
 def _pid(unit: str = COLLECTOR) -> int:
@@ -105,25 +105,47 @@ def catchup(drill: Drill) -> None:
     meta = json.loads((drill.data / "serve" / "meta" / "2330.json").read_text(encoding="utf-8"))
     drill.log(f"  服務層 2330 meta last_date={meta.get('last_date')} 分塊數={len(meta['chunks'])}")
     drill.stop()
-    _backtest(drill)
 
 
-def _backtest(drill: Drill) -> None:
-    """API 的回測在子行程（spawn）執行：確認在沙箱選項下起得來、算得完。"""
+def backtest(drill: Drill) -> None:
+    """回測服務：沙箱下算得完；超過記憶體上限時工作標為失敗、看盤不受影響、服務自己恢復。"""
+    drill.seed()
+    drill.start(virtual_now="2026-12-23T09:00:00", jobs="real")  # 補跑兩天，回測至少要兩個交易日
+    wait_until(lambda: drill.idle() and any(r["trade_date"] == "2026-12-22" for r in drill.runs()), 120, 1, "補跑完成")
+    drill.stop()
     drill.start(API, jobs="real", landlock=True)
+    drill.start(BACKTEST, landlock=True, overrides=("MemoryMax=1G",))
     wait_until(drill.status, 60, 0.5, "API 啟動")
-    _seccomp(drill, API)
-    spec = {"schema_version": 1, "template": "ema_cross", "params": {"fast": 2, "slow": 3}, "symbol": "2330",
-            "start": "2026-12-18", "end": "2026-12-22"}
+    _seccomp(drill, BACKTEST)
+    job = drill.backtest()
+    drill.log(f"回測：state={job['state']} error={job['error']}")
+    assert job["state"] == "done", job
+
+    old, api_pid = _pid(BACKTEST), _pid(API)
+    (drill.flags / "hog-memory").touch()
+    began, answered = time.time(), []
+    spec = {**harness.SPEC, "capital_twd": 2_000_000}
     job = drill.client.post("/api/v2/backtests", json=spec).raise_for_status().json()
 
-    def finished() -> dict | None:
-        state = drill.client.get(f"/api/v2/backtests/{job['job_id']}").json()
+    def failed() -> dict | None:
+        asked = time.time()
+        state = drill.client.get(f"/api/v2/backtests/{job['job_id']}").raise_for_status().json()
+        drill.client.get("/api/v2/symbols/2330/meta").raise_for_status()
+        answered.append(time.time() - asked)
         return state if state["state"] in ("done", "failed") else None
 
-    state = wait_until(finished, 60, 0.5, "回測完成")
-    drill.log(f"回測子行程：state={state['state']} error={state.get('error')}")
-    assert state["state"] == "done", state
+    state = wait_until(failed, 60, 0.05, "超過記憶體上限的工作結案")
+    drill.log(
+        f"超過記憶體上限：{time.time() - began:.1f} 秒後 state={state['state']} error={state['error']}；"
+        f"期間 API 回應 {len(answered)} 次、最慢 {max(answered) * 1000:.0f} ms"
+    )
+    assert state["error"]["error_type"] == "out_of_memory", state
+    assert _pid(API) == api_pid, "看盤服務不得受影響"
+    wait_until(lambda: _pid(BACKTEST) not in (0, old), 60, 0.5, "回測服務重啟")
+    job = drill.backtest({**harness.SPEC, "capital_twd": 3_000_000})
+    drill.log(f"重啟後的下一件：state={job['state']}；{show(BACKTEST, 'NRestarts')}")
+    assert job["state"] == "done", job
+    drill.stop(BACKTEST)
     drill.stop(API)
 
 
@@ -307,7 +329,7 @@ def quarantine(drill: Drill) -> None:
     drill.stop(API)
 
 
-DRILLS = {"quarantine": quarantine, "typhoon": typhoon, "kill": kill, "watchdog": watchdog, "catchup": catchup, "database": database, "schema": schema, "dead": dead}
+DRILLS = {"backtest": backtest, "quarantine": quarantine, "typhoon": typhoon, "kill": kill, "watchdog": watchdog, "catchup": catchup, "database": database, "schema": schema, "dead": dead}
 
 
 def main() -> int:
@@ -333,7 +355,7 @@ def main() -> int:
         except Exception as exc:
             failed.append(name)
             drill.log(f"===== 失敗 {name}：{type(exc).__name__}: {exc}")
-            for unit in (COLLECTOR, API):
+            for unit in (COLLECTOR, API, BACKTEST):
                 drill.log(journal(unit, drill.started)[-3000:])
         finally:
             drill.close()

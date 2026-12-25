@@ -84,7 +84,7 @@ curl -b "$J" "http://localhost:8010/api/v2/query/chips?kind=institutional&symbol
 | `src/kstock/normalizers/` | 成交量單位、價格還原等標準化 |
 | `src/kstock/storage/` | 行情正本（PostgreSQL）、Parquet 快取檔、DuckDB 查詢層 |
 | `src/kstock/features/` | 技術指標（回報率、MA、RSI 等） |
-| `src/kstock/backtest/` | 向量化回測引擎 |
+| `src/kstock/backtest/` | 網頁的投組回測（積木、模擬、常駐服務），以及 qlab 用的向量化引擎 |
 | `src/kstock/pipeline/` | 資料更新管道（下載 → 標準化 → 寫入） |
 | `src/kstock/{db,obs,ingest,live,serving,indicators,userstate,server,daemon,ops}/` | 看盤終端的後端，職責見 [ARCHITECTURE.md](ARCHITECTURE.md) |
 | `web/`、`contracts/`、`deploy/` | 前端、跨語言契約、部署範本 |
