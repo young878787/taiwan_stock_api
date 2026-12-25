@@ -1,0 +1,14 @@
+capital_twd = 1_000_000
+max_positions = 3
+
+[stocks]
+symbols = ["2317", "2330", "2454"]  # 自己挑的股票含選股偏差；用 --symbols top100 再跑一次對照
+
+[period]
+start = 2016-01-04
+
+[execution]
+slippage_bps = 5
+
+[optimize]
+min_trades = 20

@@ -1,0 +1,14 @@
+capital_twd = 3_000_000
+max_positions = 10
+
+[stocks]
+symbols = "top100"
+
+[period]
+start = 2016-01-04
+
+[execution]
+slippage_bps = 10
+
+[optimize]
+params = ["entry_n", "exit_n", "stop_loss"]

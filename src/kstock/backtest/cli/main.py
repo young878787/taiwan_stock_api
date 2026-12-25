@@ -21,7 +21,7 @@ OK, BUG, INVALID, INTERRUPTED = 0, 1, 2, 130
 _MODULES = {
     "run": "commands", "check": "commands", "optimize": "optimize",
     "history": "records", "show": "records", "compare": "records",
-    "status": "info",
+    "new": "info", "list": "info", "fields": "info", "status": "info",
 }
 _EPILOG = """\
 常用順序：
@@ -61,6 +61,11 @@ def _parser() -> argparse.ArgumentParser:
     )
     commands = parser.add_subparsers(dest="name", metavar="指令", required=True)
 
+    found = commands.add_parser("new", help="建立附註解的策略，馬上能跑")
+    found.add_argument("strategy", metavar="名稱")
+    found.add_argument("--template", choices=("single", "portfolio"), default="single", help="single 指定股票（預設）；portfolio 市值前 100 名")
+    commands.add_parser("list", help="列出策略與各自最近一次結果")
+    commands.add_parser("fields", help="可用的資料欄位、何時可得，以及 ta 函式")
     found = commands.add_parser("run", help="回測，顯示摘要並保存")
     _calculation(found)
     _output(found)
@@ -88,7 +93,7 @@ def _parser() -> argparse.ArgumentParser:
 
 def _handler(name: str) -> Callable[..., int]:
     """用到才載入：`kbt --help` 不必等編譯核心。"""
-    return getattr(importlib.import_module(f"kstock.backtest.cli.{_MODULES[name]}"), name)
+    return getattr(importlib.import_module(f"kstock.backtest.cli.{_MODULES[name]}"), {"list": "list_strategies"}.get(name, name))
 
 
 def _user_errors() -> tuple[type[Exception], ...]:

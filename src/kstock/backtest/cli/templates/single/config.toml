@@ -1,0 +1,23 @@
+capital_twd = 1_000_000     # 期初資金（元）
+max_positions = 1           # 最多同時持有幾檔；資金平均分成這麼多份
+
+[stocks]
+symbols = ["2330"]          # 自己指定，最多 50 檔；也可以寫 "top100"、"liquid100" 或 "all"
+
+[period]                    # 可省略：2013-01-01 起，到資料的最後一天
+start = 2016-01-04
+
+[execution]
+price = "next_open"         # 次日開盤成交；另有 next_close、same_close（當日盤後定價）
+slippage_bps = 5            # 單邊滑價，5 = 0.05%
+
+[cost]
+commission_discount = 1.0   # 手續費折數；證交稅自動查表
+
+# [params]                  # 覆寫 strategy.py 的參數
+# fast = 5
+
+[optimize]                  # 只有 kbt optimize 會用
+objective = "sharpe"        # 另有 annual_return、calmar、sortino、profit_factor
+holdout_years = 2           # 最後幾年完全不參與挑選，用來驗證
+min_trades = 10             # 完整交易少於這個筆數的組合不採用
