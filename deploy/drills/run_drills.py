@@ -1,6 +1,6 @@
 """R-G 演練（可重複執行）：
 
-    .venv/bin/python deploy/drills/run_drills.py --workdir <空資料夾> [typhoon quarantine kill watchdog catchup database schema dead]
+    .venv/bin/python deploy/drills/run_drills.py --workdir <空資料夾> [typhoon quarantine kill watchdog catchup database schema dead backtest]
 
 需要使用者層級的 systemd；不需要 sudo、不連外網、不讀寫真實資料。全部約 15 分鐘。
 每一步的時間戳附加在 `<workdir>/drills.log`；結束（含失敗）時移除所有 kstock-drill-* unit。
