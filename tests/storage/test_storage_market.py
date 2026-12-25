@@ -147,7 +147,7 @@ def _write_second_batch(store: MarketStore) -> None:
     ("step", "target", "committed"),
     [
         ("①→②", (market, "stage_parquet"), False),
-        ("②→③", (market, "_write_release"), False),  # 交易已開始但沒提交
+        ("②→③", (market, "write_release"), False),  # 交易已開始但沒提交
         ("③→④", (market.os, "replace"), True),
     ],
 )

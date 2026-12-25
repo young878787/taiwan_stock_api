@@ -11,6 +11,7 @@ from kstock.server.data import dates, numbers
 from kstock.server.models import MarketCapResponse, MarketScope
 from kstock.server.responses import NOT_MODIFIED, Payload, dumps, errors, payload, respond
 from kstock.server.routers.common import AppSettings, Cache, DateQuery, require
+from kstock.storage.market_read import market_release
 from kstock.storage.parquet import ParquetStore
 from kstock.universe.market_cap import NoUsableSnapshot, rank_market_cap
 
@@ -31,12 +32,12 @@ def get_market_cap(
     store = ParquetStore(settings_=settings)
 
     def build() -> tuple[str, Payload]:
-        # 排名讀快取檔：讀取期間剛好換檔，內容可能混到兩版，這次就不快取
-        before = require(store.data_version())
-        ready = payload(dumps(_document(store, on, limit, market, before)))
-        return before if store.data_version() == before else "", ready
+        # 排名讀快取檔。寫入時資料庫先換版、檔案後換：算完資料庫仍是同一版，檔案途中就沒換過；否則這次不快取
+        version = require(store.data_version())
+        ready = payload(dumps(_document(store, on, limit, market, version)))
+        return version if market_release(settings) == version else "", ready
 
-    return respond(request, cache.get("files", require(store.data_version()), ("market_cap", on, limit, market), build))
+    return respond(request, cache.get("market", require(market_release(settings)), ("market_cap", on, limit, market), build))
 
 
 def _document(store: ParquetStore, on: str | None, limit: int, market: str, version: str) -> dict:

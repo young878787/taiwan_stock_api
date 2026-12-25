@@ -160,7 +160,7 @@ class MarketStore(ParquetStore):
                 for item in pending:
                     upsert_rows(conn, item.partition.table, item.delta)
                     write_state(conn, item.partition.table, item.partition.year, after[item.partition], item.frame.height)
-                _write_release(conn, after)
+                write_release(conn, after)
             for partition, path in staged.items():
                 os.replace(path, self.path_of(partition))
         finally:
@@ -221,7 +221,7 @@ class MarketStore(ParquetStore):
         return states
 
     def _stale(self, states: dict[Partition, str]) -> list[Partition]:
-        unknown = sorted(set(_partitions_on_disk(self.normalized_dir)) - set(states))
+        unknown = sorted(set(partitions_on_disk(self.normalized_dir)) - set(states))
         if unknown:
             names = "、".join(map(str, unknown[:5]))
             raise CacheNotInDatabase(f"{self.normalized_dir} 有 {len(unknown)} 個檔案不在資料庫裡（{names}）：先完成移轉再寫入")
@@ -239,7 +239,7 @@ class MarketStore(ParquetStore):
                     states = {Partition(*key): value for key, value in read_states(conn).items()}
                     if states.get(partition) != digest:  # Polars 換版後，同樣內容的檔案位元組可能不同
                         write_state(conn, partition.table, partition.year, digest, frame.height)
-                        _write_release(conn, {**states, partition: digest})
+                        write_release(conn, {**states, partition: digest})
                     os.replace(staged, target)
                 finally:
                     staged.unlink(missing_ok=True)
@@ -254,7 +254,7 @@ def read_release(conn: Connection) -> str | None:
     return row["data_version"] if row else None
 
 
-def _write_release(conn: Connection, states: dict[Partition, str]) -> None:
+def write_release(conn: Connection, states: dict[Partition, str]) -> None:
     row = conn.execute("SELECT max(date) AS last FROM market.daily").fetchone()
     last: date | None = row["last"] if row else None
     version = None if last is None else combine_version(last, {p.relative_path: d for p, d in states.items()})
@@ -277,7 +277,7 @@ def _matches(path: Path, digest: str) -> bool:
     return path.exists() and file_sha256(path) == digest
 
 
-def _partitions_on_disk(normalized_dir: Path) -> Iterable[Partition]:
+def partitions_on_disk(normalized_dir: Path) -> Iterable[Partition]:
     for table in MARKET_TABLES:
         for path in (normalized_dir / table).glob("year=*/data.parquet"):
             yield Partition(table, int(path.parent.name.removeprefix("year=")))
