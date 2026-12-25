@@ -23,7 +23,7 @@ uv run python -c "import qlib, rdagent; print('ok')"
 
 ## 2. 金鑰設定（共用 .env）
 
-RD-Agent 需要 LLM 金鑰，與 kstock 的 `FINMIND_TOKEN` 放同一份 `.env`。支援 OpenRouter / DeepSeek / OpenAI 擇一：
+RD-Agent 需要 LLM 金鑰，與 kstock 共用同一份 `.env`。支援 OpenRouter / DeepSeek / OpenAI 擇一：
 
 ```bash
 # OpenRouter（推薦：一個金鑰可用多種模型）
@@ -173,20 +173,14 @@ uv run python -m qlab export-h5 --debug-symbols 50
 - 欄位 `$open/$close/$high/$low/$volume/$factor`（價格為未復權原始價、$volume=股、$factor=累積復權因子）
 - 只含台股日K（`data/normalized/daily`），期間與標的以正本為準
 
-**復權來源**（`--adjust-source`；實際使用的來源寫在資料夾 `README.md` 的「復權來源」行，回測報告會帶出）：
+**復權來源**：正本 `adj_event`（現金／股票股利、現金增資、減資、分割、面額變更），以 `kstock.serving.adjust`
+向後復權（最早價＝真實價）；`--no-adjust` 則不復權。實際來源寫在資料夾 `README.md` 的「復權來源」行，回測報告會帶出。
 
-| 值 | 內容 |
-|---|---|
-| `official`（預設） | 正本 `adj_event`：現金／股票股利、現金增資、減資、分割、面額變更；以 `kstock.serving.adjust` 向後復權（最早價＝真實價） |
-| `finmind` | FinMind `TaiwanStockDividend` 只有除權息；**不含減資、面額變更、分割**，會留下假報酬 |
-| `yfinance` | Adj Close / Close |
-
-- `official` 需要先有 `adj_event`：停 daemon 後跑 `uv run python -m kstock.backfill --official --tables adj_event`。
+- 要先有 `adj_event`：停 daemon 後跑 `uv run python -m kstock.backfill --tables adj_event`。
   事件表是空的，或相對日K期間的起點、迄點、中間年度有缺，`export-h5` 直接報錯、不寫檔，也不會改用其他來源。
 - 官方端點查不到的期間（上市減資 2011 年以前、上櫃減資 2013 年以前、上櫃除權息 2008 年以前）視為無事件，
   寫進 `README.md` 與回測報告。
-- 舊來源有標的抓取失敗時會列出清單，超過 1% 直接報錯。
-- `verify-data` 對 `official` 的 h5 會以正本 `adj_event` 重算 `$factor` 全量比對。
+- `verify-data` 會以正本 `adj_event` 重算 `$factor` 全量比對。
 - 重跑 `export-h5` 會**覆蓋**既有 h5；要重現舊報告請先備份 `data/qlab/factor_source_data_*`。
 
 產生後 `rdagent_runner` 會自動注入 `FACTOR_COSTEER_DATA_FOLDER`（台股版資料，
@@ -228,9 +222,8 @@ uv run python -m qlab rdagent fin_factor      # 現在跑的是台股因子演�
   只保留供重現舊報告。資料集含上櫃（`OTC`）標的時，代碼序 `OTC` 排在 `TSE` 之前，名單已非原 tw100，
   會印警告並寫進報告標註。宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`。
 - **基準**：backtest / OOS 報告的基準為**臺灣大盤 TAIEX 報酬指數（含息）**
-  （`qlab/backtest/benchmark.py` 經 FinMind `TaiwanStockTotalReturnIndex` 抓取，
-  快取 `data/qlab/benchmark_taiex.parquet`，已涵蓋請求區間時離線重跑不再打 API；
-  抓不到才 fallback 宇宙等權）。與策略復權含息口徑對齊，超額門檻以大盤為準。
+  （`qlab/backtest/benchmark.py` 讀正本 `index_daily` 的 `TAIEX_TRI`，2008 年起，不連網；
+  沒有資料才 fallback 宇宙等權）。與策略復權含息口徑對齊，超額門檻以大盤為準。
 
 >
 > 相關處理已內建於 `qlab/agent/rdagent_runner.py`：空值金鑰覆寫、`openai/` 前綴、

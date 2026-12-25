@@ -13,13 +13,13 @@
 ```bash
 uv sync                                       # 建立 .venv、安裝依賴（含 dev 群組）
 uv run pytest                                       # 全部測試（數秒、完全離線；數量以 `uv run pytest --collect-only -q | tail -1` 可重現）
-uv run pytest tests/adapters/test_adapter_finmind.py   # 單一檔案
+uv run pytest tests/adapters/test_adapter_isin.py    # 單一檔案
 uv run pytest -k backtest                     # 依名稱挑選
 ```
 
 - Python ≥ 3.11，一律經 `uv run` 執行（src layout：pytest 靠 `pythonpath=["src"]` 解析 import）。
 - Lint：ruff + ast-grep + 行數／檔數上限（CI 只跑 lint）；**共通硬邊界**（Polars-only、Parquet 只經 storage 寫、DuckDB 不落檔、`src` 禁 sqlite3、服務層禁 print／須台北時區、分層依賴、測試禁連網、文件一致性）清單見 `docs/guides/hard-boundaries.md`，commit 前該檔列出的 lint 全套與 `uv run pytest` 皆須全綠；不得為過關放寬規則。
-- 測試全部離線、HTTP 全 mock，不需要網路或 `FINMIND_TOKEN`；勿在測試打真實 API。
+- 測試全部離線、HTTP 全 mock，不需要網路或金鑰；勿在測試打真實 API。
 - 共用 fixture 在 `tests/conftest.py`：`make_daily_bars()`、`test_settings`（tmp_path 與資料庫都隔離）、`store`、`duck`。測試自己起拋棄式 PostgreSQL，碰不到正式資料庫。
 
 ## 專案 skills
@@ -37,7 +37,7 @@ uv run pytest -k backtest                     # 依名稱挑選
 ## 架構與儲存
 
 ```
-adapters（FinMind/TWSE/yfinance）→ normalizers → models/schema.py
+adapters（TWSE／TPEx／ISIN 一覽表）→ normalizers → models/schema.py
   → MarketStore：正本寫 PostgreSQL 的 market schema，同一次寫入更新 Parquet 快取檔
                  data/normalized/<table>/year=YYYY/data.parquet（無 date 表為單檔 <table>/data.parquet）
   → DuckStore：view 直接 read_parquet(glob)，不落 .db 檔（register_view 支援兩種版式）
@@ -45,8 +45,8 @@ adapters（FinMind/TWSE/yfinance）→ normalizers → models/schema.py
 ```
 
 - **正本是 PostgreSQL，Parquet 是可重建的快取**（[ADR 0014](docs/decisions/0014-single-release-postgres.md)）：讀取（qlab、回測、分塊建置）照舊讀 Parquet；不要手改 `data/normalized/` 的檔案，會被資料庫重建蓋掉。手動重建：`uv run python -m kstock.ops rebuild-cache`（先停 collector）。
-- 寫入邏輯會與既有資料合併，鍵見 `models/schema.py` 的 `TABLE_KEYS`（多為 `(symbol, date)`）；同鍵依來源優先序 `twse = tpex > finmind > shioaji > 其他`，同級才 last-wins，低級只能補洞。同一天重跑是冪等更新而非 append，內容沒變不重寫檔案；`write_normalized` 回傳 `WriteStats`（新增／更新／被擋列數與前後雜湊）供 audit。
-- **無 date 參考表**（instrument）用 `MarketStore.write_reference_table(table, df, subset)`：單檔 upsert、以 `subset`（instrument 用 `["symbol"]`）為冪等鍵；入庫 CLI：`uv run python -m kstock.instruments`。
+- 寫入邏輯會與既有資料合併，鍵見 `models/schema.py` 的 `TABLE_KEYS`（多為 `(symbol, date)`）；同鍵依來源優先序 `twse = tpex > finmind > shioaji > 其他`，同級才 last-wins，低級只能補洞（`finmind`、`yfinance` 已停用，只剩庫內舊列，[ADR 0015](docs/decisions/0015-official-only-sources.md)）。同一天重跑是冪等更新而非 append，內容沒變不重寫檔案；`write_normalized` 回傳 `WriteStats`（新增／更新／被擋列數與前後雜湊）供 audit。
+- **無 date 參考表**（instrument）用 `MarketStore.write_reference_table(table, df, subset)`：單檔 upsert、以 `subset`（instrument 用 `["symbol"]`）為冪等鍵；入庫 CLI：`uv run python -m kstock.instruments`（證交所 ISIN 一覽表；三個市場都過關才寫入）。
 
 ## 看盤終端（daemon／API v2／web）
 
@@ -57,12 +57,12 @@ uv run python -m kstock.server.openapi --check  # contracts/openapi.v2.json 是�
 uv run python -m kstock.ops status              # 燈號；另有 jobs/logs/payload/rerun/alerts/rebuild-cache
 uv run python -m kstock.ops user add <名稱>     # 建帳號（管理者加 --admin）；另有 list/passwd/disable/enable
 deploy/install.sh                               # 安裝或升級正式版（使用者層 systemd）
-uv run python -m kstock.backfill --official --dry-run   # 官方全市場回補（docs/guides/backfill.md）
+uv run python -m kstock.backfill --dry-run              # 官方全市場回補（docs/guides/backfill.md）
 uv run python -m kstock.backfill_intraday --dry-run     # 選配：Fugle 回補 15 分K（要 FUGLE_API_KEY）
 pnpm -C web lint && pnpm -C web test && pnpm -C web build    # 動到 web/ 必跑；E2E 為 pnpm -C web test:e2e
 ```
 
-- **單一寫入者**：行情（`market` schema 與 `data/normalized`）與 `data/serve` 只能在持有 collector 鎖時寫。不帶 `--official` 的 FinMind 回補與 `kstock.update` 不拿鎖，執行前先停 daemon。
+- **單一寫入者**：行情（`market` schema 與 `data/normalized`）與 `data/serve` 只能在持有 collector 鎖時寫。手動執行的 `kstock.instruments` 不拿鎖，執行前先停 daemon。
 - **契約先行**：Schema、排程、指標、OpenAPI 改動先改 `contracts/`，前端型別由它產生，不手寫。
 - **認證與隔離**：每人一個帳號，登入後以 Cookie 識別；`/api`、`/serve`、`/metrics` 底下除登入端點外一律要登入。個人資料（自選、版面、線條、回測、偏好）一律先綁定 `user_id` 才能查，別人的資料回 404；日誌、工作紀錄、告警明細、`/metrics` 限管理者。
 - **正式服務直接跑這個工作目錄的程式**：要改程式先開 worktree；切分支或改到一半時服務重啟，就會載入未完成的版本。
@@ -102,31 +102,29 @@ uv run python -m qlab rdatest                      # LLM 結構化輸出實測�
 
 - **策略可否交易，一律以含成本（淨）績效判斷**：台股成本（純現金）= 手續費 0.1425%×2 + 證交稅 0.3%（賣出）= 來回 0.585%，另可計滑價（`--slippage`）；**ETF 證交稅為 0.1%**（債券 ETF 停徵、現股當沖 0.15%，皆有法定期限），宇宙含 ETF 時須依證券類別計稅（見 skill `tw-market-quant`）；借貸成本（融資/借券資金費）不計。免成本結果（`backtest --gross`）只回答「訊號有沒有 alpha」，不回答「能不能賺」。
 - **報酬一律以復權價計（`$close × $factor`，向後調整、含股息）**（2026-08-31 起）：除息日原始價回落不得視為虧損；交易明細（`--trades`）的成交價為原始價、報酬為復權口徑。殘留減資/分割復權跳動為已知限制。
-- **回測基準定格臺灣大盤**（2026-08-31 起）：backtest / OOS 報告的基準 = **TAIEX 報酬指數（含息）**（FinMind `TaiwanStockTotalReturnIndex`，`qlab/backtest/benchmark.py` 自抓並快取 `data/qlab/benchmark_taiex.parquet`），與策略復權含息口徑對齊；離線抓不到才 fallback 宇宙等權。勿拿等權基準當主要對照（2021-2026 等權遠強於加權指數，會低估超額門檻）。
+- **回測基準定格臺灣大盤**（2026-08-31 起）：backtest / OOS 報告的基準 = **TAIEX 報酬指數（含息）**（正本 `index_daily` 的 `TAIEX_TRI`，由 `qlab/backtest/benchmark.py` 讀取，不連網），與策略復權含息口徑對齊；正本沒有資料才 fallback 宇宙等權。勿拿等權基準當主要對照（2021-2026 等權遠強於加權指數，會低估超額門檻）。
 - **執行時點慣例**：回測隱含「t 日收盤價成交」＝台股盤後定價口徑（14:00–14:30 委託、14:30 以當日收盤價一次撮合；13:40–14:30 是盤後零股，勿混淆）；執行風險診斷用 `exec-timing`（對照 t+1 開盤/收盤，拆解隔夜段 vs 日內段貢獻）。
 - **IC 顯著 ≠ 可獲利**：短週期反轉的換倉成本侵蝕可達年化 15–28pp（實測 5 日再平衡 88% 換倉把 +19.5% 淨吃成 -7.9%）。降成本的手段：拉長再平衡（預設 20 日）、緩衝帶、降低換倉。
 - 無前視偏差由 `kstock/backtest/engine.py` 保證（t 日收盤訊號、t+1 日生效）；測試有對應驗證（`test_portfolio_backtest_no_lookahead`）。
 - `--direction auto` 以**全樣本** IC 決定買方方向，是 in-sample 判斷；正式評估須指定 `top`/`bottom` 或用樣本外 IC。
 - LLM 因子的 `result.h5` index 不可信（見過 3 層重複名稱如 `(instrument, datetime, instrument)`）——讀取一律經 `_normalize_factor_frame` 正規化，壞 index 靜默跳過。
-- 因子值與價格壞資料：`$factor` 跳變造成 `inf`（殘留案例多為減資/分割/面額變更）；close=0 為 FinMind 停牌日全零列，**已於 `FinMindAdapter.get_daily_bars` 源頭過濾**（2026-08 清理存量 112 筆），qlab 載入端仍保留非正值→缺價防禦；新增分析記得防禦 `inf`。
+- 因子值與價格壞資料：`$factor` 跳變造成 `inf`（殘留案例多為減資/分割/面額變更）；舊來源停牌日的 close=0 列已清除（2026-08，112 筆），qlab 載入端仍保留非正值→缺價防禦；新增分析記得防禦 `inf`。
 - 目前因子跑在 20 檔 debug 子集 → 回測僅供**管線驗證**；正式結論須以全市場資料（`export-h5` 正式版）重跑因子。
 - **正式研究宇宙 = 市值前 100 名企業，逐時點（PIT）**（2026-12-22 使用者拍板，[ADR 0009](docs/decisions/0009-market-cap-universe.md)）：上市櫃普通股，市值＝快照日收盤 × 同日發行股數，日期 t 只用早於 t 的快照。不得拿今天的名單回測過去。
 - **舊口徑 tw100 = 代碼前 100 檔，只用來重現 2026-12-22 以前的報告**；其結論不能直接套到新宇宙。2026-08-31 對照實驗（`export-tw100 --order turnover`，成交金額前 100）：`volume_change_5d` 訊號在流動性前 100 失效（OOS IC -0.0178 t=-2.65 → +0.0002 t=0.03，2022 空年防禦也消失）——量能反轉 edge 綁定傳產/低覆蓋股，故維持代碼序宇宙。**`--order` 參數已移除**（2026-09-12 收斂），宇宙語意單一來源為 `qlab/universe.py` 的 `UniverseSpec`（backtest `--top-symbols` = `code_first_n` 別名；rdagent `--universe tw100` 同義）。
 - **回測宇宙 ≠ 採集清單**（2026-09-12 分層收斂）：`data/universe/*.txt|csv` 是採集範圍 manifest（backfill 圈範圍用，如 top_liquidity_300.txt＝2026-08 近 5 日成交金額快照），**不是**回測宇宙；回測宇宙一律由 `UniverseSpec` 定義並記錄在報告 params 的「宇宙」鍵。設計全貌與幸存者偏差處理見 `docs/design/layering_and_universe_design.md`。
 - **PIT 宇宙（2026-09-13 起）**：`qlab backtest --pit-top-n N`（+`--pit-lookback/--pit-min-listed`）＝逐日以滾動流動性排名判定資格（無前視、下市退場、新上市股滿 min_listed 日入場）；靜態宇宙（`--top-symbols`）保留但報告固定標註倖存者偏差風險。2026-09-13 實測（444 檔、FinMind 除權息復權）：volume_change_5d（bottom，20 日再平衡）PIT 淨年化 +6.7% vs 靜態 +8.0%——**長期回測結論一律以 PIT（或 OOS）為準**，靜態宇宙數字僅供對照。
-- **下市清單/存在區間 manifest**：`data/universe/manifests/`（`kstock.universe_history` 產出）——官方「終止上市」清單（權威 delist_date）+ MI_INDEX 月抽樣存在區間；下市股回補用 `kstock.backfill --delisted-csv <manifest> --start 2008-01-01 --tables daily`（以 delist_date 裁切防代碼重用污染）。
+- **下市清單/存在區間 manifest**：`data/universe/manifests/`（`kstock.universe_history` 產出）——官方「終止上市」清單（權威 delist_date）+ MI_INDEX 月抽樣存在區間。官方逐日表本來就含當時的下市股，回補不需要另給清單。
 
 ## 已知限制與陷阱
 
-- FinMind 各 dataset 欄位名可能隨官方改版——對不上時先用 `FinMindAdapter.field_names("<dataset>")` 查對照（README 有註明）。**實例（2026-09-11）**：`TaiwanStockInfo` 現僅 5 欄（`industry_category/stock_id/stock_name/type/date`），`delist_date` 已不存在、`date` 是異動快照日非上市日、`type` 新增 `emerging`（→EMG）；下市歷史資訊改由 `kstock.universe_history`（TWSE MI_INDEX 逐月抽樣對照）承擔。
-- **代碼重用**：台股 4 位代碼非永久唯一（實例：2432 倚天資訊 2008 下市後，2023 同代碼由倚天酷碁-創 IPO；2841 台開 2022-08-04 終止上市）——跨時期串接同一 symbol 的資料前，先確認存在區間對照（`universe_history` 產出的 manifest），下市股回補務必以 `(code, name, 存在區間)` 裁切。**注意**：TWSE MI_INDEX 歷史回應的「證券名稱」是今日名稱（2008 年的 2432 也顯示倚天酷碁-創），manifest 的 name 欄＝「此代碼現對應的公司」，歷史名稱需另尋來源。
-- FinMind 台股日K 歷史起點 ≈ **2003-08-01**（1997 起抓回 2003-08）；2008 起的回測不受影響，更早需另尋來源。
-- `TaiwanStockPriceBatch` 已從 FinMind 下架、`TaiwanStockPriceLimit` 需付費等級——歷史一日全市場列舉改用官方逐日表：上市 TWSE MI_INDEX（2004-02-11 起）、上櫃 TPEx 新版網站 `afterTrading/dailyQuotes`（2007-04-23 起，免金鑰；2026-12-21 實測）。歷史回補以官方為主、FinMind 校驗與補洞（ADR 0008；端點清單見 skill `twse-api`）。
+- **ISIN 一覽表**：ETF、ETN、存託憑證、受益證券的產業別欄是空的，由頁面分段補上（課稅類別靠它）；頁面不做 HTML 跳脫，名稱可能含裸 `&`。上市日只供顯示，不得用於回測宇宙。清單只列現行標的，下市股保留庫內舊列；下市日以 `kstock.universe_history` 為準。
+- **代碼重用**：台股 4 位代碼非永久唯一（實例：2432 倚天資訊 2008 下市後，2023 同代碼由倚天酷碁-創 IPO；2841 台開 2022-08-04 終止上市）——跨時期串接同一 symbol 的資料前，先確認存在區間對照（`universe_history` 產出的 manifest），務必以 `(code, name, 存在區間)` 裁切。**注意**：TWSE MI_INDEX 歷史回應的「證券名稱」是今日名稱（2008 年的 2432 也顯示倚天酷碁-創），manifest 的 name 欄＝「此代碼現對應的公司」，歷史名稱需另尋來源。
+- 歷史一日全市場列舉用官方逐日表：上市 TWSE MI_INDEX（2004-02-11 起）、上櫃 TPEx 新版網站 `afterTrading/dailyQuotes`（2007-04-23 起，免金鑰；2026-12-21 實測）。端點清單見 skill `twse-api`。
 - **TWSE 有突發式限流（HTTP 428）**：批次請求累積到一定量整批封鎖數分鐘（單發始終正常）；`kstock.universe_history` 內建 60/180/420s 退避 + checkpoint 續跑（`--resume`），下市清單另由官方「終止上市」CSV 端點取得（權威、含先停牌後下市者；Big5/民國年）。
 - **區間切割勿用純 gap 啟發式**：停牌（如 3018 隆銘綠能 2022-11 停牌、2023-07 恢復）造成的 gap 會誤判為代碼重用——`build_seen_intervals(terminated=官方清單)` 以下市事件為唯一斷點（2026-09-13 實測：純 gap 把 14 檔停牌恢復股切成假段）。
-- Yahoo 小時K（`hourly` 表）：成交量不可靠（首根常為 0、加總僅日量 33–86%），且最後一根不含 13:25–13:30 收盤競價 → 不要用於量能策略或精確開收盤分析，這類需求以 daily 層為準。
-- FinMind 興櫃/上櫃時期 `open` 欄位語意異常（非 tick 值、可落於 `[low,high]` 之外，2026-09 全庫掃描約 0.9%、51 檔，多為轉市前時期）→ **勿把 open 當精確成交價**（exec-timing 類分析以 close 為主）；open<=0/缺值已由 adapter 以 close 修補（2026-09-11 存量修復 48 筆）。
-- FinMind 402 = 「too many requests」限流（非真付款錯誤），免費 token 約 600 請求/小時；`kstock.backfill` 已內建指數退避 + 額度耗盡自動中止，重跑即斷點續傳。
+- `hourly` 表只剩舊的 Yahoo 小時K，已停止更新：成交量不可靠（首根常為 0、加總僅日量 33–86%），且最後一根不含 13:25–13:30 收盤競價 → 不要用於量能策略或精確開收盤分析，這類需求以 daily 層為準。
+- 庫內 `source='finmind'` 的興櫃/上櫃時期列，`open` 欄位語意異常（非 tick 值、可落於 `[low,high]` 之外，2026-09 全庫掃描約 0.9%、51 檔，多為轉市前時期）→ **勿把 open 當精確成交價**（exec-timing 類分析以 close 為主）；open<=0/缺值已以 close 修補（2026-09-11，48 筆）。
 - Shioaji 相關 env（`SHIOAJI_*`）是第二階段保留欄位，目前無實作。
 
 ## 慣例

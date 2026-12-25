@@ -1,5 +1,7 @@
 # 台股 API 研究架構總結
 
+> 本文是專案初期的設計。FinMind 與 yfinance 已於 2026-12-25 移除（[ADR 0015](../decisions/0015-official-only-sources.md)），現行資料來源見 [ARCHITECTURE.md](../../ARCHITECTURE.md)。
+
 ## 一、目標
 
 建立一套適合台股量化研究、策略回測與後續自動交易的資料架構。

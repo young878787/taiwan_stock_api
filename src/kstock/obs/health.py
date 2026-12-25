@@ -177,7 +177,7 @@ def evaluate(snapshot: HealthSnapshot, rules: Mapping[str, time]) -> HealthRepor
         if j.last_state == "failed"
     ]
     if snap.quality_mismatch > 0:
-        detail = f"跨來源不一致 {snap.quality_mismatch} 件"
+        detail = f"次日校驗：官方更正 {snap.quality_mismatch} 件"
         reasons.append(Reason("quality_mismatch", "yellow", detail, key="quality"))
     free = snap.disk_free_gb
     if free is not None and free < DISK_YELLOW_GB:

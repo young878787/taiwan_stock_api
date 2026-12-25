@@ -109,7 +109,6 @@ uv run pytest --collect-only -q | tail -1
 flowchart TD
     Twse[["TWSE 官方端點"]]
     Tpex[["TPEx 官方端點"]]
-    Finmind[["FinMind（校驗、補洞）"]]
     Shioaji[["Shioaji（輔助）"]]
     Ingest["kstock.daemon 常駐採集<br/>排程 → kstock.ingest"]
     Logs[("data/logs<br/>分類 JSONL 日誌")]
@@ -128,7 +127,6 @@ flowchart TD
 
     Twse --> Ingest
     Tpex --> Ingest
-    Finmind --> Ingest
     Shioaji -.-> Ingest
     Ingest --> Gate
     Gate -- "通過" --> Market
@@ -170,22 +168,23 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 
 ### D1 資料來源分工與優先序
 
-官方端點的路徑、參數、欄位、單位與歷史深度見 skill `twse-api` 的 [端點清單](../../.claude/skills/twse-api/references/endpoints.md)（2026-12-21 實測）；歷史回補改走官方的理由見 [ADR 0008](../decisions/0008-official-history-sources.md)。
+官方端點的路徑、參數、欄位、單位與歷史深度見 skill `twse-api` 的 [端點清單](../../.claude/skills/twse-api/references/endpoints.md)（2026-12-21 實測）；歷史回補改走官方的理由見 [ADR 0008](../decisions/0008-official-history-sources.md)，2026-12-25 起不再使用 FinMind 與 yfinance（[ADR 0015](../decisions/0015-official-only-sources.md)；本文其餘提到 FinMind 之處是當時的紀錄）。
 
 | 用途 | 主 | 輔 | 說明 |
 |---|---|---|---|
 | 每日上市價量 | TWSE `MI_INDEX`（一日全市場 1 次請求） | — | 已有 `WholeMarketQuotes`；成交量分段補齊，見 D10 `prices`／`prices_final` |
 | 每日上櫃價量 | TPEx `afterTrading/dailyQuotes`（一日全市場 1 次請求，約 2 MB，含權證） | TPEx OpenAPI `tpex_mainboard_daily_close_quotes`（只有最新一天） | 2026-12-21 實測免金鑰可用 |
-| 歷史回補 | **官方逐日全市場表**：上市 2004-02-11 起、上櫃 2007-04-23 起；v1 目標仍為 2008 起（Q4） | FinMind（校驗、補洞） | 每交易日每表 1 次請求；上市每分鐘 ≤10 次，2008 起 4 張表約 31 小時，checkpoint 續跑 |
-| 除權息 | TWSE `TWT49U`、TPEx `bulletin/exDailyQ`（皆可一次查一年） | FinMind 股利表 | 用於復權因子（D3）；TWT49U 股利資料 2003-05-05 起 |
-| 三大法人 | TWSE `T86`（2012-05-02 起；更早用 `TWT38U`／`TWT44U`／`TWT43U` 三表合併）、TPEx `insti/dailyTrade`（2014-12-01 起） | FinMind | **上櫃 2008-01～2014-11 官方查不到**，由 FinMind 補（`source='finmind'`），覆蓋率報告標註 |
-| 融資融券 | TWSE `MI_MARGN`、TPEx `margin/balance`（單位皆為張，adapter ×1000） | FinMind | 2008-01-02 可查 |
-| 指數 | TWSE `MI_INDEX` 的價格與報酬指數表（每日）、`TAIEX/MFI94U` 報酬指數（按月，2003-01-02 起）、`TAIEX/MI_5MINS_HIST`；TPEx `indexInfo/inx` | FinMind | qlab 基準改官方來源屬另案（ADR 0008 第 6 條） |
+| 歷史回補 | **官方逐日全市場表**：上市 2004-02-11 起、上櫃 2007-04-23 起；v1 目標仍為 2008 起（Q4） | — | 每交易日每表 1 次請求；上市每分鐘 ≤10 次，2008 起 4 張表約 31 小時，checkpoint 續跑 |
+| 除權息 | TWSE `TWT49U`、TPEx `bulletin/exDailyQ`（皆可一次查一年） | — | 用於復權因子（D3）；TWT49U 股利資料 2003-05-05 起 |
+| 三大法人 | TWSE `T86`（2012-05-02 起；更早用 `TWT38U`／`TWT44U`／`TWT43U` 三表合併）、TPEx `insti/dailyTrade`（2014-12-01 起） | — | **上櫃 2008-01～2014-11 官方查不到**，庫內是停用前以 FinMind 補的舊列（`source='finmind'`），覆蓋率報告標註 |
+| 融資融券 | TWSE `MI_MARGN`、TPEx `margin/balance`（單位皆為張，adapter ×1000） | — | 2008-01-02 可查 |
+| 指數 | TWSE `MI_INDEX` 的價格與報酬指數表（每日）、`TAIEX/MFI94U` 報酬指數（按月，2003-01-02 起）、`TAIEX/MI_5MINS_HIST`；TPEx `indexInfo/inx` | — | qlab 大盤基準也讀這張表（ADR 0015） |
+| 標的主檔 | 證交所 ISIN 一覽表（上市、上櫃、興櫃三頁） | — | 每週日更新；名稱、市場、產業別 |
 | 交易日曆 | TWSE 休市日公告 | 實際有無成交 | 區分「休市」與「抓取失敗」 |
 | 上市名單（逐日） | 回補時各日全市場表上的代號 | `universe_history` 月抽樣 | 下市日以官方「終止上市」清單為準；代碼重用依存在區間裁切 |
 | 分K／盤中／交叉驗證 | Shioaji | — | M3；需憑證 |
 | 重大訊息 | 公開資訊觀測站 `ajax_t51sb10`（全市場依日期，上市 `KIND=L`／上櫃 `KIND=O`，2001 年起可查）；當日另有證交所 OpenAPI `opendata/t187ap04_L` | — | 官方；查詢結果分頁，取法由 WP-A0 確認 |
-| 媒體新聞 | 無官方來源 | FinMind 新聞資料集（選配） | 只存標題、時間、來源、連結（著作權）；Shioaji 據目前了解不提供新聞 API，需 WP-I 依官方文件確認 |
+| 媒體新聞 | 無官方來源 | — | 只存標題、時間、來源、連結（著作權）；Shioaji 據目前了解不提供新聞 API，需 WP-I 依官方文件確認 |
 
 **同鍵優先序**：`twse = tpex > finmind > shioaji`。現行 `ParquetStore.write_normalized` 是 `keep="last"`，事後的 FinMind 回補會蓋掉官方值 → WP-A1 改成依 `source` 優先序合併（同優先序才 last-wins）。官方回補會依此蓋過既有 FinMind 列（抽樣 0 差異，價格不跳動），被蓋過的列數記 `audit`。
 
@@ -310,7 +309,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 | `corporate`（除權息、減資） | 21:45 | 每 30 min | 23:45 | `serving_rebuild` |
 | `serving_rebuild` | 連鎖觸發（`prices`、`prices_final`、`corporate`、`cross_check` 成功後各一次；輸入沒變的標的略過） | 1 次 | 觸發後 30 min | — |
 | `intraday_bars`（盤中快照轉 15 分K，與官方日K 核對後入庫；2026-12-23 新增） | 連鎖觸發（`prices` 成功後） | 1 次 | 觸發後 30 min | — |
-| `cross_check`（重抓前一交易日官方表覆寫更正，再與 FinMind 校驗） | 次一交易日 08:00 | 每 30 min | 12:00 | `serving_rebuild` |
+| `cross_check`（重抓前一交易日官方表覆寫更正） | 次一交易日 08:00 | 每 30 min | 12:00 | `serving_rebuild` |
 | `issued_shares`（抓前一交易日發行股數） | 次一交易日 08:20 | 每 30 min | 12:00 | — |
 | `weekly_refresh`（instrument、下市清單、覆蓋率） | 週日 10:00 | 每 1 h | 週日 18:00 | — |
 | `maintenance`（日誌壓縮與保留、磁碟檢查） | 每日 03:00 | 1 次 | 04:00 | — |
@@ -336,7 +335,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 | `job_last_success` / `job_last_failure` | 各工作最後成功／失敗時間與 `run_id` |
 | `freshness_lag_days` | 各表最大日期落後「最近應有交易日」幾個**交易日** |
 | `rows_today` / `rows_prev` | 當日入庫筆數與前一交易日比 |
-| `quality_mismatch` | 跨來源不一致件數 |
+| `quality_mismatch` | 次日校驗（`cross_check`）的官方更正件數 |
 | `quarantine_open` | 未處理的隔離批次 |
 | `disk_free_gb` | 資料磁碟剩餘空間 |
 | `error_count_24h` | 各分類 ERROR 筆數 |
@@ -385,7 +384,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 - 事件欄位（`contracts/log_event.schema.json`）：`ts`（ISO 8601，+08:00）、`level`、`category`、`logger`、`event`（固定的 snake_case 事件名，如 `fetch_done`、`gate_failed`）、`msg`、`run_id`、`job`、`request_id`、`symbol`、`trade_date`、`source`、`rows`、`duration_ms`、`error_type`、`exc`（traceback）、`extra`。
 - 執行脈絡：以 `contextvars` 自動帶入 `run_id`／`job`／`request_id`，業務程式不必手動傳。API middleware 產生 `X-Request-ID` 並回傳在 header；回測工作沿用送出它的那個 `request_id`。
 - 輸出：檔案收完整 JSON；stdout／journald 只收 WARNING 以上、一行人類可讀格式（`journalctl -u kstock-collector` 只看重點）。等級：`KSTOCK_LOG_LEVEL=INFO`，可分類覆寫 `KSTOCK_LOG_LEVELS=ingest:DEBUG,api:WARNING`。
-- **金鑰遮罩**：FinMind token、Shioaji key/secret、webhook URL、`Authorization` header，包括出現在 URL query 裡的，一律在 formatter 層遮罩，並有測試守住。
+- **金鑰遮罩**：Fugle 金鑰、Shioaji key/secret、webhook URL、`Authorization` header，包括出現在 URL query 裡的，一律在 formatter 層遮罩，並有測試守住。
 - 新模組（`daemon`、`ingest`、`serving`、`server`、`obs`）**禁止 `print`**，以 ast-grep 規則強制；既有 CLI 的 `print` 不追溯修改。
 
 **錯誤分類與處置**（`error_type`，每個例外都必須歸類；未歸類一律算 `bug`）：
@@ -393,12 +392,12 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 | `error_type` | 例 | 處置 |
 |---|---|---|
 | `network` | 連線逾時、5xx | 重試窗內重試 |
-| `rate_limited` | TWSE 428、**TWSE HTTP 200 但回 HTML 封鎖頁**（不是 JSON）、FinMind 402 | 退避 60／180／420 s |
+| `rate_limited` | TWSE 428、**TWSE HTTP 200 但回 HTML 封鎖頁**（不是 JSON） | 退避 60／180／420 s |
 | `upstream_not_ready` | 交易日但尚未公告 | 重試，截止前不告警 |
 | `holiday` | 交易日曆顯示休市 | `skipped_holiday` |
 | `upstream_schema_changed` | 欄位名稱或數量變了 | **立即告警**、保存原始回應、不重試 |
 | `quality_gate` | 閘門不過 | 隔離、告警、正本不動 |
-| `data_conflict` | 跨來源不一致 | 🟡，寫入品質報告 |
+| `data_conflict` | 次日重抓與正本不一致 | 🟡，寫入品質報告 |
 | `bug` | 其餘未預期例外 | 告警，附 traceback |
 
 **現場保存**：解析失敗或閘門不過時，原始回應存到 `data/logs/payloads/<run_id>/<source>-<endpoint>.json.gz`，日誌記錄路徑。這份檔可直接複製成 `tests/fixtures/http/` 的回歸測試樣本。
@@ -549,7 +548,7 @@ offset  型別         內容
 
 - **入庫閘門**（每日、阻擋式）：當日筆數 ≥ 前一交易日 × 0.95（法人 × 0.7，因為官方只列當日有法人買賣的證券）；`close > 0`；`low ≤ min(open, close) ≤ max(open, close) ≤ high`（open 依 AGENTS 已知異常允許例外清單）；量 ≥ 0；同鍵唯一。不通過 → 寫入 `data/quarantine/`、告警、正本不動。
 - **無成交與有量無價**（2026-12-22，WP-A0 實測）：官方價格欄為缺值符號或 `0.00` 時，開高低收一律寫 null、成交量照實保留（只有零股成交的證券會有量無價）。下游（指標、圖表、重採樣、回測）先剔除 null 價列再計算。停牌股不在官方價量表上，不補列。
-- **跨來源校驗**（每日、非阻擋）：先重抓前一交易日官方表，官方更正以新值覆寫並記 `audit`（D1）；再比 TWSE/TPEx vs FinMind vs Shioaji（M3）；收盤價與成交股數須**完全相同**，差異寫入 `data_quality` 報告並在 `/system/status` 顯示件數。
+- **次日校驗**（每日、非阻擋）：重抓前一交易日官方表，官方更正以新值覆寫並記 `audit`（D1）；差異寫入 `data/quality/` 的報告，並在 `/system/status` 顯示件數。
 - **覆蓋率報告**（每週）：各市場 × 各年 應有／實有檔數，對照 instrument 與下市 manifest（含代碼重用的存在區間切割，沿用 `universe_history`）。
 - **服務層一致性**：KBR1 分塊解碼後與 DuckDB 查詢逐列相同（WP-B 的驗收測試）。
 - 以上每一項的結果都寫入 `quality` 分類日誌與 `ops` schema，並套用 D11 的燈號規則。

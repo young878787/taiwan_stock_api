@@ -64,7 +64,7 @@ def test_fixture_parses(path: Path):
         rows = list(csv.reader(io.StringIO(raw.decode("cp950"))))
         assert len(rows) > 2
     elif path.suffix == ".html":
-        assert "<" in raw.decode("utf-8")
+        assert "<" in raw.decode("cp950" if path.parent.name == "isin" else "utf-8")
     else:
         pytest.fail(f"未知的樣本格式：{path.suffix}")
 

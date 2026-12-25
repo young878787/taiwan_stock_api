@@ -157,16 +157,7 @@ def main(argv: list[str] | None = None) -> int:
         "export-h5", help="台股日K → RD-Agent fin_factor 資料格式（daily_pv.h5，取代內建 A 股資料）"
     )
     p_h5.add_argument("--debug-symbols", type=int, default=20, help="debug 子集標的數（預設 20）")
-    p_h5.add_argument("--no-adjust", action="store_true", help="不做復權（$factor=1.0，跳過抓取）")
-    p_h5.add_argument(
-        "--adjust-source",
-        default="official",
-        choices=["official", "finmind", "yfinance"],
-        help=(
-            "復權因子來源：official=正本 adj_event（預設；含減資、面額變更、分割；涵蓋不足即報錯）；"
-            "finmind=FinMind 除權息事件自算、yfinance=Adj Close/Close（舊來源）"
-        ),
-    )
+    p_h5.add_argument("--no-adjust", action="store_true", help="不做復權（$factor=1.0）；預設用正本 adj_event，涵蓋不足即報錯")
 
     p_tw100 = sub.add_parser(
         "export-tw100",
@@ -252,14 +243,10 @@ def main(argv: list[str] | None = None) -> int:
     if ns.command == "export-h5":
         from qlab.dataset.export_h5 import export_daily_pv
 
-        full, debug = export_daily_pv(
-            debug_symbols=ns.debug_symbols, adjust=not ns.no_adjust, adjust_source=ns.adjust_source
-        )
+        full, debug = export_daily_pv(debug_symbols=ns.debug_symbols, adjust=not ns.no_adjust)
         print(f"正式版：{full.path}（{full.n_rows:,} 列 / {full.n_symbols} 標的 / {full.start}~{full.end} / 復權 {full.n_adjusted} 檔）")
         print(f"debug 版：{debug.path}（{debug.n_rows:,} 列 / {debug.n_symbols} 標的 / 復權 {debug.n_adjusted} 檔）")
         print(f"復權來源：{full.note}")
-        if full.failed:
-            print(f"⚠️ 抓取失敗 {len(full.failed)} 檔（$factor=1.0）：{'、'.join(full.failed)}")
         return 0
 
     if ns.command == "factor-report":

@@ -72,7 +72,7 @@ class DataConflict(KstockError):
     error_type = ErrorType.DATA_CONFLICT
 
 
-_RATE_LIMIT_STATUS = {402, 428, 429}  # 402：FinMind 限流；428：TWSE
+_RATE_LIMIT_STATUS = {402, 428, 429}  # 402：額度用完（部分資料商）；428：TWSE
 _NETWORK_ERRORS = (ConnectionError, TimeoutError, socket.gaierror, ssl.SSLError, http.client.HTTPException)
 
 

@@ -1,77 +1,66 @@
-"""kstock.instruments CLI 離線測試（fake adapter + tmp_path 隔離 store）。"""
+"""kstock.instruments CLI：三頁 ISIN 樣本 → 單檔 upsert，全程離線。"""
 
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+import httpx
 import polars as pl
+import pytest
 
 from kstock import instruments
-from kstock.models.schema import empty_dataframe
+from kstock.adapters.official import OfficialClient
+from kstock.models.schema import TABLE_DTYPES
+from kstock.obs import NetworkError
 from kstock.storage.market import MarketStore
 
-
-def _instrument_df() -> pl.DataFrame:
-    return pl.DataFrame(
-        {
-            "symbol": ["2330", "0050"],
-            "name": ["台積電", "元大台灣50"],
-            "market": ["TSE", "TSE"],
-            "industry": ["半導體", "ETF"],
-            "list_date": [None, None],
-            "delist_date": [None, None],
-            "status": ["active", "active"],
-        },
-        schema_overrides={"list_date": pl.Date, "delist_date": pl.Date},
-    )
+PAGES = Path(__file__).resolve().parents[1] / "fixtures" / "http" / "twse" / "isin"
+DAY = date(2026, 12, 25)
 
 
-class _FakeAdapter:
-    def get_instruments(self) -> pl.DataFrame:
-        return _instrument_df()
+def _client(status: int = 200, swap: dict[str, bytes] | None = None) -> OfficialClient:
+    def handler(request: httpx.Request) -> httpx.Response:
+        mode = request.url.params["strMode"]
+        return httpx.Response(status, content=(swap or {}).get(mode) or (PAGES / f"{mode}.html").read_bytes())
+
+    return OfficialClient(httpx.Client(transport=httpx.MockTransport(handler), timeout=5), min_interval_s=0)
 
 
-class _EmptyAdapter:
-    def get_instruments(self) -> pl.DataFrame:
-        return empty_dataframe("instrument")
+def test_run_instruments_is_idempotent_and_keeps_missing_symbols(store: MarketStore):
+    gone = {"symbol": "2841", "name": "台開", "market": "TSE", "industry": "建材營造", "list_date": None,
+            "delist_date": None, "status": "active", "snapshot_date": date(2022, 8, 1)}
+    store.write_reference_table("instrument", pl.DataFrame([gone], schema=TABLE_DTYPES["instrument"]), ["symbol"])
+    assert instruments.run_instruments(_client(), store, DAY) == 29
+    before = store.states()
+    assert instruments.run_instruments(_client(), store, DAY) == 29
+    assert store.states() == before
+    saved = store.read_normalized("instrument")
+    assert saved.height == 30 and "2841" in saved["symbol"].to_list()
+    assert saved.filter(pl.col("symbol") == "0050")["industry"].to_list() == ["ETF"]
 
 
-def test_run_instruments_writes_and_rerun_idempotent(store: MarketStore):
-    n = instruments.run_instruments(adapter=_FakeAdapter(), store=store)
-    assert n == 2
-    target = store.normalized_dir / "instrument" / "data.parquet"
-    assert target.exists()
-    assert pl.read_parquet(target).height == 2
-
-    # 重跑冪等：同 symbol upsert，不 append
-    n2 = instruments.run_instruments(adapter=_FakeAdapter(), store=store)
-    assert n2 == 2
-    assert pl.read_parquet(target).height == 2
+def test_symbol_on_two_pages_takes_the_senior_market(store: MarketStore):
+    """興櫃轉上櫃當天兩頁都有。"""
+    emerging = (PAGES / "5.html").read_bytes().replace(b">1260", b">6488")
+    assert instruments.run_instruments(_client(swap={"5": emerging}), store, DAY) == 28
+    saved = store.read_normalized("instrument").filter(pl.col("symbol") == "6488")
+    assert saved["market"].to_list() == ["OTC"]
 
 
-def test_run_instruments_empty_returns_zero(store: MarketStore):
-    assert instruments.run_instruments(adapter=_EmptyAdapter(), store=store) == 0
-    assert not (store.normalized_dir / "instrument").exists()
+def test_failed_page_writes_nothing(store: MarketStore):
+    with pytest.raises(NetworkError):
+        instruments.run_instruments(_client(status=503), store, DAY)
+    assert not store.normalized_files("instrument")
 
 
-def test_main_walkthrough(store: MarketStore, monkeypatch, capsys):
-    monkeypatch.setattr(instruments, "FinMindAdapter", lambda: _FakeAdapter())
+@pytest.mark.parametrize(("status", "code"), [(200, 0), (503, 1)])
+def test_main_reports_the_result(store: MarketStore, monkeypatch, capsys, status, code):
+    monkeypatch.setattr(instruments, "OfficialClient", lambda: _client(status))
     monkeypatch.setattr(instruments, "MarketStore", lambda: store)
-
-    rc = instruments.main([])
-    assert rc == 0
-    out = capsys.readouterr().out
-    assert "2" in out  # 列數
-    assert "TSE" in out  # market 分布
-
-
-def test_main_empty_returns_zero(store: MarketStore, monkeypatch):
-    monkeypatch.setattr(instruments, "FinMindAdapter", lambda: _EmptyAdapter())
-    monkeypatch.setattr(instruments, "MarketStore", lambda: store)
-    assert instruments.main([]) == 0
-
-
-def test_main_exception_returns_nonzero(store: MarketStore, monkeypatch):
-    class _Boom:
-        def get_instruments(self):
-            raise RuntimeError("http 402 too many requests")
-
-    monkeypatch.setattr(instruments, "FinMindAdapter", lambda: _Boom())
-    monkeypatch.setattr(instruments, "MarketStore", lambda: store)
-    assert instruments.main([]) == 1
+    assert instruments.main([]) == code
+    out, err = capsys.readouterr()
+    if code:
+        assert "入庫失敗" in err and not out
+    else:
+        assert "29 列" in out and "TSE: 16 檔" in out and "EMG: 3 檔" in out

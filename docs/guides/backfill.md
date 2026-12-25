@@ -1,6 +1,8 @@
 # 官方全市場回補操作說明
 
-`python -m kstock.backfill --official` 用證交所／櫃買中心的逐日表回補 2008 年起的行情、法人、融資券、指數、除權息事件與發行股數（[ADR 0008](../decisions/0008-official-history-sources.md)）。官方列覆寫同鍵的 FinMind 列；官方沒列出的 FinMind 列原樣保留。
+`python -m kstock.backfill` 用證交所／櫃買中心的逐日表回補 2008 年起的行情、法人、融資券、指數、除權息事件與發行股數（[ADR 0008](../decisions/0008-official-history-sources.md)）。官方列覆寫同鍵的舊來源（FinMind）列；官方沒列出的舊列原樣保留。舊指令的 `--official` 仍可帶，效果相同。
+
+上櫃法人 2008-01～2014-11 官方沒有資料，庫內是停用前以 FinMind 補的列，**刪掉就補不回來**（[ADR 0015](../decisions/0015-official-only-sources.md)）。
 
 ## 執行前檢查
 
@@ -12,7 +14,7 @@
 - [ ] 看一次計畫（不連網、不寫任何檔案）：
 
 ```bash
-uv run python -m kstock.backfill --official --dry-run
+uv run python -m kstock.backfill --dry-run
 ```
 
 2026-12-22 以現有正本實測：上市 17,189 次請求（約 28.6 小時）、上櫃 13,108 次（約 21.8 小時），其中發行股數兩市場各 228 次。兩主機交錯並行，每主機 6 秒一次，所以總時間看上市；扣掉每天 14:00–19:30，不中斷執行約 1.5 個日曆天（未計限流退避）。
@@ -21,7 +23,7 @@ uv run python -m kstock.backfill --official --dry-run
 
 ```bash
 mkdir -p data/logs
-nohup .venv/bin/python -m kstock.backfill --official > data/logs/backfill.out 2>&1 &
+nohup .venv/bin/python -m kstock.backfill > data/logs/backfill.out 2>&1 &
 echo $!                      # 停止時 kill -TERM <這個 PID>
 tail -f data/logs/backfill.out
 ```
@@ -36,7 +38,7 @@ tail -f data/logs/backfill.out
 市值排名（`GET /api/v2/universe/market-cap`）的股數來源。每市場每月只取一天＝該月**最後一個已知交易日**（上市 `MI_QFIIS`、上櫃 `dailyQuotes`），2008 起合計 456 次請求，只回補這張表約 0.4 小時：
 
 ```bash
-uv run python -m kstock.backfill --official --tables issued_shares
+uv run python -m kstock.backfill --tables issued_shares
 ```
 
 - 「已知交易日」來自庫內行情與指數；行情還沒回補的年份以週一至週五推定。建議在行情回補完成後執行（預設 `--tables` 的順序即如此）。
@@ -63,7 +65,7 @@ daemon 重啟後會自行補跑停機期間漏掉的工作。週末一次跑完�
 - 進度（唯讀，回補執行中也可看）：
 
 ```bash
-.venv/bin/python -m kstock.backfill --official --status
+.venv/bin/python -m kstock.backfill --status
 ```
 
 日誌在 `data/logs/`：`ingest/`（限流、失敗）、`quality/`（閘門）、`audit/`（每批寫入的列數與前後雜湊）。
@@ -90,8 +92,8 @@ daemon 重啟後會自行補跑停機期間漏掉的工作。週末一次跑完�
 3. 放行（不連網，停 daemon 後執行；欄值檢查仍會做，不過就不放行）：
 
 ```bash
-.venv/bin/python -m kstock.backfill --official --accept-quarantine 2015-03-02
-.venv/bin/python -m kstock.backfill --official --accept-quarantine margin:OTC:2016-01-04
+.venv/bin/python -m kstock.backfill --accept-quarantine 2015-03-02
+.venv/bin/python -m kstock.backfill --accept-quarantine margin:OTC:2016-01-04
 ```
 
 4. 重下回補指令，讓停掉的那一串接著跑。
@@ -129,14 +131,6 @@ uv run python -m kstock.coverage --out data/quality/coverage_report.md   # 同�
   - 各市場 × 各年的缺日數與缺日清單。
   - 「官方覆寫列數」與「回補前 FinMind vs 官方（抽樣 10 日）」：收盤與股數差異應為 0，不是 0 要逐筆查。
   - 「官方當日未列出的 FinMind 列」：分類是推定，**要不要刪或改由使用者決定**。
-- [ ] 上櫃法人 2008-01～2014-11 官方沒有，用 FinMind 補（停 daemon；免費額度約 600 次/時，額度用完中止後重跑即續）：
-
-```bash
-SYMBOLS="$(uv run python -m kstock.backfill --official --finmind-symbols)"
-uv run python -m kstock.backfill --start 2008-01-01 --end 2014-11-30 \
-  --tables institutional --symbols "$SYMBOLS" --resume-finmind
-```
-
 - [ ] 啟動 daemon，重建服務層：`uv run python -m kstock.ops rerun serving_rebuild`，再看 `uv run python -m kstock.ops status`。
 - [ ] `uv run python -m qlab verify-data`（預期結果見下一節）。
 

@@ -57,7 +57,7 @@ commit 前仍要跑[硬邊界全套](hard-boundaries.md)。
 ## 3. 機器擋不到，要自己看
 
 - **間接阻塞**：async 函式呼叫同步函式、而後者又做 I/O，lint 看不出來。daemon 的 `step()` 就在事件迴圈上跑，只能做輕量的狀態判斷，重活要經 `start_thread`。
-- **對外請求不要改成併發**：證交所會整批封鎖（HTTP 428），FinMind 免費額度約每小時 600 次，MIS 另有節流規則。這裡依序執行是刻意的，改快只會更快被擋。
+- **對外請求不要改成併發**：證交所會整批封鎖（HTTP 428），MIS 另有節流規則。這裡依序執行是刻意的，改快只會更快被擋。
 - **執行緒脈絡**：自己開的執行緒不會帶到 `run_id`，要用 `contextvars.copy_context().run`；子程序則要傳 `current_context()` 過去重建（`src/kstock/obs/context.py`）。
 - **PostgreSQL 交易**：每個交易占一條連線（API 上限 8 條），交易內不要打網路、不要算很久。
 - **共享狀態**：兩條執行緒都會碰的欄位用 `threading.Lock` 保護，鎖內不做網路請求。

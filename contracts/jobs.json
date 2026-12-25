@@ -76,7 +76,7 @@
     },
     {
       "name": "cross_check",
-      "description": "先重抓前一交易日官方價量與法人表，與正本不同時以官方新值覆寫（記 audit、data_conflict），再與 FinMind 校驗（ADR 0008 第 5 條）",
+      "description": "重抓前一交易日官方價量、法人與融資融券表，與正本不同時以官方新值覆寫（記 audit、data_conflict）",
       "trigger": {"type": "next_trading_day", "at": "08:00"},
       "retry": {"interval_min": 30},
       "deadline": {"at": "12:00"},

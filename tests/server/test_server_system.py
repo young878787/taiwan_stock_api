@@ -87,7 +87,7 @@ def test_status_is_evaluated_by_obs_health(wired):
     assert response.headers["cache-control"] == "no-store" and "etag" not in response.headers
     assert document["generated_at"] == "2026-12-21T09:15:00.000+08:00"
     assert document["overall"] == "red"  # margin／institutional 沒回報
-    assert {"rule": "quality_mismatch", "light": "yellow", "detail": "跨來源不一致 3 件"} in document["reasons"]
+    assert {"rule": "quality_mismatch", "light": "yellow", "detail": "次日校驗：官方更正 3 件"} in document["reasons"]
 
 
 def test_jobs_filters_are_passed_through(wired):

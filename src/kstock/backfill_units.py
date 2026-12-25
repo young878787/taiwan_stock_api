@@ -26,7 +26,6 @@ MONTHLY_SNAPSHOT = "issued_shares"  # 一個月一個單位：抓該月最後一
 HOSTS = {"TSE": "www.twse.com.tw", "OTC": "www.tpex.org.tw"}
 DEFAULT_START = date(2008, 1, 1)
 QUIET_START, QUIET_END = time(14, 0), time(19, 30)  # 官方發布時段，一律不發請求
-FINMIND_OTC_INSTITUTIONAL = (date(2008, 1, 1), date(2014, 11, 30))
 
 # 官方查得到資料的起點（ADR 0008；margin／institutional／index 只驗證到 2008 年初）
 AVAILABLE_FROM = {
