@@ -18,6 +18,7 @@ from kstock.storage.market import MarketStore
 from kstock.storage.market_sql import upsert_rows, write_state
 from kstock.storage.merge import align
 from kstock.storage.version import file_sha256
+from kstock.userstate import Accounts, User, passwords
 
 
 def make_daily_bars(
@@ -43,6 +44,24 @@ def make_daily_bars(
             "source": ["test"] * len(dates),
         }
     )
+
+
+USER_PASSWORD = "test-password-1"
+
+
+def ensure_user(settings: Settings, username: str = "owner", role: str = "admin") -> User:
+    """測試用帳號：沒有就建立。"""
+    accounts = Accounts(settings)
+    for account in accounts.list():
+        if account.user.username == username:
+            return account.user
+    return accounts.create(username, USER_PASSWORD, role)
+
+
+@pytest.fixture(autouse=True)
+def _cheap_passwords(monkeypatch) -> None:
+    """密碼雜湊刻意很慢；測試改用最低成本，格式與流程不變。"""
+    monkeypatch.setattr(passwords, "COST", passwords.Cost(4, 8, 1))
 
 
 @pytest.fixture(autouse=True)

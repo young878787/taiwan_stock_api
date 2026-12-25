@@ -282,3 +282,26 @@ class DrawingEvent(ContractModel):
     symbol: Symbol
     rev: Revision
     client_id: str | None
+
+
+PreferenceKey = Literal[
+    "drawing_defaults",
+    "first_run",
+    "indicator_favorites",
+    "indicator_templates",
+    "recent_symbols",
+    "theme",
+    "watchlist_view",
+]
+
+
+class Preference(ContractModel):
+    """一項偏好；沒存過時 `value` 與 `updated_at` 都是 None。"""
+
+    key: PreferenceKey
+    value: Any
+    updated_at: DateTimeStr | None
+
+
+class PreferenceRequest(ContractModel):
+    value: dict[str, Any] | list[Any] | str | float | JsonInt | bool

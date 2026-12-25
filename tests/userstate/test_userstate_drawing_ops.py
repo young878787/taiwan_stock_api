@@ -1,17 +1,15 @@
-"""線條逐條同步：雙寫入者、重送冪等、衝突、軟刪除、整組覆寫的版本檢查、v1 → v2 遷移。"""
+"""線條逐條同步：雙寫入者、重送冪等、衝突、軟刪除、整組覆寫的版本檢查、使用者隔離。"""
 
 from __future__ import annotations
 
-import json
-import sqlite3
 import threading
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
-from userstate_support import example, schema_errors
+from userstate_support import open_store, schema_errors
 
-from kstock.userstate import MIGRATIONS, RevisionConflict, UserStateStore
+from kstock.userstate import RevisionConflict, UserStateStore
 
 TAIPEI = ZoneInfo("Asia/Taipei")
 T0 = datetime(2026, 12, 22, 9, 0, tzinfo=TAIPEI)
@@ -32,8 +30,8 @@ def clock() -> Clock:
 
 
 @pytest.fixture
-def state(tmp_path, clock) -> UserStateStore:
-    return UserStateStore(tmp_path / "app.sqlite3", clock=clock)
+def state(test_settings, clock) -> UserStateStore:
+    return open_store(test_settings, clock=clock)
 
 
 def uid(n: int, kind: str = "0") -> str:
@@ -230,45 +228,33 @@ def test_symbols_are_independent(state):
     assert state.get_drawings("2317").rev == 1
 
 
-# ── 遷移 ──
+def test_users_are_independent(state, test_settings):
+    """同一檔、同一條線的 id：版本、內容、刪除、增量都各算各的。"""
+    other = open_store(test_settings, "family")
+    apply(state, put(1, line(1)), put(2, line(2)))
+    assert other.get_drawings(SYMBOL).rev == 0 and other.delete_drawings(SYMBOL) is None
+    [result] = apply(other, put(1, line(1, 55.0)))  # 同一個 op_id 不得當成對方已送過
+    assert (result["status"], result["rev"]) == ("applied", 1)
+    apply(other, delete(3, 1, 1))
+    assert [i["id"] for i in items(state)] == [uid(1), uid(2)] and state.get_drawings(SYMBOL).rev == 2
+    assert items(state)[0]["points"][0]["price_raw"] == 100.0
 
 
-def _v1_database(path, sets: dict[str, dict]) -> None:
-    conn = sqlite3.connect(path, isolation_level=None)
-    conn.execute("BEGIN IMMEDIATE")
-    MIGRATIONS[0](conn)
-    for symbol, document in sets.items():
-        conn.execute("INSERT INTO drawings VALUES (?, ?)", (symbol, json.dumps(document, ensure_ascii=False)))
-    conn.execute("PRAGMA user_version = 1")
-    conn.execute("COMMIT")
-    conn.close()
+def test_purging_tombstones_leaves_other_users_alone(state, test_settings, clock):
+    other = open_store(test_settings, "family", clock=clock)
+    for store in (state, other):
+        apply(store, put(1, line(1)))
+        apply(store, delete(2, 1, 1))
+    clock.now = T0 + timedelta(days=31)
+    apply(state, put(3, line(2)))
+    assert "since_rev" in other.get_drawings(SYMBOL, since_rev=1).to_contract(), "別人的刪除紀錄不該被清掉"
 
 
-def test_v1_to_v2_moves_every_line_unchanged(tmp_path):
-    path = tmp_path / "app.sqlite3"
-    original = {**example("drawing", "valid_mixed_tools.json"), "schema_version": 1}
-    other = {"schema_version": 1, "symbol": "2317", "interval": "1d", "items": [line(1), line(2, 55.5)]}
-    empty = {"schema_version": 1, "symbol": "1101", "interval": "1d", "items": []}
-    _v1_database(path, {"2330": original, "2317": other, "1101": empty})
-
-    state = UserStateStore(path)
-
-    for document in (original, other, empty):
-        moved = state.get_drawings(document["symbol"]).to_contract()
-        assert moved["items"] == document["items"]
-        assert moved["rev"] == len(document["items"])
-        assert schema_errors("drawing", moved) == []
-    conn = sqlite3.connect(path)
-    kept = {s: json.loads(b) for s, b in conn.execute("SELECT symbol, body FROM drawings")}
-    conn.close()
-    assert kept == {"2330": original, "2317": other, "1101": empty}, "舊表保留原樣，回退時可用"
-
-
-def test_v1_to_v2_keeps_lines_that_share_an_id(tmp_path):
-    """v1 契約沒擋同組內 id 重複：遷移不得因此失敗或丟線。"""
-    path = tmp_path / "app.sqlite3"
-    twins = {"schema_version": 1, "symbol": SYMBOL, "interval": "1d", "items": [line(1, 10.0), line(1, 20.0)]}
-    _v1_database(path, {SYMBOL: twins})
-    moved = items(UserStateStore(path))
-    assert [i["points"][0]["price_raw"] for i in moved] == [10.0, 20.0]
-    assert len({i["id"] for i in moved}) == 2
+def test_ids_keep_their_original_case(state):
+    item = line(1, id="ABCDEF00-0000-4000-8000-00000000000A")
+    apply(state, put(1, item))
+    assert items(state) == [item]
+    again = put(1, item) | {"op_id": uid(1, "b").upper()}
+    assert apply(state, again)[0]["status"] == "duplicate"
+    apply(state, {"op_id": uid(2, "b"), "type": "delete", "id": item["id"].lower(), "base_rev": 1})
+    assert state.get_drawings(SYMBOL, since_rev=1).deleted == [item["id"]]

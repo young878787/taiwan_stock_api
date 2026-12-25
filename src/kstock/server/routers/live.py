@@ -1,4 +1,4 @@
-"""分K 與盤中行情。盤中行情只供看盤：不寫正本、不進回測；限單人自用，不得公開轉送。"""
+"""分K 與盤中行情。盤中行情只供看盤：不寫正本、不進回測；限家中登入的成員使用，不得公開轉送。"""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ import polars as pl
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from kstock.live.bars import Bar
+from kstock.server.auth.router import CurrentUser
 from kstock.server.data import INTRADAY_COLUMNS, between, intraday_columns, read_symbol
 from kstock.server.models import IntradayBarsResponse, LiveFocusRequest, LiveQuotesResponse
 from kstock.server.responses import NOT_MODIFIED, cached, dumps, errors, uncached
@@ -71,10 +72,10 @@ def get_live_quotes(
 
 
 @router.post("/live/focus", response_model=LiveQuotesResponse, responses=errors(413, 415, 422))
-def post_live_focus(request: Request, body: LiveFocusRequest) -> Response:
+def post_live_focus(request: Request, user: CurrentUser, body: LiveFocusRequest) -> Response:
     """回報正在看的標的（優先查詢），並回傳這一檔目前的行情。"""
     live = request.app.state.live
     if live is None:
         return uncached(_OFF)
-    live.focus(body.client_id, body.symbol)
+    live.focus(f"{user.id}:{body.client_id}", body.symbol)
     return uncached(live.document([body.symbol]))

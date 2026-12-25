@@ -57,6 +57,28 @@ class ErrorBody(ContractModel):
     request_id: str = None
 
 
+# ── 登入 ──
+
+Username = Annotated[str, Field(min_length=1, max_length=32)]
+Password = Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class LoginRequest(ContractModel):
+    username: Username
+    password: Password
+
+
+class PasswordRequest(ContractModel):
+    current_password: Password
+    new_password: Annotated[str, Field(min_length=8, max_length=128)]
+
+
+class AuthUser(ContractModel):
+    user_id: UuidStr
+    username: Username
+    role: Literal["admin", "member"]
+
+
 # ── 行情 ──
 
 

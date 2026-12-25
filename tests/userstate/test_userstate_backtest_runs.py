@@ -7,9 +7,9 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 from pydantic import ValidationError
-from userstate_support import example, schema_errors
+from userstate_support import example, open_store, schema_errors
 
-from kstock.userstate import BacktestResult, InvalidTransition, UserStateStore
+from kstock.userstate import BacktestResult, InvalidTransition, UserStates, UserStateStore
 
 SPEC_HASH = "a" * 64
 
@@ -24,8 +24,8 @@ class Clock:
 
 
 @pytest.fixture
-def state(tmp_path) -> UserStateStore:
-    return UserStateStore(tmp_path / "app.sqlite3", clock=Clock())
+def state(test_settings) -> UserStateStore:
+    return open_store(test_settings, clock=Clock())
 
 
 def _spec() -> dict:
@@ -141,30 +141,30 @@ def test_list_newest_first_with_filter_and_limit(state):
     assert [r.job_id for r in state.list_backtest_runs(limit=1)] == [ids[2]]
 
 
-def test_fail_interrupted_runs_only_touches_unfinished(state):
+def test_fail_interrupted_runs_only_touches_unfinished(state, test_settings):
     queued, running, done = [_create(state).job_id for _ in range(3)]
     state.update_backtest_run(running, "running")
     state.update_backtest_run(done, "running")
     finished = state.update_backtest_run(done, "done", result=_result())
 
-    assert state.fail_interrupted_runs() == 2
+    assert UserStates(test_settings).fail_interrupted_runs() == 2
     for job_id in (queued, running):
         run = state.get_backtest_run(job_id)
         assert run.state == "failed" and run.finished_at.endswith("+08:00")
         assert run.error.error_type == "bug" and "中斷" in run.error.message
         assert schema_errors("backtest_job", run.to_job().to_contract()) == []
     assert state.get_backtest_run(done) == finished
-    assert state.fail_interrupted_runs() == 0
+    assert UserStates(test_settings).fail_interrupted_runs() == 0
 
 
-def test_default_clock_is_taipei(tmp_path):
-    run = UserStateStore(tmp_path / "app.sqlite3").create_backtest_run(_spec(), spec_hash=SPEC_HASH)
+def test_default_clock_is_taipei(test_settings):
+    run = open_store(test_settings).create_backtest_run(_spec(), spec_hash=SPEC_HASH)
     assert run.submitted_at.endswith("+08:00")
     assert abs(datetime.fromisoformat(run.submitted_at) - datetime.now(timezone.utc)) < timedelta(minutes=1)
 
 
-def test_naive_clock_rejected(tmp_path):
-    state = UserStateStore(tmp_path / "app.sqlite3", clock=lambda: datetime(2026, 1, 1))
+def test_naive_clock_rejected(test_settings):
+    state = open_store(test_settings, clock=lambda: datetime(2026, 1, 1))
     with pytest.raises(ValueError, match="時區"):
         state.create_backtest_run(_spec(), spec_hash=SPEC_HASH)
 
@@ -188,3 +188,11 @@ def test_only_one_thread_can_claim_a_queued_run(state):
     for thread in threads:
         thread.join(timeout=30)
     assert sorted(outcomes) == ["ok"] + ["rejected"] * 7
+
+
+def test_runs_are_invisible_to_other_users(state, test_settings):
+    other = open_store(test_settings, "family")
+    job_id = _create(state).job_id
+    assert other.get_backtest_run(job_id) is None and other.list_backtest_runs() == []
+    assert other.update_backtest_run(job_id, "running") is None
+    assert state.get_backtest_run(job_id).state == "queued"

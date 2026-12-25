@@ -1,7 +1,11 @@
-"""盤中查詢名單：正在看的 → 自選股 → 今天看過的 → 市值前段補滿，合計不超過上限。"""
+"""盤中查詢名單：正在看的 → 自選股 → 今天看過的 → 市值前段補滿，合計不超過上限。
+
+名單由所有使用者共用，請求數不隨人數增加；自選股輪流從每個人各取一檔，長清單不會占滿名額。
+"""
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -41,11 +45,25 @@ def markets(settings: Settings) -> dict[str, str]:
     }
 
 
+def take_turns(lists: Iterable[Sequence[str]], listed: Mapping[str, str]) -> list[str]:
+    """每份清單輪流取一檔；沒掛牌的先剔除，已被別人取走的不占這一輪。"""
+    waiting = [deque(s for s in symbols if s in listed) for symbols in lists]
+    taken: dict[str, None] = {}
+    while waiting := [queue for queue in waiting if queue]:
+        for queue in waiting:
+            while queue and queue[0] in taken:
+                queue.popleft()
+            if queue:
+                taken[queue.popleft()] = None
+    return list(taken)
+
+
 def make_plan(
-    listed: Mapping[str, str], focus: Iterable[str], watched: Iterable[str], seen: Iterable[str], ranked: Sequence[str],
+    listed: Mapping[str, str], focus: Iterable[str], watched: Iterable[Sequence[str]], seen: Iterable[str], ranked: Sequence[str],
     limit: int,
 ) -> Plan:
-    urgent = [s for s in dict.fromkeys([*focus, *watched]) if s in listed][:limit]
+    """`watched` 是每位使用者各自的自選股。"""
+    urgent = [s for s in dict.fromkeys([*focus, *take_turns(watched, listed)]) if s in listed][:limit]
     rest = [s for s in dict.fromkeys([*urgent, *seen, *ranked]) if s in listed][:limit]
     first = urgent[:MAX_BATCH]
     others = [(s, listed[s]) for s in rest if s not in set(first)]

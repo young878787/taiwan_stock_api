@@ -28,10 +28,10 @@ from kstock.adapters.intraday.fugle import FIRST_DAY, FugleClient, InvalidKey
 from kstock.config.settings import Settings, settings as default_settings
 from kstock.ingest.audit import read_between, write_audited
 from kstock.ingest.lock import LockBusy, collector_lock
-from kstock.live.universe import markets, ranked_symbols
+from kstock.live.universe import markets, ranked_symbols, take_turns
 from kstock.obs import NetworkError, RateLimited, UpstreamSchemaChanged, now_taipei, setup_logging, shutdown_logging
 from kstock.storage.market import MarketStore
-from kstock.userstate import open_user_state
+from kstock.userstate import UserStates
 
 INTERVAL_S = 1.1  # 免費方案每分鐘 60 次
 _WAITS_S = {RateLimited: (60.0, 60.0, 60.0), NetworkError: (5.0, 15.0, 45.0)}
@@ -150,11 +150,9 @@ def run(
 
 
 def default_targets(settings: Settings, today: date) -> list[tuple[str, str]]:
-    """自選股在前，市值前段補滿到盤中行情的檔數上限。"""
+    """所有使用者的自選股在前，市值前段補滿到盤中行情的檔數上限。"""
     listed, limit = markets(settings), settings.live_max_symbols
-    watched: list[str] = []
-    if Path(settings.app_db_path).exists():
-        watched = [s for item in open_user_state(settings.app_db_path).list_watchlists() for s in item.symbols]
+    watched = take_turns(UserStates(settings).watched_symbols(), listed)
     wanted = dict.fromkeys([*watched, *ranked_symbols(settings, today, limit)])
     return [(s, listed[s]) for s in wanted if s in listed][:limit]
 

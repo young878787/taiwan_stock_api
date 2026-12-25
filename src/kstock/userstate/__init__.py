@@ -1,8 +1,9 @@
-"""使用者狀態（data/app.sqlite3）：契約模型與存取層。"""
+"""使用者帳號與資料（PostgreSQL `app` schema）：契約模型與存取層。"""
 
+from kstock.userstate.accounts import Account, AccountError, Accounts, User
 from kstock.userstate.backtest_models import BacktestJob, BacktestResult, CostSpec, JobError, StrategySpec
+from kstock.userstate.contract import UnstorableText
 from kstock.userstate.drawing_ops import RevisionConflict
-from kstock.userstate.migrations import MIGRATIONS, SchemaTooNewError
 from kstock.userstate.models import (
     DrawingEvent,
     DrawingItem,
@@ -11,18 +12,18 @@ from kstock.userstate.models import (
     DrawingSet,
     Layout,
     LayoutIndicator,
+    Preference,
+    PreferenceKey,
+    PreferenceRequest,
     Watchlist,
 )
-from kstock.userstate.store import (
-    BacktestRun,
-    InvalidTransition,
-    UserStateStore,
-    default_db_path,
-    open_user_state,
-)
+from kstock.userstate.passwords import HashBusy, PasswordRejected
+from kstock.userstate.store import BacktestRun, InvalidTransition, UserStates, UserStateStore
 
 __all__ = [
-    "MIGRATIONS",
+    "Account",
+    "AccountError",
+    "Accounts",
     "BacktestJob",
     "BacktestResult",
     "BacktestRun",
@@ -32,15 +33,20 @@ __all__ = [
     "DrawingOpsRequest",
     "DrawingOpsResponse",
     "DrawingSet",
+    "HashBusy",
     "InvalidTransition",
     "JobError",
     "Layout",
     "LayoutIndicator",
+    "PasswordRejected",
+    "Preference",
+    "PreferenceKey",
+    "PreferenceRequest",
     "RevisionConflict",
-    "SchemaTooNewError",
     "StrategySpec",
+    "UnstorableText",
+    "User",
     "UserStateStore",
+    "UserStates",
     "Watchlist",
-    "default_db_path",
-    "open_user_state",
 ]

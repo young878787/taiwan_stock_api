@@ -33,7 +33,7 @@ def world(test_settings, store):
     def build(clock, reply, *, settings=test_settings, watched=("2330",)):
         source, events = FakeSource(reply), []
         service = LiveService(
-            settings, watched=lambda: watched, publish=events.append, source=source, clock=clock,
+            settings, watched=lambda: [watched], publish=events.append, source=source, clock=clock,
             alerts=AlertStore.from_settings(settings, clock=clock),
         )
         return service, source, events

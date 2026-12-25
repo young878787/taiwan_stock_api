@@ -1,13 +1,7 @@
 """API v2 app factory（設計文件 D9、§6.1）。匯入本模組沒有副作用；檔案與連線在啟動時才建立。
 
-認證規則（D9）：
-
-- 綁定位址不是 loopback 時**必須**設 `KSTOCK_API_TOKEN`，否則拒絕啟動。
-- 有設 token 時所有路徑（`/api/*`、`/metrics`、開發模式的 `/serve/*`）都要 `Authorization: Bearer`；
-  綁 loopback 也一樣，因為經 Caddy 反向代理時 API 仍綁 loopback。
-- loopback 且未設 token：不驗證，但 `Host` 必須是本機名稱（擋 DNS rebinding）。
-  反向代理要對外提供服務時因此一定得設 token。
-- 不開 CORS；寫入方法若帶 `Origin` 且與 `Host` 不同源回 403，POST／PUT 要求 `application/json`。
+把關規則見 `kstock.server.auth.guard`：除登入外一律要登入；`Host` 限本機名稱與 `KSTOCK_ALLOWED_HOSTS`。
+綁定本機以外的位址時必須設定 TLS 憑證，否則拒絕啟動：密碼不得以明文在區網上傳送。
 """
 
 from __future__ import annotations
@@ -22,14 +16,19 @@ from kstock.backtest.jobs import BacktestQueue
 from kstock.config.settings import Settings
 from kstock.config.settings import settings as default_settings
 from kstock.live.service import LiveService
+from kstock.db import DatabaseUnavailable
 from kstock.obs import get_logger, log_event, setup_logging, shutdown_logging
 from kstock.server import server_logs
-from kstock.server.middleware import BodyLimit, Guard, RequestContext, is_loopback
+from kstock.server.auth import router as auth
+from kstock.server.auth.guard import DATABASE_DOWN, Guard, is_loopback
+from kstock.server.auth.throttle import LoginThrottle
+from kstock.server.auth.watch import SessionWatch
+from kstock.server.middleware import BodyLimit, RequestContext
 from kstock.server.responses import error
 from kstock.server.routers import backtest, indicators, live, market, research, serve, system, universe, user
 from kstock.server.routers.user.events import EventHub
 from kstock.server.sources import CollectorSource, ForwardAdjuster, SystemSource, forward_adjust
-from kstock.userstate import UserStateStore
+from kstock.userstate import Accounts, HashBusy, UnstorableText, UserStates
 
 API_VERSION = "2.0.0"
 _log = get_logger("api", "app")
@@ -41,19 +40,20 @@ async def _lifespan(app: FastAPI):
     setup_logging(settings)
     server_logs.capture()
     try:
-        store = UserStateStore(settings.app_db_path)
-        interrupted = store.fail_interrupted_runs()
-        queue = BacktestQueue(store, settings)
+        states: UserStates = app.state.user_states
+        interrupted = states.fail_interrupted_runs()
+        queue = BacktestQueue(settings)
     except Exception as exc:
         # 保留日誌設定，讓 uvicorn 接下來的啟動失敗訊息也經過遮罩
         log_event(_log, "ERROR", "startup_failed", f"{type(exc).__name__}: {exc}", exc_info=exc)
         raise
-    app.state.user_store = store
     app.state.backtest_queue = queue
+    watch = SessionWatch(app.state.accounts, app.state.event_hub)
+    watch.start()
     if settings.live_source != "off":
         live_service = LiveService(
             settings,
-            watched=lambda: (symbol for item in store.list_watchlists() for symbol in item.symbols),
+            watched=states.watched_symbols,
             publish=app.state.event_hub.publish_quotes,
         )
         if live_service.start():
@@ -66,6 +66,7 @@ async def _lifespan(app: FastAPI):
             app.state.live.close()
             app.state.live = None
         app.state.event_hub.close()
+        watch.close()
         app.state.backtest_queue.close()
         log_event(_log, "INFO", "server_stopped", "API 停止")
         server_logs.release()
@@ -82,6 +83,17 @@ async def _on_validation_error(request: Request, exc: RequestValidationError) ->
     return error(422, detail)
 
 
+async def _on_unavailable(request: Request, exc: Exception) -> Response:
+    if isinstance(exc, HashBusy):
+        return error(503, str(exc))
+    log_event(_log, "ERROR", "database_unavailable", str(exc), exc_info=exc)
+    return error(503, DATABASE_DOWN)
+
+
+async def _on_unstorable(request: Request, exc: UnstorableText) -> Response:
+    return error(422, str(exc))
+
+
 def create_app(
     settings: Settings | None = None,
     *,
@@ -92,8 +104,8 @@ def create_app(
 ) -> FastAPI:
     """`host` 是預計綁定的位址（None 視同本機）；`dev` 另掛 `/serve`（正式環境由 Caddy 送靜態檔）。"""
     settings = settings or default_settings
-    if host is not None and not is_loopback(host) and not settings.api_token:
-        raise ValueError(f"綁定 {host!r} 會對外開放，必須先設定 KSTOCK_API_TOKEN")
+    if host is not None and not is_loopback(host) and not (settings.tls_cert and settings.tls_key):
+        raise ValueError(f"綁定 {host!r} 會開放給其他裝置，必須先設定 KSTOCK_TLS_CERT 與 KSTOCK_TLS_KEY")
 
     app = FastAPI(
         title="kstock API v2",
@@ -108,6 +120,9 @@ def create_app(
     )
     app.state.settings = settings
     app.state.dev = dev
+    app.state.user_states = UserStates(settings)
+    app.state.accounts = Accounts(settings)
+    app.state.login_throttle = LoginThrottle()
     app.state.event_hub = EventHub()
     app.state.live = None  # 盤中行情服務；未啟用時為 None
     app.state.system_source = system_source or CollectorSource(settings)
@@ -115,12 +130,15 @@ def create_app(
 
     app.add_exception_handler(HTTPException, _on_http_error)
     app.add_exception_handler(RequestValidationError, _on_validation_error)
+    app.add_exception_handler(DatabaseUnavailable, _on_unavailable)
+    app.add_exception_handler(HashBusy, _on_unavailable)
+    app.add_exception_handler(UnstorableText, _on_unstorable)
     # 後加的在外層
     app.add_middleware(BodyLimit)
-    app.add_middleware(Guard, token=settings.api_token)
+    app.add_middleware(Guard, accounts=app.state.accounts, allowed_hosts=settings.allowed_hosts)
     app.add_middleware(RequestContext)
 
-    for module in (market, live, universe, indicators, research, backtest, user, system):
+    for module in (auth, market, live, universe, indicators, research, backtest, user, system):
         app.include_router(module.router)
     if dev:
         app.include_router(serve.router)

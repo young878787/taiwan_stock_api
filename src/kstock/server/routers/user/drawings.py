@@ -32,7 +32,7 @@ def apply_drawing_ops(store: Store, hub: Hub, symbol: SymbolPath, body: DrawingO
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     if any(result.status == "applied" for result in outcome.results):
-        hub.publish(DrawingEvent(symbol=symbol, rev=outcome.rev, client_id=body.client_id))
+        hub.publish(store.user_id, DrawingEvent(symbol=symbol, rev=outcome.rev, client_id=body.client_id))
     return uncached(outcome.to_contract())
 
 
@@ -48,7 +48,7 @@ def put_drawings(store: Store, hub: Hub, symbol: SymbolPath, body: DrawingSet, b
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     if saved.rev != base_rev:
-        hub.publish(DrawingEvent(symbol=symbol, rev=saved.rev, client_id=None))
+        hub.publish(store.user_id, DrawingEvent(symbol=symbol, rev=saved.rev, client_id=None))
     return uncached(saved.to_contract())
 
 
@@ -56,5 +56,5 @@ def put_drawings(store: Store, hub: Hub, symbol: SymbolPath, body: DrawingSet, b
 def delete_drawings(store: Store, hub: Hub, symbol: SymbolPath) -> Response:
     rev = store.delete_drawings(symbol)
     if rev is not None:
-        hub.publish(DrawingEvent(symbol=symbol, rev=rev, client_id=None))
+        hub.publish(store.user_id, DrawingEvent(symbol=symbol, rev=rev, client_id=None))
     return deleted(rev is not None)

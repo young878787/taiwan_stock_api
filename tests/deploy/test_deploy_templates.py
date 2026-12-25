@@ -87,7 +87,7 @@ def test_env_examples_parse_under_systemd_and_hold_no_secrets(name):
         assert re.fullmatch(r"[A-Z][A-Z0-9_]*=[^#]*", line), line
         key, _, value = line.partition("=")
         values[key] = value
-    for secret in ("KSTOCK_API_TOKEN", "KSTOCK_ALERT_WEBHOOK", "KSTOCK_BASIC_HASH", "FINMIND_TOKEN", "FUGLE_API_KEY"):
+    for secret in ("KSTOCK_ALERT_WEBHOOK", "KSTOCK_BASIC_HASH", "FINMIND_TOKEN", "FUGLE_API_KEY"):
         assert values.get(secret, "") == "", secret
 
 

@@ -51,14 +51,14 @@ def error(status_code: int, detail: Any, headers: dict[str, str] | None = None) 
 
 
 _DESCRIPTIONS = {
-    401: "缺少或錯誤的 Bearer token",
-    403: "Host 或 Origin 不被允許",
+    401: "尚未登入、登入已失效，或帳號密碼錯誤",
+    403: "Host 或 Origin 不被允許，或只限管理者",
     404: "查無資料",
     409: "版本不符：內容已被別處更新",
     413: "請求本體過大",
     415: "需為 application/json",
     422: "參數或本體不合格式",
-    503: "資料尚未建置",
+    503: "資料尚未建置，或資料庫連不上",
 }
 
 

@@ -266,14 +266,14 @@ adapters / normalizers / models.schema / storage（既有）
 - **同標的買進持有對照**（2026-12-22 使用者同意）：`metrics.buy_and_hold`、`equity.buy_and_hold` 以同一個引擎、部位恆為 1 計算——同期間、同價格序列、同成本表與滑價；第一個可交易日收盤買進、損益自次日起；期末不賣出、不計出場成本（與策略期末持倉的處理一致）。兩欄為選填，舊版結果沒有；主數字仍是策略淨績效。
 - 口徑不成立時明講：基準從缺時 `conventions.benchmark` 為 `unavailable`；正本沒有任何復權事件資料時 `conventions.returns` 為 `unadjusted_price_return`，畫面不得稱為復權含息。
 - 已知未建模，結果頁固定標註：漲跌停無法成交、手續費最低 20 元、零股與流動性衝擊。
-- 執行：程序內工作佇列（`ProcessPoolExecutor`，同時 1–2 個），狀態存 `app.sqlite3`；不引入 Celery/Redis。
+- 執行：程序內工作佇列（`ProcessPoolExecutor`，同時 1–2 個），狀態存 PostgreSQL `app.backtest_runs`，只有送件者看得到；不引入 Celery/Redis。
 - qlab 因子投組回測 v1 只做**結果檢視**（讀既有報告與 trades CSV），不從前端觸發長時間 RD-Agent。
 
 ### D9 API：新起 `/api/v2`，與作業用 v1 分離
 
 - 新套件 `kstock.server`（FastAPI app factory），路由分檔；既有 `kstock.api`（v1 CRUD）**原封不動**。
 - OpenAPI 由程式產生並提交到 `contracts/openapi.v2.json`；前端型別由它產生（`openapi-typescript`），CI 等效檢查：產生物與提交版一致。
-- 認證：預設只綁 `127.0.0.1`／內網；對外時以單一 Bearer token（`.env`）。
+- 認證（2026-12-25 改）：每人一個帳號，登入後以 `HttpOnly` Cookie 識別；除登入端點外一律要登入。帳號只能由 `kstock.ops user` 建立。預設只綁 `127.0.0.1`，綁其他位址必須設定 TLS 憑證，`Host` 須是本機名稱或列在 `KSTOCK_ALLOWED_HOSTS`。
 
 ### D10 常駐採集服務（collector daemon）
 
@@ -440,16 +440,20 @@ uv run python -m kstock.ops alerts --open
 | POST | `/api/v2/backtests` | 送出回測 → `202 {job_id}` | — |
 | GET | `/api/v2/backtests/{job_id}` | 狀態與結果（指標、淨值序列、交易明細） | — |
 | GET | `/api/v2/research/reports` 、`/{name}`、`/{name}/trades/{file}` | qlab 報告清單、單篇、交易明細 CSV（`text/csv`） | ETag |
+| POST | `/api/v2/auth/login` | 帳密登入，成功時設定登入 Cookie；同一帳號 15 分鐘內錯 5 次回 429 | no-store |
+| POST | `/api/v2/auth/logout`、`/api/v2/auth/password` | 登出這個瀏覽器；改密碼（其他裝置全部登出） | no-store |
+| GET | `/api/v2/auth/me` | 目前登入者 `{user_id, username, role}` | no-store |
+| GET/PUT | `/api/v2/user/preferences/{key}` | 個人偏好（指標樣版與收藏、最近看過、清單顯示、線條預設、主題、首次提示）；內容由前端解讀，後寫的為準；沒存過時 `value` 為 null | — |
 | GET/PUT/DELETE | `/api/v2/user/watchlists[/{id}]` | 自選股；`sections`（選填）為可收合分組，`symbols` 仍是成員與順序的唯一依據，舊文件與舊前端不受影響 | — |
 | GET/PUT/DELETE | `/api/v2/user/layouts[/{id}]` | 版面（指標組合與參數、週期〔`15m`／`1h`／`4h`／`1d`／`1w`／`1mo`〕、復權模式、圖型、價格座標與反轉、副圖高度、籌碼副圖、比較標的、事件標記） | — |
 | GET | `/api/v2/user/drawings/{symbol}?since_rev=N` | 線條（D7 座標）與目前版本 `rev`；沒有資料時回 200 與空 `items`。帶 `since_rev` 回增量（含已刪除的 id）；版本太舊或比伺服器新時回全量 | — |
 | POST | `/api/v2/user/drawings/{symbol}/ops` | 逐條寫入：每筆回 `applied`／`duplicate`／`conflict`（見下） | — |
 | PUT/DELETE | `/api/v2/user/drawings/{symbol}?base_rev=N` | 整組取代（`base_rev` 必填，與目前版本不符回 409）／整組刪除（不必帶） | — |
-| GET | `/api/v2/user/events` | SSE：`drawings` 線條改動通知 `{symbol, rev, client_id}`、`quote` 盤中行情（同 `live/quotes`，只含有變動的代碼），25 秒心跳 | no-store |
+| GET | `/api/v2/user/events` | SSE：`drawings` 線條改動通知 `{symbol, rev, client_id}`、`quote` 盤中行情（同 `live/quotes`，只含有變動的代碼），25 秒心跳；線條事件只送本人，登出或停用時斷線 | no-store |
 | GET | `/api/v2/system/status` | 燈號、各表最後日期、心跳、資料版本（D11） | no-store |
 | GET | `/api/v2/system/jobs?since&state&job` | 工作執行紀錄 | no-store |
 | GET | `/api/v2/system/alerts?open=true` | 告警 | no-store |
-| GET | `/api/v2/system/logs?run_id&job&category&level&since&limit` | 日誌查詢（系統頁點 `run_id` 用；只對內網） | no-store |
+| GET | `/api/v2/system/logs?run_id&job&category&level&since&limit` | 日誌查詢（系統頁點 `run_id` 用） | no-store |
 | GET | `/metrics` | Prometheus 文字格式指標 | no-store |
 
 **線條逐條同步**（2026-12-22）：每檔有單調遞增的版本號 `rev`，每次有效寫入加 1，並記在被改的那條線上。
@@ -459,6 +463,8 @@ uv run python -m kstock.ops alerts --open
 - 對已刪除的線 `put`，且 `base_rev` 不早於刪除 → 復活（復原刪除用）。
 - 刪除是軟刪除，保留 30 天供增量同步；清掉之後，`since_rev` 早於清除點的請求改回全量。
 - SSE 只通知「哪一檔到第幾版」。假設 API 只有一個程序；多程序時事件不會跨程序送達。
+
+權限：行情、籌碼、盤中報價、燈號登入者都能看；`system/jobs`、`system/alerts`、`system/logs`、`/metrics` 限管理者（一般使用者 403）；`user/*` 與回測只看得到自己的，別人的資料一律 404。未登入或登入失效一律 401；資料庫連不上回 503。
 
 使用者資料端點：`PUT` 回 200 與存檔後的本體、`DELETE` 回 204、單筆不存在回 404；清單回應為 `{"watchlists": [...]}`、`{"layouts": [...]}`。
 

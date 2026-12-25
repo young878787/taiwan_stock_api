@@ -14,7 +14,7 @@ from backtest_support import REPO, make_settings, seed_daily, seed_instrument, s
 from queue_tasks import sleep_task
 
 sys.path.insert(0, str(REPO / "tests" / "server"))
-from server_support import clean_env, make_client, schema_errors  # noqa: E402, F401
+from server_support import clean_env, make_client, schema_errors, sign_in, user_store  # noqa: E402, F401
 
 from kstock.backtest import run_strategy  # noqa: E402
 from kstock.backtest.jobs import BacktestQueue, QueueFull  # noqa: E402
@@ -105,12 +105,12 @@ def test_job_that_cannot_run_reports_a_readable_error(client):
         ({"extra": 1}, ["body", "extra"]),
     ],
 )
-def test_invalid_spec_is_rejected_before_queueing(client, changes, loc):
+def test_invalid_spec_is_rejected_before_queueing(client, settings, changes, loc):
     response = client.post(BACKTESTS, json=body(**changes))
     assert response.status_code == 422, response.text
     assert schema_errors("api/error", response.json()) == []
     assert response.json()["detail"][0]["loc"] == loc
-    assert client.app.state.user_store.list_backtest_runs() == []
+    assert user_store(settings).list_backtest_runs() == []
 
 
 def test_unknown_symbol_is_404(client):
@@ -126,9 +126,7 @@ def test_without_daily_data_is_503(tmp_path, clean_env):  # noqa: F811
 
 def test_full_queue_is_429(client, settings):
     client.app.state.backtest_queue.close()
-    client.app.state.backtest_queue = BacktestQueue(
-        client.app.state.user_store, settings, capacity=1, task=sleep_task
-    )
+    client.app.state.backtest_queue = BacktestQueue(settings, capacity=1, task=sleep_task)
     assert client.post(BACKTESTS, json=body(initial_capital_twd=60.0)).status_code == 202
     response = client.post(BACKTESTS, json=body())
     assert response.status_code == 429, response.text
@@ -142,16 +140,24 @@ def test_job_lookup_errors(client):
     assert client.get(f"{BACKTESTS}/not-a-uuid").status_code == 422
 
 
+def test_other_users_cannot_see_the_job(client, settings):
+    job_id = client.post(BACKTESTS, json=body()).json()["job_id"]
+    sign_in(client, settings, "family", "member")
+    assert client.get(f"{BACKTESTS}/{job_id}").status_code == 404
+
+
 def test_shutdown_closes_the_queue_and_restart_fails_interrupted_jobs(settings):
     with make_client(settings) as client:
         queue = client.app.state.backtest_queue
         queue.close()
-        client.app.state.backtest_queue = BacktestQueue(client.app.state.user_store, settings, task=sleep_task)
+        client.app.state.backtest_queue = BacktestQueue(settings, task=sleep_task)
         job_id = client.post(BACKTESTS, json=body(initial_capital_twd=60.0)).json()["job_id"]
         started = time.monotonic()
     assert time.monotonic() - started < 10.0
     with pytest.raises(QueueFull):
-        client.app.state.backtest_queue.submit(spec_of("ema_cross", {"fast": 3, "slow": 8}, DAYS), data_version=None, request_id=None)
+        client.app.state.backtest_queue.submit(
+            user_store(settings), spec_of("ema_cross", {"fast": 3, "slow": 8}, DAYS), data_version=None, request_id=None
+        )
     with make_client(settings) as client:
         job = client.get(f"{BACKTESTS}/{job_id}").json()
     assert (job["state"], job["error"]["error_type"]) == ("failed", "bug")

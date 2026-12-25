@@ -45,7 +45,9 @@ _SERVICE_ENV = (
     "KSTOCK_LOG_LEVEL",
     "KSTOCK_LOG_LEVELS",
     "KSTOCK_ALERT_WEBHOOK",
-    "KSTOCK_API_TOKEN",
+    "KSTOCK_ALLOWED_HOSTS",
+    "KSTOCK_TLS_CERT",
+    "KSTOCK_TLS_KEY",
 )
 
 
@@ -61,9 +63,9 @@ def test_service_paths_follow_data_dir(clean_env, tmp_path):
     assert s.log_dir == tmp_path / "d" / "logs"
     assert s.serve_dir == tmp_path / "d" / "serve"
     assert s.run_dir == tmp_path / "d" / "run"
-    assert s.app_db_path == tmp_path / "d" / "app.sqlite3"
     assert s.contracts_dir == PROJECT_ROOT / "contracts"
-    assert (s.log_level, s.log_levels, s.alert_webhook, s.api_token) == ("INFO", "", "", "")
+    assert (s.log_level, s.log_levels, s.alert_webhook) == ("INFO", "", "")
+    assert (s.allowed_hosts, s.tls_cert, s.tls_key) == ((), None, None)
 
 
 def test_service_paths_follow_env_data_dir(clean_env, tmp_path):
@@ -71,7 +73,6 @@ def test_service_paths_follow_env_data_dir(clean_env, tmp_path):
     s = Settings()
     assert s.log_dir == tmp_path / "e" / "logs"
     assert s.run_dir == tmp_path / "e" / "run"
-    assert s.app_db_path == tmp_path / "e" / "app.sqlite3"
 
 
 def test_contracts_dir_follows_project_root(clean_env, tmp_path):
@@ -83,13 +84,16 @@ def test_service_env_overrides(clean_env, tmp_path):
     clean_env.setenv("KSTOCK_LOG_LEVEL", "DEBUG")
     clean_env.setenv("KSTOCK_LOG_LEVELS", "ingest:DEBUG,api:WARNING")
     clean_env.setenv("KSTOCK_ALERT_WEBHOOK", "https://hooks.example.test/abc")
-    clean_env.setenv("KSTOCK_API_TOKEN", "t0ken-value")
+    clean_env.setenv("KSTOCK_ALLOWED_HOSTS", "kstock.home, 192.168.1.5,")
+    clean_env.setenv("KSTOCK_TLS_CERT", str(tmp_path / "cert.pem"))
+    clean_env.setenv("KSTOCK_TLS_KEY", str(tmp_path / "key.pem"))
     s = Settings(data_dir=tmp_path / "d")
     assert s.log_dir == tmp_path / "mylogs"
     assert s.log_level == "DEBUG"
     assert s.log_levels == "ingest:DEBUG,api:WARNING"
     assert s.alert_webhook == "https://hooks.example.test/abc"
-    assert s.api_token == "t0ken-value"
+    assert s.allowed_hosts == ("kstock.home", "192.168.1.5")
+    assert (s.tls_cert, s.tls_key) == (tmp_path / "cert.pem", tmp_path / "key.pem")
 
 
 def test_explicit_service_paths_kept_without_env(clean_env, tmp_path):
@@ -99,8 +103,8 @@ def test_explicit_service_paths_kept_without_env(clean_env, tmp_path):
     assert s.serve_dir == tmp_path / "d" / "serve"
 
 
-def test_new_secrets_not_in_repr(clean_env):
-    s = Settings(alert_webhook="https://hooks.example.test/s3cret", api_token="s3cret-token")
+def test_webhook_not_in_repr(clean_env):
+    s = Settings(alert_webhook="https://hooks.example.test/s3cret")
     assert "s3cret" not in repr(s)
 
 

@@ -4,7 +4,7 @@
   自己那一槽，不會連帶弄壞另一槽正在跑的工作（共用一個 pool 時，任一程序死亡整個 pool 即失效）。
 - 資料庫只由父程序寫入：子程序只計算並回傳結果。
 - 停機直接終止子程序、不等工作完成；未完成的紀錄停在 queued／running，
-  下次啟動由 `UserStateStore.fail_interrupted_runs()` 標為失敗。
+  下次啟動由 `UserStates.fail_interrupted_runs()` 標為失敗。
 """
 
 from __future__ import annotations
@@ -51,6 +51,7 @@ def execute(spec_doc: dict, settings: Settings) -> dict:
 
 @dataclass(frozen=True)
 class _Job:
+    store: UserStateStore  # 送件者的存取層：結果只寫回他自己的紀錄
     job_id: str
     request_id: str | None
     spec_doc: dict
@@ -61,7 +62,6 @@ class BacktestQueue:
 
     def __init__(
         self,
-        store: UserStateStore,
         settings: Settings,
         *,
         workers: int = 1,
@@ -70,7 +70,6 @@ class BacktestQueue:
         task: Callable[[dict, Settings], dict] = execute,
     ) -> None:
         self.workers = min(max(workers, 1), MAX_WORKERS)
-        self._store = store
         self._settings = settings
         self._capacity = capacity
         self._timeout = timeout
@@ -87,17 +86,19 @@ class BacktestQueue:
         for thread in self._threads:
             thread.start()
 
-    def submit(self, spec: StrategySpec, *, data_version: str | None, request_id: str | None) -> BacktestRun:
+    def submit(
+        self, store: UserStateStore, spec: StrategySpec, *, data_version: str | None, request_id: str | None
+    ) -> BacktestRun:
         with self._lock:
             if self._stopping:
                 raise QueueFull("服務正在關閉，暫不接受回測")
             if self._active >= self._capacity:
                 raise QueueFull(f"回測佇列已滿（上限 {self._capacity} 件），請等現有工作完成後再送出")
-            run = self._store.create_backtest_run(
+            run = store.create_backtest_run(
                 spec, spec_hash=spec_hash(spec), data_version=data_version, request_id=request_id
             )
             self._active += 1
-        self._jobs.put(_Job(run.job_id, request_id, spec.model_dump(mode="json")))
+        self._jobs.put(_Job(store, run.job_id, request_id, spec.model_dump(mode="json")))
         return run
 
     def processes(self) -> list[BaseProcess]:
@@ -136,7 +137,7 @@ class BacktestQueue:
     def _run(self, slot: int, job: _Job) -> None:
         released = False
         try:
-            self._store.update_backtest_run(job.job_id, "running")
+            job.store.update_backtest_run(job.job_id, "running")
             outcome = self._compute(slot, job)
             if outcome is None:  # 停機中：狀態留給下次啟動處理
                 return
@@ -144,12 +145,12 @@ class BacktestQueue:
             released = True
             if outcome["ok"]:
                 result = outcome["result"]
-                self._store.update_backtest_run(
+                job.store.update_backtest_run(
                     job.job_id, "done", result=result, data_version=result["data_version"]
                 )
             else:
                 error = {"error_type": outcome["error_type"], "message": outcome["message"]}
-                self._store.update_backtest_run(job.job_id, "failed", error=error)
+                job.store.update_backtest_run(job.job_id, "failed", error=error)
         finally:
             if not released:
                 self._release()
@@ -196,7 +197,7 @@ class BacktestQueue:
 
     def _try_fail(self, job: _Job) -> None:
         try:
-            self._store.update_backtest_run(job.job_id, "failed", error={"error_type": "bug", "message": _UNEXPECTED})
+            job.store.update_backtest_run(job.job_id, "failed", error={"error_type": "bug", "message": _UNEXPECTED})
         except Exception as exc:  # 資料庫寫不進去：紀錄留待下次啟動標為中斷
             self._log_failure(job, "bug", exc_info=exc)
 

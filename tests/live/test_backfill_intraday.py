@@ -12,14 +12,14 @@ import httpx
 import polars as pl
 import pytest
 
-from conftest import make_daily_bars
+from conftest import ensure_user, make_daily_bars
 
 from kstock import backfill_intraday as backfill
 from kstock.adapters.intraday.fugle import FugleClient, InvalidKey, parse
 from kstock.ingest.lock import collector_lock
 from kstock.obs import NetworkError, RateLimited, UpstreamSchemaChanged
 from kstock.serving.layout import dumps, symbols_path, write_atomic
-from kstock.userstate import open_user_state
+from kstock.userstate import UserStates
 
 DAY = date(2026, 4, 23)
 KEY = "fugle-secret-key-1"
@@ -251,8 +251,9 @@ def test_default_targets_put_the_watchlist_first(settings, store):
     for symbol in ("2330", "2317"):
         _official(store, symbol=symbol)
     assert {s for s, _ in backfill.default_targets(settings, date(2026, 4, 24))} == {"2330", "2317"}
-    open_user_state(settings.app_db_path).put_watchlist({
-        "id": "0b9c1a52-6f0e-4b52-9a55-0d3c5f1b2a77", "name": "自選", "symbols": ["2317", "9999"],
-        "updated_at": "2026-04-24T08:00:00+08:00",
-    })
+    for username, symbols in (("owner", ["9999"]), ("family", ["2317", "9999"])):  # 兩個人的清單 id 可以相同
+        UserStates(settings).of(ensure_user(settings, username).id).put_watchlist({
+            "id": "0b9c1a52-6f0e-4b52-9a55-0d3c5f1b2a77", "name": "自選", "symbols": symbols,
+            "updated_at": "2026-04-24T08:00:00+08:00",
+        })
     assert backfill.default_targets(settings, date(2026, 4, 24)) == [("2317", "TSE"), ("2330", "TSE")]

@@ -20,15 +20,22 @@ OTC = ("8299",)
 
 
 def test_focus_then_watchlist_then_seen_then_ranked():
-    plan = universe.make_plan(LISTED, ["8299"], ["1003", "8299", "9999"], ["1005"], ["1000", "1003", "1001"], 5)
+    plan = universe.make_plan(LISTED, ["8299"], [["1003", "8299", "9999"]], ["1005"], ["1000", "1003", "1001"], 5)
     assert plan.priority == (("8299", "OTC"), ("1003", "TSE"))  # 9999 沒有掛牌
     assert plan.fill == ((("1005", "TSE"), ("1000", "TSE"), ("1001", "TSE")),)
 
 
+def test_watchlists_take_turns_so_a_long_one_cannot_fill_the_quota():
+    long, short = CODES[:80], ["1002", "1100", "9999", "1101"]
+    plan = universe.make_plan(LISTED, ["8299"], [long, [], short], [], CODES, 100)
+    assert [s for s, _ in plan.priority][:8] == ["8299", "1000", "1002", "1001", "1100", "1003", "1101", "1004"]
+    assert len(plan.priority) == 50
+
+
 def test_batches_hold_at_most_fifty_and_the_total_is_capped():
-    plan = universe.make_plan(LISTED, [], CODES[:60], [], CODES, 100)
+    plan = universe.make_plan(LISTED, [], [CODES[:60]], [], CODES, 100)
     assert len(plan.priority) == 50 and [len(b) for b in plan.fill] == [50]
-    small = universe.make_plan(LISTED, [], CODES[:3], [], CODES, 100)
+    small = universe.make_plan(LISTED, [], [CODES[:3]], [], CODES, 100)
     assert len(small.priority) == 3 and [len(b) for b in small.fill] == [50, 47]
     assert sum(len(b) for b in small.fill) + 3 == 100
 

@@ -1,4 +1,4 @@
-"""使用者資料：CRUD、清單順序、路徑與本體的一致性；線條事件（SSE）。"""
+"""使用者資料：兩人互不可見、CRUD、偏好、清單順序、路徑與本體的一致性；線條事件（SSE）。"""
 
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ from server_support import (
     drawing_doc,
     layout_doc,
     settings,  # noqa: F401
+    sign_in,
+    user_store,
     watchlist_doc,
 )
 
@@ -42,6 +44,53 @@ def test_crud(client, kind, first_id, document):  # noqa: F811
     assert client.delete(f"{base}/{OTHER_ID}").status_code == 204
     assert client.delete(f"{base}/{OTHER_ID}").status_code == 404
     assert client.get(f"{base}/{OTHER_ID}").status_code == 404
+
+
+def _everything(client) -> dict:  # noqa: F811
+    paths = ("watchlists", "layouts", "drawings/2330", "preferences/theme")
+    return {path: client.get(f"/api/v2/user/{path}").json() for path in paths}
+
+
+def test_two_users_never_see_or_touch_each_others_data(client, settings):  # noqa: F811
+    """換一個人登入：讀不到、改不到、刪不到，用同樣的 id 新增也不會蓋掉對方的。"""
+    client.put("/api/v2/user/preferences/theme", json={"value": "light"})
+    owner = _everything(client)
+    owner_token = client.cookies["kstock_session"]
+    sign_in(client, settings, "family", "member")
+    empty = _everything(client)
+    assert empty["watchlists"] == {"watchlists": []} and empty["layouts"] == {"layouts": []}
+    assert empty["drawings/2330"]["items"] == [] and empty["preferences/theme"]["value"] is None
+    for path in (f"watchlists/{WATCHLIST_ID}", f"layouts/{LAYOUT_ID}"):
+        assert client.get(f"/api/v2/user/{path}").status_code == 404
+        assert client.delete(f"/api/v2/user/{path}").status_code == 404
+    assert client.delete("/api/v2/user/drawings/2330").status_code == 404
+
+    client.put(f"/api/v2/user/watchlists/{WATCHLIST_ID}", json=watchlist_doc(name="家人的", symbols=["2317"]))
+    client.put(f"/api/v2/user/layouts/{LAYOUT_ID}", json=layout_doc(name="家人的"))
+    client.put("/api/v2/user/drawings/2330?base_rev=0", json=drawing_doc())
+    client.delete("/api/v2/user/drawings/2330")
+    client.put("/api/v2/user/preferences/theme", json={"value": "dark"})
+    client.cookies.set("kstock_session", owner_token)
+    assert _everything(client) == owner
+
+
+def test_preferences_round_trip(client):  # noqa: F811
+    url = "/api/v2/user/preferences/indicator_templates"
+    assert client.get(url).json() == {"key": "indicator_templates", "value": None, "updated_at": None}
+    value = {"templates": [{"名稱": "短線", "n": 5, "on": True, "x": None}]}
+    saved = client.put(url, json={"value": value})
+    assert saved.json()["value"] == value and saved.json()["updated_at"].endswith("+08:00")
+    assert client.get(url).json() == saved.json()
+    assert client.put(url, json={"value": []}).json()["value"] == []
+
+
+def test_nul_characters_are_a_client_error(client):  # noqa: F811
+    """JSON 允許 NUL，資料庫存不進去：要回 422 而不是 500；一般的反斜線文字不受影響。"""
+    url = "/api/v2/user/preferences/theme"
+    assert client.put(url, json={"value": "a\0b"}).status_code == 422
+    assert client.put(url, json={"value": {"a\0": 1}}).status_code == 422
+    assert client.put(f"/api/v2/user/watchlists/{WATCHLIST_ID}", json=watchlist_doc(name="a\0b")).status_code == 422
+    assert client.put(url, json={"value": "\\u0000"}).json()["value"] == "\\u0000"
 
 
 def test_empty_lists(client):  # noqa: F811
@@ -102,7 +151,7 @@ def _op(n: int, **fields) -> dict:
 
 def _capture(client) -> list[dict]:  # noqa: F811
     events: list[dict] = []
-    client.app.state.event_hub.publish = lambda event: events.append(event.to_contract())
+    client.app.state.event_hub.publish = lambda user_id, event: events.append(event.to_contract())
     return events
 
 
@@ -122,7 +171,7 @@ def test_only_effective_writes_are_announced(client):  # noqa: F811
     assert events[1:] == [{"symbol": "2330", "rev": 3, "client_id": None}]
 
 
-def test_event_reaches_an_open_stream(client):  # noqa: F811
+def test_event_reaches_an_open_stream(client, settings):  # noqa: F811
     """寫入在另一個執行緒：等到串流掛上才送，送完由伺服器端結束串流。"""
     hub = client.app.state.event_hub
 
@@ -131,8 +180,9 @@ def test_event_reaches_an_open_stream(client):  # noqa: F811
             pass
         item = drawing_doc()["items"][0]
         body = {"client_id": CLIENT, "ops": [_op(1, type="put", item=item, base_rev=1)]}
-        client.app.state.user_store.apply_drawing_ops("2330", body["ops"])
-        hub.publish(DrawingEvent(symbol="2330", rev=2, client_id=CLIENT))
+        store = user_store(settings)
+        store.apply_drawing_ops("2330", body["ops"])
+        hub.publish(store.user_id, DrawingEvent(symbol="2330", rev=2, client_id=CLIENT))
         hub.close()
 
     writer = threading.Thread(target=write)
@@ -148,14 +198,35 @@ def test_event_reaches_an_open_stream(client):  # noqa: F811
 def test_heartbeat_and_slow_reader():
     async def scenario() -> None:
         hub = EventHub()
-        stream = hub.stream(heartbeat_s=0.01)
+        stream = hub.stream("u1", b"s1", heartbeat_s=0.01)
         assert ": connected" in await anext(stream)
         assert await anext(stream) == ": ping\n\n"
         for rev in range(_QUEUE_SIZE + 1):
-            hub.publish(DrawingEvent(symbol="2330", rev=rev, client_id=None))
+            hub.publish("u1", DrawingEvent(symbol="2330", rev=rev, client_id=None))
         await asyncio.sleep(0)
         assert [message async for message in stream] == [], "讀不及就結束串流，前端重連後取增量"
         assert hub.subscribers == 0
+
+    asyncio.run(scenario())
+
+
+def test_stream_only_carries_own_drawings_and_ends_on_sign_out():
+    async def scenario() -> None:
+        hub = EventHub()
+        streams = {name: hub.stream(user, name.encode()) for name, user in (("a1", "a"), ("a2", "a"), ("b1", "b"))}
+        for stream in streams.values():
+            await anext(stream)
+        assert hub.sessions() == {b"a1", b"a2", b"b1"}
+        hub.publish("a", DrawingEvent(symbol="2330", rev=1, client_id=None))
+        hub.publish_quotes({"quotes": []})
+        for name, expected in (("a1", "event: drawings"), ("a2", "event: drawings"), ("b1", "event: quote")):
+            assert (await anext(streams[name])).startswith(expected), name
+        hub.drop({b"a1"})
+        assert [m async for m in streams["a1"]] == ["event: quote\ndata: {\"quotes\":[]}\n\n"]
+        hub.drop_user("b")
+        assert [m async for m in streams["b1"]] == []
+        assert hub.sessions() == {b"a2"}
+        await streams["a2"].aclose()
 
     asyncio.run(scenario())
 

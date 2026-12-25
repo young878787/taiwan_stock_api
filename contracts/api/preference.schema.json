@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/preference.schema.json",
+  "title": "/api/v2/user/preferences/{key}",
+  "description": "一項使用者偏好；內容由前端解讀，伺服器只保存。沒存過時 value 與 updated_at 都是 null。",
+  "type": "object",
+  "required": [
+    "key",
+    "value",
+    "updated_at"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "key": {
+      "enum": [
+        "drawing_defaults",
+        "first_run",
+        "indicator_favorites",
+        "indicator_templates",
+        "recent_symbols",
+        "theme",
+        "watchlist_view"
+      ]
+    },
+    "value": {
+      "description": "任意 JSON"
+    },
+    "updated_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}

@@ -230,3 +230,37 @@ def test_rerun_rejects_unknown_job_and_bad_date(tmp_path):
     assert ops(harness, "rerun", "nope")[0] == 2
     with pytest.raises(SystemExit):
         ops(harness, "rerun", "prices", "--date", "yesterday")
+
+
+# ── 帳號管理 ──
+
+
+def _user(settings, monkeypatch, *argv, answers=()) -> tuple[int, str]:
+    replies = iter(answers)
+    monkeypatch.setattr("getpass.getpass", lambda prompt: next(replies))
+    out = io.StringIO()
+    return main(["user", *argv], settings=settings, out=out), out.getvalue()
+
+
+def test_user_commands(test_settings, monkeypatch):
+    from kstock.userstate import Accounts
+
+    accounts = Accounts(test_settings)
+    assert "還沒有帳號" in _user(test_settings, monkeypatch, "list")[1]
+    code, text = _user(test_settings, monkeypatch, "add", "owner", "--admin", answers=["first-pass", "first-pass"])
+    assert code == 0 and "管理者" in text and accounts.verify("owner", "first-pass").is_admin
+    assert _user(test_settings, monkeypatch, "add", "OWNER", answers=["first-pass"] * 2)[0] == 2
+    for answers in (["short"], ["first-pass", "different"]):
+        assert _user(test_settings, monkeypatch, "add", "family", answers=answers)[0] == 2
+    assert _user(test_settings, monkeypatch, "add", "family", answers=["family-pass"] * 2)[0] == 0
+
+    token = accounts.open_session(accounts.find("family").id)
+    assert _user(test_settings, monkeypatch, "passwd", "family", answers=["changed-pass"] * 2)[0] == 0
+    assert accounts.session_user(token) is None and accounts.verify("family", "changed-pass")
+    assert _user(test_settings, monkeypatch, "disable", "family")[0] == 0
+    assert accounts.verify("family", "changed-pass") is None
+    text = _user(test_settings, monkeypatch, "list")[1]
+    assert "owner　管理者　使用中" in text and "family　一般　已停用" in text and "pass" not in text
+    assert _user(test_settings, monkeypatch, "enable", "family")[0] == 0
+    assert accounts.verify("family", "changed-pass")
+    assert _user(test_settings, monkeypatch, "disable", "nobody")[0] == 2

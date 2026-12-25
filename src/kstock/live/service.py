@@ -45,7 +45,7 @@ class LiveService:
         self,
         settings: Settings,
         *,
-        watched: Callable[[], Iterable[str]],
+        watched: Callable[[], Iterable[Sequence[str]]],  # 每位使用者各自的自選股
         publish: Callable[[dict], None],
         source: Source | None = None,
         clock: Clock | None = None,

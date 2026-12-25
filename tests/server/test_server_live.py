@@ -96,7 +96,7 @@ class _Source:
 @pytest.fixture
 def live(client, settings):  # noqa: F811
     service = LiveService(
-        settings, watched=lambda: ["2330"], publish=client.app.state.event_hub.publish_quotes, source=_Source(),
+        settings, watched=lambda: [["2330"]], publish=client.app.state.event_hub.publish_quotes, source=_Source(),
         clock=lambda: NOW,
     )
     client.app.state.live = service

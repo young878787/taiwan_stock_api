@@ -25,6 +25,7 @@ from kstock.obs import TAIPEI, Clock, now_taipei, setup_logging
 from kstock.obs.alerts import AlertStore
 from kstock.obs.formatter import CATEGORIES
 from kstock.obs.health import evaluate, load_freshness_rules
+from kstock.ops import users
 from kstock.ops.logquery import LEVELS, query_logs
 from kstock.ops.rerun import rerun
 from kstock.storage.market import MarketStore
@@ -74,6 +75,7 @@ def _parser() -> argparse.ArgumentParser:
 
     alerts = add("alerts", "告警")
     alerts.add_argument("--open", action="store_true", help="只看未解")
+    users.add_parser(commands)
     return parser
 
 
@@ -258,6 +260,8 @@ def main(
             return _rebuild_cache(args, settings, out)
         if args.command == "alerts":
             return _alerts(args, settings, out)
+        if args.command == "user":
+            return users.run(args, settings, out)
         return _rerun(args, settings, registry or default_registry(settings), clock, sleep, out)
     except KeyboardInterrupt:
         print("中斷；已排隊的重跑請求仍會由 collector 執行", file=out)

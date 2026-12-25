@@ -15,7 +15,8 @@ DELETE_ERRORS = errors(404, 422)
 
 
 def _store(request: Request) -> UserStateStore:
-    return request.app.state.user_store
+    """只看得到目前登入者資料的存取層。"""
+    return request.app.state.user_states.of(request.state.user.id)
 
 
 Store = Annotated[UserStateStore, Depends(_store)]
