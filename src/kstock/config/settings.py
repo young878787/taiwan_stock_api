@@ -42,6 +42,12 @@ class Settings:
     run_dir: Path | None = field(default=None)  # ops.sqlite3、collector.lock
     app_db_path: Path | None = field(default=None)  # 使用者狀態
     contracts_dir: Path | None = field(default=None)
+    # PostgreSQL（狀態與行情正本；kstock.db）
+    db_host: str = field(default="127.0.0.1")  # KSTOCK_DB_HOST；以 / 開頭時為 Unix socket 目錄
+    db_port: int = field(default=5432)  # KSTOCK_DB_PORT
+    db_name: str = field(default="kstock")  # KSTOCK_DB_NAME
+    db_user: str = field(default="kstock")  # KSTOCK_DB_USER
+    db_password: str = field(default="", repr=False)  # KSTOCK_DB_PASSWORD
     # 可觀測性與 API
     log_level: str = field(default="INFO")  # KSTOCK_LOG_LEVEL
     log_levels: str = field(default="")  # KSTOCK_LOG_LEVELS，例 "ingest:DEBUG,api:WARNING"
@@ -81,6 +87,9 @@ class Settings:
             object.__setattr__(self, "alert_webhook", env["KSTOCK_ALERT_WEBHOOK"])
         if env.get("KSTOCK_API_TOKEN"):
             object.__setattr__(self, "api_token", env["KSTOCK_API_TOKEN"])
+        for name, cast in (("host", str), ("port", int), ("name", str), ("user", str), ("password", str)):
+            if value := env.get(f"KSTOCK_DB_{name.upper()}"):
+                object.__setattr__(self, f"db_{name}", cast(value))
         if env.get("FINMIND_TOKEN"):
             object.__setattr__(self, "finmind_token", env["FINMIND_TOKEN"])
         if env.get("FINMIND_BASE_URL"):

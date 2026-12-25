@@ -30,7 +30,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 | HB-07 | 日誌 handler／formatter 只在 `kstock.obs` 設定 | `src/kstock`（`obs/` 除外） | `rule:logging-setup-only-in-obs` |
 | HB-08 | 依賴方向 qlab → kstock，kstock 不得 import qlab | `src/kstock` | `rule:kstock-no-qlab-import` |
 | HB-09 | 只有 `server`／`daemon`／`ops`（組裝層）能 import 組裝層 | `src` | `rule:top-layer-import-direction` |
-| HB-10 | `kstock.obs` 只依賴標準庫與 `kstock.config` | `src/kstock/obs` | `rule:obs-no-business-import` |
+| HB-10 | `kstock.obs` 只依賴標準庫、`kstock.config` 與 `kstock.db` | `src/kstock/obs` | `rule:obs-no-business-import` |
 | HB-11 | HTTP 一律用 httpx，不得用 requests／urllib.request／urllib3／aiohttp | `src` | `rule:http-via-httpx` |
 | HB-12 | 測試不得連網：連往非本機位址或解析外部網域即失敗 | `tests` | `test:tests/conftest.py` |
 | HB-13 | 文件一致性：ADR 索引與檔案相符、引用的規則／測試／腳本存在、相對連結有效、`contracts/` 的 JSON 可解析 | `docs`、根層 md、`contracts` | `test:tests/docs/test_docs_consistency.py` |
@@ -43,6 +43,7 @@ uv run pytest                                               # 含 HB-12 禁連�
 | HB-20 | `Thread` 須 `daemon=True`、Executor 須 `max_workers=`、Queue 須有上限 | `src` | `rule:bounded-threads-and-queues` |
 | HB-21 | async 函式內不得呼叫阻塞式 I/O，不得用 sleep 迴圈輪詢 | 全部 Python | `ruff.toml` 的 `ASYNC110`、`ASYNC2` |
 | HB-22 | 前端不得有沒人接的 Promise，不得把 async 函式當一般回呼 | `web/src` | `web/eslint.config.js`（不在 CI） |
+| HB-24 | `kstock.db` 是最底層：只依賴標準庫、psycopg 與 `kstock.config` | `src/kstock/db` | `rule:db-is-lowest-layer` |
 
 HB-17～HB-22 的正確寫法見 [併發與排程使用手冊](concurrency.md)。
 

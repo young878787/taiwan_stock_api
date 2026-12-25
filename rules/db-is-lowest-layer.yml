@@ -1,0 +1,24 @@
+id: db-is-lowest-layer
+language: python
+severity: error
+message: kstock.db 是最底層，只能依賴標準庫、psycopg 與 kstock.config（硬邊界 HB-24）
+note: |
+  為什麼：obs、storage、userstate、daemon 都靠它連資料庫；它反向 import 任何一層都會形成環。
+  正確做法：資料表的讀寫寫在擁有那張表的模組，kstock.db 只提供連線、交易與結構遷移。
+files:
+  - "src/kstock/db/**/*.py"
+rule:
+  any:
+    - kind: import_statement
+      has:
+        stopBy: end
+        kind: dotted_name
+        regex: ^(qlab|polars|kstock)(\.|$)
+        not:
+          regex: ^kstock\.(config|db)(\.|$)
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: ^(qlab|polars|kstock)(\.|$)
+        not:
+          regex: ^kstock\.(config|db)(\.|$)

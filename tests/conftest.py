@@ -1,13 +1,16 @@
 from __future__ import annotations
 
 import socket
+import uuid
 from datetime import date
 from pathlib import Path
 from typing import Iterable
 
 import polars as pl
 import pytest
+from pg_cluster import PASSWORD, PORT, USER, Cluster
 
+from kstock import db
 from kstock.config.settings import Settings
 from kstock.storage.duckdb import DuckStore
 from kstock.storage.parquet import ParquetStore
@@ -44,6 +47,48 @@ def _no_live_env(monkeypatch) -> None:
     for name in ("SOURCE", "INTERVAL_S", "MAX_INTERVAL_S", "DAILY_REQUESTS", "MAX_SYMBOLS"):
         monkeypatch.delenv(f"KSTOCK_LIVE_{name}", raising=False)
     monkeypatch.delenv("FUGLE_API_KEY", raising=False)
+
+
+_cluster = Cluster()
+
+
+class PgDatabase:
+    """一個測試專用的資料庫；第一次開連線池時才真的建立。"""
+
+    def __init__(self) -> None:
+        self.cluster = _cluster
+        self.name = f"t_{uuid.uuid4().hex}"
+        self.created = False
+
+    def ensure(self) -> PgDatabase:
+        """子程序要用時先呼叫：它們不經過本程序的攔截，不會自動建立。"""
+        if not self.created:
+            self.created = True
+            self.cluster.create(self.name)
+        return self
+
+
+@pytest.fixture(autouse=True)
+def pg(monkeypatch) -> Iterable[PgDatabase]:
+    """每個測試一個拋棄式資料庫。`.env` 的資料庫設定一律蓋掉，連往別處的直接失敗。"""
+    database = PgDatabase()
+    values = {"HOST": str(_cluster.socket_dir), "PORT": str(PORT), "NAME": database.name, "USER": USER, "PASSWORD": PASSWORD}
+    for key, value in values.items():
+        monkeypatch.setenv(f"KSTOCK_DB_{key}", value)
+    original = db.Database.__init__
+
+    def guarded(self, settings: Settings, **kwargs) -> None:
+        if settings.db_host != str(_cluster.socket_dir):
+            raise RuntimeError(f"測試不得連到拋棄式叢集以外的資料庫：{settings.db_host}:{settings.db_port}")
+        if settings.db_name == database.name:
+            database.ensure()
+        original(self, settings, **kwargs)
+
+    monkeypatch.setattr(db.Database, "__init__", guarded)
+    yield database
+    db.close_all()
+    if database.created:
+        _cluster.drop(database.name)
 
 
 @pytest.fixture

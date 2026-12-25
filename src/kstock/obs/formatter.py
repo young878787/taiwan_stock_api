@@ -56,6 +56,7 @@ _SECRET_SETTINGS = (
     "shioaji_secret",
     "alert_webhook",
     "api_token",
+    "db_password",
     "openai_api_key",
     "deepseek_api_key",
     "openrouter_api_key",
