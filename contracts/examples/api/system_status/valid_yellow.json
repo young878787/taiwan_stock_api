@@ -30,7 +30,7 @@
     {
       "rule": "quality_mismatch",
       "light": "yellow",
-      "detail": "cross_check 2026-12-18：3 檔收盤價官方與 FinMind 不一致"
+      "detail": "cross_check 2026-12-18：官方更正 3 筆"
     }
   ],
   "disk_free_gb": 182.5,

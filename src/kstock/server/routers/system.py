@@ -123,7 +123,7 @@ def _snapshot_metrics(snapshot: HealthSnapshot) -> str:
         ("heartbeat_age_s", "collector 最後心跳距今秒數", snapshot.heartbeat_age_s),
         ("disk_free_gb", "資料磁碟剩餘空間", snapshot.disk_free_gb),
         ("quarantine_open", "未處理的隔離批次", snapshot.quarantine_open),
-        ("quality_mismatch", "跨來源不一致件數", snapshot.quality_mismatch),
+        ("quality_mismatch", "次日校驗的官方更正件數", snapshot.quality_mismatch),
     )
     for name, help_text, value in plain:
         if value is not None:

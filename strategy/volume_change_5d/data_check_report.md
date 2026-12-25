@@ -1,7 +1,7 @@
 # daily_pv.h5 資料來源與品質驗證
 
 - h5：`/home/owo/taiwan_stock_api/data/qlab/factor_source_data_tw/daily_pv.h5`（400,923 列）
-- parquet 資料庫：`/home/owo/taiwan_stock_api/data/normalized/daily`（kstock 台股日K，入庫來源 FinMind/TWSE/yfinance）
+- parquet 資料庫：`/home/owo/taiwan_stock_api/data/normalized/daily`（kstock 台股日K，入庫來源為 TWSE 與當時的第三方來源）
 
 | # | 檢查項 | 結果 |
 |---|---|---|
@@ -17,7 +17,7 @@
 | 10 | close 無 0/負值 | ⚠️ ≤0 共 112 列（來源 parquet 同位置亦為 0 → 上游停牌資料；回測端視為缺價防禦） |
 | 11 | close 無 NaN/inf | ✅ NaN/inf 共 0 列 |
 | 12 | 無 factor 缺日洞（孤立 1.0） | ✅ 0 列（前後日因子都 <0.9 卻單日 =1.0）——缺日 fallback 所致，會讓復權價單日假跳 |
-| 13 | 復權價非停牌日跳動 >60%（除權息未回調等） | ⚠️ 6 次 / 6 檔（另有 208 次停牌 0 收盤造成的跳動，歸上游資料）；殘留者通常為減資/股票分割/面額變更（FinMind TaiwanStockCapitalReductionReferencePrice / ParValueChange 可再涵蓋） |
+| 13 | 復權價非停牌日跳動 >60%（除權息未回調等） | ⚠️ 6 次 / 6 檔（另有 208 次停牌 0 收盤造成的跳動，歸上游資料）；殘留者通常為減資/股票分割/面額變更（減資參考價、面額變更資料可再涵蓋） |
 | 14 | $factor 範圍合理 | ✅ min=0.2655, max=1（1.0=無除權息；跳變=復權調整） |
 
 **結論：通過，2 項已知限制**（14 項檢查；⚠️ = 已知限制、不影響回測防禦）

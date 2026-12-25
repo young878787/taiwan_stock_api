@@ -1,4 +1,4 @@
--- 回測第二版（ADR 0015）：獨立服務以這張表當佇列。第一版的紀錄 engine = 1，保留供查看，可用新引擎重跑
+-- 回測第二版（ADR 0016）：獨立服務以這張表當佇列。第一版的紀錄 engine = 1，保留供查看，可用新引擎重跑
 ALTER TABLE app.backtest_runs
     ADD COLUMN engine smallint NOT NULL DEFAULT 1,
     ADD COLUMN kind text NOT NULL DEFAULT 'backtest' CHECK (kind IN ('backtest', 'optimization')),

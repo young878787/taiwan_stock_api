@@ -47,7 +47,7 @@ def make_settings(tmp_path: Path, **kwargs) -> Settings:
         data_dir=tmp_path / "data",
         log_dir=tmp_path / "logs",
         run_dir=tmp_path / "run",
-        finmind_token="secret-finmind-token",
+        fugle_api_key="secret-fugle-key",
         alert_webhook="",
         **kwargs,
     )

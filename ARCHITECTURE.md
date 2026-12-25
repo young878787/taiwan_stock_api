@@ -3,7 +3,7 @@
 台股量化研究資料管道與看盤終端，套件名 `kstock`，另含 `qlab` 子專案（Qlib + RD-Agent 因子研究）與 `web/` 前端。完整設計見 `docs/design/taiwan_stock_api_architecture_summary.md`，資料層與研究層分層見 `docs/design/layering_and_universe_design.md`。
 
 ```
-adapters（FinMind／TWSE／yfinance）→ normalizers → models/schema.py
+adapters（TWSE／TPEx／ISIN 一覽表）→ normalizers → models/schema.py
   → MarketStore：PostgreSQL market schema（正本）＋ data/normalized/<table>/year=YYYY/data.parquet（快取）
   → DuckStore：view 直接 read_parquet(glob)，不落 .db 檔
   → features（技術指標）／ backtest（向量化引擎）
@@ -26,7 +26,7 @@ daemon 排程呼叫入庫與重建兩步；狀態寫 PostgreSQL ops schema，ser
 
 | 路徑 | 職責 |
 |---|---|
-| `src/kstock/adapters/` | FinMind／TWSE／TPEx／Yahoo Finance 資料來源 Adapter；`intraday/` 是盤中與分K 來源（MIS、Fugle） |
+| `src/kstock/adapters/` | TWSE／TPEx 與 ISIN 一覽表的資料來源 Adapter；`intraday/` 是盤中與分K 來源（MIS、Fugle） |
 | `src/kstock/normalizers/` | 成交量單位、價格還原等標準化 |
 | `src/kstock/models/schema.py` | Normalized Schema（`TABLES`、`TABLE_DTYPES`） |
 | `src/kstock/db/` | 最底層：PostgreSQL 連線池、交易、結構遷移（`migrations/`）、`pg_dump` 備份；只依賴 psycopg 與 `kstock.config` |
@@ -43,7 +43,7 @@ daemon 排程呼叫入庫與重建兩步；狀態寫 PostgreSQL ops schema，ser
 | `src/kstock/server/` | 唯一的對外入口（`python -m kstock.server`）：API v2（規格 `contracts/openapi.v2.json`）、`auth/`（把關與登入）、`static/`（前端與 K 線分塊）、`data`（依資料版本快取的查詢結果） |
 | `src/kstock/daemon/` | 常駐排程（`python -m kstock.daemon`）：依 `contracts/jobs.json` 觸發、重試、補跑 |
 | `src/kstock/ops/` | 維運 CLI：`status`、`jobs`、`logs`、`payload`、`rerun`、`alerts`、`rebuild-cache`、`user`（帳號管理） |
-| `src/kstock/backfill*.py`、`coverage.py` | 歷史回補：`--official` 走官方全市場逐日表，否則走 FinMind；`coverage` 產覆蓋率報告；`backfill_intraday` 以 Fugle 補 15 分K（選配） |
+| `src/kstock/backfill*.py`、`coverage.py` | 歷史回補：官方全市場逐日表；`coverage` 產覆蓋率報告；`backfill_intraday` 以 Fugle 補 15 分K（選配） |
 | `src/kstock/pipeline/`、`update.py` | 資料更新管道、增量更新 CLI |
 | `src/qlab/` | 因子研究根層：`__main__`（CLI）、`config`、`factor_report`（因子清單與截面 IC）、`factor_analysis`（Qlib 原生路徑）、`universe`（`UniverseSpec`，宇宙語意單一來源） |
 | `src/qlab/backtest/` | 因子投組回測。依賴單向：`loading`（資料與宇宙、PIT 資格）、`portfolio`（訊號與投組引擎）→ `ledger`（交易明細）→ `timing`（執行時點）；`report`（報告組裝）→ `portfolio`；`runners`（入口編排）→ 其餘全部；另有 `benchmark`（TAIEX 報酬指數基準） |

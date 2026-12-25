@@ -37,7 +37,7 @@ def bars(symbol: str, dates: list[date], close: list[float | None] | None = None
             "volume_shares": [0 if c is None else 1000 * (i + 1) for i, c in enumerate(close)],
             "turnover_twd": [0.0 if c is None else 123456.0 * (i + 1) for i, c in enumerate(close)],
             "trade_count": [1] * len(dates),
-            "source": ["finmind"] * len(dates),
+            "source": ["legacy"] * len(dates),
         },
         schema=TABLE_DTYPES["daily"],
     )

@@ -1,8 +1,10 @@
 import numpy as np
 import pandas as pd
+import polars as pl
 import pytest
 
-
+from kstock.models.schema import TABLE_DTYPES
+from qlab.backtest import benchmark
 
 
 def _flat_close(n_days=10, n_sym=4, start=100.0):
@@ -169,3 +171,45 @@ def test_build_signals_rejects_short():
     factor = pd.DataFrame({"A": [1.0, 1, 1, 1], "B": [0.0, 0, 0, 0]}, index=idx)
     with pytest.raises(ValueError, match="top/bottom"):
         build_signals(factor, top_n=1, rebalance_days=2, direction="short")
+
+
+def _index_rows(store, index_id: str, closes: dict[str, float]) -> None:
+    rows = [
+        {"index_id": index_id, "date": pd.Timestamp(day).date(), "open": None, "high": None, "low": None,
+         "close": close, "source": "twse"}
+        for day, close in closes.items()
+    ]
+    store.write_normalized("index_daily", pl.DataFrame(rows, schema=TABLE_DTYPES["index_daily"]))
+
+
+@pytest.fixture
+def index_store(store, test_settings, monkeypatch):
+    monkeypatch.setattr(benchmark, "kstock_settings", test_settings)
+    return store
+
+
+def test_benchmark_reads_total_return_index_from_the_store(index_store):
+    """跨年、只取區間內的日子，且只用含息指數（加權指數不得混入）。"""
+    _index_rows(index_store, "TAIEX_TRI", {"2023-12-28": 50.0, "2023-12-29": 100.0, "2024-01-02": 110.0, "2024-01-03": 99.0})
+    _index_rows(index_store, "TAIEX", {"2023-12-29": 1.0, "2024-01-02": 9.0})
+    returns, label = benchmark.load_taiex_daily_returns(pd.Timestamp("2023-12-29"), pd.Timestamp("2024-01-03"))
+    assert label == "臺灣大盤 TAIEX 報酬指數（含息）"
+    assert list(returns.index) == [pd.Timestamp("2024-01-02"), pd.Timestamp("2024-01-03")]
+    assert returns.tolist() == pytest.approx([0.1, -0.1])
+
+
+def test_benchmark_without_total_return_index_is_none(index_store):
+    span = pd.Timestamp("2024-01-01"), pd.Timestamp("2024-01-31")
+    assert benchmark.load_taiex_daily_returns(*span) is None  # 整張表都沒有
+    _index_rows(index_store, "TAIEX", {"2024-01-02": 100.0, "2024-01-03": 101.0})
+    assert benchmark.load_taiex_daily_returns(*span) is None  # 只有未含息指數，不充數
+
+
+def test_resolve_benchmark_prefers_the_market_and_falls_back_to_equal_weight(index_store):
+    from qlab.backtest.portfolio import _resolve_benchmark
+
+    close = _flat_close(n_days=40)
+    assert _resolve_benchmark(close)[2] == "基準"
+    _index_rows(index_store, "TAIEX_TRI", {f"{day:%Y-%m-%d}": 100.0 + n for n, day in enumerate(close.index)})
+    daily, label, short = _resolve_benchmark(close)
+    assert (label, short, len(daily)) == ("臺灣大盤 TAIEX 報酬指數（含息）", "大盤", 39)

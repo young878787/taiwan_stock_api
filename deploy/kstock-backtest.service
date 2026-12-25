@@ -1,4 +1,4 @@
-# kstock 回測服務（ADR 0015）：從資料庫的佇列一次取一件計算。當掉或超過記憶體上限都不影響看盤。
+# kstock 回測服務（ADR 0016）：從資料庫的佇列一次取一件計算。當掉或超過記憶體上限都不影響看盤。
 # 佔位同 kstock-collector.service。
 [Unit]
 Description=kstock 回測服務

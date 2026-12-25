@@ -19,24 +19,19 @@ def test_env_overrides_data_dir(monkeypatch, tmp_path):
 
 
 def test_constructor_values_honored_without_env(monkeypatch, tmp_path):
-    monkeypatch.delenv("FINMIND_VOLUME_UNIT", raising=False)
-    monkeypatch.delenv("FINMIND_TOKEN", raising=False)
+    monkeypatch.delenv("FUGLE_API_KEY", raising=False)
+    monkeypatch.delenv("TWSE_BASE_URL", raising=False)
     monkeypatch.delenv("KSTOCK_DATA_DIR", raising=False)
-    s = Settings(data_dir=tmp_path / "x", finmind_token="abc", finmind_volume_unit="shares")
+    s = Settings(data_dir=tmp_path / "x", fugle_api_key="abc", twse_base_url="https://twse.test")
     assert s.data_dir == tmp_path / "x"
-    assert s.finmind_token == "abc"
-    assert s.finmind_volume_unit == "shares"
-
-
-def test_finmind_data_url(tmp_path):
-    s = Settings(finmind_base_url="https://api.finmindtrade.com/api/v4")
-    assert s.finmind_data_url == "https://api.finmindtrade.com/api/v4/data"
+    assert s.fugle_api_key == "abc"
+    assert s.twse_base_url == "https://twse.test"
 
 
 def test_keys_placeholder_allowed_empty():
     s = Settings()
     assert isinstance(s.shioaji_key, str)
-    assert isinstance(s.finmind_token, str)
+    assert isinstance(s.fugle_api_key, str)
 
 # ── 服務層路徑與可觀測性設定（WP-J） ──────────────────────────────
 _SERVICE_ENV = (
@@ -138,7 +133,7 @@ def test_live_env_overrides_and_hides_the_key(live_env):
 @pytest.mark.parametrize(
     ("name", "value"),
     [
-        ("SOURCE", "yahoo"),
+        ("SOURCE", "nowhere"),
         ("INTERVAL_S", "3"),  # 短於來源宣告的 5 秒
         ("INTERVAL_S", "90"),  # 大於放慢上限
         ("DAILY_REQUESTS", "4001"),

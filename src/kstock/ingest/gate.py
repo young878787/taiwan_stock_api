@@ -2,7 +2,7 @@
 
 列數門檻：該市場前一個有官方來源資料的日期（往前 14 天內）列數 × 0.95
 （法人 × 0.7：官方只列當日有法人買賣的證券，檔數隨交易起伏，2014-12-02 上櫃 430 → 375）；
-沒有官方資料可比時（現況正本只有 FinMind 上市資料、沒有上櫃）用絕對下限。
+沒有官方資料可比時（空庫，或前 14 天只有舊來源的列）用絕對下限。
 下限依 A0 樣本實際檔數（裁切至宇宙後，2026-12：上市行情約 1,400、上櫃行情約 1,020、
 上市法人約 1,350、上櫃法人約 890、上市融資券約 1,320、上櫃融資券約 930）保守訂定；
 歷史日期檔數較少，回補（WP-A4）要自己傳 `floors`。
@@ -33,8 +33,6 @@ TABLE_RATIOS: Mapping[str, float] = {"institutional": 0.7}  # 其餘表用 RATIO
 _OFFICIAL_SOURCE = {"TSE": "twse", "OTC": "tpex"}
 _LOOKBACK = timedelta(days=14)
 _PRICES = ("open", "high", "low", "close")
-# open 可能落在 [low, high] 外的來源（AGENTS.md「已知限制」：FinMind 興櫃／上櫃時期資料）
-_RELAXED_OPEN_SOURCES = ("finmind",)
 
 _log = get_logger("quality", "gate")
 
@@ -43,12 +41,11 @@ def _price_problems(frame: pl.DataFrame) -> list[tuple[str, pl.Expr]]:
     """回傳 (說明, 違規列條件)。四個價格全空是合法的（當日無整股成交）。"""
     open_, high, low, close = (pl.col(c) for c in _PRICES)
     nulls = pl.sum_horizontal(pl.col(c).is_null() for c in _PRICES)
-    strict_open = ~pl.col("source").is_in(_RELAXED_OPEN_SOURCES)
     return [
         ("價格欄部分缺值", (nulls > 0) & (nulls < len(_PRICES))),
         ("收盤價不大於 0", close <= 0),
         ("最高、最低、收盤價關係不合", (low > high) | (close > high) | (close < low)),
-        ("開盤價超出高低價", strict_open & ((open_ > high) | (open_ < low))),
+        ("開盤價超出高低價", (open_ > high) | (open_ < low)),
     ]
 
 

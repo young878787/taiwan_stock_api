@@ -14,22 +14,21 @@ from kstock.obs import TAIPEI, get_logger, log_event, setup_logging, shutdown_lo
 from kstock.obs.formatter import Masker
 
 WEBHOOK = "https://ntfy.example.test/my-private-topic-991"
-TOKEN = "fm-settings-token-0001"
+TOKEN = "fugle-key-3333"
 
 
 @pytest.fixture
 def capture(tmp_path, monkeypatch):
     for name in ("KSTOCK_LOG_DIR", "KSTOCK_LOG_LEVEL", "KSTOCK_LOG_LEVELS", "KSTOCK_ALERT_WEBHOOK"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.delenv("FINMIND_TOKEN", raising=False)
+    monkeypatch.delenv("FUGLE_API_KEY", raising=False)
     settings = Settings(
         data_dir=tmp_path / "data",
-        finmind_token=TOKEN,
         shioaji_key="sj-key-7777",
         shioaji_secret="sj-secret-8888",
         alert_webhook=WEBHOOK,
         db_password="db-pass-5555",
-        fugle_api_key="fugle-key-3333",
+        fugle_api_key=TOKEN,
     )
     stream = io.StringIO()
     setup_logging(settings, clock=lambda: datetime(2026, 12, 22, 9, 0, tzinfo=TAIPEI), stream=stream)
@@ -45,7 +44,8 @@ def capture(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     ("message", "secret"),
     [
-        ("GET https://api.finmindtrade.com/api/v4/data?dataset=x&token=unknownTok123", "unknownTok123"),
+        ("GET https://api.vendor.test/v4/data?dataset=x&token=unknownTok123", "unknownTok123"),
+        ("VENDOR_TOKEN=left-in-env-42", "left-in-env-42"),
         ("https://x.test/a?api_key=K-123456&b=1", "K-123456"),
         ("Authorization: Bearer eyJhbGciOi.payload.sig", "eyJhbGciOi.payload.sig"),
         ("headers={'Authorization': 'Basic dXNlcjpwYXNz'}", "dXNlcjpwYXNz"),
@@ -59,7 +59,6 @@ def capture(tmp_path, monkeypatch):
         ("proxy http://user:hunter2pw@proxy.test:8080", "hunter2pw"),
         (f"literal {TOKEN} in text", TOKEN),
         (f"webhook {WEBHOOK} failed", "my-private-topic-991"),
-        ("X-API-KEY fugle-key-3333", "fugle-key-3333"),
         ("shioaji sj-key-7777 / sj-secret-8888 / api-bearer-5555", "sj-secret-8888"),
     ],
 )
@@ -79,9 +78,9 @@ def test_exception_message_with_token_url_is_masked(capture):
     transport = httpx.MockTransport(lambda request: httpx.Response(402, request=request))
     with httpx.Client(transport=transport, timeout=5) as client:
         try:
-            client.get("https://api.finmindtrade.com/api/v4/data", params={"token": "live-token-abc"}).raise_for_status()
+            client.get("https://api.vendor.test/v4/data", params={"token": "live-token-abc"}).raise_for_status()
         except httpx.HTTPStatusError:
-            get_logger("ingest").exception("finmind 失敗")
+            get_logger("ingest").exception("抓取失敗")
     out = capture()
     assert "live-token-abc" not in out and "token=***" in out
     assert '"error_type": "rate_limited"' in out
@@ -94,7 +93,7 @@ def test_extra_is_masked_by_key_and_recursively(capture):
         "request",
         symbol="2330",
         headers={"Authorization": "Token plain-9", "x-api-key": "plain-8", "Cookie": "sid=plain-7"},
-        finmind_token="plain-6",
+        vendor_token="plain-6",
         nested=[{"shioaji_secret": "plain-5"}, f"see {TOKEN}"],
         prompt_tokens=10,
     )

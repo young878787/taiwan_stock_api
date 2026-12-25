@@ -136,7 +136,7 @@ def test_schema_change_fails_immediately_without_retry(tmp_path):
 
     def changed(ctx):
         ctx.official.last = RawResponse("twse", "T86", "https://example.invalid", {}, b'{"x":1}')
-        return UpstreamSchemaChanged("欄位改了 token=secret-finmind-token")
+        return UpstreamSchemaChanged("欄位改了 token=secret-fugle-key")
 
     harness = Harness(tmp_path, at(MON, "16:00"))
     harness.jobs.script["institutional"] = [changed]
@@ -149,10 +149,10 @@ def test_schema_change_fails_immediately_without_retry(tmp_path):
     (row,) = harness.rows("institutional")
     assert row["state"] == "failed" and row["attempt"] == 1
     assert row["error_type"] == "upstream_schema_changed"
-    assert "secret-finmind-token" not in row["message"] and "twse-T86.json.gz" in row["message"]
+    assert "secret-fugle-key" not in row["message"] and "twse-T86.json.gz" in row["message"]
     assert ("job_failed", "institutional") in open_alerts(harness)
     logs = "".join(p.read_text(encoding="utf-8") for p in harness.settings.log_dir.glob("**/*.jsonl"))
-    assert "job_failed" in logs and "secret-finmind-token" not in logs
+    assert "job_failed" in logs and "secret-fugle-key" not in logs
 
 
 def test_quality_gate_quarantines_and_alerts_until_next_success(tmp_path):

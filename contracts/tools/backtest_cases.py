@@ -45,12 +45,12 @@ def _sessions(start: str, count: int) -> list[str]:
 
 
 def _stock(sessions, symbol, bars, *, category="stock", events=(), source="twse", early=0) -> dict:
-    """`early`：前幾列的來源是 FinMind（興櫃時期）。"""
+    """`early`：前幾列是非官方舊列（興櫃時期）。"""
     rows = []
     for i, (day, bar) in enumerate(zip(sessions, bars)):
         if bar != "-":
             prices = [None] * 4 if bar is None else [float(v) for v in (bar if isinstance(bar, tuple) else (bar,) * 4)]
-            rows.append([day, *prices, "finmind" if i < early else source])
+            rows.append([day, *prices, "legacy" if i < early else source])
     return {
         "symbol": symbol,
         "category": category,

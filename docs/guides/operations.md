@@ -152,15 +152,14 @@ PY
 驗證清單與「對 qlab 研究宇宙的影響」見[官方全市場回補](backfill.md)，**開跑前先讀**。
 
 ```bash
-.venv/bin/python -m kstock.backfill --official --dry-run    # 不連網；列請求量與預估時間
-.venv/bin/python -m kstock.backfill --official              # 需連網；同一指令重下即續傳
+.venv/bin/python -m kstock.backfill --dry-run    # 不連網；列請求量與預估時間
+.venv/bin/python -m kstock.backfill              # 需連網；同一指令重下即續傳
 .venv/bin/python -m kstock.ops rerun serving_rebuild        # 先建一次服務層
 deploy/install.sh
 .venv/bin/python -m kstock.ops status
 ```
 
-- `--official` 會拿 collector 鎖（拿不到以 exit 4 結束）。**不帶 `--official` 的 FinMind 回補不拿鎖**，
-  同樣要先停 collector，只能靠操作順序。
+- 回補會拿 collector 鎖（拿不到以 exit 4 結束）。
 - collector 首次啟動時，補跑起點是 `daily` 的最後日期（沒有資料就是今天），最多回補 30 天；更早的缺口用 backfill。
 - 剛裝好、表還是空的時候會先發三則「沒有任何資料」告警，資料進來後自動解除。
 
@@ -259,7 +258,7 @@ zcat data/logs/payloads/<run_id>/<檔名>.json.gz | python3 -m json.tool | head 
 | `job_failed` | 紅 | 某工作最近一次結果是失敗 | SOP 3～5 |
 | `quarantine_open` | 紅 | `data/quarantine/` 有批次 | §8.5 |
 | `disk_low` | 黃／紅 | 剩餘 < 10 GB／< 2 GB | §8.4 |
-| `quality_mismatch` | 黃 | `cross_check` 有跨來源不一致 | `ops logs --category quality --since 3d`；下次比對無差異即解除 |
+| `quality_mismatch` | 黃 | `cross_check` 重抓官方表後有更正（已自動覆寫） | `ops logs --category quality --since 3d`；下次重抓無更正即解除 |
 | `live_daily_limit` | 只告警 | 盤中行情到達當日請求上限，當天停止查詢，隔天自動恢復 | 不用處理；常發生就查是否有人調短間隔 |
 | `rate_limited` | 黃 | 同一工作 1 小時內被限流 3 次以上 | §8.3 |
 
@@ -321,7 +320,7 @@ for t in json.load(sys.stdin)["tables"]: print(t.get("fields"))'
 
 ### 8.3 限流
 
-TWSE 是突發式限流（HTTP 428 或 HTML 封鎖頁），FinMind 是 402／429。collector 會自己退避重試。
+TWSE 是突發式限流（HTTP 428 或 HTML 封鎖頁）。collector 會自己退避重試。
 期間**不要**反覆 `ops rerun` 或同時跑 backfill；同一出口 IP 的其他抓取程式也要停。截止後仍失敗，隔幾十分鐘再 `rerun` 一次。
 
 ### 8.4 磁碟滿

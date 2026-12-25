@@ -90,7 +90,7 @@ PostgreSQL 是正本，Parquet 是可以隨時由它重建的快取。讀 Parque
 
 | 項目 | 內容 |
 |---|---|
-| 寫入入口 | 新增 `kstock.storage.market.MarketStore`；每日採集、分K 入庫、官方與 FinMind 回補、`instruments` 全部改走它。`ParquetStore` 只剩讀取與寫快取檔 |
+| 寫入入口 | 新增 `kstock.storage.market.MarketStore`；每日採集、分K 入庫、官方與舊資料商回補、`instruments` 全部改走它。`ParquetStore` 只剩讀取與寫快取檔 |
 | 寫入順序 | ① 用現有合併規則算出新增與更新列（來源優先序 HB-16 不變）→ ② 寫好 Parquet 暫存檔並算雜湊 → ③ 一個交易寫入資料列與該雜湊 → ④ 暫存檔換成正式檔 |
 | 中途當機 | ③ 之前：兩邊都沒變。③ 與 ④ 之間：檔案雜湊與 `partition_state` 不符，collector 啟動與每次寫入前會發現，由 PostgreSQL 重建該檔 |
 | 每週核對 | `weekly_refresh` 逐表逐年比對兩邊內容，不符就告警 |

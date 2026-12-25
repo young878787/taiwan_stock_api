@@ -1,6 +1,6 @@
 # 0004 看盤／繪圖／回測 Web 終端的目標架構
 
-- 狀態：採用（後果段「新增 ast-grep 規則（禁止 print）由 WP-J 實作」已由 [0005](0005-hard-boundaries.md) 提前落地；第 7 條的成本口徑由 [0006](0006-cost-by-security-type.md) 補充為依證券類別計）；契約由 [0007](0007-wp0-contracts.md) 定案；第 1 條「FinMind 只做歷史回補」被 [0008](0008-official-history-sources.md) 修改為歷史回補也以官方為主、FinMind 校驗與補洞，第 9 條的價量工作由 0008 補充為兩段；分K 與盤中行情的來源、程序位置與推播方式被 [0012](0012-intraday-in-api-process.md) 修改；第 2 條的儲存、設計文件 D2 與 D9 的認證被 [0014](0014-single-release-postgres.md) 修改
+- 狀態：採用（後果段「新增 ast-grep 規則（禁止 print）由 WP-J 實作」已由 [0005](0005-hard-boundaries.md) 提前落地；第 7 條的成本口徑由 [0006](0006-cost-by-security-type.md) 補充為依證券類別計）；契約由 [0007](0007-wp0-contracts.md) 定案；第 1 條「舊資料商只做歷史回補」被 [0008](0008-official-history-sources.md) 修改為歷史回補也以官方為主、舊資料商校驗與補洞，第 9 條的價量工作由 0008 補充為兩段；分K 與盤中行情的來源、程序位置與推播方式被 [0012](0012-intraday-in-api-process.md) 修改；第 2 條的儲存、設計文件 D2 與 D9 的認證被 [0014](0014-single-release-postgres.md) 修改
 - 日期：2026-12-21
 - 來源：[設計文件](../design/trading_terminal_architecture.md)；使用者 2026-12-21 的決定（§13 全部採建議值，另追加常駐採集服務與日誌除錯架構）
 
@@ -8,11 +8,11 @@
 
 要做一個可看盤、畫線、即時重算指標、規劃交易、檢視回測的自架 Web 終端，要求載入極快、全市場至少 10 年資料，資料由伺服器每日自動從官方端點入庫，Shioaji 為輔，以 FastAPI 統一對外，之後交給多個 agent 平行實作。
 
-2026-12-21 盤點：daily 1,260,047 列、444 檔、2008-01-02 ~ 2026-12-17，全部來自 FinMind（非全市場）；TPEx 每日端點未解；`features/technical.py` 的 RSI 以 ewm 近似並補 50，與看盤慣例不同；既有 FastAPI 只有作業用 SQLite CRUD；無前端、無排程、無結構化日誌（`src/kstock` 有 45 處 `print`／`logging`，混用）；repo 的 `log/` 被 RD-Agent 執行期產物佔用。
+2026-12-21 盤點：daily 1,260,047 列、444 檔、2008-01-02 ~ 2026-12-17，全部來自舊資料商（非全市場）；TPEx 每日端點未解；`features/technical.py` 的 RSI 以 ewm 近似並補 50，與看盤慣例不同；既有 FastAPI 只有作業用 SQLite CRUD；無前端、無排程、無結構化日誌（`src/kstock` 有 45 處 `print`／`logging`，混用）；repo 的 `log/` 被 RD-Agent 執行期產物佔用。
 
 ## 決定
 
-1. **資料來源**：每日主路徑改走官方全市場端點（TWSE MI_INDEX＋TPEx），FinMind 只做歷史回補（改成整段區間一次請求），Shioaji 留到 M3 做分K與跨來源校驗。同鍵優先序 `twse = tpex > finmind > shioaji`，取代現行 `keep="last"`。理由：FinMind 免費額度撐不起全市場 × 3 表的每日更新；後寫蓋前寫會讓回補蓋掉官方值。
+1. **資料來源**：每日主路徑改走官方全市場端點（TWSE MI_INDEX＋TPEx），舊資料商只做歷史回補（改成整段區間一次請求），Shioaji 留到 M3 做分K與跨來源校驗。同鍵優先序 `twse = tpex > 舊資料商 > shioaji`，取代現行 `keep="last"`。理由：舊資料商免費額度撐不起全市場 × 3 表的每日更新；後寫蓋前寫會讓回補蓋掉官方值。
 2. **儲存**：Parquet 仍是唯一正本；給前端的服務分塊是衍生物；使用者狀態（`app.sqlite3`）與維運狀態（`ops.sqlite3`）各自單一寫入者。不引入 PostgreSQL。
 3. **復權**：正本只存原始價，因子分開送；圖表預設原始價、可切前復權；回測一律復權。線條以原始價座標儲存。理由：前復權序列每逢除息整段改變，存復權值會讓快取失效、線條漂移。
 4. **傳輸**：自訂欄式二進位格式 KBR1（價格以 int32 存「分」），每檔切 `tail`／`hist` 兩塊，檔名含內容雜湊、永久快取。不採用 Arrow IPC，因為 JS 端函式庫體積和「最快載入」衝突。

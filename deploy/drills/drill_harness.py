@@ -148,7 +148,6 @@ class Drill:
             "KSTOCK_DB_PASSWORD": self.db.db_password,
             "KSTOCK_LIVE_SOURCE": "off",
             "KSTOCK_ALERT_WEBHOOK": self.sink.url,
-            "FINMIND_TOKEN": "",
             "KSTOCK_DRILL_WORKDIR": str(self.dir),
             "KSTOCK_DRILL_OFFSET_S": f"{self.offset:.3f}",
             "KSTOCK_DRILL_JOBS": jobs,

@@ -64,7 +64,7 @@ flowchart TD
 | 18:00 | `prices_final` | `ingest/daily_prices.py` | `daily`（最終成交量） |
 | 21:30 | `margin` | `ingest/chips.py` | `margin` |
 | 21:45 | `corporate` | `ingest/corporate.py` | `adj_event` |
-| 次一交易日 08:00 | `cross_check` | `ingest/reconcile.py` | 重抓官方更正；FinMind 只比對 |
+| 次一交易日 08:00 | `cross_check` | `ingest/reconcile.py` | 重抓官方表覆寫更正 |
 | 次一交易日 08:20 | `issued_shares` | `ingest/chips.py` | `issued_shares` |
 | 週日 10:00 | `weekly_refresh` | `universe/weekly_refresh.py` | 標的主檔、下市清單、日曆 |
 | 每天 03:00 | `maintenance` | `daemon/registry.py` | 不寫正本；壓縮與清理日誌 |

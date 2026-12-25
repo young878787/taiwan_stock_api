@@ -16,7 +16,7 @@ from kstock.obs import now_taipei
 from kstock.storage.market import MarketStore
 
 D1, D2, D3, D4 = (date(2015, 3, d) for d in (2, 3, 4, 5))
-MARKET_OF = {"twse": "TSE", "tpex": "OTC", "finmind": "TSE"}
+MARKET_OF = {"twse": "TSE", "tpex": "OTC", "legacy": "TSE"}
 
 
 def _bars(rows: list[tuple], close: float = 10.0) -> pl.DataFrame:
@@ -42,8 +42,8 @@ def _simple(table: str, keys: list[tuple]) -> pl.DataFrame:
 @pytest.fixture
 def settings(test_settings):
     store = MarketStore(settings_=test_settings)
-    # 回補前：只有 FinMind
-    store.write_normalized("daily", _bars([("2330", D1, "finmind"), ("2330", D3, "finmind")], close=11.0))
+    # 回補前：只有非官方舊列
+    store.write_normalized("daily", _bars([("2330", D1, "legacy"), ("2330", D3, "legacy")], close=11.0))
     ensure_backup(test_settings, now_taipei())
     official = [(s, d, "twse") for s in ("2330", "2317") for d in (D1, D2, D4)]
     official += [("8069", d, "tpex") for d in (D1, D2, D4)]
@@ -51,11 +51,11 @@ def settings(test_settings):
     official += [(s, d, "twse") for s in ("3018", "1111", "1112") for d in (D1, D4)]
     official += [("1113", D1, "twse")]
     store.write_normalized("daily", _bars(official))
-    extra = [(s, D1, "finmind") for s in ("4999", "6488", "2432")]
-    extra += [("3018", D2, "finmind"), ("1111", D2, "finmind", 0), ("1112", D2, "finmind"), ("1113", D2, "finmind")]
+    extra = [(s, D1, "legacy") for s in ("4999", "6488", "2432")]
+    extra += [("3018", D2, "legacy"), ("1111", D2, "legacy", 0), ("1112", D2, "legacy"), ("1113", D2, "legacy")]
     store.write_normalized("daily", _bars(extra))
     store.write_normalized("margin", _simple("margin", [("3018", D2, "twse"), ("2330", D1, "twse")]))
-    store.write_normalized("institutional", _simple("institutional", [("2330", D1, "twse"), ("8069", D1, "finmind")]))
+    store.write_normalized("institutional", _simple("institutional", [("2330", D1, "twse"), ("8069", D1, "legacy")]))
 
     manifests = test_settings.data_dir / "universe" / "manifests"
     manifests.mkdir(parents=True)
@@ -98,24 +98,24 @@ def test_days_rows_and_sources_per_market_year(report):
     assert (tse["trading_days"], tse["official_days"], tse["missing_days"]) == (4, 3, 1)
     assert tse["expected_rows"] == 15
     assert tse["estimated_rows"] == 2  # 缺日以上市存在區間 manifest 推估
-    assert tse["sources"] == {"official": 15, "finmind": 8, "other": 0}
+    assert tse["sources"] == {"official": 15, "other": 8}
     assert report["missing"]["daily/TSE"] == ["2015-03-04"]
     assert _row(report, "daily", "OTC")["estimated_rows"] is None
     assert report["missing"]["margin/TSE"] == ["2015-03-04", "2015-03-05"]
 
 
-def test_institutional_market_follows_daily_for_finmind_rows(report):
+def test_institutional_market_follows_daily_for_unofficial_rows(report):
     tse = _row(report, "institutional", "TSE")
-    assert tse["sources"] == {"official": 1, "finmind": 0, "other": 0}
-    assert sum(r["sources"]["finmind"] for r in report["coverage"] if r["table"] == "institutional") == 1
+    assert tse["sources"] == {"official": 1, "other": 0}
+    assert sum(r["sources"]["other"] for r in report["coverage"] if r["table"] == "institutional") == 1
 
 
 def test_overridden_rows_come_from_audit_logs(report):
     assert report["overridden"] == {"daily": 8, "margin": 4}
 
 
-def test_unlisted_finmind_rows_are_classified_not_removed(report):
-    classes = {(r["symbol"]): r["class"] for r in report["unlisted_finmind"]["symbols"]}
+def test_unlisted_old_rows_are_classified_not_removed(report):
+    classes = {(r["symbol"]): r["class"] for r in report["unlisted"]["symbols"]}
     assert classes["4999"].startswith("官方從未列出")
     assert classes["6488"].startswith("興櫃期間")
     assert classes["2432"].startswith("代碼重用")
@@ -157,7 +157,7 @@ def test_summary_is_compact(report):
     summary = coverage.summarize(report)
     assert summary["totals"]["daily/TSE"]["missing_days"] == 1
     assert summary["totals"]["daily/TSE"]["recent_missing"] == ["2015-03-04"]
-    assert "symbols" not in summary["unlisted_finmind"]
+    assert "symbols" not in summary["unlisted"]
     json.dumps(summary)
 
 

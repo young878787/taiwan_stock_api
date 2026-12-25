@@ -152,16 +152,16 @@ def rig(test_settings) -> Rig:
     return Rig(test_settings, at(TUE, "09:00"))
 
 
-def _seed_finmind(rig: Rig, days: list[date]) -> None:
+def _seed_old(rig: Rig, days: list[date]) -> None:
     bars = make_daily_bars("2330", [d.isoformat() for d in days], [500.0] * len(days))
-    rig.store.write_normalized("daily", bars.with_columns(pl.lit("finmind").alias("source")))
+    rig.store.write_normalized("daily", bars.with_columns(pl.lit("legacy").alias("source")))
 
 
 # ---------------------------------------------------------------- 基本流程
 
 
 def test_backfills_both_markets_and_records_each_unit(rig):
-    _seed_finmind(rig, [FRI, MON])
+    _seed_old(rig, [FRI, MON])
     assert rig.run() == 0
     daily = rig.rows("daily", MON)
     assert set(daily["source"]) == {"twse", "tpex"} and set(daily["market"]) == {"TSE", "OTC"}
@@ -255,7 +255,7 @@ def test_unknown_weekday_without_data_is_holiday_and_other_tables_skip(rig):
 
 
 def test_known_trading_day_without_data_fails_instead_of_holiday(rig):
-    _seed_finmind(rig, [MON])
+    _seed_old(rig, [MON])
     rig.exchange.trading.discard(MON)
     assert rig.run(tables=("daily",)) == 3
     assert rig.statuses()[("daily", "TSE", "2026-12-21")] == "failed"
@@ -270,7 +270,7 @@ def test_holiday_is_revoked_when_other_market_has_data(rig):
 
 def test_weekend_trading_day_from_existing_data_is_fetched(rig):
     saturday = date(2026, 12, 19)
-    _seed_finmind(rig, [saturday])
+    _seed_old(rig, [saturday])
     rig.exchange.trading.add(saturday)
     assert rig.run(tables=("daily",)) == 0
     assert rig.statuses()[("daily", "TSE", "2026-12-19")] == "done"
@@ -492,7 +492,7 @@ def test_era_floors_follow_sample_sizes():
 
 
 def test_backup_is_made_once_and_verifiable(rig):
-    _seed_finmind(rig, [FRI, MON])
+    _seed_old(rig, [FRI, MON])
     original = (rig.store.normalized_dir / "daily" / "year=2026" / "data.parquet").read_bytes()
     assert rig.run(tables=("daily",), max_requests=2) == 3
     assert rig.run(tables=("daily",)) == 0
@@ -503,7 +503,7 @@ def test_backup_is_made_once_and_verifiable(rig):
 
 def test_database_backup_restores_the_state_before_the_backfill(rig):
     """docs/guides/backfill.md「還原」的步驟：還原資料庫的 market，再由它重建快取檔。"""
-    _seed_finmind(rig, [FRI, MON])
+    _seed_old(rig, [FRI, MON])
     path = rig.store.normalized_dir / "daily" / "year=2026" / "data.parquet"
     original, before = rig.store.states(), pl.read_parquet(path)
     assert rig.run(tables=("daily",)) == 0
@@ -524,7 +524,7 @@ def test_database_backup_restores_the_state_before_the_backfill(rig):
 def test_backup_refused_when_disk_is_short(rig, monkeypatch):
     from collections import namedtuple
 
-    _seed_finmind(rig, [FRI])
+    _seed_old(rig, [FRI])
     usage = namedtuple("usage", "total used free")
     monkeypatch.setattr("kstock.backfill_state.shutil.disk_usage", lambda path: usage(10, 10, 0))
     assert rig.run() == 1
@@ -533,7 +533,7 @@ def test_backup_refused_when_disk_is_short(rig, monkeypatch):
 
 
 def test_dry_run_counts_without_network_or_files(rig):
-    _seed_finmind(rig, [date(2012, 4, 30), date(2012, 5, 2)])
+    _seed_old(rig, [date(2012, 4, 30), date(2012, 5, 2)])
     before = sorted(p for p in Path(rig.settings.data_dir).rglob("*"))
     assert rig.run(start=date(2012, 4, 30), end=date(2012, 5, 2), dry_run=True) == 0
     assert rig.exchange.count() == 0
@@ -541,7 +541,7 @@ def test_dry_run_counts_without_network_or_files(rig):
     text = "\n".join(rig.output)
     # 上市：04-30 行情 1＋法人 3＋融資券 1；05-02 行情 1＋法人 1＋融資券 1；05-01 只探行情 1
     assert "上市主機請求：9" in text and "上櫃主機請求：5" in text
-    assert "31 小時" in text and "FinMind" in text
+    assert "31 小時" in text
 
 
 def test_fixture_templates_exist():
@@ -561,8 +561,9 @@ def cli(test_settings, monkeypatch):
     return seen
 
 
-def test_cli_official_defaults_and_exit_code(cli):
-    assert backfill.main(["--official"]) == 3
+@pytest.mark.parametrize("argv", [[], ["--official"]])  # --official 是相容旗標
+def test_cli_defaults_and_exit_code(cli, argv):
+    assert backfill.main(argv) == 3
     assert cli["run"] == Options()
 
 
@@ -580,6 +581,7 @@ def test_cli_official_passes_every_option(cli):
     "extra",
     [
         "--tables hourly", "--markets EMG", "--until 7pm", "--start 2010-13-01", "--symbols 2330", "--sleep 0",
+        "--write-raw", "--delisted-csv x.csv",
         "--dry-run --accept-quarantine 2015-03-02", "--no-such",
     ],
 )
@@ -591,21 +593,9 @@ def test_cli_official_rejects_bad_input(cli, extra):
     assert code not in (0, 3) and "run" not in cli
 
 
-@pytest.mark.parametrize("flag", ["--refetch", "--status", "--max-requests 3", "--markets TSE"])
-def test_cli_official_only_flags_need_official(cli, flag):
-    assert backfill.main(flag.split()) == 1 and not cli
-
-
-def test_cli_accept_status_and_finmind_symbols(cli, test_settings, capsys):
+def test_cli_accept_and_status(cli, capsys):
     assert backfill.main(["--official", "--accept-quarantine", "2015-03-02", "--accept-quarantine", "margin:OTC:2016-01-04"]) == 0
     assert cli["accept"] == ["2015-03-02", "margin:OTC:2016-01-04"]
-    MarketStore(settings_=test_settings).write_normalized(
-        "daily", make_daily_bars("8069", ["2010-03-01"], [50.0], market="OTC")
-    )
-    MarketStore(settings_=test_settings).write_normalized("daily", make_daily_bars("2330", ["2010-03-01"], [60.0]))
-    capsys.readouterr()
-    assert backfill.main(["--official", "--finmind-symbols"]) == 0
-    assert capsys.readouterr().out == "8069\n"
     assert backfill.main(["--official", "--status"]) == 0
     assert "checkpoint" in capsys.readouterr().out
     assert "run" not in cli

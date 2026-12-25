@@ -331,7 +331,7 @@ def _insti_record(symbol: str, day: date, values: tuple[int, ...]) -> dict:
 def parse_t86(payload: dict, day: date) -> pl.DataFrame | None:
     """T86（2012-05-02 起，12／16／19 欄三種版式）。
 
-    外資＝外陸資（不含外資自營商）；自營商＝自行買賣＋避險。與庫內 FinMind 口徑一致。
+    外資＝外陸資（不含外資自營商）；自營商＝自行買賣＋避險。與庫內舊來源的口徑一致。
     """
     table = _one_table(payload, day, "T86", "證券代號")
     if table is None:

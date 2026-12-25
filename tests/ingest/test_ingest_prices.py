@@ -92,7 +92,7 @@ def test_final_day_is_never_overwritten_with_provisional(env):
 
 def test_official_table_decides_market(env):
     env.store.write_normalized("daily", make_daily_bars("6488", ["2026-12-21"], [1.0], market="TSE")
-                               .with_columns(pl.lit("finmind").alias("source")))
+                               .with_columns(pl.lit("legacy").alias("source")))
     _run(env)
     row = env.row("daily", "6488")
     assert (row["market"], row["source"], row["close"]) == ("OTC", "tpex", 569.0)

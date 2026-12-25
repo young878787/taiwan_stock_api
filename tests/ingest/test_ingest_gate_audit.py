@@ -68,9 +68,9 @@ def test_below_absolute_floor_without_official_history(env):
     assert env.replay.count("tpex/daily_quotes") == 0  # 立即停止，現場回應就是失敗的那一個
 
 
-def test_finmind_rows_are_not_a_baseline(env):
+def test_unofficial_rows_are_not_a_baseline(env):
     env.store.write_normalized("daily", make_daily_bars("2330", ["2026-12-18"], [1000.0])
-                               .with_columns(pl.lit("finmind").alias("source")))
+                               .with_columns(pl.lit("legacy").alias("source")))
     with pytest.raises(QualityGateFailed):
         prices(env.ctx())
 
@@ -136,7 +136,6 @@ def test_check_frame_rules():
     assert check_frame("daily", frame, DAY) == []
     off_open = frame.with_columns(pl.lit(99.0).alias("open"))
     assert check_frame("daily", off_open, DAY)
-    assert check_frame("daily", off_open.with_columns(pl.lit("finmind").alias("source")), DAY) == []
     no_trade = frame.with_columns([pl.lit(None, dtype=pl.Float64).alias(c) for c in ("open", "high", "low", "close")])
     assert check_frame("daily", no_trade, DAY) == []  # 有量無價
     assert check_frame("daily", frame.with_columns(pl.lit(0.0).alias("close")), DAY)

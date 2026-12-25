@@ -81,10 +81,10 @@ def test_neutral_factors_zero_the_day_and_keep_the_rest():
 def test_rows_before_the_first_official_quote_are_dropped():
     days = days_from(date(2025, 11, 25), 4)
     rows = frame(days, [10.0, 11.0, 12.0, 13.0]).with_columns(
-        pl.Series("source", ["finmind", "finmind", "twse", "finmind"])
+        pl.Series("source", ["legacy", "legacy", "twse", "legacy"])
     )
     assert q.listed_rows(rows)["date"].to_list() == days[2:]
-    unofficial = rows.with_columns(pl.lit("finmind").alias("source"))
+    unofficial = rows.with_columns(pl.lit("legacy").alias("source"))
     assert q.listed_rows(unofficial).height == 4
 
 
