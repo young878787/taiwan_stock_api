@@ -237,7 +237,7 @@ def build(target: str, settings: Settings, *, config: str | None = None, overrid
     for where, name, value in (
         *((f"{path} 的 [params]", n, v) for n, v in given["params"].items()),
         *((f"{path} 的 [exits]", n, v) for n, v in given["exits"].items()),
-        *(("--set", *_assignment(text)) for text in assignments),
+        *(("--set", *assigned(text)) for text in assignments),
     ):
         with _at(where):
             if name in values:
@@ -272,7 +272,8 @@ class _at:
             raise StrategyProblem(f"{self.where}：{exc}") from None
 
 
-def _assignment(text: str) -> tuple[str, Any]:
+def assigned(text: str) -> tuple[str, Any]:
+    """`--set` 的一項。"""
     name, sign, raw = text.partition("=")
     if not sign or not name.strip():
         raise StrategyProblem(f"--set 要寫成 名稱=數值，例如 --set entry_n=30；收到 {text}")

@@ -9,46 +9,17 @@ import sys
 from pathlib import Path
 
 import pytest
-from cli_support import ALL, CONTRACTS, MOMENTUM, REPO, TWINS, Kbt, entry_only, link_market, schema_errors, seed_everything
-from conftest import ensure_user
+from cli_support import ALL, MOMENTUM, TWINS, Kbt, entry_only, link_market, saved_market, schema_errors, through_the_service
 
 from kstock.backtest.blocks.base import REGISTRY
-from kstock.backtest.blocks.check import resolve
 from kstock.backtest.cli import commands, store
-from kstock.backtest.worker.service import Worker
-from kstock.config.settings import Settings
-from kstock.userstate import UserStates
-from kstock.userstate.backtests.spec import StrategySpec
-
-_MARKET: dict[str, Settings] = {}
-
 
 @pytest.fixture
-def market(tmp_path_factory) -> Settings:
-    if "one" not in _MARKET:
-        settings = Settings(project_root=REPO, data_dir=tmp_path_factory.mktemp("cli") / "data")
-        seed_everything(settings)
-        _MARKET["one"] = settings
-    return _MARKET["one"]
-
-
-@pytest.fixture
-def kbt(market, tmp_path, capsys, monkeypatch) -> Kbt:
-    return Kbt(tmp_path, link_market(market, tmp_path / "data"), capsys, monkeypatch)
+def kbt(tmp_path, tmp_path_factory, capsys, monkeypatch) -> Kbt:
+    return Kbt(tmp_path, link_market(saved_market(tmp_path_factory), tmp_path / "data"), capsys, monkeypatch)
 
 
 # ---------------------------------------------------------------- V1 與網頁相同
-
-
-def through_the_service(settings: Settings, document: dict) -> tuple[dict, dict]:
-    """同樣的設定用內建積木走回測服務：佇列 → Worker → 結果與交易明細。"""
-    user = UserStates(settings).of(ensure_user(settings).id)
-    spec = resolve(StrategySpec.model_validate(document), CONTRACTS)
-    job, *_ = user.backtests.submit("backtest", spec, name="", spec_hash="0" * 64, data_version="2020-12-29+00000000", request_id="r")
-    assert Worker(settings).run_once()
-    found = user.backtests.get(job)
-    assert found["state"] == "done", found["error"]
-    return found["result"], user.backtests.trades(job)[1]
 
 
 @pytest.mark.parametrize("name", list(TWINS))
@@ -61,6 +32,7 @@ def test_same_numbers_as_the_service(kbt, name):
     params = mine["config"]["params"]
     theirs, trades = through_the_service(
         kbt.settings,
+        "backtest",
         {
             "schema_version": 2, "universe": {"block": "all_common", "params": {}},
             "period": mine["config"]["period"], "entry": {"block": name, "params": params},

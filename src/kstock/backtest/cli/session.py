@@ -119,6 +119,9 @@ class Session:
         path.write_text(json.dumps(vars(inspection), ensure_ascii=False), encoding="utf-8")
         return inspection, False
 
+    def universe_label(self) -> str:
+        return check.universe_label(self.request.universe, check.load_catalog(self.contracts))
+
     def confirm(self, values: Mapping[str, Any], spec: Mapping[str, Any]) -> None:
         """最佳化選出的參數也要通過同樣的檢查，才能拿給使用者看。"""
         evaluator = self.engine.evaluator()
@@ -134,12 +137,12 @@ class Session:
     # ------------------------------------------------------------ 計算
 
     def backtest(self) -> tuple[Ready, Finished]:
-        return self._stable(lambda ready: self.engine.execute("backtest", ready.spec, self._progress, threading.Event()))
+        return self.stable(lambda ready: self.engine.execute("backtest", ready.spec, self._progress, threading.Event()))
 
     def _progress(self, done: int, total: int, label: str) -> None:
         self.say(label)
 
-    def _stable(self, work: Callable[[Ready], Finished], variants: tuple[Mapping[str, Any], ...] = ()) -> tuple[Ready, Finished]:
+    def stable(self, work: Callable[[Ready], Finished], variants: tuple[Mapping[str, Any], ...] = ()) -> tuple[Ready, Finished]:
         """計算途中正本更新時引擎會改用新版本；檢查是對舊版本做的，所以整個重來。"""
         for _ in range(_ATTEMPTS):
             ready = self.ready(variants)

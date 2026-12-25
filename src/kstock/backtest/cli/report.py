@@ -38,10 +38,18 @@ def conventions(meta: Mapping[str, Any], config: Mapping[str, Any]) -> list[str]
         f"策略：{meta['strategy']}（{meta['title']}，{TIMEFRAMES[meta['timeframe']]}）",
         f"成交：{EXECUTIONS[execution['price']]}；滑價 {execution['slippage_bps']:g} bps；每 {execution['lot']:,} 股為單位",
         f"成本：手續費 0.1425% × {cost['commission_discount']:g}，每筆最低 {cost['min_commission_twd']:g} 元；證交稅依類別與日期查表",
-        f"資金：{money(config['capital_twd'])} 元，最多同時持有 {config['max_positions']} 檔，平均分配",
+        f"資金：{money(config['capital_twd'])} 元，最多同時持有 {config['max_positions']} 檔，平均分配{_idle(config)}",
         f"資料版本：{meta['data_version']}；程式版本：{version}",
         f"執行：{meta['created_at']}，指令 {meta['command']}",
     ]
+
+
+def _idle(config: Mapping[str, Any]) -> str:
+    """指定的股票比持有檔數少時，資金用不完；最容易發生在只測一檔。"""
+    symbols, slots = config["stocks"]["symbols"], config["max_positions"]
+    if not isinstance(symbols, list) or len(symbols) >= slots:
+        return ""
+    return f"（只指定 {len(symbols)} 檔，最多只用到 {len(symbols) / slots:.0%} 的資金；要全部投入請把 max_positions 改成 {len(symbols)}）"
 
 
 def _taxes(costs: list[dict[str, Any]]) -> str:

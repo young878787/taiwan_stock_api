@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import shlex
 import sys
 import traceback
@@ -17,6 +18,11 @@ from kstock.config.settings import settings as default_settings
 
 OK, BUG, INVALID, INTERRUPTED = 0, 1, 2, 130
 
+_MODULES = {
+    "run": "commands", "check": "commands", "optimize": "optimize",
+    "history": "records", "show": "records", "compare": "records",
+    "status": "info",
+}
 _EPILOG = """\
 常用順序：
   kbt new my_idea            建立策略，改 strategy/my_idea/ 的兩個檔案
@@ -24,6 +30,12 @@ _EPILOG = """\
   kbt optimize my_idea       參數最佳化
   kbt history                歷史結果
 使用手冊：docs/guides/backtest_cli.md"""
+
+
+def _workers(text: str) -> int:
+    if not text.isdigit() or int(text) < 1:
+        raise argparse.ArgumentTypeError("要 1 以上的整數")
+    return int(text)
 
 
 def _calculation(parser: argparse.ArgumentParser) -> None:
@@ -54,19 +66,29 @@ def _parser() -> argparse.ArgumentParser:
     _output(found)
     found = commands.add_parser("check", help="只檢查策略與設定，不回測")
     _calculation(found)
+
+    found = commands.add_parser("optimize", help="參數最佳化；Ctrl-C 保留已完成的組合")
+    _calculation(found)
+    _output(found)
+    found.add_argument("--params", nargs="+", metavar="參數", help="要搜尋的參數，省略時搜尋全部")
+    found.add_argument("--workers", type=_workers, default=8, metavar="N", help="執行緒數，預設 8；減少可以省記憶體")
+
+    found = commands.add_parser("history", help="歷史結果，新到舊")
+    found.add_argument("strategy", nargs="?", metavar="策略", help="只看這個策略")
+    found = commands.add_parser("show", help="重看一份結果")
+    found.add_argument("run", metavar="編號", help="完整編號、開頭幾碼，或 last")
+    found.add_argument("--trades", action="store_true", help="列出交易明細")
+    found.add_argument("--symbol", metavar="代碼", help="只列這檔的交易明細")
+    found = commands.add_parser("compare", help="並排比較幾份結果")
+    found.add_argument("runs", nargs="+", metavar="編號", help="兩個以上的編號")
+
     commands.add_parser("status", help="資料位置、版本與各表涵蓋日期")
     return parser
 
 
 def _handler(name: str) -> Callable[..., int]:
     """用到才載入：`kbt --help` 不必等編譯核心。"""
-    if name == "status":
-        from kstock.backtest.cli import info
-
-        return getattr(info, name)
-    from kstock.backtest.cli import commands
-
-    return getattr(commands, name)
+    return getattr(importlib.import_module(f"kstock.backtest.cli.{_MODULES[name]}"), name)
 
 
 def _user_errors() -> tuple[type[Exception], ...]:
