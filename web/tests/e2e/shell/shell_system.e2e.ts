@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { HOSTILE, status } from "./shell_fixtures";
-import { area, mockShell, openShell, switchTo, openTab, waitForChart } from "./shell_mock";
+import { area, mockShell, openShell, OWNER, switchTo, openTab, waitForChart } from "./shell_mock";
 
 test("紅燈：狀態列與系統頁顯示；run_id 可點到日誌；內容一律當文字", async ({ page }) => {
   const mock = await mockShell(page);
@@ -68,9 +68,10 @@ test("API 斷線：顯示無法連線、不沿用綠燈；恢復後自動補讀"
   expect(mock.pageErrors.filter((m) => !m.includes("Failed to load resource"))).toEqual([]);
 });
 
-test("伺服器完全連不上時開啟：畫面仍在，清單與版面標明未載入", async ({ page }) => {
+test("伺服器完全連不上時開啟：以上次登入的人開畫面，清單與版面標明未載入", async ({ page }) => {
   const mock = await mockShell(page);
   mock.offline = true;
+  await page.addInitScript((user) => localStorage.setItem("kstock.account", JSON.stringify(user)), OWNER);
   await page.goto("/");
   await expect(page.getByTestId("status-light")).toContainText("無法連線到伺服器");
   await expect(area(page)).toHaveAttribute("data-status", "error");

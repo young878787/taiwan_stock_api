@@ -130,6 +130,18 @@ def test_changing_password_signs_out_every_other_device(client, settings):
     assert login(client).status_code == 401 and login(client, password="brand-new-pass").status_code == 200
 
 
+def test_a_page_left_open_cannot_write_into_the_next_users_account(client, settings):
+    """同一個瀏覽器換人登入：舊分頁標明自己是誰，和 Cookie 不同人就拒絕，不會寫進別人的帳號。"""
+    ensure_user(settings, "second", "member")
+    before = login(client).json()["user_id"]
+    after = login(client, "second").json()["user_id"]
+    path, body = "/api/v2/user/preferences/theme", {"value": "dark"}
+    refused = client.put(path, json=body, headers={"X-Kstock-User": before})
+    assert refused.status_code == 401 and "其他帳號" in refused.json()["detail"]
+    assert client.get(path).json()["value"] is None
+    assert client.put(path, json=body, headers={"X-Kstock-User": after}).status_code == 200
+
+
 def test_disabling_takes_effect_on_the_next_request(client, settings):
     login(client)
     accounts = Accounts(settings)

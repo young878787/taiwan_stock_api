@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 
 import type { IntradayBarsResponse, LiveQuote, LiveQuotesResponse } from "../../../src/data";
 import type { Dataset } from "../chart_mock";
+import { OWNER } from "../shell/shell_mock";
 
 type Row = [clock: string, open: number, high: number, low: number, close: number, volume: number, complete?: boolean];
 
@@ -78,11 +79,14 @@ export async function mockLive(page: Page, data: Dataset): Promise<LiveMock> {
     async push(target, symbol, changes) {
       const next = { ...(mock.quotes.get(symbol) as LiveQuote), ...changes };
       mock.quotes.set(symbol, next);
-      await target.evaluate((message) => {
-        const channel = new BroadcastChannel("kstock-events");
-        channel.postMessage(message);
-        channel.close();
-      }, { type: "quote", quotes: reply([symbol]) });
+      await target.evaluate(
+        ([name, message]) => {
+          const channel = new BroadcastChannel(name);
+          channel.postMessage(message);
+          channel.close();
+        },
+        [`kstock-events-${OWNER.user_id}`, { type: "quote", quotes: reply([symbol]) }] as const,
+      );
     },
   };
   const reply = (symbols: readonly string[]): LiveQuotesResponse => ({

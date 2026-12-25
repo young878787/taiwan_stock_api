@@ -1,5 +1,6 @@
 /**
  * 線條待送佇列（IndexedDB）。改動先寫進這裡再送出：關分頁、斷網、伺服器重啟後，下次開啟會補送。
+ * 每位使用者一個資料庫：甲沒送完的線條，不會在乙登入後送進乙的帳號。
  *
  * 佇列以「分頁 × 代碼」為鍵，分頁之間不互相覆蓋。每個分頁持有一把以自己命名的 Web Lock；
  * 別的分頁排隊等這把鎖，等到了＝那個分頁已關閉，便接手它沒送完的操作。
@@ -7,6 +8,7 @@
  */
 import { createStore, del, get, keys, set } from "idb-keyval";
 
+import { LEGACY_OUTBOX } from "./account/legacy";
 import type { DrawingItem } from "./types/user";
 
 export interface QueuedOp {
@@ -48,18 +50,25 @@ const lockName = (clientId: string) => `kstock-tab-${clientId}`;
 
 export interface OutboxOptions {
   clientId: string;
+  userId: string;
+  /** 一併接手加入帳號之前、不分人的佇列（只給管理者）。 */
+  adoptLegacy?: boolean;
   onError: (error: unknown) => void;
-  storage?: KeyValue;
+  /** 依資料庫名稱取得儲存空間；測試用。 */
+  open?: (databaseName: string) => KeyValue;
   locks?: Locks | undefined;
 }
 
-export function createOutbox({ clientId, onError, storage, locks = navigator.locks }: OutboxOptions): Outbox {
-  let backend: KeyValue | null = storage ?? null;
-  try {
-    backend ??= idbKeyValue("kstock-outbox");
-  } catch (error) {
-    onError(error);
-  }
+export function createOutbox({ clientId, userId, adoptLegacy = false, onError, open = idbKeyValue, locks = navigator.locks }: OutboxOptions): Outbox {
+  const connect = (name: string): KeyValue | null => {
+    try {
+      return open(name);
+    } catch (error) {
+      onError(error);
+      return null;
+    }
+  };
+  const backend = connect(`${LEGACY_OUTBOX}-${userId}`);
   // 分頁存活期間一直持有；瀏覽器在分頁關閉時釋放
   void locks?.request(lockName(clientId), () => new Promise<never>(() => {})).catch(onError);
 
@@ -86,9 +95,7 @@ export function createOutbox({ clientId, onError, storage, locks = navigator.loc
         return ops.length > 0 ? kv.set(key, [...ops]) : kv.delete(key);
       }),
     adopt(receive) {
-      const kv = backend;
-      if (!kv) return;
-      const run = async () => {
+      const run = async (kv: KeyValue) => {
         const others = new Map<string, string[]>();
         for (const key of await kv.keys()) {
           const owner = key.slice(0, key.indexOf("/"));
@@ -102,7 +109,7 @@ export function createOutbox({ clientId, onError, storage, locks = navigator.loc
           else await takeAll();
         }
       };
-      run().catch(onError);
+      for (const kv of [backend, adoptLegacy ? connect(LEGACY_OUTBOX) : null]) if (kv) run(kv).catch(onError);
     },
   };
 }

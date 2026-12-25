@@ -74,12 +74,14 @@ describe("工具與偏好", () => {
 
   it("存檔壞掉的欄位丟掉，不會把不合契約的樣式帶到新線條", () => {
     const { source } = memory({
-      "kstock.drawing": JSON.stringify({
-        favorites: ["ray", "nope", "ray", 3],
-        chosen: { 線條: "toString" },
-        magnet: "huge",
-        spots: { style: { x: "1", y: 2 } },
-        defaults: { ray: { style: { color: "red", width: 999, dash: "dotted" }, levels: ["a"], qtyLots: -1 }, nope: {} },
+      "kstock.preference.drawing_defaults:u": JSON.stringify({
+        value: {
+          favorites: ["ray", "nope", "ray", 3],
+          chosen: { 線條: "toString" },
+          magnet: "huge",
+          spots: { style: { x: "1", y: 2 } },
+          defaults: { ray: { style: { color: "red", width: 999, dash: "dotted" }, levels: ["a"], qtyLots: -1 }, nope: {} },
+        },
       }),
     });
     expect(setup(source).ui.prefs.value).toMatchObject({

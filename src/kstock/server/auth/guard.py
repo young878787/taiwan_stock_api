@@ -2,6 +2,8 @@
 
 - `Host` 必須是本機名稱或 `KSTOCK_ALLOWED_HOSTS` 列出的名稱，擋 DNS rebinding。
 - 寫入方法若帶 `Origin` 且與 `Host` 不同源回 403；不開 CORS。
+- 前端以 `X-Kstock-User` 標明這一頁代表誰；和登入憑證不同人就回 401。同一個瀏覽器共用一份 Cookie，
+  別的分頁換人登入後，舊分頁還沒送完的線條與版面才不會存進另一個人的帳號。
 - 資料與功能（`/api`、`/serve`、`/metrics` 底下）除了登入端點之外一律要登入：新路由預設受保護，不靠各自宣告。
   其餘路徑只有前端的靜態檔（`server/static/frontend.py`），不含任何個人或行情資料。
 """
@@ -23,6 +25,7 @@ from kstock.server.responses import error
 from kstock.userstate import Accounts
 
 COOKIE = "kstock_session"
+ACTING_AS = "x-kstock-user"
 LOGIN_PATH = "/api/v2/auth/login"
 _PRIVATE = ("/api", "/serve", "/metrics")
 _WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
@@ -104,5 +107,7 @@ class Guard:
             return error(503, DATABASE_DOWN)
         if user is None:
             return error(401, "登入已失效，請重新登入")
+        if headers.get(ACTING_AS, user.id) != user.id:
+            return error(401, "這個瀏覽器已改由其他帳號登入，請重新載入")
         scope.setdefault("state", {}).update(user=user, session=token)
         return None

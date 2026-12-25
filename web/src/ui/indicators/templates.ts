@@ -1,6 +1,6 @@
-/** 指標樣版：內建四組與自訂（存在這台裝置）。套用＝取代目前的指標，籌碼副圖與比較不動。 */
+/** 指標樣版：內建四組與自訂（跟著帳號）。套用＝取代目前的指標，籌碼副圖與比較不動。 */
 import { catalog, defaultParams, validateParams } from "../../indicators/catalog";
-import { readLocal, writeLocal } from "../common/local_json";
+import { readPreference, writePreference } from "../account/current";
 import { MAX_INDICATORS } from "../state/layout_edit";
 import type { Item, LayoutEdit } from "./edit";
 
@@ -9,7 +9,6 @@ export interface Template {
   indicators: Item[];
 }
 
-const KEY = "kstock.indicator-templates";
 export const MAX_TEMPLATES = 20;
 export const MAX_NAME = 20;
 
@@ -66,7 +65,7 @@ export function parseTemplates(raw: unknown): Template[] {
     .slice(0, MAX_TEMPLATES);
 }
 
-export const readTemplates = (): Template[] => parseTemplates(readLocal(KEY));
+export const readTemplates = (): Template[] => parseTemplates(readPreference("indicator_templates"));
 
 /** 名稱不能用的原因；可以用時為 null。同名的自訂樣版由畫面詢問要不要覆蓋。 */
 export function nameProblem(name: string): string | null {
@@ -91,7 +90,7 @@ export function withTemplate(list: readonly Template[], { name, indicators }: Te
 
 /** 先重讀再寫：別的分頁可能剛改過。回傳新的清單。 */
 const store = (edit: (list: Template[]) => Template[]): Template[] => {
-  writeLocal(KEY, edit(readTemplates()));
+  writePreference("indicator_templates", edit(readTemplates()));
   return readTemplates();
 };
 export const saveTemplate = (template: Template): Template[] => store((list) => withTemplate(list, template));

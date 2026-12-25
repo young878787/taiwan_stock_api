@@ -1,5 +1,6 @@
 /** API v2 型別化用戶端（設計文件 §6.1 全部端點）。 */
 import { createHttp, type HttpOptions, type Query } from "./http";
+import type { AuthUser, LoginRequest, PasswordRequest, Preference, PreferenceRequest } from "./types/account";
 import type {
   BarsResponse,
   ChipsResponse,
@@ -76,9 +77,18 @@ export function createApiClient(options: HttpOptions = {}) {
   });
   const WATCHLISTS = "/api/v2/user/watchlists";
   const LAYOUTS = "/api/v2/user/layouts";
+  const preferencePath = (key: Preference["key"]) => `/api/v2/user/preferences/${key}`;
   const drawingsPath = (symbol: string) => `/api/v2/user/drawings/${id(symbol)}`;
 
   return {
+    /** 目前登入的人；沒登入時 401。 */
+    getMe: (signal?: AbortSignal) => get<AuthUser>("/api/v2/auth/me", undefined, signal),
+    login: (request: LoginRequest) => post<AuthUser>("/api/v2/auth/login", request),
+    logout: () => send("/api/v2/auth/logout", { method: "POST", body: {} }, nothing),
+    changePassword: (request: PasswordRequest) => post<AuthUser>("/api/v2/auth/password", request),
+    getPreference: (key: Preference["key"], signal?: AbortSignal) => get<Preference>(preferencePath(key), undefined, signal),
+    putPreference: (key: Preference["key"], value: PreferenceRequest["value"]) => put(preferencePath(key), { value }),
+
     getSymbols: ({ etag, signal }: { etag?: string | null; signal?: AbortSignal } = {}) =>
       revalidate<SymbolListResponse>("/api/v2/symbols", etag, signal),
     getSymbolMeta: (symbol: string, { etag, signal }: { etag?: string | null; signal?: AbortSignal } = {}) =>

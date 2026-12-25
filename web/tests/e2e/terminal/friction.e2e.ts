@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
 import type { Watchlist } from "../../../src/data";
-import { area, drawTrendLine, drawingRows, mockShell, openShell, switchTo, waitForChart, type ShellMock } from "../shell/shell_mock";
+import { area, drawTrendLine, drawingRows, mockShell, openShell, OWNER, switchTo, waitForChart, type ShellMock } from "../shell/shell_mock";
 
 const LIST = "11111111-1111-4111-8111-111111111111";
 const seed = (mock: ShellMock) =>
@@ -125,7 +125,7 @@ test("網址與標題記住標的：上一頁、重新整理、直接開網址�
   await waitForChart(page, "2303");
 
   // 別的分頁改了「上次看的標的」，重新整理仍是這一頁自己的
-  await page.evaluate(() => localStorage.setItem("kstock.session", '{"symbol":"2330"}'));
+  await page.evaluate((key) => localStorage.setItem(key, '{"symbol":"2330"}'), `kstock.session:${OWNER.user_id}`);
   await page.reload();
   await waitForChart(page, "2303");
 

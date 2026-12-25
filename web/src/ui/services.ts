@@ -4,16 +4,19 @@ import { computed, effect, signal } from "@preact/signals";
 import type { ThemeName } from "../chart";
 import { uuid } from "../chart/model/drawing/drawings";
 import {
-  createApiClient,
+  ApiError,
   createBarsLoader,
   createIdbCache,
+  createLocalJson,
   createOutbox,
   loadSymbolList,
   openEventFeed,
+  rememberUser,
   type Layout,
   type Watchlist,
 } from "../data";
 import { isIntraday } from "../chart/model/intraday";
+import { currentAccount } from "./account/current";
 import type { DialogState } from "./dialogs";
 import { createDrawingUi } from "./drawing/state";
 import { createExtrasFeed } from "./extras/feed";
@@ -24,7 +27,7 @@ import { createCollection } from "./state/collection";
 import { DEFAULT_SYMBOL, MAX_SYMBOLS, newLayout } from "./state/defaults";
 import { rangeStart, type Range } from "./state/ranges";
 import { createRemovals } from "./state/removals";
-import { createJsonStore, createSession, isSymbol } from "./state/session";
+import { createSession, isSymbol } from "./state/session";
 import { createStatusPoller, type StatusState } from "./state/status";
 import type { SymbolItem } from "./state/symbol_search";
 import { createRecents } from "./topbar/recents";
@@ -54,6 +57,8 @@ export function parseRoute(hash: string): Route {
 export const chartHash = (symbol: string): string => `#/?symbol=${symbol}`;
 
 const NOTICE_MS = 8000;
+/** 登出前最多等未送出的改動這麼久；送不完的線條與偏好留在本機，下次登入補送。 */
+const SIGN_OUT_WAIT_MS = 3000;
 
 interface Notice {
   text: string;
@@ -63,9 +68,9 @@ interface Notice {
 }
 
 export function createServices() {
-  const api = createApiClient();
+  const { user, api, preferences } = currentAccount();
   const cache = createIdbCache();
-  const session = createSession();
+  const session = createSession(user.user_id);
   const pointers = session.load();
 
   const NO_NOTICE: Notice = { text: "", alert: false, undo: null };
@@ -92,7 +97,8 @@ export function createServices() {
   };
 
   const preferred: ThemeName = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-  const theme = signal<ThemeName>(pointers.theme ?? preferred);
+  const savedTheme = preferences.read("theme");
+  const theme = signal<ThemeName>(savedTheme === "light" || savedTheme === "dark" ? savedTheme : preferred);
   const route = signal(parseRoute(location.hash));
 
   const layouts = createCollection<Layout>({
@@ -135,7 +141,12 @@ export function createServices() {
   const chart = createChartController({
     api,
     clientId,
-    outbox: createOutbox({ clientId, onError: () => notify("瀏覽器無法保存待送的線條：關閉分頁前請確認狀態列顯示「已儲存」", true) }),
+    outbox: createOutbox({
+      clientId,
+      userId: user.user_id,
+      adoptLegacy: user.role === "admin",
+      onError: () => notify("瀏覽器無法保存待送的線條：關閉分頁前請確認狀態列顯示「已儲存」", true),
+    }),
     loader: createBarsLoader({ api, cache }),
     live: live.quotes,
     layout: shownLayout,
@@ -144,7 +155,7 @@ export function createServices() {
   });
   const drawing = createDrawingUi({
     chart,
-    store: createJsonStore(),
+    store: preferences,
     adjust: () => layouts.current.peek()?.adjust ?? "none",
     notify,
     // 非 https 的區網網址沒有 navigator.clipboard
@@ -246,6 +257,7 @@ export function createServices() {
           else void collection.flush();
         }
         void chart.flush();
+        void preferences.flush();
         quotes.refresh();
         extras.refresh();
         chart.intraday.refresh();
@@ -279,6 +291,7 @@ export function createServices() {
       layouts.park();
       watchlists.park();
       void chart.flush();
+      void preferences.flush();
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") onHidden();
@@ -310,6 +323,7 @@ export function createServices() {
     });
     const stopLive = live.start();
     const closeFeed = openEventFeed({
+      userId: user.user_id,
       onEvent: chart.receive,
       onQuote: live.receive,
       onConnect: () => {
@@ -337,8 +351,22 @@ export function createServices() {
     };
   };
 
+  const signOut = async () => {
+    const unsent = Promise.all([layouts.flush(), watchlists.flush(), chart.flush(), preferences.flush()]);
+    await Promise.race([unsent, new Promise((resolve) => setTimeout(resolve, SIGN_OUT_WAIT_MS))]);
+    try {
+      await api.logout();
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 401)) return notify("登出失敗：無法連線到伺服器", true);
+    }
+    rememberUser(createLocalJson(), null); // 其他分頁跟著回到登入畫面
+    location.reload();
+  };
+
   return {
     api,
+    user,
+    signOut,
     notice,
     notify,
     undoNotice,
@@ -346,7 +374,7 @@ export function createServices() {
     theme,
     toggleTheme() {
       theme.value = theme.value === "dark" ? "light" : "dark";
-      session.save({ theme: theme.value });
+      preferences.write("theme", theme.value);
     },
     route,
     layouts,

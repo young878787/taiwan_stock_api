@@ -1,10 +1,9 @@
 /**
- * 繪圖操作的個人偏好（收藏、每組上次的工具、上次樣式、浮動列位置、磁吸），只存本機。
+ * 繪圖操作的個人偏好（收藏、每組上次的工具、上次樣式、浮動列位置、磁吸），跟著帳號。
  * 樣式會隨新線條送到伺服器，讀回時逐欄檢查，壞掉的欄位丟掉。
  */
 import type { DrawingOptions, DrawingTool, MagnetMode } from "../../chart";
-import type { DrawingStyle } from "../../data";
-import type { JsonStore } from "../state/session";
+import type { DrawingStyle, Preferences } from "../../data";
 import { TRAITS } from "./tools";
 
 /** 相對圖表區左上角的像素。 */
@@ -31,7 +30,7 @@ export interface DrawingPrefs {
   defaults: Partial<Record<DrawingTool, ToolDefaults>>;
 }
 
-const KEY = "kstock.drawing";
+export type PrefsStore = Pick<Preferences, "read" | "write">;
 const COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 
 type Loose = Record<string, unknown>;
@@ -63,8 +62,8 @@ function readDefaults(value: unknown): ToolDefaults {
   };
 }
 
-export function loadPrefs(store: JsonStore): DrawingPrefs {
-  const raw = store.read(KEY) ?? {};
+export function loadPrefs(store: PrefsStore): DrawingPrefs {
+  const raw = record(store.read("drawing_defaults"));
   const spots: DrawingPrefs["spots"] = {};
   for (const name of ["favorites", "style", "settings"] as const) {
     const { x, y } = record(record(raw.spots)[name]);
@@ -85,4 +84,4 @@ export function loadPrefs(store: JsonStore): DrawingPrefs {
   };
 }
 
-export const savePrefs = (store: JsonStore, prefs: DrawingPrefs): void => store.write(KEY, prefs);
+export const savePrefs = (store: PrefsStore, prefs: DrawingPrefs): void => store.write("drawing_defaults", { ...prefs });

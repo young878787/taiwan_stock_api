@@ -1,10 +1,10 @@
 /** 殼層的假 API：在 `chart_mock` 的 meta／分塊／線條之上補清單、版面、自選與系統端點。 */
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 
-import type { Layout, SystemStatus, Watchlist } from "../../../src/data";
+import type { AuthUser, Layout, SystemStatus, Watchlist } from "../../../src/data";
 import { mockApi, synthetic, type Dataset, type Mock } from "../chart_mock";
 import { alerts, chips, jobRuns, logs, marketCap, quotes, status, symbolList } from "./shell_fixtures";
-import { REAL_HEADER } from "../vite.config";
+import { PASSWORD, PORT, REAL_HEADER } from "../vite.config";
 
 export interface ShellState {
   layouts: Map<string, Layout>;
@@ -14,6 +14,8 @@ export interface ShellState {
 export interface ShellMock extends Mock, ShellState {
   status: SystemStatus;
   truncated: boolean;
+  /** 跟著帳號的偏好（伺服器上那一份）。 */
+  preferences: Map<string, unknown>;
   /** true：API 全部連不上。 */
   offline: boolean;
   /** 依序記錄系統端點的查詢字串與寫入的路徑。 */
@@ -22,27 +24,33 @@ export interface ShellMock extends Mock, ShellState {
 
 export const datasets = (): Dataset[] => ["2330", "2317", "2303"].map((symbol) => synthetic(symbol, 600, 250));
 
-/** firstRun：保留第一次開啟的提示卡（平常先標記為看過，免得擋住畫面與截圖）。 */
-export async function mockShell(page: Page, data: Dataset[] = datasets(), { firstRun = false } = {}): Promise<ShellMock> {
-  if (!firstRun) {
-    await page.addInitScript(() => {
-      try {
-        localStorage.setItem("kstock.first-run", '"done"');
-      } catch {
-        // 模擬私密模式的測試沒有 localStorage
-      }
-    });
-  }
+export const OWNER: AuthUser = { user_id: "0b9f0a52-7c1e-4d7b-9a51-3f1c5f0f7a10", username: "owner", role: "admin" };
+
+interface ShellOptions {
+  /** 保留第一次開啟的提示卡（平常先標記為看過，免得擋住畫面與截圖）。 */
+  firstRun?: boolean;
+  user?: AuthUser;
+}
+
+/** 已經登入的看盤畫面。 */
+export async function mockShell(page: Page, data: Dataset[] = datasets(), { firstRun = false, user = OWNER }: ShellOptions = {}): Promise<ShellMock> {
   const base = await mockApi(page, data);
   const mock: ShellMock = Object.assign(base, {
     layouts: new Map<string, Layout>(),
     watchlists: new Map<string, Watchlist>(),
+    preferences: new Map<string, unknown>(firstRun ? [] : [["first_run", "done"]]),
     status: status("green"),
     truncated: false,
     offline: false,
     calls: [] as string[],
   });
 
+  await page.route("**/api/v2/auth/me", (route) => route.fulfill({ json: user }));
+  await page.route("**/api/v2/user/preferences/*", (route) => {
+    const key = new URL(route.request().url()).pathname.split("/").at(-1) as string;
+    if (route.request().method() === "PUT") mock.preferences.set(key, (route.request().postDataJSON() as { value: unknown }).value);
+    return route.fulfill({ json: { key, value: mock.preferences.get(key) ?? null } });
+  });
   await page.route("**/api/v2/symbols", (route) => route.fulfill({ json: symbolList() }));
 
   await page.route("**/api/v2/quotes?*", (route) => {
@@ -91,6 +99,20 @@ export async function mockShell(page: Page, data: Dataset[] = datasets(), { firs
   // 最後註冊者優先：斷線時一律中止
   await page.route(/\/(api\/v2|serve)\//, (route) => (mock.offline ? route.abort("connectionrefused") : route.fallback()));
   return mock;
+}
+
+/** 以真實後端的帳號登入這個瀏覽器；帳號由 backend.py 建立。已經是這個人就沿用：重複登入會讓其他分頁的連線失效。 */
+export async function signIn(context: BrowserContext, username = "owner"): Promise<AuthUser> {
+  const headers = { [REAL_HEADER]: "1" };
+  const auth = `http://127.0.0.1:${PORT}/api/v2/auth`;
+  const current = await context.request.get(`${auth}/me`, { headers });
+  if (current.ok()) {
+    const user = (await current.json()) as AuthUser;
+    if (user.username === username) return user;
+  }
+  const response = await context.request.post(`${auth}/login`, { headers, data: { username, password: PASSWORD } });
+  expect(response.status()).toBe(200);
+  return (await response.json()) as AuthUser;
 }
 
 /** 線條與通知改走真實後端（其餘仍用假 API）。offline 仍可切斷。 */

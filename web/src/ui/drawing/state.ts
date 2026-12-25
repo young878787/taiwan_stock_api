@@ -10,17 +10,16 @@ import { pointTime } from "../../chart/model/intraday";
 import { snapToTick } from "../../chart/model/ticks";
 import type { DrawingItem, DrawingPoint } from "../../data";
 import type { KeyAction } from "../state/keyboard";
-import type { JsonStore } from "../state/session";
 import type { ChartController } from "../workspace/controller";
 import { moveToLayer } from "./layers";
-import { loadPrefs, savePrefs, type DrawingPrefs, type FloatingName, type Spot, type ToolDefaults } from "./prefs";
+import { loadPrefs, savePrefs, type DrawingPrefs, type FloatingName, type PrefsStore, type Spot, type ToolDefaults } from "./prefs";
 import { firstTab, TRAITS, type SettingsTab } from "./tools";
 
 type Chart = Pick<ChartController, "port" | "load" | "shown" | "tool" | "selected" | "drawings" | "toggleTool" | "select" | "patch">;
 
 export interface DrawingUiDeps {
   chart: Chart;
-  store: JsonStore;
+  store: PrefsStore;
   adjust: () => AdjustView;
   notify: (message: string) => void;
   /** 寫入系統剪貼簿；失敗時拒絕。 */

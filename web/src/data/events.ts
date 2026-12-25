@@ -10,21 +10,24 @@ export interface EventFeedOptions {
   onQuote: (quotes: LiveQuotesResponse) => void;
   /** 連線（重新）建立：斷線期間的事件不補送，要自行取一次增量。 */
   onConnect: () => void;
+  /** 只和同一個人的分頁共用連線。 */
+  userId: string;
   baseUrl?: string;
 }
 
 type Message = { type: "event"; event: DrawingEvent } | { type: "quote"; quotes: LiveQuotesResponse } | { type: "connect" };
 
 const PATH = "/api/v2/user/events";
-const CHANNEL = "kstock-events";
+export const eventChannel = (userId: string): string => `kstock-events-${userId}`;
 /** 伺服器回錯誤（非斷線）時 EventSource 會永久關閉，由這裡重建。 */
 const REOPEN_MIN_MS = 3_000;
 const REOPEN_MAX_MS = 60_000;
 
 /** 回傳關閉函式。 */
-export function openEventFeed({ onEvent, onQuote, onConnect, baseUrl = "" }: EventFeedOptions): () => void {
+export function openEventFeed({ onEvent, onQuote, onConnect, userId, baseUrl = "" }: EventFeedOptions): () => void {
+  const name = eventChannel(userId);
   const stop = new AbortController();
-  const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL);
+  const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(name);
   const deliver = (message: Message) => {
     if (message.type === "event") onEvent(message.event);
     else if (message.type === "quote") onQuote(message.quotes);
@@ -67,7 +70,7 @@ export function openEventFeed({ onEvent, onQuote, onConnect, baseUrl = "" }: Eve
       });
     });
 
-  if (navigator.locks && channel) navigator.locks.request(CHANNEL, { signal: stop.signal }, hold).catch(() => {});
+  if (navigator.locks && channel) navigator.locks.request(name, { signal: stop.signal }, hold).catch(() => {});
   else void hold();
 
   return () => {

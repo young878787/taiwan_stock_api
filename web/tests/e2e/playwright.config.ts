@@ -1,6 +1,6 @@
 /**
  * E2E（離線：API 以 page.route 攔截，見 chart_mock.ts、shell/shell_mock.ts）。`pnpm -C web test:e2e`。
- * 例外：線條同步要驗證真實的版本比對與 SSE，另起一個只綁本機、資料夾全新的後端。
+ * 例外：線條同步與帳號要驗證真實後端，另起一個只綁本機、資料庫用完即丟的 API（backend.py）。
  * 效能量測（perf 專案）排在功能測試之後單獨跑，避免互相搶 CPU。
  */
 import { defineConfig } from "@playwright/test";
@@ -35,10 +35,11 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `rm -rf web/node_modules/.e2e-data && uv run python -m kstock.server --port ${API_PORT}`,
+      command: `uv run python web/tests/e2e/backend.py --port ${API_PORT}`,
       cwd: "../../..",
-      env: { KSTOCK_DATA_DIR: "web/node_modules/.e2e-data" },
-      url: `http://127.0.0.1:${API_PORT}/api/v2/user/watchlists`,
+      // 沒登入回 401＝已經起來
+      url: `http://127.0.0.1:${API_PORT}/api/v2/auth/me`,
+      gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
       reuseExistingServer: false,
       timeout: 60_000,
     },
