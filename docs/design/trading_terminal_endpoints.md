@@ -139,7 +139,7 @@
 - `TWT49U` notes：不含「除息併案辦理退還股款減資或分割減資」——這類事件要從 `TWTAUU` 取。
 - 前收驗證：2026-12-18／12-21 的 5 筆上市除息事件，`除權息前收盤價` 與前一交易日 `MI_INDEX` 收盤價 5／5 相同。
 - TPEx 的 `詳細資料` 欄是 HTML 片段（含換股比例等），復權不需要。
-- 上櫃 2008～2012 與上市 2008～2010 的減資事件，在這些端點**查不到**（已知限制；`ingest/corporate.py` 的 `coverage_gaps` 會列出）。
+- 上櫃 2008～2012 與上市 2008～2010 的減資事件，在這些端點**查不到**（`ingest/corporate.py` 的 `coverage_gaps` 會列出）。2026-12-25 起改由恢復買賣日的官方平盤基準補回：上市 `RWD/variation/TWT84U` 的「前日收盤價」、上櫃 `dailyQuotes` 的 收盤−漲跌（`src/kstock/adapters/resume_base.py`、`backfill --repair-events`）。基準價已取檔位，與理論值最多差半檔。
 - `kind` 只供顯示，復權因子只看 `ref_price / prev_close`；判定規則見 `src/kstock/adapters/official_corporate.py` 開頭。同一標的同日多筆的合併規則見 `ingest/corporate.py` 的 `merge_same_day`。
 - 與 qlab `$factor`（FinMind）對照 4,726 件（WP-A3，2026-12-22）：一致 2,269、相對差 > 1e-6 的 2,457。差異歸因：官方參考價依升降單位捨去 1,404、下市股在 FinMind 無股利 508、現金增資 274、qlab 未處理減資與分割 117、興櫃時期 94、取位 23、FinMind 缺漏 18、員工紅利轉增資 4、無法歸因 15。官方參考價本身就是捨去後的值，所以逐次連乘與「以股利金額計算」的因子會有微小差異，屬正常。
 

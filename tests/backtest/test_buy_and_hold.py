@@ -27,19 +27,19 @@ def seed(tmp_path, days: list[date], close: list[float | None], *, industry: str
 
 def test_hand_computed_series_pays_the_buy_cost_once_and_never_sells(tmp_path):
     days = weekdays(date(2024, 1, 2), 4)
-    settings = seed(tmp_path, days, [10.0, 11.0, 12.1, 9.68])
+    settings = seed(tmp_path, days, [10.0, 11.0, 12.1, 10.89])
     result = run_strategy(spec_of("breakout", UPDOWN, days, cost={"slippage_bps": 10}), settings)
 
     # 第 0 日收盤買進：第 1 日扣手續費＋滑價一次；之後只有價差，最後一根不扣賣出成本
     first = 1.0 + (11.0 / 10.0 - 1.0) - FEE - 0.001
     second = first * (12.1 / 11.0)
-    third = second * (9.68 / 12.1)
+    third = second * (10.89 / 12.1)
     assert result["equity"]["buy_and_hold"] == pytest.approx([1.0, first, second, third], rel=1e-12)
 
     held = result["metrics"]["buy_and_hold"]
     assert held["total_return"] == pytest.approx(third - 1.0, rel=1e-12)
     assert held["annual_return"] == pytest.approx(third ** (252 / 4) - 1.0, rel=1e-12)
-    assert held["max_drawdown"] == pytest.approx(0.2, rel=1e-12)
+    assert held["max_drawdown"] == pytest.approx(0.1, rel=1e-12)
     assert (held["trade_count"], held["exposure"]) == (1, 1.0)
     assert held["win_rate"] == pytest.approx(2 / 3)
     assert set(held) == set(result["metrics"]["net"])
@@ -50,12 +50,12 @@ def test_hand_computed_series_pays_the_buy_cost_once_and_never_sells(tmp_path):
 def test_uses_adjusted_prices_and_the_requested_period_only(tmp_path):
     days = weekdays(date(2024, 1, 2), 6)
     # 起始日＝第 2 根；第 4 根除息 100→95，復權報酬為 0
-    settings = seed(tmp_path, days, [50.0, 60.0, 90.0, 100.0, 95.0, 114.0])
+    settings = seed(tmp_path, days, [80.0, 85.0, 91.0, 100.0, 95.0, 104.5])
     seed_events(settings, "2330", [(days[4], 100.0, 95.0)])
     result = run_strategy(spec_of("breakout", UPDOWN, days[2:]), settings)
-    first = 1.0 + (100.0 / 90.0 - 1.0) - FEE
+    first = 1.0 + (100.0 / 91.0 - 1.0) - FEE
     assert result["equity"]["date"] == [day.isoformat() for day in days[2:]]
-    assert result["equity"]["buy_and_hold"] == pytest.approx([1.0, first, first, first * 1.2], rel=1e-12)
+    assert result["equity"]["buy_and_hold"] == pytest.approx([1.0, first, first, first * 1.1], rel=1e-12)
 
 
 def test_skips_days_without_a_trade_price(tmp_path):

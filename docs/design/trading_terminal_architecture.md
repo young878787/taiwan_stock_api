@@ -517,6 +517,7 @@ offset  型別         內容
 | `contracts/tools/` | 參考實作（標準庫）與樣本產生腳本 `gen_fixtures.py`；正式程式不得 import（HB-14） |
 | `contracts/strategy_spec.schema.json` | 回測模板參數 Schema（D8；v1 只做多） |
 | `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |
+| `contracts/price_limits.json` | 漲跌幅生效區間（2026-12-25 新增）：只供回測判定異常價格，不模擬漲跌停成交；Schema：`contracts/price_limits.schema.json` |
 | `contracts/drawing.schema.json` | 線條格式 v2（D7）：24 種工具、版本號 `rev`、增量欄位、非整根位置 `offset`、分K 錨點的選填時刻 `clock`（日K 忽略；省略＝當日第一根）；v1 線條內容不變即合法 |
 | `contracts/api/` | API v2 請求／回應 Schema（§6.1）與共用定義 |
 | `contracts/examples/` | 每個 Schema 的 `valid_*`／`invalid_*` 範例 |

@@ -15,6 +15,7 @@ DATA_FILES = {
     "cost_schedule.json": "cost_schedule.schema.json",
     "jobs.json": "jobs.schema.json",
     "indicators.json": "indicators.schema.json",
+    "price_limits.json": "price_limits.schema.json",
 }
 # 只供 $ref 的定義檔，不需範例
 REF_ONLY = {"common.schema.json"}

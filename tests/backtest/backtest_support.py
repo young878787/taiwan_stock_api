@@ -29,7 +29,9 @@ def weekdays(start: date, count: int) -> list[date]:
     return days
 
 
-def seed_daily(settings: Settings, symbol: str, days: list[date], close: list[float | None]) -> None:
+def seed_daily(
+    settings: Settings, symbol: str, days: list[date], close: list[float | None], *, source: str = "twse"
+) -> None:
     frame = pl.DataFrame(
         {
             "symbol": [symbol] * len(days),
@@ -42,7 +44,7 @@ def seed_daily(settings: Settings, symbol: str, days: list[date], close: list[fl
             "volume_shares": [1000] * len(days),
             "turnover_twd": [1.0e6] * len(days),
             "trade_count": [1] * len(days),
-            "source": ["twse"] * len(days),
+            "source": [source] * len(days),
         },
         schema=TABLE_DTYPES["daily"],
     )

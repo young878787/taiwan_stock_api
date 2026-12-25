@@ -370,3 +370,25 @@ def test_result_has_no_wall_clock_values(tmp_path):
     assert date.today().isoformat() not in text
     assert (date.today() - timedelta(days=1)).isoformat() not in text
     assert Path(settings.data_dir).as_posix() not in text
+
+
+def test_unexplained_jump_and_pre_listing_rows_are_listed(tmp_path):
+    """B8、B10：興櫃列不進序列；查無事件的跳動報酬為 0，兩者都寫在限制事項。"""
+    days = weekdays(date(2024, 1, 2), 8)
+    settings = make_settings(tmp_path)
+    seed_daily(settings, "2330", days[3:], [50.4, 50.4, 240.5, 240.5, 252.525])
+    seed_daily(settings, "2330", days[:3], [10.0, 30.0, 50.0], source="finmind")
+    seed_index(settings, {day: 100.0 for day in weekdays(date(2023, 12, 1), 40)})
+    # 2024-01-05 起是新上市，前 5 日不判定；用 ETF 以外的代碼且早已掛牌才會檢查
+    seed_daily(settings, "1101", weekdays(date(2023, 12, 1), 40), [20.0] * 30 + [30.0] * 10)
+    seed_instrument(settings, "2330", "電腦及週邊設備業")
+
+    fresh = run_strategy(spec_of("breakout", {"entry_n": 1, "exit_n": 1}, days), settings)
+    assert fresh["period"]["start"] == days[3].isoformat()
+    assert any("已排除 3 列" in note for note in fresh["limitations"])
+    assert not any("以 0 計。" in note for note in fresh["limitations"])
+
+    listed = weekdays(date(2023, 12, 1), 40)
+    result = run_strategy(spec_of("breakout", {"entry_n": 1, "exit_n": 1}, listed, symbol="1101"), settings)
+    assert result["metrics"]["buy_and_hold"]["total_return"] == pytest.approx(-0.001425, abs=1e-12)
+    assert [n for n in result["limitations"] if listed[30].isoformat() in n and "+50.0%" in n]

@@ -10,7 +10,13 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from kstock.serving.adjust import adjust_bars, anchor_to_forward, backward_factors, forward_factors
+from kstock.serving.adjust import (
+    adjust_bars,
+    anchor_to_forward,
+    backward_factor_frame,
+    backward_factors,
+    forward_factors,
+)
 
 FIXTURES = sorted((Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "adjust").glob("*.json"))
 PRICES = ("open", "high", "low", "close")
@@ -115,6 +121,23 @@ def test_mixed_symbols_raise():
         adjust_bars(bars, events_frame([]), "forward")
     with pytest.raises(ValueError):
         adjust_bars(bars.head(1), events.tail(1), "forward")  # 事件與 K 棒不是同一檔
+
+
+def test_many_symbols_at_once_equals_one_by_one():
+    days = [date(2024, 1, 1) + timedelta(days=i) for i in range(40)]
+    own = {
+        "1101": [(days[i], 100.0, 97.3) for i in range(3, 40, 7)],
+        "2330": [(days[9], 50.4, 225.0), (days[20], 200.0, 193.7)],
+        "9999": [],
+    }
+    events = pl.concat([events_frame(rows).with_columns(pl.lit(s).alias("symbol")) for s, rows in own.items()])
+    bars = pl.DataFrame({"symbol": [s for s in ("2330", "9999", "1101") for _ in days], "date": days * 3})
+    result = backward_factor_frame(bars, events)
+    assert result.select("symbol", "date").equals(bars)
+    for symbol, rows in own.items():
+        expected = backward_factors(days, events_frame(rows))
+        assert result.filter(pl.col("symbol") == symbol)["factor"].to_list() == expected.to_list()  # 逐位元相同
+    assert set(backward_factor_frame(bars, events.head(0))["factor"]) == {1.0}
 
 
 def test_unknown_mode_and_null_bar_date_raise():

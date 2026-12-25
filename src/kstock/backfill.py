@@ -26,6 +26,7 @@ MarketStore 寫入（(symbol, date) unique keep=last，重跑冪等）。
     uv run python -m kstock.backfill --dry-run           # 只列計畫不抓
     uv run python -m kstock.backfill --official --dry-run    # 官方全市場回補的計畫
     uv run python -m kstock.backfill --official --until 07:50
+    uv run python -m kstock.backfill --repair-events     # 補 2011／2013 年以前的減資調整（先停 collector）
 """
 
 from __future__ import annotations
@@ -43,11 +44,15 @@ import polars as pl
 
 from kstock import backfill_official
 from kstock.adapters.finmind import FinMindAdapter
+from kstock.adapters.official import OfficialClient
 from kstock.backfill_units import DEFAULT_START as OFFICIAL_START
-from kstock.backfill_units import MARKETS
+from kstock.backfill_units import MARKETS, QUIET_END, QUIET_START
 from kstock.backfill_units import TABLES as OFFICIAL_TABLES
 from kstock.config.settings import settings
-from kstock.obs import setup_logging, shutdown_logging
+from kstock.ingest.lock import LockBusy, collector_lock
+from kstock.ingest.repair import resume_events
+from kstock.obs import now_taipei, setup_logging, shutdown_logging
+from kstock.quality.price_jumps import load_price_limits
 from kstock.storage.market import MarketStore
 
 DEFAULT_START = "2012-01-01"
@@ -425,6 +430,40 @@ def _official_main(ns: argparse.Namespace) -> int:
         shutdown_logging()
 
 
+def _repair_main(ns: argparse.Namespace, client: httpx.Client | None = None) -> int:
+    """0 完成；3 官方來源中途失敗（已取得的部分已寫入，重跑會略過）；4 拿不到 collector 鎖。"""
+    limits = load_price_limits(settings.contracts_dir)
+    store = MarketStore(settings_=settings)
+    if ns.dry_run:
+        resume_events.run(store, OfficialClient(client), limits, dry_run=True, progress=print)
+        return 0
+    now = now_taipei().time()
+    if QUIET_START <= now < QUIET_END:
+        print(f"{QUIET_START:%H:%M}–{QUIET_END:%H:%M} 不發請求，請換個時段", file=sys.stderr)
+        return 1
+    setup_logging(settings, stream=sys.stderr)
+    try:
+        with collector_lock(settings, wait=False):
+            report = resume_events.run(store, OfficialClient(client), limits, progress=print)
+    except LockBusy as exc:
+        print(f"{exc}（先停 kstock-collector）", file=sys.stderr)
+        return backfill_official.EXIT_LOCKED
+    finally:
+        shutdown_logging()
+    print(
+        f"候選 {report.candidates} 筆；補回 {len(report.events)} 筆事件、{report.unchanged} 筆不需調整、"
+        f"{len(report.missing)} 筆官方查無資料"
+    )
+    for event in report.events:
+        print(f"  {event['symbol']} {event['ex_date']} {event['prev_close']:g} → {event['ref_price']:g}（{event['kind']}）")
+    if report.missing:
+        print(f"  查無資料：{'、'.join(report.missing)}")
+    if report.stopped:
+        print(f"中途停止：{report.stopped}；稍後重跑同一指令即可", file=sys.stderr)
+        return backfill_official.EXIT_PENDING
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="kstock.backfill",
@@ -467,8 +506,14 @@ def main(argv: list[str] | None = None) -> int:
         "--accept-quarantine", action="append", metavar="日期|表:市場:日期", help="人工放行隔離批次（可重複）"
     )
     group.add_argument("--finmind-symbols", action="store_true", help="印出 FinMind 要補上櫃法人的代碼（唯讀）")
+    parser.add_argument(
+        "--repair-events", action="store_true",
+        help="補回官方減資表起點以前的停牌期間價格調整（可搭配 --dry-run；先停 collector）",
+    )
     ns = parser.parse_args(argv)
 
+    if ns.repair_events:
+        return _repair_main(ns)
     foreign = _FINMIND_ONLY if ns.official else _OFFICIAL_ONLY
     if used := [name for name in foreign if (value := getattr(ns, name)) is not None and value is not False]:
         flags = "、".join("--" + name.replace("_", "-") for name in used)

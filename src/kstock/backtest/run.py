@@ -20,6 +20,7 @@ from kstock.backtest.engine import TRADING_DAYS, BacktestResult, run_backtest
 from kstock.backtest.spec import SpecError, canonical_spec, check_spec, spec_hash
 from kstock.backtest.trades import build_trades
 from kstock.config.settings import Settings
+from kstock.quality.price_jumps import describe
 from kstock.serving.category import classify
 from kstock.userstate import StrategySpec
 
@@ -78,13 +79,22 @@ def _adjustment_notes(market: MarketData, dates: list[date]) -> list[str]:
     if market.event_coverage is None:
         return ["無復權事件資料，報酬未含息／未處理減資分割。"]
     first, last = market.event_coverage
-    notes = ["價格依 adj_event 表復權；未列入的分割、面額變更仍會造成價格跳動。"]
+    notes = ["價格依 adj_event 表復權；普通股仍超過漲跌幅上限的跳動以 0 計並逐筆列出；ETF 不做這項判定。"]
     if first > dates[0] + _COVERAGE_SLACK:
         notes.append(f"復權事件資料僅自 {first.isoformat()} 起：之前的除權息、減資未反映（該段報酬未含息）。")
     if last < dates[-1] - _COVERAGE_SLACK:
         notes.append(f"復權事件資料僅至 {last.isoformat()}：之後的除權息、減資未反映。")
     if not any(dates[0] < day <= dates[-1] for day in market.symbol_events):
         notes.append("本標的在期間內沒有除權息／減資事件紀錄；若實際有配息，報酬未含息。")
+    return notes
+
+
+def _anomaly_notes(market: MarketData, dates: list[date]) -> list[str]:
+    """B8、B10：排除與歸零的資料逐筆列出。"""
+    notes = []
+    if market.pre_listing:
+        notes.append(f"已排除 {market.pre_listing} 列早於第一筆官方行情的資料（興櫃時期為議價成交，不是上市櫃價格）。")
+    notes += [describe(jump) for jump in market.jumps if dates[0] < jump["date"] <= dates[-1]]
     return notes
 
 
@@ -193,6 +203,7 @@ def run_strategy(spec: StrategySpec, settings: Settings) -> dict:
         "trades": trades,
         "limitations": [
             *_adjustment_notes(market, dates),
+            *_anomaly_notes(market, dates),
             *benchmark_notes,
             *_cost_notes(spec, market, category, dates, applied),
             *_sample_notes(spec, market, dates, pending_exit),
