@@ -1,0 +1,11 @@
+id: db-is-lowest-layer
+valid:
+  - from kstock.config.settings import Settings
+  - from kstock.db.migrate import migrate
+  - import psycopg
+  - from psycopg.rows import dict_row
+invalid:
+  - from kstock.obs import get_logger
+  - import kstock.storage.parquet
+  - from kstock import obs
+  - import polars as pl

@@ -10,7 +10,7 @@ import pytest
 from kstock.ingest.lock import collector_lock
 from kstock.ingest.trading_calendar import calendar_says
 from kstock.models.schema import TABLE_DTYPES
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 TOOL = Path(__file__).resolve().parents[2] / "deploy" / "mark_closed.py"
 DAY = date(2026, 12, 21)
@@ -26,7 +26,7 @@ def tool(monkeypatch, test_settings):
     return module
 
 
-def _seed(store: ParquetStore) -> None:
+def _seed(store: MarketStore) -> None:
     rows = [{"date": DAY, "is_trading_day": True, "market": m, "note": None, "source": "twse"} for m in ("TSE", "OTC")]
     store.write_normalized("calendar", pl.DataFrame(rows, schema=TABLE_DTYPES["calendar"]))
 
@@ -55,4 +55,4 @@ def test_refuses_while_the_collector_holds_the_lock(tool, store, test_settings, 
         assert tool.main([str(DAY)]) == 1
 
     assert calendar_says(store, DAY) is True
-    assert "先 sudo systemctl stop kstock-collector" in capsys.readouterr().out
+    assert "先 systemctl --user stop kstock-collector" in capsys.readouterr().out

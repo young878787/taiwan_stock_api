@@ -1,7 +1,7 @@
-/** 觀察清單的顯示設定（這台裝置自己的，不進清單文件）。 */
+/** 觀察清單的顯示設定（跟著帳號，不進清單文件）。 */
 import { signal } from "@preact/signals";
 
-import { readLocal, writeLocal } from "../common/local_json";
+import { readPreference, writePreference } from "../account/current";
 import type { Sort, SortKey } from "./arrange";
 
 export interface Prefs {
@@ -12,7 +12,6 @@ export interface Prefs {
   detailHeight: number;
 }
 
-const KEY = "kstock.watchlist";
 const SORT_KEYS: readonly SortKey[] = ["symbol", "close", "change", "change_pct", "volume_shares"];
 export const MIN_DETAIL = 120;
 const DEFAULT_DETAIL = 400;
@@ -29,14 +28,14 @@ export function parsePrefs(value: unknown, detailOpen: boolean): Prefs {
   };
 }
 
-/** detailOpen：這台裝置沒存過時，詳情卡預設開或收。 */
+/** detailOpen：沒存過時，詳情卡預設開或收。 */
 export function createPrefs(detailOpen: boolean) {
-  const value = signal(parsePrefs(readLocal(KEY), detailOpen));
+  const value = signal(parsePrefs(readPreference("watchlist_view"), detailOpen));
   return {
     value,
     set(patch: Partial<Prefs>): void {
       value.value = { ...value.value, ...patch };
-      writeLocal(KEY, value.value);
+      writePreference("watchlist_view", { ...value.value });
     },
   };
 }

@@ -45,13 +45,11 @@ const metrics = (total: number) => ({
 
 interface Variant {
   benchmark?: boolean;
-  /** false＝舊版結果（沒有買進持有欄位）。 */
-  held?: boolean;
   /** false＝正本沒有任何復權事件資料。 */
   adjusted?: boolean;
 }
 
-function result({ benchmark = true, held = true, adjusted = true }: Variant = {}): BacktestResult {
+function result({ benchmark = true, adjusted = true }: Variant = {}): BacktestResult {
   const dates = PERIOD.map((b) => b.date);
   const first = PERIOD[0]?.close as number;
   const curve = (scale: number) => PERIOD.map((b) => 1 + (b.close / first - 1) * scale);
@@ -84,7 +82,7 @@ function result({ benchmark = true, held = true, adjusted = true }: Variant = {}
     metrics: {
       net: metrics(0.1234),
       gross: metrics(0.1501),
-      ...(held && { buy_and_hold: { ...metrics(0.4567), trade_count: 1, exposure: 1 } }),
+      buy_and_hold: { ...metrics(0.4567), trade_count: 1, exposure: 1 },
       benchmark: benchmark ? metrics(0.0801) : null,
       excess_annual_return_net: benchmark ? 0.0216 : null,
     },
@@ -92,7 +90,7 @@ function result({ benchmark = true, held = true, adjusted = true }: Variant = {}
       date: dates,
       net: curve(0.8),
       gross: curve(0.9),
-      ...(held && { buy_and_hold: curve(1.6) }),
+      buy_and_hold: curve(1.6),
       benchmark: benchmark ? curve(0.5) : dates.map(() => null),
     },
     trades: [trade(20, 60), trade(200, 260), trade(350, null)],
@@ -259,19 +257,6 @@ test("沒有復權事件資料時不得宣稱含息", async ({ page }) => {
   await expect(trades).not.toContainText("復權含息");
   await expect(page.getByRole("region", { name: "成本與口徑" })).toContainText("未含息");
   await expect(page.getByRole("region", { name: "成本與口徑" })).not.toContainText("含息價");
-});
-
-test("舊版結果沒有買進持有：不出欄、不畫線、不出錯", async ({ page }) => {
-  const { mock } = await serve(page, [{ state: "done", result: result({ held: false }) }]);
-  await fill(page);
-  await submit(page);
-  await expect(page.getByRole("region", { name: "績效" })).toBeVisible();
-  await expect(page.locator("path.bt-line")).toHaveCount(3);
-  await expect(page.locator(".bt-result")).not.toContainText("買進持有");
-  await expect(page.getByRole("row", { name: /^總報酬/ }).getByRole("cell")).toHaveCount(3);
-  await page.getByText("資料表（每月最後交易日的淨值）").click();
-  await expect(page.getByRole("columnheader", { name: "TAIEX 報酬指數", exact: true })).toBeVisible();
-  expect(mock.pageErrors).toEqual([]);
 });
 
 test("窄螢幕：整頁不橫向溢出，提示框留在畫面內", async ({ page }) => {

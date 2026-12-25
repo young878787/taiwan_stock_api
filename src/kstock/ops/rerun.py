@@ -41,14 +41,13 @@ def rerun(
 ) -> int:
     """回傳結束碼：0 成功（或休市、只排隊），1 失敗、隔離或等不到結果。"""
     lock = CollectorLock(settings)
-    runs = RunStore.from_settings(settings, clock=clock)
+    runs = RunStore(settings, clock=clock)
 
     def run_here(run_id: str) -> int:
         service = Service(settings, registry, clock=clock, sleep=sleep)
         try:
             service.run_manual(run_id)
         finally:
-            service.runs.close()
             if service.has_stuck_job:  # 逾時的執行緒可能還在寫：鎖留到行程結束
                 _held_until_exit.append(lock)
         return _report(runs.get(run_id), out)
@@ -80,6 +79,5 @@ def rerun(
         print(f"等待超過 {WAIT_LIMIT_S / 3600:g} 小時；請求 #{request_id} 仍在排隊", file=out)
         return 1
     finally:
-        runs.close()
         if lock not in _held_until_exit:
             lock.release()

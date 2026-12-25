@@ -8,6 +8,9 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+from conftest import ensure_user
+
+from kstock.config.settings import Settings
 from kstock.userstate import (
     BacktestJob,
     BacktestResult,
@@ -16,6 +19,8 @@ from kstock.userstate import (
     DrawingSet,
     Layout,
     StrategySpec,
+    UserStates,
+    UserStateStore,
     Watchlist,
 )
 
@@ -32,6 +37,10 @@ CASES = {
     "backtest_result": ("api/backtest_result.schema.json", "api/backtest_result", BacktestResult),
     "strategy_spec": ("strategy_spec.schema.json", "strategy_spec", StrategySpec),
 }
+
+
+def open_store(settings: Settings, username: str = "owner", **kwargs) -> UserStateStore:
+    return UserStates(settings, **kwargs).of(ensure_user(settings, username).id)
 
 
 def load_json(path: Path):

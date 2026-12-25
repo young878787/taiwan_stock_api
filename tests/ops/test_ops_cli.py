@@ -123,6 +123,20 @@ def test_payload_lists_files_and_rejects_traversal(ran):
     assert code == 2
 
 
+def test_rebuild_cache(ran):
+    path = ran.settings.normalized_dir / "daily" / "year=2026" / "data.parquet"
+    before = path.read_bytes()
+    path.unlink()
+    code, text = ops(ran, "rebuild-cache", "--table", "daily", "--year", "2026")
+    assert code == 0 and "daily 2026" in text and path.read_bytes() == before
+    assert ops(ran, "rebuild-cache", "--table", "margin")[0] == 1
+    daemon_lock = CollectorLock(ran.settings)
+    assert daemon_lock.acquire()
+    code, text = ops(ran, "rebuild-cache")
+    daemon_lock.release()
+    assert code == 2 and "先停 collector" in text
+
+
 def test_rerun_runs_directly_when_daemon_is_down(ran):
     ran.jobs.calls.clear()
     assert "institutional" in ops(ran, "alerts", "--open")[1]
@@ -180,7 +194,7 @@ def test_rerun_no_wait_only_enqueues(ran):
     code, text = ops(ran, "rerun", "margin", "--date", "2026-12-21", "--no-wait")
     daemon_lock.release()
     assert code == 0 and "排隊" in text and ran.jobs.calls == []
-    store = RunStore.from_settings(ran.settings, readonly=True)
+    store = RunStore(ran.settings)
     assert [r["job"] for r in store.pending_requests()] == ["margin"]
 
 
@@ -191,7 +205,7 @@ def test_rerun_takes_over_when_lock_holder_disappears(ran):
     assert other.acquire()
     code, _ = ops(ran, "rerun", "margin", "--date", "2026-12-21", sleep=lambda s: other.release())
     assert code == 0 and ran.jobs.of("margin") == [MON]
-    assert RunStore.from_settings(ran.settings, readonly=True).pending_requests() == []
+    assert RunStore(ran.settings).pending_requests() == []
 
 
 def test_rerun_timeout_keeps_the_lock_while_the_thread_lives(ran, monkeypatch):
@@ -216,3 +230,50 @@ def test_rerun_rejects_unknown_job_and_bad_date(tmp_path):
     assert ops(harness, "rerun", "nope")[0] == 2
     with pytest.raises(SystemExit):
         ops(harness, "rerun", "prices", "--date", "yesterday")
+
+
+def test_database_down(ran, pg):
+    pg.cluster.stop()
+    try:
+        code, text = ops(ran, "status")
+        assert code == 0 and "燈號：red" in text and "資料庫連不上" in text and "daily" in text
+        for command in (("jobs",), ("alerts",), ("user", "list"), ("rerun", "margin", "--date", "2026-12-21")):
+            code, text = ops(ran, *command)
+            assert code == 2 and "資料庫連不上" in text, command
+    finally:
+        pg.cluster.resume()
+    assert not is_locked(ran.settings)
+
+
+# ── 帳號管理 ──
+
+
+def _user(settings, monkeypatch, *argv, answers=()) -> tuple[int, str]:
+    replies = iter(answers)
+    monkeypatch.setattr("getpass.getpass", lambda prompt: next(replies))
+    out = io.StringIO()
+    return main(["user", *argv], settings=settings, out=out), out.getvalue()
+
+
+def test_user_commands(test_settings, monkeypatch):
+    from kstock.userstate import Accounts
+
+    accounts = Accounts(test_settings)
+    assert "還沒有帳號" in _user(test_settings, monkeypatch, "list")[1]
+    code, text = _user(test_settings, monkeypatch, "add", "owner", "--admin", answers=["first-pass", "first-pass"])
+    assert code == 0 and "管理者" in text and accounts.verify("owner", "first-pass").is_admin
+    assert _user(test_settings, monkeypatch, "add", "OWNER", answers=["first-pass"] * 2)[0] == 2
+    for answers in (["short"], ["first-pass", "different"]):
+        assert _user(test_settings, monkeypatch, "add", "family", answers=answers)[0] == 2
+    assert _user(test_settings, monkeypatch, "add", "family", answers=["family-pass"] * 2)[0] == 0
+
+    token = accounts.open_session(accounts.find("family").id)
+    assert _user(test_settings, monkeypatch, "passwd", "family", answers=["changed-pass"] * 2)[0] == 0
+    assert accounts.session_user(token) is None and accounts.verify("family", "changed-pass")
+    assert _user(test_settings, monkeypatch, "disable", "family")[0] == 0
+    assert accounts.verify("family", "changed-pass") is None
+    text = _user(test_settings, monkeypatch, "list")[1]
+    assert "owner　管理者　使用中" in text and "family　一般　已停用" in text and "pass" not in text
+    assert _user(test_settings, monkeypatch, "enable", "family")[0] == 0
+    assert accounts.verify("family", "changed-pass")
+    assert _user(test_settings, monkeypatch, "disable", "nobody")[0] == 2

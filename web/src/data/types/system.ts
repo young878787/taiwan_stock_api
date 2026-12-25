@@ -3,7 +3,7 @@ import type { DataVersion, ErrorType, JobState, Light, NullableIsoDate, TaipeiDa
 
 /**
  * GET /api/v2/system/alerts
- * 告警（ops.sqlite3.alert），以 (rule, key) 去重。
+ * 告警，以 (rule, key) 去重。
  */
 export interface AlertsResponse {
   alerts: {
@@ -24,7 +24,7 @@ export interface AlertsResponse {
 }
 /**
  * GET /api/v2/system/jobs
- * 工作執行紀錄（ops.sqlite3.job_run），新到舊。
+ * 工作執行紀錄，新到舊。
  */
 export interface JobRunsResponse {
   runs: {

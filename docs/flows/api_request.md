@@ -4,7 +4,8 @@
 
 ## E. 一個 API 請求
 
-階段：守門在事件迴圈、不碰檔案；路由在 threadpool，可以讀檔；回測另開子程序。
+階段：守門在事件迴圈，只有查登入狀態會到 threadpool 讀資料庫；路由在 threadpool，可以讀資料庫與檔案；回測另開子程序。
+決策見 [0014](../decisions/0014-single-release-postgres.md)。
 
 ![API 請求流程](images/api_request-1.png)
 
@@ -13,50 +14,53 @@
 ```mermaid
 flowchart TD
   Web[["前端 web/src/data/api.ts"]]
-  Guard{"token／Host、同源、<br/>Content-Type 正確？<br/>server/middleware.py"}
-  Denied["❌ 401／403／415"]
-  Body{"本體 ≤ 1 MiB？"}
-  TooLarge["❌ 413"]
+  Guard{"Host、同源、<br/>Content-Type 正確？<br/>server/auth/guard.py"}
+  Denied["❌ 403／415"]
+  Public{"登入端點或<br/>前端靜態檔？"}
+  Open["✅ 登入、index.html、assets<br/>server/auth/、server/static/"]
+  Signed{"Cookie 有效，且和<br/>這一頁是同一人？"}
+  Unsigned["❌ 401 回登入畫面"]
   Router{"哪一組路由？<br/>server/routers/"}
-  Market["market.py、universe.py<br/>indicators.py"]
+  Market["行情、籌碼、跨標的查詢、市值<br/>market.py、query.py、universe.py<br/>→ server/data.py（依資料版本快取）"]
+  Chunk["K 線分塊<br/>server/static/chunks.py"]
   Live["live.py<br/>→ live/service.py（見 F）"]
-  User["user/<br/>→ userstate/store.py"]
+  User["user/、auth/<br/>→ userstate/（綁定使用者）"]
   Backtest["backtest.py<br/>→ backtest/jobs.py（子程序）"]
-  System["system.py<br/>→ server/sources.py"]
-  Research["research.py"]
-  Hub["EventHub 推送 SSE<br/>user/events.py"]
+  System["system.py（明細限管理者）<br/>→ server/sources.py"]
+  Hub["EventHub 推送 SSE<br/>user/events.py（線條只送本人）"]
+  Pg[("PostgreSQL<br/>market、app、ops")]
   Serve[("data/serve/")]
-  Normalized[("data/normalized/")]
-  AppDb[("data/app.sqlite3")]
-  OpsDb[("data/run/ops.sqlite3<br/>data/logs/")]
-  Qlab[("data/qlab/<br/>研究報告")]
+  Normalized[("data/normalized/<br/>Parquet 快取")]
 
   Web --> Guard
   Guard -- "否" --> Denied
-  Guard -- "是" --> Body
-  Body -- "否" --> TooLarge
-  Body -- "是" --> Router
-  Router -- "行情、籌碼、市值" --> Market
+  Guard -- "是" --> Public
+  Public -- "是" --> Open
+  Public -- "否" --> Signed
+  Signed -- "否" --> Unsigned
+  Signed -- "是" --> Router
+  Router -- "行情、籌碼、查詢、meta" --> Market
+  Router -- "分塊" --> Chunk
   Router -- "盤中、分K" --> Live
-  Router -- "自選、版面、線條" --> User
+  Router -- "自選、版面、線條、偏好" --> User
   Router -- "回測" --> Backtest
   Router -- "燈號、日誌" --> System
-  Router -- "研究報告" --> Research
-  Market --> Serve
-  Market --> Normalized
+  Market --> Pg
+  Market -- "meta、報價" --> Serve
+  Chunk --> Serve
   Live --> Normalized
   Live -.-> Hub
-  User --> AppDb
+  User --> Pg
   User -.-> Hub
-  Backtest --> AppDb
+  Backtest --> Pg
   Backtest --> Normalized
-  System --> OpsDb
-  System --> Normalized
-  Research --> Qlab
+  System --> Pg
 ```
 
 </details>
 
-API 對 `data/normalized/` 與 `data/serve/` 只讀；會寫的只有 `app.sqlite3`、`raw/mis/`、日誌，以及盤中請求達每日上限時寫進 `ops.sqlite3` 的告警。
+- API 對行情（`market` schema、`data/normalized/`）與 `data/serve/` 只讀；會寫的只有 `app` schema、`raw/mis/`、日誌，以及盤中請求達每日上限時寫進 `ops` schema 的告警。
+- 圖中省略：本體超過 1 MiB 回 413、一般使用者讀管理者端點回 403、別人的資料回 404、資料庫連不上回 503；`research.py` 讀 `data/qlab/` 的報告，`indicators.py` 讀 `contracts/`。
+- 路由預設要登入：新路由放在 `/api`、`/serve`、`/metrics` 底下就受保護，不靠各自宣告。
 
 前端功能與後端程式的對應見 [G](frontend_modules.md)。

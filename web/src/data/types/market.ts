@@ -60,6 +60,49 @@ export type TaipeiDateTime = string;
  * 上市／上櫃／興櫃
  */
 export type Market = "TSE" | "OTC" | "EMG";
+/**
+ * GET /api/v2/query/chips
+ * 跨標的籌碼（欄式，每個位置是一列）。欄名同 chips_json，一律為股。排序值相同時依代碼、日期；空值排最後。
+ */
+export type QueryChipsResponse =
+  | {
+      schema_version: 1;
+      kind: "institutional";
+      data_version: DataVersion;
+      columns: {
+        symbol: StockSymbol[];
+        date: IsoDate[];
+        foreign_buy: (number | null)[];
+        foreign_sell: (number | null)[];
+        investment_trust_buy: (number | null)[];
+        investment_trust_sell: (number | null)[];
+        dealer_buy: (number | null)[];
+        dealer_sell: (number | null)[];
+      };
+      /**
+       * 帶回 cursor 取下一頁；null 表示沒有了
+       */
+      next_cursor: string | null;
+    }
+  | {
+      schema_version: 1;
+      kind: "margin";
+      data_version: DataVersion;
+      columns: {
+        symbol: StockSymbol[];
+        date: IsoDate[];
+        margin_balance: (number | null)[];
+        margin_buy: (number | null)[];
+        margin_sell: (number | null)[];
+        short_balance: (number | null)[];
+        short_sell: (number | null)[];
+        short_cover: (number | null)[];
+      };
+      /**
+       * 帶回 cursor 取下一頁；null 表示沒有了
+       */
+      next_cursor: string | null;
+    };
 
 /**
  * GET /api/v2/bars/{symbol}?format=json
@@ -290,6 +333,29 @@ export interface LiveQuotesResponse {
       complete: boolean;
     } | null;
   }[];
+}
+/**
+ * GET /api/v2/query/bars
+ * 跨標的日K（欄式，每個位置是一列）。原始價，未復權；量為股、金額為元，缺值為 null。排序值相同時依代碼、日期；空值排最後。
+ */
+export interface QueryBarsResponse {
+  schema_version: 1;
+  data_version: DataVersion;
+  columns: {
+    symbol: StockSymbol[];
+    market: (Market | null)[];
+    date: IsoDate[];
+    open: (number | null)[];
+    high: (number | null)[];
+    low: (number | null)[];
+    close: (number | null)[];
+    volume_shares: (number | null)[];
+    turnover_twd: (number | null)[];
+  };
+  /**
+   * 帶回 cursor 取下一頁；null 表示沒有了
+   */
+  next_cursor: string | null;
 }
 /**
  * GET /api/v2/quotes?symbols=2330,2317

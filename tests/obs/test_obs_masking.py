@@ -28,7 +28,7 @@ def capture(tmp_path, monkeypatch):
         shioaji_key="sj-key-7777",
         shioaji_secret="sj-secret-8888",
         alert_webhook=WEBHOOK,
-        api_token="api-bearer-5555",
+        db_password="db-pass-5555",
         fugle_api_key="fugle-key-3333",
     )
     stream = io.StringIO()

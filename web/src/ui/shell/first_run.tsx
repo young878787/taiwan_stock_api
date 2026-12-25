@@ -1,12 +1,10 @@
-/** 第一次開啟的操作提示；按過「知道了」就不再出現（這台裝置）。 */
+/** 第一次開啟的操作提示；按過「知道了」就不再出現（跟著帳號）。 */
 import { useState } from "preact/hooks";
 
-import { readLocal, writeLocal } from "../common/local_json";
-
-export const FIRST_RUN_KEY = "kstock.first-run";
+import { readPreference, writePreference } from "../account/current";
 
 export function FirstRun() {
-  const [shown, setShown] = useState(() => readLocal(FIRST_RUN_KEY) !== "done");
+  const [shown, setShown] = useState(() => readPreference("first_run") !== "done");
   if (!shown) return null;
   const touch = window.matchMedia("(pointer: coarse)").matches;
   const tips = touch ? ["點上方搜尋框換標的", "單指平移、雙指縮放", "長按看那一根的數值"] : ["直接打字換標的", "滾輪縮放、拖曳平移", "按 ? 看全部快捷鍵"];
@@ -20,7 +18,7 @@ export function FirstRun() {
       <button
         type="button"
         onClick={() => {
-          writeLocal(FIRST_RUN_KEY, "done");
+          writePreference("first_run", "done");
           setShown(false);
         }}
       >

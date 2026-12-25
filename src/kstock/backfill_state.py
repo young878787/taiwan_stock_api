@@ -1,4 +1,4 @@
-"""回補的持久狀態：checkpoint（`<run_dir>/backfill.sqlite3`）與執行前的正本備份。
+"""回補的持久狀態：checkpoint（`ops.backfill_unit`、`ops.backfill_meta`）與執行前的行情備份。
 
 checkpoint 以（表, 市場, 期間）為單位；期間是交易日 `YYYY-MM-DD`、指數的月份 `YYYY-MM` 或
 除權息的年度 `YYYY`。狀態：
@@ -13,18 +13,19 @@ from __future__ import annotations
 
 import hashlib
 import shutil
-import sqlite3
-from collections.abc import Iterable, Iterator
-from contextlib import contextmanager
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 from kstock.config.settings import Settings
+from kstock.db import Database, open_database
+from kstock.db.backup import SCHEMAS, dump
 
 FINISHED = ("done", "holiday")
 _DISK_MARGIN = 2 * 1024**3  # 回補後正本約增至數百 MB，另留暫存檔空間
 _SUMS = "SHA256SUMS"
+_DUMP = "market.dump"
 
 Key = tuple[str, str, str]  # (table, market, period)
 
@@ -37,68 +38,56 @@ class Row:
     quarantine: str = ""
 
 
-def checkpoint_path(settings: Settings) -> Path:
-    return Path(settings.run_dir) / "backfill.sqlite3"
-
-
 class Checkpoint:
-    """每次操作自開連線；檔案在第一次寫入時才建立（dry-run 與查詢不留下任何檔案）。"""
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
 
-    def __init__(self, path: Path) -> None:
-        self.path = Path(path)
-
-    @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        conn = sqlite3.connect(self.path, timeout=10)
-        try:
-            with conn:
-                conn.execute(
-                    "CREATE TABLE IF NOT EXISTS unit (table_name TEXT, market TEXT, period TEXT, status TEXT NOT NULL, "
-                    "rows INTEGER NOT NULL, message TEXT NOT NULL, quarantine TEXT NOT NULL, updated_at TEXT NOT NULL, "
-                    "PRIMARY KEY (table_name, market, period))"
-                )
-                conn.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
-                yield conn
-        finally:
-            conn.close()
+    @property
+    def _database(self) -> Database:
+        return open_database(self._settings)
 
     def all(self) -> dict[Key, Row]:
-        if not self.path.exists():
-            return {}
-        with self._connect() as conn:
-            rows = conn.execute("SELECT table_name, market, period, status, rows, message, quarantine FROM unit")
-            return {(t, m, p): Row(*rest) for t, m, p, *rest in rows}
+        with self._database.connection() as conn:
+            rows = conn.execute("SELECT * FROM ops.backfill_unit").fetchall()
+        return {
+            (r["table_name"], r["market"], r["period"]): Row(r["status"], r["rows"], r["message"], r["quarantine"])
+            for r in rows
+        }
 
     def set_many(self, entries: Iterable[tuple[Key, Row]], now: datetime) -> None:
-        values = [(*key, r.status, r.rows, r.message, r.quarantine, now.isoformat()) for key, r in entries]
-        with self._connect() as conn:
-            conn.executemany("INSERT OR REPLACE INTO unit VALUES (?, ?, ?, ?, ?, ?, ?, ?)", values)
+        values = [(*key, r.status, r.rows, r.message, r.quarantine, now) for key, r in entries]
+        with self._database.transaction() as conn, conn.cursor() as cursor:
+            cursor.executemany(
+                "INSERT INTO ops.backfill_unit VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (table_name, market, period) DO UPDATE SET status = excluded.status, rows = excluded.rows, "
+                "message = excluded.message, quarantine = excluded.quarantine, updated_at = excluded.updated_at",
+                values,
+            )
 
     def forget(self, keys: Iterable[Key]) -> None:
-        keys = list(keys)
-        if not keys or not self.path.exists():
-            return
-        with self._connect() as conn:
-            conn.executemany("DELETE FROM unit WHERE table_name = ? AND market = ? AND period = ?", keys)
+        with self._database.transaction() as conn, conn.cursor() as cursor:
+            cursor.executemany(
+                "DELETE FROM ops.backfill_unit WHERE table_name = %s AND market = %s AND period = %s", list(keys)
+            )
 
     def meta(self, key: str) -> str | None:
-        if not self.path.exists():
-            return None
-        with self._connect() as conn:
-            row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
-        return row[0] if row else None
+        with self._database.connection() as conn:
+            row = conn.execute("SELECT value FROM ops.backfill_meta WHERE key = %s", (key,)).fetchone()
+        return row["value"] if row else None
 
     def set_meta(self, key: str, value: str) -> None:
-        with self._connect() as conn:
-            conn.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, value))
+        with self._database.connection() as conn:
+            conn.execute(
+                "INSERT INTO ops.backfill_meta VALUES (%s, %s) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
 
 
 # ---------------------------------------------------------------- 備份
 
 
 class BackupError(RuntimeError):
-    """無法安全備份正本（磁碟不足、複製結果不符）。"""
+    """無法安全備份正本（磁碟不足、複製結果不符、資料庫匯出失敗）。"""
 
 
 def _sha256(path: Path) -> str:
@@ -121,7 +110,7 @@ def _manifest(backup: Path) -> dict[str, str]:
 
 def latest_backup(settings: Settings) -> Path | None:
     """回補前的基準備份：checkpoint 記錄的那一份，沒有就取最早的一份。"""
-    recorded = Checkpoint(checkpoint_path(settings)).meta("backup")
+    recorded = Checkpoint(settings).meta("backup")
     if recorded and Path(recorded).is_dir():
         return Path(recorded)
     found = sorted((Path(settings.data_dir) / "backups").glob(f"normalized-*/{_SUMS}"))
@@ -129,12 +118,14 @@ def latest_backup(settings: Settings) -> Path | None:
 
 
 def ensure_backup(settings: Settings, now: datetime) -> Path | None:
-    """第一次寫入前備份 `normalized/`；回傳基準備份的路徑（正本是空的 → None）。
+    """第一次寫入前備份行情；回傳基準備份的路徑（正本是空的 → None）。
+
+    內含 `normalized/` 的複本（覆蓋率報告比對用）與資料庫的 `market.dump`（還原用，步驟見 docs/guides/backfill.md）。
 
     已記錄的基準備份仍與自己的 SHA256SUMS 相符就沿用（續跑不重做：要保留的是回補前的狀態）。
     備份檔可用 `cd <備份> && sha256sum -c SHA256SUMS` 驗證。
     """
-    checkpoint = Checkpoint(checkpoint_path(settings))
+    checkpoint = Checkpoint(settings)
     recorded = checkpoint.meta("backup")
     if recorded and (expected := _manifest(Path(recorded))) and _hashes(Path(recorded)) == expected:
         return Path(recorded)
@@ -163,6 +154,10 @@ def ensure_backup(settings: Settings, now: datetime) -> Path | None:
     shutil.copytree(source, staging / "normalized")
     if _hashes(staging) != current:
         raise BackupError(f"備份內容與正本不符：{staging}")
+    try:
+        dump(settings, staging / _DUMP, SCHEMAS["market"])
+    except RuntimeError as exc:
+        raise BackupError(str(exc)) from exc
     (staging / _SUMS).write_text("".join(f"{h}  {name}\n" for name, h in current.items()), encoding="utf-8")
     staging.rename(target)
     checkpoint.set_meta("backup", str(target))

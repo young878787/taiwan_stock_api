@@ -1,6 +1,6 @@
 """API 的組裝層資料來源：採集端現況（daemon／ops）與前復權（serving）。
 
-系統端點只依賴 `SystemSource` 介面，`create_app` 可注入替身；預設是唯讀讀取本機檔案的 `CollectorSource`。
+系統端點只依賴 `SystemSource` 介面，`create_app` 可注入替身；預設是只讀的 `CollectorSource`。
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ class SystemSource(Protocol):
 
 
 class CollectorSource:
-    """讀 `ops.sqlite3`、正本與日誌檔；採集服務沒在跑、檔案還不存在時也要能回答。"""
+    """讀工作紀錄、行情與日誌檔；採集服務沒跑過、沒有任何資料時也要能回答。"""
 
     def __init__(self, settings: Settings) -> None:
         self._settings = settings

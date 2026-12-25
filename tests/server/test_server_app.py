@@ -1,4 +1,4 @@
-"""啟動限制、認證、Host／Origin／Content-Type／大小限制、request_id、日誌與 500。"""
+"""啟動限制、Host／Origin／Content-Type／大小限制、request_id、日誌與 500（登入另見 auth/）。"""
 
 from __future__ import annotations
 
@@ -14,22 +14,14 @@ from server_support import (
     make_client,
     make_settings,
     settings,  # noqa: F401
+    user_store,
     watchlist_doc,
 )
 
 from kstock.server import create_app
-from kstock.userstate import UserStateStore
+from kstock.userstate import UserStates, UserStateStore
 
-TOKEN = "s3cret-token-abc123"
 _WL = f"/api/v2/user/watchlists/{WATCHLIST_ID}"
-
-
-def auth(token: str = TOKEN) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}"}
-
-
-def token_settings(settings):  # noqa: F811
-    return make_settings(settings.data_dir.parent, api_token=TOKEN)
 
 
 def events(settings, category: str = "api") -> list[dict]:  # noqa: F811
@@ -43,59 +35,36 @@ def test_create_app_touches_nothing_until_startup(tmp_path, clean_env):  # noqa:
 
 
 @pytest.mark.parametrize("host", ["0.0.0.0", "::", "192.168.1.10", "example.lan", ""])
-def test_non_loopback_requires_token(tmp_path, clean_env, host):  # noqa: F811
-    with pytest.raises(ValueError, match="KSTOCK_API_TOKEN"):
-        create_app(make_settings(tmp_path), host=host)
-    create_app(make_settings(tmp_path, api_token=TOKEN), host=host)
+def test_binding_beyond_this_machine_requires_tls(tmp_path, clean_env, host):  # noqa: F811
+    cert = {"tls_cert": tmp_path / "cert.pem", "tls_key": tmp_path / "key.pem"}
+    for incomplete in ({}, {"tls_cert": cert["tls_cert"]}, {"tls_key": cert["tls_key"]}):
+        with pytest.raises(ValueError, match="KSTOCK_TLS_CERT"):
+            create_app(make_settings(tmp_path, **incomplete), host=host)
+    create_app(make_settings(tmp_path, **cert), host=host)
 
 
 @pytest.mark.parametrize("host", ["127.0.0.1", "127.8.8.8", "::1", "localhost", None])
-def test_loopback_needs_no_token(tmp_path, clean_env, host):  # noqa: F811
+def test_loopback_needs_no_tls(tmp_path, clean_env, host):  # noqa: F811
     create_app(make_settings(tmp_path), host=host)
 
 
-@pytest.mark.parametrize(
-    "headers",
-    [{}, auth("wrong"), {"Authorization": TOKEN}, {"Authorization": "Basic " + TOKEN}, auth(TOKEN + "x"),
-     {"Authorization": b"Bearer \xe4\xb8\xad"}],
-)
-def test_bad_token_is_401(settings, headers):  # noqa: F811
-    with make_client(token_settings(settings)) as client:
-        response = client.get("/api/v2/symbols", headers=headers)
-    assert response.status_code == 401
-    assert response.headers["www-authenticate"] == "Bearer"
-    assert_contract(response, "api/error")
-
-
-def test_token_grants_access_from_any_host(settings):  # noqa: F811
-    """經 Caddy 反向代理時 Host 是對外網域；有 token 保護就不檢查 Host。"""
-    with make_client(token_settings(settings), dev=True) as client:
-        headers = {**auth(), "Host": "kstock.example.lan"}
-        assert client.get("/api/v2/symbols", headers=headers).status_code == 200
-        assert client.get("/metrics", headers=headers).status_code == 200
-        lowercase = {"Authorization": f"bearer {TOKEN}"}
-        assert client.get("/api/v2/symbols", headers=lowercase).status_code == 200
-
-
-def test_token_compared_with_compare_digest(settings, monkeypatch):  # noqa: F811
-    import secrets
-
-    seen = []
-    original = secrets.compare_digest
-    monkeypatch.setattr(secrets, "compare_digest", lambda a, b: seen.append((a, b)) or original(a, b))
-    with make_client(token_settings(settings)) as client:
-        client.get("/api/v2/symbols", headers=auth())
-    assert seen == [(TOKEN.encode(), TOKEN.encode())]
+def test_allowed_hosts_extend_the_local_names(settings):  # noqa: F811
+    named = make_settings(settings.data_dir.parent, allowed_hosts=("Kstock.Home", "192.168.1.5"))
+    with make_client(named) as client:
+        for host in ("kstock.home", "KSTOCK.home:8443", "192.168.1.5:8443", "127.0.0.1:8010"):
+            assert client.get("/api/v2/symbols", headers={"Host": host}).status_code == 200, host
+        for host in ("evil.kstock.home", "192.168.1.50", "kstock.home.evil.example", "", "[::1"):
+            assert client.get("/api/v2/symbols", headers={"Host": host}).status_code == 403, host
 
 
 @pytest.mark.parametrize("host", ["127.0.0.1:8010", "localhost:5173", "[::1]:8010", "localhost", "127.0.0.1"])
-def test_loopback_hosts_allowed_without_token(settings, host):  # noqa: F811
+def test_loopback_hosts_allowed(settings, host):  # noqa: F811
     with make_client(settings) as client:
         assert client.get("/api/v2/symbols", headers={"Host": host}).status_code == 200
 
 
 @pytest.mark.parametrize("host", ["evil.example", "evil.example:8010", "localhost.evil.example", "192.168.1.5:8010"])
-def test_dns_rebinding_host_rejected_without_token(settings, host):  # noqa: F811
+def test_dns_rebinding_host_rejected(settings, host):  # noqa: F811
     with make_client(settings) as client:
         response = client.get("/api/v2/user/watchlists", headers={"Host": host})
     assert response.status_code == 403
@@ -181,9 +150,10 @@ def test_request_id_replaced(settings, given):  # noqa: F811
 
 
 def test_access_log_has_template_and_no_secrets(settings):  # noqa: F811
-    with make_client(token_settings(settings)) as client:
-        client.get("/api/v2/bars/2330?start=2026-01-02&token=query-secret", headers={**auth(), "X-Request-ID": "req-1"})
-        client.get("/no/such/path-with-secret", headers=auth())
+    with make_client(settings) as client:
+        cookie = client.cookies["kstock_session"]
+        client.get("/api/v2/bars/2330?start=2026-01-02&token=query-secret", headers={"X-Request-ID": "req-1"})
+        client.get("/api/no/such/path-with-secret")
     records = [e for e in events(settings) if e["event"] == "request"]
     first, second = records
     assert first["request_id"] == "req-1"
@@ -191,7 +161,7 @@ def test_access_log_has_template_and_no_secrets(settings):  # noqa: F811
     assert first["duration_ms"] > 0
     assert second["extra"]["route"] == "<unmatched>" and second["extra"]["status"] == 404
     text = "".join(path.read_text(encoding="utf-8") for path in settings.log_dir.rglob("*.jsonl"))
-    for secret in (TOKEN, "query-secret", "Bearer", "path-with-secret"):
+    for secret in (cookie, "query-secret", "path-with-secret"):
         assert secret not in text
 
 
@@ -216,21 +186,22 @@ def test_unhandled_exception_is_500_without_leak(settings, monkeypatch):  # noqa
 
 @pytest.mark.parametrize("name", ["uvicorn", "uvicorn.error", "uvicorn.asgi", "asyncio"])
 def test_server_library_errors_go_to_jsonl_masked(settings, capsys, name):  # noqa: F811
-    with make_client(token_settings(settings)):
+    secret = "s3cret-token-abc123"
+    with make_client(settings):
         try:
-            raise ConnectionError(f"Authorization: Bearer {TOKEN}")
+            raise ConnectionError(f"Authorization: Bearer {secret}")
         except ConnectionError:
-            logging.getLogger(name).error("Exception in ASGI application %s", TOKEN, exc_info=sys.exc_info())
+            logging.getLogger(name).error("Exception in ASGI application token=%s", secret, exc_info=sys.exc_info())
     (record,) = [e for e in events(settings) if e["event"] == "server_log"]
     assert record["level"] == "ERROR" and record["extra"]["source_logger"] == name
     assert "ConnectionError" in record["exc"] and record["error_type"] == "network"
     captured = capsys.readouterr()
-    assert TOKEN not in json.dumps(record) + captured.out + captured.err
+    assert secret not in json.dumps(record) + captured.out + captured.err
     assert not logging.getLogger(name).filters  # 關機後還原
 
 
 def test_startup_interrupts_unfinished_runs(settings):  # noqa: F811
-    store = UserStateStore(settings.app_db_path)
+    store = user_store(settings)
     examples = sorted((settings.contracts_dir / "examples" / "strategy_spec").glob("valid_*.json"))
     spec = json.loads(examples[0].read_text("utf-8"))
     run = store.create_backtest_run(spec, spec_hash="0" * 64)
@@ -242,7 +213,7 @@ def test_startup_failure_is_logged(settings, monkeypatch):  # noqa: F811
     def boom(self):
         raise RuntimeError("資料庫壞了")
 
-    monkeypatch.setattr(UserStateStore, "fail_interrupted_runs", boom)
+    monkeypatch.setattr(UserStates, "fail_interrupted_runs", boom)
     with pytest.raises(RuntimeError), make_client(settings):
         pass
     assert [e for e in events(settings) if e["event"] == "startup_failed" and "資料庫壞了" in e["exc"]]
@@ -253,8 +224,7 @@ def test_unknown_path_and_method(settings):  # noqa: F811
         missing = client.get("/api/v2/no-such-route")
         wrong = client.post("/api/v2/symbols", json={})
         slash = client.get("/api/v2/symbols/", follow_redirects=False)
-        docs = client.get("/docs")
-    assert [missing.status_code, wrong.status_code, slash.status_code, docs.status_code] == [404, 405, 404, 404]
+    assert [missing.status_code, wrong.status_code, slash.status_code] == [404, 405, 404]
     for response in (missing, wrong):
         assert_contract(response, "api/error")
         assert response.headers["cache-control"] == "no-store"
@@ -280,11 +250,21 @@ def test_main_runs_uvicorn_without_its_own_logging(monkeypatch, tmp_path, clean_
 
     servers = _record_runs(monkeypatch, cli)
     monkeypatch.setattr(cli, "settings", make_settings(tmp_path))
-    cli.main(["--port", "8123", "--dev"])
+    cli.main(["--port", "8123"])
     [config] = [server.config for server in servers]
     assert (config.host, config.port, config.log_config, config.access_log) == ("127.0.0.1", 8123, None, False)
     assert config.timeout_graceful_shutdown <= 10
-    assert config.app.state.dev
+
+
+def test_main_serves_https_with_the_configured_certificate(monkeypatch, tmp_path, clean_env):  # noqa: F811
+    from kstock.server import __main__ as cli
+
+    servers = _record_runs(monkeypatch, cli)
+    cert, key = tmp_path / "cert.pem", tmp_path / "key.pem"
+    monkeypatch.setattr(cli, "settings", make_settings(tmp_path, tls_cert=cert, tls_key=key))
+    cli.main(["--host", "0.0.0.0"])
+    [config] = [server.config for server in servers]
+    assert (config.host, config.ssl_certfile, config.ssl_keyfile) == ("0.0.0.0", cert, key)
 
 
 def test_main_exits_nonzero_when_startup_fails(monkeypatch, tmp_path, clean_env):  # noqa: F811
@@ -311,7 +291,7 @@ def test_stop_signal_ends_open_event_streams(monkeypatch, tmp_path, clean_env): 
     assert server.should_exit and server.config.app.state.event_hub._closed
 
 
-def test_main_refuses_public_bind_without_token(monkeypatch, tmp_path, clean_env, capsys):  # noqa: F811
+def test_main_refuses_public_bind_without_tls(monkeypatch, tmp_path, clean_env, capsys):  # noqa: F811
     from kstock.server import __main__ as cli
 
     monkeypatch.setattr(cli, "settings", make_settings(tmp_path))
@@ -319,4 +299,4 @@ def test_main_refuses_public_bind_without_token(monkeypatch, tmp_path, clean_env
     with pytest.raises(SystemExit) as excinfo:
         cli.main(["--host", "0.0.0.0"])
     assert excinfo.value.code == 2
-    assert "KSTOCK_API_TOKEN" in capsys.readouterr().err
+    assert "KSTOCK_TLS_CERT" in capsys.readouterr().err

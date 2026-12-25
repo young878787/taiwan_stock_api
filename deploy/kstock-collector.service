@@ -1,12 +1,8 @@
-# kstock 常駐採集服務（設計文件 D10）。系統服務範本：把 @…@ 佔位換掉後放到 /etc/systemd/system/。
-# 安裝步驟見 docs/guides/operations.md。
-#   @KSTOCK_USER@      執行帳號（不得是 root）
+# kstock 常駐採集服務（設計文件 D10）。使用者層服務範本，由 deploy/install.sh 換掉 @…@ 佔位後安裝。
 #   @KSTOCK_ROOT@      repo 絕對路徑（已 `uv sync` 產生 .venv）
 #   @KSTOCK_DATA_DIR@  資料根目錄；必須與 .env 的 KSTOCK_DATA_DIR 一致（沒設就是 @KSTOCK_ROOT@/data）
 [Unit]
 Description=kstock 常駐採集服務
-Wants=network-online.target
-After=network-online.target
 # 不限制重啟次數：連續失敗也要繼續嘗試（自我恢復）
 StartLimitIntervalSec=0
 
@@ -15,7 +11,6 @@ StartLimitIntervalSec=0
 # 改用 `uv run` 會多一層行程，NotifyAccess=main 收不到 READY。升級依賴要另外跑 uv sync。
 Type=notify
 NotifyAccess=main
-User=@KSTOCK_USER@
 WorkingDirectory=@KSTOCK_ROOT@
 EnvironmentFile=@KSTOCK_ROOT@/.env
 Environment=TZ=Asia/Taipei
@@ -34,16 +29,13 @@ MemoryMax=4G
 LimitCORE=0
 
 NoNewPrivileges=yes
+# 檔案系統的隔離（ProtectSystem、ReadWritePaths、PrivateTmp 等）在使用者層會被 systemd 略過，寫明是為了記錄意圖
 ProtectSystem=strict
 ProtectHome=read-only
 ReadWritePaths=@KSTOCK_DATA_DIR@
 PrivateTmp=yes
-PrivateDevices=yes
 ProtectKernelTunables=yes
-ProtectKernelModules=yes
-ProtectKernelLogs=yes
 ProtectControlGroups=yes
-ProtectClock=yes
 ProtectHostname=yes
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 RestrictNamespaces=yes
@@ -55,4 +47,4 @@ SystemCallArchitectures=native
 SystemCallFilter=@system-service
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

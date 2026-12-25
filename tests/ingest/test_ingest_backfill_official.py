@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import shutil
 import signal
+import subprocess
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -16,11 +18,12 @@ from ingest_support import FIXTURES, LOW_FLOORS, at, load, no_data_payload
 from conftest import make_daily_bars
 from kstock import backfill, backfill_official
 from kstock.backfill_official import Options, accept_quarantine, run_official
-from kstock.backfill_state import Checkpoint, checkpoint_path
+from kstock.backfill_state import Checkpoint
 from kstock.config.settings import Settings
+from kstock.db.backup import pg_program
 from kstock.ingest.job import IngestState
 from kstock.ingest.lock import collector_lock, is_locked
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 FRI, MON, TUE = date(2026, 12, 18), date(2026, 12, 21), date(2026, 12, 22)
 TRADING = {date(2026, 12, d) for d in (1, 2, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21)}
@@ -121,7 +124,7 @@ class Exchange:
 class Rig:
     def __init__(self, settings: Settings, now: datetime, trading: set[date] = TRADING) -> None:
         self.settings = settings
-        self.store = ParquetStore(settings_=settings)
+        self.store = MarketStore(settings_=settings)
         self.clock = Clock(now)
         self.exchange = Exchange(self.clock, trading)
         self.output: list[str] = []
@@ -138,7 +141,7 @@ class Rig:
         )
 
     def statuses(self) -> dict[tuple[str, str, str], str]:
-        return {key: row.status for key, row in Checkpoint(checkpoint_path(self.settings)).all().items()}
+        return {key: row.status for key, row in Checkpoint(self.settings).all().items()}
 
     def rows(self, table: str, day: date) -> pl.DataFrame:
         return self.store.read_normalized(table).filter(pl.col("date") == day)
@@ -498,6 +501,26 @@ def test_backup_is_made_once_and_verifiable(rig):
     assert "normalized/daily/year=2026/data.parquet" in (backup / "SHA256SUMS").read_text()
 
 
+def test_database_backup_restores_the_state_before_the_backfill(rig):
+    """docs/guides/backfill.md「還原」的步驟：還原資料庫的 market，再由它重建快取檔。"""
+    _seed_finmind(rig, [FRI, MON])
+    path = rig.store.normalized_dir / "daily" / "year=2026" / "data.parquet"
+    original, before = rig.store.states(), pl.read_parquet(path)
+    assert rig.run(tables=("daily",)) == 0
+    assert rig.store.states() != original
+    [backup] = (rig.settings.data_dir / "backups").iterdir()
+    db = rig.settings
+    subprocess.run(
+        [pg_program("pg_restore"), "--clean", "--if-exists", "--no-owner", "--exit-on-error", f"--host={db.db_host}",
+         f"--port={db.db_port}", f"--username={db.db_user}", f"--dbname={db.db_name}", str(backup / "market.dump")],
+        check=True, capture_output=True, timeout=60,
+    )
+    shutil.rmtree(rig.store.normalized_dir)
+    rig.store.rebuild()
+    assert rig.store.states() == original and rig.store.verify() == []
+    assert pl.read_parquet(path).equals(before)
+
+
 def test_backup_refused_when_disk_is_short(rig, monkeypatch):
     from collections import namedtuple
 
@@ -576,10 +599,10 @@ def test_cli_official_only_flags_need_official(cli, flag):
 def test_cli_accept_status_and_finmind_symbols(cli, test_settings, capsys):
     assert backfill.main(["--official", "--accept-quarantine", "2015-03-02", "--accept-quarantine", "margin:OTC:2016-01-04"]) == 0
     assert cli["accept"] == ["2015-03-02", "margin:OTC:2016-01-04"]
-    ParquetStore(settings_=test_settings).write_normalized(
+    MarketStore(settings_=test_settings).write_normalized(
         "daily", make_daily_bars("8069", ["2010-03-01"], [50.0], market="OTC")
     )
-    ParquetStore(settings_=test_settings).write_normalized("daily", make_daily_bars("2330", ["2010-03-01"], [60.0]))
+    MarketStore(settings_=test_settings).write_normalized("daily", make_daily_bars("2330", ["2010-03-01"], [60.0]))
     capsys.readouterr()
     assert backfill.main(["--official", "--finmind-symbols"]) == 0
     assert capsys.readouterr().out == "8069\n"

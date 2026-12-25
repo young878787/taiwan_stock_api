@@ -2,7 +2,7 @@
 
 要寫背景工作、批次抓取、輪詢、佇列或前端非同步時，先查第 1 節，照該列做即可。會被機器擋下的寫法在第 2 節，理由見 [ADR 0013](../decisions/0013-concurrency-boundaries.md)。
 
-**預設寫同步函式。** 本專案的 async 只有兩處：daemon 的主迴圈，以及 API 的 SSE 與 middleware。Polars、SQLite、檔案鎖都是同步的，由執行緒去跑。
+**預設寫同步函式。** 本專案的 async 只有兩處：daemon 的主迴圈，以及 API 的 SSE 與 middleware。Polars、psycopg、檔案鎖都是同步的，由執行緒去跑。
 
 ## 1. 我要做什麼 → 最短做法
 
@@ -18,7 +18,9 @@
 | 吃滿 CPU 又可能卡死的計算 | 單程序的 `ProcessPoolExecutor(max_workers=1)`，逾時就砍掉重建 | `src/kstock/backtest/jobs.py` 的 `_compute` |
 | 常駐輪詢 | 一條 `daemon=True` 執行緒，以 `Event.wait(秒)` 等待，停機時 `set()` 就會醒 | `src/kstock/live/service.py` 的 `_run` |
 | 從執行緒推給瀏覽器 | `EventHub.publish…`，內部走 `call_soon_threadsafe`；執行緒不得直接碰 `asyncio.Queue` | `src/kstock/server/routers/user/events.py` |
-| 寫 `data/normalized` 或 `data/serve` | 在 collector 鎖內寫；工作由 daemon 執行時已經持鎖 | `src/kstock/ingest/lock.py` |
+| 寫行情或 `data/serve` | 在 collector 鎖內寫，行情一律經 `MarketStore`；工作由 daemon 執行時已經持鎖 | `src/kstock/ingest/lock.py`、`src/kstock/storage/market.py` |
+| 讀後寫同一筆資料庫資料 | 在 `Database.transaction()` 內先 `SELECT … FOR UPDATE` 鎖住那一列再改；序號用 sequence，不要「取最大值加一」 | `src/kstock/userstate/drawing_ops.py` |
+| 一次讀多張表要互相一致 | `Database.transaction(snapshot=True)` | `src/kstock/userstate/drawing_ops.py` |
 
 ### 前端
 
@@ -34,7 +36,7 @@
 
 | 編號 | 擋什麼 | 改成 |
 |---|---|---|
-| HB-17 | `daemon`、`server`、`api` 以外出現 `async def` 或 `import asyncio` | 一般函式 |
+| HB-17 | `daemon`、`server` 以外出現 `async def` 或 `import asyncio` | 一般函式 |
 | HB-18 | `create_task`、`ensure_future`、`gather`、`to_thread`、`run_in_executor` | 第 1 節對應的入口；非得在迴圈內並行時用 `asyncio.TaskGroup` |
 | HB-19 | `async def` 的 API 路由 | `def` |
 | HB-20 | `Thread` 沒寫 `daemon=True`、Executor 沒寫 `max_workers=`、`Queue()` 沒有上限 | 補上，並決定滿載時拒收還是斷線 |
@@ -57,6 +59,7 @@ commit 前仍要跑[硬邊界全套](hard-boundaries.md)。
 - **間接阻塞**：async 函式呼叫同步函式、而後者又做 I/O，lint 看不出來。daemon 的 `step()` 就在事件迴圈上跑，只能做輕量的狀態判斷，重活要經 `start_thread`。
 - **對外請求不要改成併發**：證交所會整批封鎖（HTTP 428），FinMind 免費額度約每小時 600 次，MIS 另有節流規則。這裡依序執行是刻意的，改快只會更快被擋。
 - **執行緒脈絡**：自己開的執行緒不會帶到 `run_id`，要用 `contextvars.copy_context().run`；子程序則要傳 `current_context()` 過去重建（`src/kstock/obs/context.py`）。
+- **PostgreSQL 交易**：每個交易占一條連線（API 上限 8 條），交易內不要打網路、不要算很久。
 - **共享狀態**：兩條執行緒都會碰的欄位用 `threading.Lock` 保護，鎖內不做網路請求。
 - **`queue.SimpleQueue` 沒有上限參數**，lint 不擋；使用時要像 `BacktestQueue` 一樣，在入口檢查容量。
 - **前端迴圈裡的 `await`**：不設 lint。現有 8 處都必須依序，例如線條先送再讀。新寫的迴圈若各圈互不相依，改用 `Promise.all`。

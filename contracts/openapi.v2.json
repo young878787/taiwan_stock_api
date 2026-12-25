@@ -193,6 +193,38 @@
         "title": "AppliedCost",
         "type": "object"
       },
+      "AuthUser": {
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "enum": [
+              "admin",
+              "member"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "User Id",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "username",
+          "role"
+        ],
+        "title": "AuthUser",
+        "type": "object"
+      },
       "BacktestJob": {
         "additionalProperties": false,
         "description": "POST /api/v2/backtests（202）與 GET /api/v2/backtests/{job_id} 的回應。",
@@ -1123,6 +1155,7 @@
           "date",
           "net",
           "gross",
+          "buy_and_hold",
           "benchmark"
         ],
         "title": "EquityCurve",
@@ -2866,6 +2899,29 @@
         "title": "LogEvent",
         "type": "object"
       },
+      "LoginRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
       "LogsResponse": {
         "additionalProperties": false,
         "properties": {
@@ -3187,6 +3243,29 @@
         "title": "PaneState",
         "type": "object"
       },
+      "PasswordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "current_password": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "PasswordRequest",
+        "type": "object"
+      },
       "PerformanceMetrics": {
         "additionalProperties": false,
         "properties": {
@@ -3253,6 +3332,579 @@
           "volatility"
         ],
         "title": "PerformanceMetrics",
+        "type": "object"
+      },
+      "Preference": {
+        "additionalProperties": false,
+        "description": "一項偏好；沒存過時 `value` 與 `updated_at` 都是 None。",
+        "properties": {
+          "key": {
+            "enum": [
+              "drawing_defaults",
+              "first_run",
+              "indicator_favorites",
+              "indicator_templates",
+              "recent_symbols",
+              "theme",
+              "watchlist_view"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "updated_at"
+        ],
+        "title": "Preference",
+        "type": "object"
+      },
+      "PreferenceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "PreferenceRequest",
+        "type": "object"
+      },
+      "QueryBarsColumns": {
+        "additionalProperties": false,
+        "properties": {
+          "close": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Close",
+            "type": "array"
+          },
+          "date": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Date",
+            "type": "array"
+          },
+          "high": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "High",
+            "type": "array"
+          },
+          "low": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Low",
+            "type": "array"
+          },
+          "market": {
+            "items": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "TSE",
+                    "OTC",
+                    "EMG"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Market",
+            "type": "array"
+          },
+          "open": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Open",
+            "type": "array"
+          },
+          "symbol": {
+            "items": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "type": "string"
+            },
+            "title": "Symbol",
+            "type": "array"
+          },
+          "turnover_twd": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Turnover Twd",
+            "type": "array"
+          },
+          "volume_shares": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Volume Shares",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "open",
+          "high",
+          "low",
+          "close",
+          "volume_shares",
+          "turnover_twd",
+          "symbol",
+          "market"
+        ],
+        "title": "QueryBarsColumns",
+        "type": "object"
+      },
+      "QueryBarsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "$ref": "#/components/schemas/QueryBarsColumns"
+          },
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "data_version",
+          "columns",
+          "next_cursor"
+        ],
+        "title": "QueryBarsResponse",
+        "type": "object"
+      },
+      "QueryInstitutional": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "$ref": "#/components/schemas/QueryInstitutionalColumns"
+          },
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "kind": {
+            "const": "institutional",
+            "title": "Kind",
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "kind",
+          "data_version",
+          "columns",
+          "next_cursor"
+        ],
+        "title": "QueryInstitutional",
+        "type": "object"
+      },
+      "QueryInstitutionalColumns": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Date",
+            "type": "array"
+          },
+          "dealer_buy": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Dealer Buy",
+            "type": "array"
+          },
+          "dealer_sell": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Dealer Sell",
+            "type": "array"
+          },
+          "foreign_buy": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Foreign Buy",
+            "type": "array"
+          },
+          "foreign_sell": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Foreign Sell",
+            "type": "array"
+          },
+          "investment_trust_buy": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Investment Trust Buy",
+            "type": "array"
+          },
+          "investment_trust_sell": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Investment Trust Sell",
+            "type": "array"
+          },
+          "symbol": {
+            "items": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "type": "string"
+            },
+            "title": "Symbol",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "foreign_buy",
+          "foreign_sell",
+          "investment_trust_buy",
+          "investment_trust_sell",
+          "dealer_buy",
+          "dealer_sell",
+          "symbol"
+        ],
+        "title": "QueryInstitutionalColumns",
+        "type": "object"
+      },
+      "QueryMargin": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "$ref": "#/components/schemas/QueryMarginColumns"
+          },
+          "data_version": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}\\+[0-9a-f]{8}$",
+            "title": "Data Version",
+            "type": "string"
+          },
+          "kind": {
+            "const": "margin",
+            "title": "Kind",
+            "type": "string"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "kind",
+          "data_version",
+          "columns",
+          "next_cursor"
+        ],
+        "title": "QueryMargin",
+        "type": "object"
+      },
+      "QueryMarginColumns": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Date",
+            "type": "array"
+          },
+          "margin_balance": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Margin Balance",
+            "type": "array"
+          },
+          "margin_buy": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Margin Buy",
+            "type": "array"
+          },
+          "margin_sell": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Margin Sell",
+            "type": "array"
+          },
+          "short_balance": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Short Balance",
+            "type": "array"
+          },
+          "short_cover": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Short Cover",
+            "type": "array"
+          },
+          "short_sell": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Short Sell",
+            "type": "array"
+          },
+          "symbol": {
+            "items": {
+              "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
+              "type": "string"
+            },
+            "title": "Symbol",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "margin_balance",
+          "margin_buy",
+          "margin_sell",
+          "short_balance",
+          "short_sell",
+          "short_cover",
+          "symbol"
+        ],
+        "title": "QueryMarginColumns",
         "type": "object"
       },
       "QuoteItem": {
@@ -3531,6 +4183,7 @@
         "required": [
           "net",
           "gross",
+          "buy_and_hold",
           "benchmark"
         ],
         "title": "ResultMetrics",
@@ -4280,6 +4933,314 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v2/auth/login": {
+      "post": {
+        "operationId": "login_api_v2_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "請求本體過大"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "這個帳號錯誤次數過多，暫停登入"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置，或資料庫連不上"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v2/auth/logout": {
+      "post": {
+        "operationId": "logout_api_v2_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置，或資料庫連不上"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v2/auth/me": {
+      "get": {
+        "operationId": "me_api_v2_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置，或資料庫連不上"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v2/auth/password": {
+      "post": {
+        "description": "成功後所有裝置登出，這個瀏覽器換發新的登入憑證。",
+        "operationId": "change_password_api_v2_auth_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "請求本體過大"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "這個帳號錯誤次數過多，暫停登入"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置，或資料庫連不上"
+          }
+        },
+        "summary": "Change Password",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
     "/api/v2/backtests": {
       "post": {
         "operationId": "submit_backtest_api_v2_backtests_post",
@@ -4312,7 +5273,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -4322,7 +5283,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -4382,7 +5343,7 @@
                 }
               }
             },
-            "description": "資料尚未建置"
+            "description": "資料尚未建置，或資料庫連不上"
           }
         },
         "summary": "Submit Backtest",
@@ -4425,7 +5386,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -4435,7 +5396,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -4466,7 +5427,7 @@
     },
     "/api/v2/bars/{symbol}": {
       "get": {
-        "description": "任意區間日K，直接讀正本。`format=kbr` 回 KBR1（只支援原始價）。",
+        "description": "任意區間日K。`format=kbr` 回 KBR1（只支援原始價）。",
         "operationId": "get_bars_api_v2_bars__symbol__get",
         "parameters": [
           {
@@ -4581,7 +5542,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -4591,7 +5552,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -4621,7 +5582,7 @@
                 }
               }
             },
-            "description": "資料尚未建置"
+            "description": "資料尚未建置，或資料庫連不上"
           }
         },
         "summary": "Get Bars",
@@ -4702,7 +5663,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -4712,7 +5673,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -4742,7 +5703,7 @@
                 }
               }
             },
-            "description": "資料尚未建置"
+            "description": "資料尚未建置，或資料庫連不上"
           }
         },
         "summary": "Get Intraday Bars",
@@ -4851,7 +5812,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -4861,7 +5822,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -4891,7 +5852,7 @@
                 }
               }
             },
-            "description": "資料尚未建置"
+            "description": "資料尚未建置，或資料庫連不上"
           }
         },
         "summary": "Get Chips",
@@ -4926,7 +5887,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -4936,7 +5897,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           }
         },
         "summary": "Get Catalog",
@@ -4978,7 +5939,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -4988,7 +5949,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -5038,7 +5999,7 @@
                 }
               }
             },
-            "description": "資料尚未建置"
+            "description": "資料尚未建置，或資料庫連不上"
           }
         },
         "summary": "Compute",
@@ -5080,7 +6041,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5090,7 +6051,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "413": {
             "content": {
@@ -5166,7 +6127,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5176,7 +6137,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "422": {
             "content": {
@@ -5192,6 +6153,473 @@
         "summary": "Get Live Quotes",
         "tags": [
           "live"
+        ]
+      }
+    },
+    "/api/v2/query/bars": {
+      "get": {
+        "description": "日K（原始價，未復權）。",
+        "operationId": "query_bars_api_v2_query_bars_get",
+        "parameters": [
+          {
+            "description": "逗號分隔的代碼，最多 500 檔；省略＝全市場，此時 start 與 end 必須是同一天",
+            "in": "query",
+            "name": "symbols",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{4}[0-9A-Z]{0,2}(,[0-9]{4}[0-9A-Z]{0,2}){0,499}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "逗號分隔的代碼，最多 500 檔；省略＝全市場，此時 start 與 end 必須是同一天",
+              "title": "Symbols"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "market",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "TSE",
+                "OTC"
+              ],
+              "title": "Market",
+              "type": "string"
+            }
+          },
+          {
+            "description": "排序欄位，前面加 - 為由大到小；空值一律排最後",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "symbol",
+              "description": "排序欄位，前面加 - 為由大到小；空值一律排最後",
+              "pattern": "^-?[a-z_]{1,32}$",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "欄位:比較:數值，例 volume_shares:gte:1000000；可重複，全部都要符合",
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "欄位:比較:數值，例 volume_shares:gte:1000000；可重複，全部都要符合",
+              "items": {
+                "pattern": "^[a-z_]{1,32}:(?:gte|lte|gt|lt|eq):-?[0-9]{1,18}(?:\\.[0-9]{1,6})?$",
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Filter",
+              "type": "array"
+            }
+          },
+          {
+            "description": "上一頁的 next_cursor；其他參數要相同",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "上一頁的 next_cursor；其他參數要相同",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 1000,
+              "maximum": 5000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "csv 的分頁規則相同，下一頁的游標在 X-Next-Cursor 標頭",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "description": "csv 的分頁規則相同，下一頁的游標在 X-Next-Cursor 標頭",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryBarsResponse"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "同時進行的查詢太多"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置，或資料庫連不上"
+          }
+        },
+        "summary": "Query Bars",
+        "tags": [
+          "query"
+        ]
+      }
+    },
+    "/api/v2/query/chips": {
+      "get": {
+        "description": "三大法人或融資融券，單位股。",
+        "operationId": "query_chips_api_v2_query_chips_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "institutional",
+                "margin"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "description": "逗號分隔的代碼，最多 500 檔；省略＝全市場，此時 start 與 end 必須是同一天",
+            "in": "query",
+            "name": "symbols",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9]{4}[0-9A-Z]{0,2}(,[0-9]{4}[0-9A-Z]{0,2}){0,499}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "逗號分隔的代碼，最多 500 檔；省略＝全市場，此時 start 與 end 必須是同一天",
+              "title": "Symbols"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          },
+          {
+            "description": "排序欄位，前面加 - 為由大到小；空值一律排最後",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "symbol",
+              "description": "排序欄位，前面加 - 為由大到小；空值一律排最後",
+              "pattern": "^-?[a-z_]{1,32}$",
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "description": "欄位:比較:數值，例 volume_shares:gte:1000000；可重複，全部都要符合",
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "欄位:比較:數值，例 volume_shares:gte:1000000；可重複，全部都要符合",
+              "items": {
+                "pattern": "^[a-z_]{1,32}:(?:gte|lte|gt|lt|eq):-?[0-9]{1,18}(?:\\.[0-9]{1,6})?$",
+                "type": "string"
+              },
+              "maxItems": 8,
+              "title": "Filter",
+              "type": "array"
+            }
+          },
+          {
+            "description": "上一頁的 next_cursor；其他參數要相同",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "上一頁的 next_cursor；其他參數要相同",
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 1000,
+              "maximum": 5000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "csv 的分頁規則相同，下一頁的游標在 X-Next-Cursor 標頭",
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "description": "csv 的分頁規則相同，下一頁的游標在 X-Next-Cursor 標頭",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "institutional": "#/components/schemas/QueryInstitutional",
+                      "margin": "#/components/schemas/QueryMargin"
+                    },
+                    "propertyName": "kind"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/QueryInstitutional"
+                    },
+                    {
+                      "$ref": "#/components/schemas/QueryMargin"
+                    }
+                  ],
+                  "title": "Response Query Chips Api V2 Query Chips Get"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "304": {
+            "description": "內容未變（If-None-Match 相符）"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "同時進行的查詢太多"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "資料尚未建置，或資料庫連不上"
+          }
+        },
+        "summary": "Query Chips",
+        "tags": [
+          "query"
         ]
       }
     },
@@ -5235,7 +6663,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5245,7 +6673,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "422": {
             "content": {
@@ -5265,7 +6693,7 @@
                 }
               }
             },
-            "description": "資料尚未建置"
+            "description": "資料尚未建置，或資料庫連不上"
           }
         },
         "summary": "Get Quotes",
@@ -5299,7 +6727,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5309,7 +6737,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           }
         },
         "summary": "List Reports",
@@ -5354,7 +6782,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5364,7 +6792,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -5439,7 +6867,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5449,7 +6877,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -5503,7 +6931,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5513,7 +6941,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           }
         },
         "summary": "List Strategies",
@@ -5548,7 +6976,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5558,7 +6986,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "503": {
             "content": {
@@ -5568,7 +6996,7 @@
                 }
               }
             },
-            "description": "資料尚未建置"
+            "description": "資料尚未建置，或資料庫連不上"
           }
         },
         "summary": "Get Symbols",
@@ -5615,7 +7043,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5625,7 +7053,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -5655,7 +7083,7 @@
                 }
               }
             },
-            "description": "資料尚未建置"
+            "description": "資料尚未建置，或資料庫連不上"
           }
         },
         "summary": "Get Symbol Meta",
@@ -5699,7 +7127,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5709,7 +7137,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "422": {
             "content": {
@@ -5813,7 +7241,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5823,7 +7251,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "422": {
             "content": {
@@ -5981,7 +7409,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -5991,7 +7419,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "422": {
             "content": {
@@ -6033,7 +7461,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6043,7 +7471,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           }
         },
         "summary": "Get Status",
@@ -6124,7 +7552,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6134,7 +7562,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -6164,7 +7592,7 @@
                 }
               }
             },
-            "description": "資料尚未建置"
+            "description": "資料尚未建置，或資料庫連不上"
           }
         },
         "summary": "Get Market Cap",
@@ -6200,7 +7628,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6210,7 +7638,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -6291,7 +7719,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6301,7 +7729,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "422": {
             "content": {
@@ -6375,7 +7803,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6385,7 +7813,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "409": {
             "content": {
@@ -6479,7 +7907,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6489,7 +7917,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "413": {
             "content": {
@@ -6530,7 +7958,7 @@
     },
     "/api/v2/user/events": {
       "get": {
-        "description": "`X-Accel-Buffering` 讓中間的代理不要緩衝；Caddy 對 text/event-stream 本來就即時送出。",
+        "description": "`X-Accel-Buffering` 讓中間的代理不要緩衝。",
         "operationId": "user_events_api_v2_user_events_get",
         "responses": {
           "200": {
@@ -6551,7 +7979,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6561,7 +7989,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           }
         },
         "summary": "User Events",
@@ -6592,7 +8020,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6602,7 +8030,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           }
         },
         "summary": "List Layouts",
@@ -6638,7 +8066,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6648,7 +8076,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -6709,7 +8137,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6719,7 +8147,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -6790,7 +8218,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6800,7 +8228,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "413": {
             "content": {
@@ -6839,6 +8267,178 @@
         ]
       }
     },
+    "/api/v2/user/preferences/{key}": {
+      "get": {
+        "description": "沒存過時回 200，`value` 與 `updated_at` 都是 null。",
+        "operationId": "get_preference_api_v2_user_preferences__key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "drawing_defaults",
+                "first_run",
+                "indicator_favorites",
+                "indicator_templates",
+                "recent_symbols",
+                "theme",
+                "watchlist_view"
+              ],
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preference"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Get Preference",
+        "tags": [
+          "user"
+        ]
+      },
+      "put": {
+        "description": "整份覆寫，後寫的為準。",
+        "operationId": "put_preference_api_v2_user_preferences__key__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "enum": [
+                "drawing_defaults",
+                "first_run",
+                "indicator_favorites",
+                "indicator_templates",
+                "recent_symbols",
+                "theme",
+                "watchlist_view"
+              ],
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preference"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Host 或 Origin 不被允許，或只限管理者"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "請求本體過大"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "需為 application/json"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "參數或本體不合格式"
+          }
+        },
+        "summary": "Put Preference",
+        "tags": [
+          "user"
+        ]
+      }
+    },
     "/api/v2/user/watchlists": {
       "get": {
         "operationId": "list_watchlists_api_v2_user_watchlists_get",
@@ -6861,7 +8461,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6871,7 +8471,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           }
         },
         "summary": "List Watchlists",
@@ -6907,7 +8507,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6917,7 +8517,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -6978,7 +8578,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -6988,7 +8588,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "404": {
             "content": {
@@ -7059,7 +8659,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -7069,7 +8669,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           },
           "413": {
             "content": {
@@ -7131,7 +8731,7 @@
                 }
               }
             },
-            "description": "缺少或錯誤的 Bearer token"
+            "description": "尚未登入、登入已失效，或帳號密碼錯誤"
           },
           "403": {
             "content": {
@@ -7141,7 +8741,7 @@
                 }
               }
             },
-            "description": "Host 或 Origin 不被允許"
+            "description": "Host 或 Origin 不被允許，或只限管理者"
           }
         },
         "summary": "Get Metrics",

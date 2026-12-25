@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-import threading
 from datetime import datetime, timedelta, timezone
+from functools import partial
 
 import pytest
+from conftest import race_behind_row_lock
 from pydantic import ValidationError
-from userstate_support import example, schema_errors
+from userstate_support import example, open_store, schema_errors
 
-from kstock.userstate import BacktestResult, InvalidTransition, UserStateStore
+from kstock.userstate import BacktestResult, InvalidTransition, UserStates, UserStateStore
 
 SPEC_HASH = "a" * 64
 
@@ -24,8 +25,8 @@ class Clock:
 
 
 @pytest.fixture
-def state(tmp_path) -> UserStateStore:
-    return UserStateStore(tmp_path / "app.sqlite3", clock=Clock())
+def state(test_settings) -> UserStateStore:
+    return open_store(test_settings, clock=Clock())
 
 
 def _spec() -> dict:
@@ -60,16 +61,6 @@ def test_full_lifecycle(state):
     job = done.to_job().to_contract()
     assert job["result"] == _result() and job["error"] is None
     assert schema_errors("backtest_job", job) == []
-
-
-def test_result_stored_before_buy_and_hold_still_loads(state):
-    """資料庫裡已存的舊結果沒有 buy_and_hold：要能讀回，且不得補出欄位。"""
-    legacy = example("backtest_result", "valid_legacy_without_buy_and_hold.json")
-    assert "buy_and_hold" not in legacy["metrics"] and "buy_and_hold" not in legacy["equity"]
-    run = _create(state)
-    state.update_backtest_run(run.job_id, "running")
-    state.update_backtest_run(run.job_id, "done", result=legacy)
-    assert state.get_backtest_run(run.job_id).to_job().to_contract()["result"] == legacy
 
 
 def test_failed_run_records_error(state):
@@ -141,50 +132,46 @@ def test_list_newest_first_with_filter_and_limit(state):
     assert [r.job_id for r in state.list_backtest_runs(limit=1)] == [ids[2]]
 
 
-def test_fail_interrupted_runs_only_touches_unfinished(state):
+def test_fail_interrupted_runs_only_touches_unfinished(state, test_settings):
     queued, running, done = [_create(state).job_id for _ in range(3)]
     state.update_backtest_run(running, "running")
     state.update_backtest_run(done, "running")
     finished = state.update_backtest_run(done, "done", result=_result())
 
-    assert state.fail_interrupted_runs() == 2
+    assert UserStates(test_settings).fail_interrupted_runs() == 2
     for job_id in (queued, running):
         run = state.get_backtest_run(job_id)
         assert run.state == "failed" and run.finished_at.endswith("+08:00")
         assert run.error.error_type == "bug" and "中斷" in run.error.message
         assert schema_errors("backtest_job", run.to_job().to_contract()) == []
     assert state.get_backtest_run(done) == finished
-    assert state.fail_interrupted_runs() == 0
+    assert UserStates(test_settings).fail_interrupted_runs() == 0
 
 
-def test_default_clock_is_taipei(tmp_path):
-    run = UserStateStore(tmp_path / "app.sqlite3").create_backtest_run(_spec(), spec_hash=SPEC_HASH)
+def test_default_clock_is_taipei(test_settings):
+    run = open_store(test_settings).create_backtest_run(_spec(), spec_hash=SPEC_HASH)
     assert run.submitted_at.endswith("+08:00")
     assert abs(datetime.fromisoformat(run.submitted_at) - datetime.now(timezone.utc)) < timedelta(minutes=1)
 
 
-def test_naive_clock_rejected(tmp_path):
-    state = UserStateStore(tmp_path / "app.sqlite3", clock=lambda: datetime(2026, 1, 1))
+def test_naive_clock_rejected(test_settings):
+    state = open_store(test_settings, clock=lambda: datetime(2026, 1, 1))
     with pytest.raises(ValueError, match="時區"):
         state.create_backtest_run(_spec(), spec_hash=SPEC_HASH)
 
 
-def test_only_one_thread_can_claim_a_queued_run(state):
+def test_only_one_thread_can_claim_a_queued_run(state, test_settings):
     job_id = _create(state).job_id
-    barrier = threading.Barrier(8)
-    outcomes: list[str] = []
+    claim = partial(state.update_backtest_run, job_id, "running")
+    results = race_behind_row_lock(
+        test_settings, "SELECT 1 FROM app.backtest_runs WHERE job_id = %s FOR UPDATE", (job_id,), *[claim] * 4
+    )
+    assert sorted(type(result).__name__ for result in results) == ["BacktestRun"] + ["InvalidTransition"] * 3
 
-    def claim():
-        barrier.wait(timeout=10)
-        try:
-            state.update_backtest_run(job_id, "running")
-            outcomes.append("ok")
-        except InvalidTransition:
-            outcomes.append("rejected")
 
-    threads = [threading.Thread(target=claim) for _ in range(8)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=30)
-    assert sorted(outcomes) == ["ok"] + ["rejected"] * 7
+def test_runs_are_invisible_to_other_users(state, test_settings):
+    other = open_store(test_settings, "family")
+    job_id = _create(state).job_id
+    assert other.get_backtest_run(job_id) is None and other.list_backtest_runs() == []
+    assert other.update_backtest_run(job_id, "running") is None
+    assert state.get_backtest_run(job_id).state == "queued"

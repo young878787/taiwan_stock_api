@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import date, datetime
 from typing import Annotated, Any, Literal, get_args
@@ -52,6 +53,28 @@ class ContractModel(BaseModel):
 
     def to_contract(self) -> dict[str, Any]:
         return self.model_dump(mode="json", exclude_unset=True)
+
+
+class UnstorableText(ValueError):
+    """文字含 NUL 字元：JSON 允許，PostgreSQL 的 jsonb 存不進去。"""
+
+
+def dump_json(value: Any) -> str:
+    """要寫進 jsonb 的文字。"""
+    if isinstance(value, ContractModel):
+        value = value.to_contract()
+    text = json.dumps(value, ensure_ascii=False, allow_nan=False)
+    if "\\u0000" in text and "\0" in _texts(value):
+        raise UnstorableText("內容不得含 NUL 字元")
+    return text
+
+
+def _texts(value: Any) -> str:
+    if isinstance(value, dict):
+        return "".join(str(key) + _texts(item) for key, item in value.items())
+    if isinstance(value, list):
+        return "".join(map(_texts, value))
+    return value if isinstance(value, str) else ""
 
 
 def _json_integer(value: Any) -> Any:

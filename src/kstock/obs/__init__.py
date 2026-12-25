@@ -9,7 +9,7 @@
         log_event(log, "INFO", "fetch_done", "完成", source="twse", rows=1082)
 
 handler 由入口程式（daemon／server／CLI）呼叫一次 `setup_logging()` 設定（HB-07）。
-告警、燈號、指標、保留期、ops.sqlite3 分別在 `alerts`、`health`、`metrics`、`retention`、`opsdb` 子模組。
+告警、燈號、指標、保留期分別在 `alerts`、`health`、`metrics`、`retention` 子模組。
 """
 
 from kstock.obs.clock import TAIPEI, Clock, isoformat_ms, now_taipei

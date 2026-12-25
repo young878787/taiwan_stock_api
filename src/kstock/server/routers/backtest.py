@@ -10,11 +10,12 @@ from kstock.backtest.jobs import BacktestQueue, QueueFull
 from kstock.backtest.spec import SpecError, check_spec
 from kstock.backtest.templates import TEMPLATES
 from kstock.obs import current_context
-from kstock.server.data import read_symbol
 from kstock.server.models import ErrorBody, StrategiesResponse
 from kstock.server.responses import NOT_MODIFIED, cached, dumps, error, errors, uncached
-from kstock.server.routers.common import AppSettings, require_data_version
-from kstock.userstate import BacktestJob, StrategySpec, UserStateStore
+from kstock.server.routers.common import AppSettings, require
+from kstock.server.routers.user.shared import Store
+from kstock.storage.market_read import market_snapshot
+from kstock.userstate import BacktestJob, StrategySpec
 
 router = APIRouter(prefix="/api/v2", tags=["backtest"])
 
@@ -22,15 +23,10 @@ JobIdPath = Annotated[str, Path(pattern=r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-f
 _QUEUE_FULL = {429: {"model": ErrorBody, "description": "回測佇列已滿"}}
 
 
-def _store(request: Request) -> UserStateStore:
-    return request.app.state.user_store
-
-
 def _queue(request: Request) -> BacktestQueue:
     return request.app.state.backtest_queue
 
 
-Store = Annotated[UserStateStore, Depends(_store)]
 Queue = Annotated[BacktestQueue, Depends(_queue)]
 
 
@@ -56,16 +52,17 @@ def list_strategies(request: Request, settings: AppSettings) -> Response:
     response_model=BacktestJob,
     responses={**errors(404, 413, 415, 422, 503), **_QUEUE_FULL},
 )
-def submit_backtest(spec: StrategySpec, settings: AppSettings, queue: Queue) -> Response:
+def submit_backtest(spec: StrategySpec, settings: AppSettings, queue: Queue, store: Store) -> Response:
     try:
         check_spec(spec, settings.contracts_dir)
     except SpecError as exc:
         return error(422, [{"loc": ["body", *exc.loc], "msg": exc.reason, "type": "value_error"}])
-    version = require_data_version(settings)
-    if read_symbol(settings, "daily", spec.symbol, ["date"]).is_empty():
-        raise HTTPException(404, f"symbol {spec.symbol} 不存在")
+    with market_snapshot(settings) as market:
+        version = require(market.data_version)
+        if not market.exists(spec.symbol):
+            raise HTTPException(404, f"symbol {spec.symbol} 不存在")
     try:
-        run = queue.submit(spec, data_version=version, request_id=current_context().get("request_id"))
+        run = queue.submit(store, spec, data_version=version, request_id=current_context().get("request_id"))
     except QueueFull as exc:
         raise HTTPException(429, str(exc)) from None
     return uncached(run.to_job().to_contract(), 202)

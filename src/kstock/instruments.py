@@ -19,15 +19,15 @@ import sys
 import polars as pl
 
 from kstock.adapters.finmind import FinMindAdapter
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
 def run_instruments(
-    adapter: FinMindAdapter | None = None, store: ParquetStore | None = None
+    adapter: FinMindAdapter | None = None, store: MarketStore | None = None
 ) -> int:
     """抓全量 instrument 清單並單檔 upsert 入庫；回傳本次抓取列數（空抓回 0）。"""
     adapter = adapter or FinMindAdapter()
-    store = store or ParquetStore()
+    store = store or MarketStore()
     df = adapter.get_instruments()
     if df.height == 0:
         return 0
@@ -41,7 +41,7 @@ def main(argv: list[str] | None = None) -> int:
         description="TaiwanStockInfo → instrument 參考表入庫（單檔 upsert，冪等鍵 symbol）",
     )
     parser.parse_args(argv)
-    store = ParquetStore()
+    store = MarketStore()
     try:
         n = run_instruments(store=store)
     except Exception as e:  # 遮罩 token，避免 FinMind URL 外洩到 log

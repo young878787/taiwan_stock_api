@@ -1,4 +1,4 @@
-"""每個路由都要有 Schema 驗證案例（成功與錯誤），並一律受 401／403 保護。"""
+"""每個路由都要有 Schema 驗證案例（成功與錯誤），並一律受登入（401）與管理者權限（403）保護。"""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 import pytest
 from fastapi.routing import iter_route_contexts
+from conftest import USER_PASSWORD
 from server_support import (
     ITEM_ID,
     LAYOUT_ID,
@@ -17,10 +18,11 @@ from server_support import (
     client,  # noqa: F401
     drawing_doc,
     layout_doc,
-    make_client,
     make_settings,
     seed_market_cap,
     settings,  # noqa: F401
+    sign_in,
+    user_store,
     watchlist_doc,
 )
 
@@ -68,6 +70,14 @@ _EVENTS = "/api/v2/user/events"
 _SYSTEM = "/api/v2/system"
 _SERVE = "/serve/bars/daily/{name}"
 _MARKET_CAP = "/api/v2/universe/market-cap"
+_QUERY_BARS = "/api/v2/query/bars"
+_QUERY_CHIPS = "/api/v2/query/chips"
+_LOGIN = "/api/v2/auth/login"
+_LOGOUT = "/api/v2/auth/logout"
+_ME = "/api/v2/auth/me"
+_PASSWORD = "/api/v2/auth/password"
+_PREFERENCE = "/api/v2/user/preferences/{key}"
+ADMIN_ROUTES = {f"{_SYSTEM}/jobs", f"{_SYSTEM}/alerts", f"{_SYSTEM}/logs", "/metrics"}
 
 _WL = f"/api/v2/user/watchlists/{WATCHLIST_ID}"
 _LO = f"/api/v2/user/layouts/{LAYOUT_ID}"
@@ -86,6 +96,19 @@ _SPEC = {
 }
 
 CASES = [
+    _case("POST", _LOGIN, 200, "api/auth_user", body={"username": "OWNER", "password": USER_PASSWORD}),
+    _case("POST", _LOGIN, 401, body={"username": "owner", "password": "wrong"}),
+    _case("POST", _LOGIN, 422, body={"username": "owner"}),
+    _case("GET", _ME, 200, "api/auth_user"),
+    _case("POST", _LOGOUT, 204, "empty", body={}),
+    _case("POST", _LOGOUT, 415),
+    _case("POST", _PASSWORD, 200, "api/auth_user", body={"current_password": USER_PASSWORD, "new_password": "another-pass"}),
+    _case("POST", _PASSWORD, 403, body={"current_password": "wrong", "new_password": "another-pass"}),
+    _case("POST", _PASSWORD, 422, body={"current_password": USER_PASSWORD, "new_password": "short"}),
+    _case("GET", _PREFERENCE, 200, "api/preference", path="/api/v2/user/preferences/theme"),
+    _case("GET", _PREFERENCE, 422, path="/api/v2/user/preferences/nope"),
+    _case("PUT", _PREFERENCE, 200, "api/preference", path="/api/v2/user/preferences/theme", body={"value": "light"}),
+    _case("PUT", _PREFERENCE, 422, path="/api/v2/user/preferences/theme", body={"value": None}),
     _case("GET", _SYMBOLS, 200, "api/symbol_list"),
     _case("GET", _META, 200, "api/symbol_meta", path="/api/v2/symbols/2330/meta"),
     _case("GET", _META, 404, path="/api/v2/symbols/9999/meta"),
@@ -162,6 +185,11 @@ CASES = [
     _case("GET", f"{_SYSTEM}/logs", 200, "api/logs"),
     _case("GET", f"{_SYSTEM}/logs", 422, path=f"{_SYSTEM}/logs?limit=0"),
     _case("GET", "/metrics", 200, "metrics"),
+    _case("GET", _QUERY_BARS, 200, "api/query_bars", path=f"{_QUERY_BARS}?symbols=2330,2317&limit=7"),
+    _case("GET", _QUERY_BARS, 422),
+    _case("GET", _QUERY_CHIPS, 200, "api/query_chips", path=f"{_QUERY_CHIPS}?kind=margin&symbols=2330"),
+    _case("GET", _QUERY_CHIPS, 200, "api/query_chips", path=f"{_QUERY_CHIPS}?kind=institutional&symbols=2330&limit=2"),
+    _case("GET", _QUERY_CHIPS, 422, path=f"{_QUERY_CHIPS}?symbols=2330"),
     _case("GET", _SERVE, 200, "kbr", path="{chunk}"),
     _case("GET", _SERVE, 404, path="/serve/bars/daily/2330.tail.0000000000000000.kbr"),
 ]
@@ -170,7 +198,7 @@ _WRITE = ("PUT", "POST", "DELETE")
 
 
 def _routes() -> set[tuple[str, str]]:
-    app = create_app(make_settings_for_listing(), host="127.0.0.1", dev=True)
+    app = create_app(make_settings_for_listing(), host="127.0.0.1")
     return {
         (method, context.path)
         for context in iter_route_contexts(app.routes)
@@ -194,7 +222,7 @@ def test_response_matches_contract(client, case):  # noqa: F811
     if case.route == _MARKET_CAP and case.status != 503:
         seed_market_cap(client.app.state.settings)
     if _JOB_ID in case.path:
-        client.app.state.user_store.create_backtest_run(_SPEC, spec_hash="0" * 64, job_id=_JOB_ID)
+        user_store(client.app.state.settings).create_backtest_run(_SPEC, spec_hash="0" * 64, job_id=_JOB_ID)
     if case.check == "sse":  # 串流不會自己結束：稍後由伺服器端關閉，TestClient 才拿得到回應
         threading.Timer(0.2, client.app.state.event_hub.close).start()
     path = chunk_url(client) if case.path == "{chunk}" else case.path
@@ -223,18 +251,35 @@ def _url(route: str) -> str:
         ("{layout_id}", LAYOUT_ID),
         ("{file}", "trades_alpha_5d.csv"),
         ("{job_id}", _JOB_ID),
+        ("{key}", "theme"),
     ):
         route = route.replace(name, value)
     return route.replace("{name}", "2330.tail.0000000000000000.kbr" if "/serve/" in route else "backtest_report.md")
 
 
+@pytest.mark.parametrize(("method", "route"), [item for item in ROUTES if item[1] != _LOGIN])
+def test_every_route_requires_sign_in(client, method, route):  # noqa: F811
+    """未登入與登入已失效都是 401；公開的只有登入端點。"""
+    for cookie in (None, "not-a-session"):
+        client.cookies.clear()
+        if cookie:
+            client.cookies.set("kstock_session", cookie)
+        response = client.request(method, _url(route), json={})
+        assert response.status_code == 401
+        assert_contract(response, "api/error")
+
+
 @pytest.mark.parametrize(("method", "route"), ROUTES)
-def test_every_route_rejects_missing_token(settings, method, route):  # noqa: F811
-    with make_client(make_settings(settings.data_dir.parent, api_token="s3cret-token"), dev=True) as c:
-        response = c.request(method, _url(route), json={})
-    assert response.status_code == 401
-    assert response.headers["www-authenticate"] == "Bearer"
-    assert_contract(response, "api/error")
+def test_only_admin_routes_reject_members(client, settings, method, route):  # noqa: F811
+    sign_in(client, settings, "family", "member")
+    if route == _EVENTS:
+        threading.Timer(0.2, client.app.state.event_hub.close).start()
+    response = client.request(method, _url(route), json={})
+    if route in ADMIN_ROUTES:
+        assert response.status_code == 403
+        assert_contract(response, "api/error")
+    else:
+        assert response.status_code not in (401, 403), response.text
 
 
 @pytest.mark.parametrize(("method", "route"), ROUTES)

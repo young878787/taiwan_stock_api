@@ -3,10 +3,10 @@ import { signal } from "@preact/signals";
 
 import type { ChartBar, ChartPort, ContextTarget, DrawingOptions, DrawingPatch, DrawingTool, LayerMove, MagnetMode } from "../../../../src/chart";
 import { createItem, patchItem } from "../../../../src/chart/model/drawing/drawings";
-import type { DrawingItem, DrawingPoint } from "../../../../src/data";
+import { createLocalJson, type DrawingItem, type DrawingPoint, type StorageSource } from "../../../../src/data";
 import { createDrawingUi } from "../../../../src/ui/drawing/state";
-import { createJsonStore, type StorageSource } from "../../../../src/ui/state/session";
 import type { LoadState, Shown } from "../../../../src/ui/workspace/controller";
+import { fakePreferences } from "../../account/fake_preferences";
 
 export const POINTS: DrawingPoint[] = [
   { time: "2026-01-05", price_raw: 100 },
@@ -101,7 +101,7 @@ export function setup(source: StorageSource = memory().source) {
         if (tool.value) log.started.push([next, options]);
       },
     },
-    store: createJsonStore(source),
+    store: fakePreferences({ store: createLocalJson(source) }).preferences,
     adjust: () => "none",
     notify: (message) => void log.notices.push(message),
     writeClipboard: async (text) => void log.clipboard.push(text),

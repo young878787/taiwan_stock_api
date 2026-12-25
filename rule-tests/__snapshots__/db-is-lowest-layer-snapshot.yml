@@ -1,0 +1,42 @@
+id: db-is-lowest-layer
+snapshots:
+  from kstock import obs:
+    labels:
+    - source: from kstock import obs
+      style: primary
+      start: 0
+      end: 22
+    - source: kstock
+      style: secondary
+      start: 5
+      end: 11
+  from kstock.obs import get_logger:
+    labels:
+    - source: from kstock.obs import get_logger
+      style: primary
+      start: 0
+      end: 33
+    - source: kstock.obs
+      style: secondary
+      start: 5
+      end: 15
+  import kstock.storage.parquet:
+    labels:
+    - source: import kstock.storage.parquet
+      style: primary
+      start: 0
+      end: 29
+    - source: kstock.storage.parquet
+      style: secondary
+      start: 7
+      end: 29
+  import polars as pl:
+    labels:
+    - source: import polars as pl
+      style: primary
+      start: 0
+      end: 19
+    - source: polars
+      style: secondary
+      start: 7
+      end: 13

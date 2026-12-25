@@ -1,4 +1,4 @@
-"""symbols／meta／bars／chips／indicators 目錄／市值排名：內容、篩選、快取標頭與復權接點；開發模式的 /serve。"""
+"""symbols／meta／bars／chips／indicators 目錄／市值排名：內容、篩選、快取標頭與復權接點。"""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import json
 import shutil
 from datetime import date
 
-import brotli
 import polars as pl
 import pytest
 from server_support import (
@@ -17,18 +16,16 @@ from server_support import (
     NULL_PRICE_DATE,
     SHARES_DATE,
     assert_contract,
-    chunk_url,
     clean_env,  # noqa: F401
     client,  # noqa: F401
     daily_frame,
-    make_client,
     seed_market_cap,
     settings,  # noqa: F401
 )
 
 from kstock.models.schema import TABLE_DTYPES
 from kstock.serving import decode_kbr1
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 _ETAG_URLS = (
     "/api/v2/symbols",
@@ -60,7 +57,7 @@ def test_etag_and_conditional_requests(client, url):  # noqa: F811
 
 def test_etag_follows_content(client, settings):  # noqa: F811
     before = client.get("/api/v2/bars/2330").headers["etag"]
-    ParquetStore(settings_=settings).write_normalized("daily", daily_frame("2330").with_columns(close=pl.col("close") + 1))
+    MarketStore(settings_=settings).write_normalized("daily", daily_frame("2330").with_columns(close=pl.col("close") + 1))
     after = client.get("/api/v2/bars/2330", headers={"If-None-Match": before})
     assert after.status_code == 200 and after.headers["etag"] != before
 
@@ -82,7 +79,7 @@ def test_bars_full_history(client, settings):  # noqa: F811
     document = client.get("/api/v2/bars/2330").json()
     columns = document["columns"]
     assert document["adjust"] == "none" and document["interval"] == "1d"
-    assert document["data_version"] == ParquetStore(settings_=settings).data_version()
+    assert document["data_version"] == MarketStore(settings_=settings).data_version()
     assert columns["date"] == [d.isoformat() for d in ALL_DATES]
     row = columns["date"].index(NULL_PRICE_DATE.isoformat())
     assert [columns[n][row] for n in ("open", "high", "low", "close")] == [None] * 4
@@ -143,7 +140,7 @@ def test_announced_future_event_does_not_discount_history(client, settings):  # 
     before = client.get("/api/v2/bars/2330?adjust=forward").json()["columns"]["close"]
     future = {"symbol": "2330", "ex_date": date(2027, 1, 4), "prev_close": 100.0, "ref_price": 50.0,
               "kind": "cash_dividend", "source": "twse"}
-    ParquetStore(settings_=settings).write_normalized(
+    MarketStore(settings_=settings).write_normalized(
         "adj_event", pl.DataFrame([future], schema=TABLE_DTYPES["adj_event"])
     )
     assert client.get("/api/v2/bars/2330?adjust=forward").json()["columns"]["close"] == before
@@ -231,61 +228,3 @@ def test_quotes_limits(client, settings):  # noqa: F811
         assert client.get(f"/api/v2/quotes?{query}").status_code == 422, query
     shutil.rmtree(settings.serve_dir)
     assert client.get("/api/v2/quotes?symbols=2330").status_code == 503
-
-
-# ── 開發模式的 /serve：只公開 bars/，依 Accept-Encoding 送預壓檔 ──
-
-
-def test_br_when_accepted(client, settings):  # noqa: F811
-    url = chunk_url(client)
-    name = url.rsplit("/", 1)[1]
-    raw = (settings.serve_dir / "bars" / "daily" / name).read_bytes()
-    packed = client.get(url, headers={"Accept-Encoding": "gzip, br"})
-    assert packed.headers["content-encoding"] == "br" and packed.content == raw  # httpx 自動解壓
-    assert int(packed.headers["content-length"]) == (settings.serve_dir / "bars" / "daily" / f"{name}.br").stat().st_size
-    assert brotli.decompress((settings.serve_dir / "bars" / "daily" / f"{name}.br").read_bytes()) == raw
-    for response in (packed, client.get(url, headers={"Accept-Encoding": "identity"})):
-        assert response.headers["cache-control"] == "public, max-age=31536000, immutable"
-        assert response.headers["vary"] == "Accept-Encoding"
-        assert response.headers["content-type"] == "application/octet-stream"
-        assert response.content == raw
-
-
-@pytest.mark.parametrize("accept", ["gzip", "br;q=0", "", "brx"])
-def test_identity_otherwise(client, accept):  # noqa: F811
-    response = client.get(chunk_url(client), headers={"Accept-Encoding": accept})
-    assert response.status_code == 200 and "content-encoding" not in response.headers
-
-
-def test_head(client):  # noqa: F811
-    response = client.head(chunk_url(client))
-    assert response.status_code == 200 and response.content == b""
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "/serve/manifest.json",
-        "/serve/symbols.json",
-        "/serve/meta/2330.json",
-        "/serve/bars/daily/..%2F..%2Fmanifest.json",
-        "/serve/bars/daily/%2e%2e",
-        "/serve/bars/manifest.json",
-        "/serve/bars/daily/manifest.json",
-    ],
-)
-def test_nothing_else_is_public(client, path):  # noqa: F811
-    assert client.get(path).status_code == 404
-
-
-def test_br_name_is_not_requestable_and_symlink_blocked(client, settings):  # noqa: F811
-    url = chunk_url(client)
-    assert client.get(f"{url}.br").status_code == 404
-    link = settings.serve_dir / "bars" / "daily" / "2330.tail.ffffffffffffffff.kbr"
-    link.symlink_to(settings.serve_dir / "manifest.json")
-    assert client.get("/serve/bars/daily/2330.tail.ffffffffffffffff.kbr").status_code == 404
-
-
-def test_not_mounted_outside_dev(settings):  # noqa: F811
-    with make_client(settings) as plain:
-        assert plain.get(chunk_url(plain)).status_code == 404

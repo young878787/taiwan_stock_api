@@ -136,6 +136,7 @@
       "required": [
         "net",
         "gross",
+        "buy_and_hold",
         "benchmark"
       ],
       "additionalProperties": false,
@@ -371,6 +372,7 @@
         "date",
         "net",
         "gross",
+        "buy_and_hold",
         "benchmark"
       ],
       "additionalProperties": false,
@@ -399,7 +401,7 @@
           "items": {
             "type": "number"
           },
-          "description": "同標的買進持有的淨值；舊版結果沒有此欄位"
+          "description": "同標的買進持有的淨值"
         },
         "benchmark": {
           "type": "array",

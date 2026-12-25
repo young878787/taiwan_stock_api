@@ -1,23 +1,20 @@
 """純 ASGI middleware（BaseHTTPMiddleware 會讓 contextvars 傳不進路由）。
 
-由外到內：`RequestContext`（request_id、存取日誌、指標、500）→ `Guard`（認證、Host、Origin、
-Content-Type）→ `BodyLimit`（本體上限）。
+由外到內：`RequestContext`（request_id、存取日誌、指標、500）→ `Guard`（Host、Origin、登入、
+Content-Type，見 `kstock.server.auth.guard`）→ `BodyLimit`（本體上限）。
 """
 
 from __future__ import annotations
 
-import ipaddress
 import re
-import secrets
 import time
-from urllib.parse import urlsplit
 
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kstock.obs import get_logger, log_event, request_context
 from kstock.obs.metrics import registry
-from kstock.server.responses import error
+from kstock.server.responses import accepts, accepts_gzip, error
 
 MAX_BODY_BYTES = 1024 * 1024
 UNMATCHED = "<unmatched>"
@@ -30,24 +27,6 @@ latency = registry.summary("api_latency_ms", "API 請求耗時（毫秒）", ("r
 seen_routes: set[str] = set()
 
 
-def is_loopback(host: str) -> bool:
-    if host.lower() == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
-
-
-def _loopback_authority(authority: str) -> bool:
-    """Host 標頭（可帶埠號）是否指向本機名稱。"""
-    try:
-        hostname = urlsplit(f"//{authority}").hostname
-    except ValueError:
-        return False
-    return hostname is not None and is_loopback(hostname)
-
-
 class RequestContext:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -56,7 +35,9 @@ class RequestContext:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        given = Headers(scope=scope).get("x-request-id", "")
+        received = Headers(scope=scope)
+        given = received.get("x-request-id", "")
+        accepts_gzip.set(accepts(received.get("accept-encoding", ""), "gzip"))
         started = time.perf_counter()
         status = 500
         responded = streaming = False
@@ -102,40 +83,6 @@ class RequestContext:
             route=route,
             status=status,
         )
-
-
-class Guard:
-    """有設 token：一律驗 Bearer。沒有 token（只可能綁本機）：Host 必須是本機名稱，擋 DNS rebinding。"""
-
-    def __init__(self, app: ASGIApp, token: str) -> None:
-        self.app = app
-        self.token = token.encode("utf-8")
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] == "http" and (rejected := self._check(scope["method"], Headers(scope=scope))):
-            await rejected(scope, receive, send)
-            return
-        await self.app(scope, receive, send)
-
-    def _check(self, method: str, headers: Headers):
-        host = headers.get("host", "")
-        if self.token:
-            scheme, _, given = headers.get("authorization", "").partition(" ")
-            # 標頭是以 latin-1 解開的原始位元組
-            if scheme.lower() != "bearer" or not secrets.compare_digest(given.encode("latin-1"), self.token):
-                return error(401, "需要有效的 Bearer token", {"WWW-Authenticate": "Bearer"})
-        elif not _loopback_authority(host):
-            return error(403, "未設定 KSTOCK_API_TOKEN 時只接受本機名稱的 Host")
-        if method not in _WRITE_METHODS:
-            return None
-        origin = headers.get("origin")
-        if origin is not None and urlsplit(origin).netloc.lower() != host.lower():
-            return error(403, "不接受跨站寫入")
-        if method != "DELETE":
-            media_type = headers.get("content-type", "").partition(";")[0].strip().lower()
-            if media_type != "application/json":
-                return error(415, "Content-Type 必須是 application/json")
-        return None
 
 
 class BodyLimit:

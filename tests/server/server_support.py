@@ -13,13 +13,15 @@ from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
+from conftest import ensure_user
+
 from kstock.config.settings import Settings
 from kstock.models.schema import TABLE_DTYPES
 from kstock.obs.alerts import AlertStore
 from kstock.obs.health import HealthSnapshot, JobStatus, TableFreshness
 from kstock.serving import decode_kbr1, rebuild
-from kstock.storage.parquet import ParquetStore
-from kstock.userstate import UserStateStore
+from kstock.storage.market import MarketStore
+from kstock.userstate import Accounts, UserStates, UserStateStore
 
 REPO = Path(__file__).resolve().parents[2]
 CONTRACTS = REPO / "contracts"
@@ -78,8 +80,8 @@ def _chips(symbol: str, table: str, dates: list[date]) -> pl.DataFrame:
     return pl.DataFrame(data, schema=TABLE_DTYPES[table])
 
 
-def seed_parquet(settings: Settings) -> ParquetStore:
-    store = ParquetStore(settings_=settings)
+def seed_parquet(settings: Settings) -> MarketStore:
+    store = MarketStore(settings_=settings)
     store.write_normalized("daily", pl.concat([daily_frame("2330"), daily_frame("2317")]))
     store.write_normalized("institutional", _chips("2330", "institutional", DATES_2026[:5]))
     store.write_normalized("margin", _chips("2330", "margin", DATES_2026[:5]))
@@ -122,7 +124,7 @@ SHARES_DATE = DATES_2026[5]
 
 def seed_market_cap(settings: Settings) -> None:
     """發行股數快照（兩市場同日）＋一檔上櫃日K；收盤三檔相同，市值依股數排序。"""
-    store = ParquetStore(settings_=settings)
+    store = MarketStore(settings_=settings)
     otc = daily_frame("6488").with_columns(pl.lit("OTC").alias("market"), pl.lit("tpex").alias("source"))
     store.write_normalized("daily", otc)
     rows = [("2330", "TSE", 25_932_000_000, "twse"), ("2317", "TSE", 13_900_000_000, "twse"),
@@ -174,8 +176,13 @@ def drawing_doc(symbol: str = "2330", **changes) -> dict:
     return {"schema_version": 2, "symbol": symbol, "interval": "1d", "items": [item], **changes}
 
 
+def user_store(settings: Settings, username: str = "owner", role: str = "admin") -> UserStateStore:
+    """某位使用者的存取層；帳號不存在時建立。"""
+    return UserStates(settings).of(ensure_user(settings, username, role).id)
+
+
 def seed_user_state(settings: Settings) -> UserStateStore:
-    store = UserStateStore(settings.app_db_path)
+    store = user_store(settings)
     store.put_watchlist(watchlist_doc())
     store.put_layout(layout_doc())
     store.put_drawings("2330", drawing_doc(), base_rev=0)
@@ -187,7 +194,7 @@ def seed_all(settings: Settings) -> Settings:
     rebuild(store, settings.serve_dir, provisional_volume_date=None, today=date(2026, 12, 22), workers=1)
     seed_research(settings)
     seed_user_state(settings)
-    AlertStore.from_settings(settings).raise_alert("job_failed", "margin:2026-12-17", "red", "margin 逾時")
+    AlertStore(settings).raise_alert("job_failed", "margin:2026-12-17", "red", "margin 逾時")
     return settings
 
 
@@ -196,7 +203,9 @@ def make_settings(tmp_path: Path, **changes) -> Settings:
 
 
 _ENV = (
-    "KSTOCK_API_TOKEN",
+    "KSTOCK_ALLOWED_HOSTS",
+    "KSTOCK_TLS_CERT",
+    "KSTOCK_TLS_KEY",
     "KSTOCK_DATA_DIR",
     "KSTOCK_LOG_DIR",
     "KSTOCK_LOG_LEVEL",
@@ -277,18 +286,31 @@ class FakeSystemSource:
 # ── App ──
 
 
-def make_client(settings: Settings, *, wired: bool = False, **kwargs) -> TestClient:
+def sign_in(client: TestClient, settings: Settings, username: str = "owner", role: str = "admin") -> str:
+    """直接建立登入狀態（登入端點另有測試）；回傳 Cookie 裡的 token。"""
+    token = Accounts(settings).open_session(ensure_user(settings, username, role).id)
+    client.cookies.set("kstock_session", token)
+    return token
+
+
+def make_client(
+    settings: Settings, *, wired: bool = False, user: str | None = "owner", role: str = "admin", **kwargs
+) -> TestClient:
+    """`user` 為 None 時不登入。"""
     from kstock.server import create_app
 
     if wired:
         kwargs.setdefault("system_source", FakeSystemSource())
     kwargs.setdefault("host", "127.0.0.1")
-    return TestClient(create_app(settings, **kwargs), base_url=BASE_URL)
+    client = TestClient(create_app(settings, **kwargs), base_url=BASE_URL)
+    if user is not None:
+        sign_in(client, settings, user, role)
+    return client
 
 
 @pytest.fixture
 def client(settings):
-    with make_client(settings, wired=True, dev=True) as test_client:
+    with make_client(settings, wired=True) as test_client:
         yield test_client
 
 

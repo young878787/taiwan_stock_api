@@ -1,4 +1,7 @@
-"""系統狀態、工作紀錄、告警、日誌查詢與 `/metrics`（D11、D12）。一律 `no-store`。"""
+"""系統狀態、工作紀錄、告警、日誌查詢與 `/metrics`（D11、D12）。一律 `no-store`。
+
+燈號總覽所有登入者都能看；其餘只限管理者。
+"""
 
 from __future__ import annotations
 
@@ -14,6 +17,7 @@ from kstock.obs import get_logger, log_event
 from kstock.obs.alerts import AlertStore
 from kstock.obs.health import HealthSnapshot, evaluate, load_freshness_rules
 from kstock.obs.metrics import MetricsRegistry, registry
+from kstock.server.auth.router import require_admin
 from kstock.server.middleware import latency, seen_routes
 from kstock.server.models import (
     AlertsResponse,
@@ -30,6 +34,7 @@ from kstock.server.routers.common import AppSettings
 from kstock.server.sources import SystemSource
 
 router = APIRouter(tags=["system"])
+_ADMIN = [Depends(require_admin)]
 JobQuery = Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_]*$")]
 
 JOBS_LIMIT = 1000
@@ -67,7 +72,7 @@ def get_status(settings: AppSettings, source: Source) -> Response:
     return uncached(evaluate(source.snapshot(), rules).to_status())
 
 
-@router.get("/api/v2/system/jobs", response_model=JobRunsResponse, responses=errors(422))
+@router.get("/api/v2/system/jobs", dependencies=_ADMIN, response_model=JobRunsResponse, responses=errors(422))
 def get_jobs(
     source: Source,
     since: SinceQuery = None,
@@ -78,14 +83,14 @@ def get_jobs(
     return uncached({"runs": source.job_runs(since=_since(since), state=state, job=job, limit=JOBS_LIMIT)})
 
 
-@router.get("/api/v2/system/alerts", response_model=AlertsResponse, responses=errors(422))
+@router.get("/api/v2/system/alerts", dependencies=_ADMIN, response_model=AlertsResponse, responses=errors(422))
 def get_alerts(settings: AppSettings, open: bool = False) -> Response:
     """告警，新到舊（最多 500 筆）；`open=true` 只回未解除者。"""
-    store = AlertStore.from_settings(settings, readonly=True)
+    store = AlertStore(settings)
     return uncached({"alerts": store.list(open_only=open, limit=ALERTS_LIMIT)})
 
 
-@router.get("/api/v2/system/logs", response_model=LogsResponse, responses=errors(422))
+@router.get("/api/v2/system/logs", dependencies=_ADMIN, response_model=LogsResponse, responses=errors(422))
 def get_logs(
     source: Source,
     run_id: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9._-]{1,128}$")] = None,
@@ -137,6 +142,7 @@ def _snapshot_metrics(snapshot: HealthSnapshot) -> str:
 
 @router.get(
     "/metrics",
+    dependencies=_ADMIN,
     response_class=Response,
     responses={200: {"content": {"text/plain": {"schema": {"type": "string"}}}}, **errors()},
 )

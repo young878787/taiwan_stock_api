@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 
 from kstock.models.schema import TABLE_DTYPES
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 from kstock.universe.market_cap import NoUsableSnapshot, membership, rank_market_cap
 
 JAN, FEB, MAR = date(2026, 1, 30), date(2026, 2, 26), date(2026, 3, 31)
@@ -17,7 +17,7 @@ OTC = tuple(f"{code}" for code in range(6101, 6121))  # 20 檔上櫃普通股
 
 
 class Market:
-    def __init__(self, store: ParquetStore) -> None:
+    def __init__(self, store: MarketStore) -> None:
         self.store = store
 
     def shares(self, day: date, values: dict[str, int], market: str = "TSE") -> None:
@@ -49,7 +49,7 @@ class Market:
 
 @pytest.fixture
 def market(test_settings) -> Market:
-    return Market(ParquetStore(settings_=test_settings))
+    return Market(MarketStore(settings_=test_settings))
 
 
 def _symbols(ranking) -> list[str]:

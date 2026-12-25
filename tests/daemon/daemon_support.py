@@ -3,10 +3,8 @@
 from __future__ import annotations
 
 from concurrent.futures import Future
-from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
-from unittest.mock import patch
 
 import polars as pl
 
@@ -16,8 +14,8 @@ from kstock.daemon.jobspec import load_jobs
 from kstock.daemon.runstore import RunStore
 from kstock.daemon.service import Service
 from kstock.ingest.job import JobResult
-from kstock.obs import TAIPEI, opsdb
-from kstock.storage.parquet import ParquetStore
+from kstock.obs import TAIPEI
+from kstock.storage.market import MarketStore
 
 CONTRACTS = PROJECT_ROOT / "contracts"
 JOB_NAMES = tuple(load_jobs(CONTRACTS))
@@ -29,20 +27,6 @@ SAT, SUN = date(2026, 12, 26), date(2026, 12, 27)
 
 def at(day: date, clock: str) -> datetime:
     return datetime.combine(day, time.fromisoformat(clock), tzinfo=TAIPEI)
-
-
-@contextmanager
-def no_fsync():
-    """排程測試不驗證斷電耐久性：關掉 SQLite 的 fsync，模擬多天的迴圈才跑得快。"""
-    real = opsdb.connect
-
-    def connect(*args, **kwargs):
-        conn = real(*args, **kwargs)
-        conn.execute("PRAGMA synchronous=OFF")
-        return conn
-
-    with patch.object(opsdb, "connect", connect):
-        yield
 
 
 class FakeClock:
@@ -70,13 +54,13 @@ def make_settings(tmp_path: Path, **kwargs) -> Settings:
 
 
 def write_daily(settings: Settings, *days: date) -> None:
-    ParquetStore(settings_=settings).write_normalized(
+    MarketStore(settings_=settings).write_normalized(
         "daily", make_daily_bars(dates=[d.isoformat() for d in days], prices=[100.0] * len(days))
     )
 
 
 def write_calendar(settings: Settings, days: dict[date, bool]) -> None:
-    ParquetStore(settings_=settings).write_normalized(
+    MarketStore(settings_=settings).write_normalized(
         "calendar",
         pl.DataFrame(
             {
@@ -173,23 +157,21 @@ class Harness:
         return Service(self.settings, self.jobs.registry(), clock=self.clock, runner=self.runner, **self.kwargs)
 
     def start(self) -> None:
-        with no_fsync():
-            self.service.startup()
-            self.service.step()
+        self.service.startup()
+        self.service.step()
 
     def restart(self) -> None:
         self.service = self.new_service()
         self.start()
 
     def run_until(self, end: datetime, *, minutes: int = 5) -> None:
-        with no_fsync():
-            while self.clock.now < end:
-                self.clock.now = min(self.clock.now + timedelta(minutes=minutes), end)
-                self.service.step()
+        while self.clock.now < end:
+            self.clock.now = min(self.clock.now + timedelta(minutes=minutes), end)
+            self.service.step()
 
     @property
     def store(self) -> RunStore:
-        return RunStore.from_settings(self.settings, readonly=True, clock=self.clock)
+        return RunStore(self.settings, clock=self.clock)
 
     def rows(self, job: str | None = None) -> list[dict]:
         """舊到新。"""

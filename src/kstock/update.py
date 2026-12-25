@@ -31,10 +31,10 @@ from kstock.backfill import (
     load_universe_symbols,
 )
 from kstock.config.settings import settings
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
-def latest_dates(store: ParquetStore, table: str) -> dict[str, date]:
+def latest_dates(store: MarketStore, table: str) -> dict[str, date]:
     """各 symbol 在 normalized 表中的最大日期。"""
     files = store.normalized_files(table)
     if not files:
@@ -65,9 +65,9 @@ def run_update(
     write_raw: bool = False,
     dry_run: bool = False,
     adapter: FinMindAdapter | None = None,
-    store: ParquetStore | None = None,
+    store: MarketStore | None = None,
 ) -> BackfillStats:
-    store = store or ParquetStore()
+    store = store or MarketStore()
     end = end or date.today()
     stats = BackfillStats()
     plans = {t: pending_ranges(symbols, latest_dates(store, t), end) for t in tables}

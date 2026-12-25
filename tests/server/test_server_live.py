@@ -23,7 +23,7 @@ from server_support import (  # noqa: F401
 from kstock.adapters.intraday.mis import MisReply, Snapshot
 from kstock.live.service import LiveService
 from kstock.models.schema import TABLE_DTYPES
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 URL = "/api/v2/bars/2330/intraday"
 CLIENT = "aaaaaaaa-0000-4000-8000-000000000001"
@@ -47,7 +47,7 @@ def _seed(settings) -> None:  # noqa: F811
         },
         schema=TABLE_DTYPES["bars_15m"],
     )
-    ParquetStore(settings_=settings).write_normalized("bars_15m", frame)
+    MarketStore(settings_=settings).write_normalized("bars_15m", frame)
 
 
 def test_intraday_bars_use_the_bar_start_as_key(client, settings):  # noqa: F811
@@ -96,7 +96,7 @@ class _Source:
 @pytest.fixture
 def live(client, settings):  # noqa: F811
     service = LiveService(
-        settings, watched=lambda: ["2330"], publish=client.app.state.event_hub.publish_quotes, source=_Source(),
+        settings, watched=lambda: [["2330"]], publish=client.app.state.event_hub.publish_quotes, source=_Source(),
         clock=lambda: NOW,
     )
     client.app.state.live = service
@@ -120,9 +120,9 @@ def test_todays_bars_follow_the_stored_ones_until_settled(client, live, settings
     assert body["live_date"] == "2026-02-13" and body["columns"]["time"][-1] == "2026-02-13T10:00"
     assert body["columns"]["complete"][-1] is False  # 十點才開始看
     assert client.get(f"{URL}?end=2026-02-12").json()["live_date"] is None
-    stored = pl.read_parquet(ParquetStore(settings_=settings).normalized_files("bars_15m")[0]).tail(1)
+    stored = pl.read_parquet(MarketStore(settings_=settings).normalized_files("bars_15m")[0]).tail(1)
     settled = stored.with_columns(pl.lit(datetime(2026, 2, 13, 10, 0)).cast(pl.Datetime("us")).alias("date"))
-    ParquetStore(settings_=settings).write_normalized("bars_15m", settled)
+    MarketStore(settings_=settings).write_normalized("bars_15m", settled)
     body = client.get(URL).json()
     assert body["live_date"] is None and body["columns"]["close"][-1] == 102.5  # 已入庫，以正本為準
 

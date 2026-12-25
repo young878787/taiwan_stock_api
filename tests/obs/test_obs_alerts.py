@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from conftest import race_behind_row_lock
 from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 
@@ -28,16 +29,20 @@ def _alerts_validator() -> Draft202012Validator:
     )
 
 
+@pytest.fixture(autouse=True)
+def _no_webhook_env(monkeypatch):
+    monkeypatch.delenv("KSTOCK_ALERT_WEBHOOK", raising=False)
+
+
 class Env:
     def __init__(self, tmp_path, sender=None):
         self.now = datetime(2026, 12, 22, 16, 1, tzinfo=TAIPEI)
         self.sent: list[tuple[str, dict]] = []
-        self.path = tmp_path / "run" / "ops.sqlite3"
+        self.settings = Settings(data_dir=tmp_path / "data", alert_webhook="https://hooks.example.test/topic-abc123")
         self.store = AlertStore(
-            self.path,
+            self.settings,
             clock=lambda: self.now,
             sender=sender or (lambda url, payload: self.sent.append((url, payload))),
-            webhook_url="https://hooks.example.test/topic-abc123",
         )
 
     def listed(self, **kwargs) -> list[dict]:
@@ -109,7 +114,7 @@ def test_webhook_failure_is_logged_not_raised(tmp_path, logs):
 
 def test_no_webhook_configured_sends_nothing(tmp_path):
     sent = []
-    store = AlertStore(tmp_path / "ops.sqlite3", sender=lambda u, p: sent.append(u))
+    store = AlertStore(Settings(data_dir=tmp_path), sender=lambda u, p: sent.append(u))
     assert store.raise_alert("job_failed", "prices", "red", "x") is True
     assert sent == []
 
@@ -137,37 +142,14 @@ def test_reconcile_raises_new_and_resolves_gone(tmp_path):
     assert open_rules == {("custom_rule", "k"), ("disk_low", "disk")}
 
 
-def test_readonly_store(tmp_path):
-    path = tmp_path / "run" / "ops.sqlite3"
-    reader = AlertStore(path, readonly=True)
-    assert reader.list() == [] and reader.open_count() == 0
-    assert not path.exists()
-    Env(tmp_path).store.raise_alert("job_failed", "prices", "red", "x")
-    assert reader.open_count() == 1
-    with pytest.raises(RuntimeError):
-        reader.raise_alert("job_failed", "other", "red", "x")
-
-
-def test_from_settings_uses_run_dir_and_webhook(tmp_path, monkeypatch):
-    monkeypatch.delenv("KSTOCK_ALERT_WEBHOOK", raising=False)
-    sent: list[str] = []
-    settings = Settings(data_dir=tmp_path / "d", alert_webhook="https://hooks.example.test/from-settings-1")
-    store = AlertStore.from_settings(settings, sender=lambda url, payload: sent.append(url))
-    store.raise_alert("job_failed", "prices", "red", "x")
-    assert store.path == tmp_path / "d" / "run" / "ops.sqlite3" and store.path.exists()
-    assert sent == ["https://hooks.example.test/from-settings-1"]
-
-
-def test_readonly_store_before_alert_table_exists(tmp_path):
-    from kstock.obs import opsdb
-
-    path = tmp_path / "ops.sqlite3"
-    opsdb.connect(path).close()
-    assert AlertStore(path, readonly=True).list() == []
+def test_nul_characters_from_upstream_do_not_break_the_alert(tmp_path):
+    env = Env(tmp_path)
+    env.store.raise_alert("job_failed", "prices", "red", "壞掉的\0回應")
+    assert env.listed()[0]["message"] == "壞掉的回應"
 
 
 def test_concurrent_raise_sends_once(tmp_path):
-    env = Env(tmp_path)  # 資料庫尚未建立：連首次建檔與遷移的競爭一起測
+    env = Env(tmp_path)  # 資料庫尚未建立：連首次遷移的競爭一起測
     results: list[bool] = []
     threads = [
         threading.Thread(target=lambda: results.append(env.store.raise_alert("job_failed", "prices", "red", "x")))
@@ -179,6 +161,19 @@ def test_concurrent_raise_sends_once(tmp_path):
         thread.join(timeout=30)
     assert sorted(results) == [False] * 7 + [True]
     assert len(env.sent) == 1
+
+
+def test_simultaneous_escalation_to_red_sends_once(tmp_path):
+    env = Env(tmp_path)
+    env.store.raise_alert("freshness_lag", "daily", "yellow", "x")
+    results = race_behind_row_lock(
+        env.settings,
+        "SELECT 1 FROM ops.alert WHERE state = 'open' AND rule = %s FOR UPDATE",
+        ("freshness_lag",),
+        *[lambda: env.store.raise_alert("freshness_lag", "daily", "red", "x")] * 4,
+    )
+    assert sorted(results) == [False] * 3 + [True]
+    assert len(env.sent) == 2  # 黃、紅各一則
 
 
 @pytest.fixture

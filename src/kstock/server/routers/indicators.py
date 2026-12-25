@@ -10,7 +10,8 @@ from kstock import indicators
 from kstock.server.data import between, dates, numbers
 from kstock.server.models import IndicatorCatalog, IndicatorComputeRequest, IndicatorComputeResponse, IndicatorSpec
 from kstock.server.responses import NOT_MODIFIED, cached, errors, uncached
-from kstock.server.routers.common import AppSettings, check_range, load_bars, require_data_version
+from kstock.server.routers.common import AppSettings, check_range, load_bars, require
+from kstock.storage.market_read import market_snapshot
 
 router = APIRouter(prefix="/api/v2/indicators", tags=["indicators"])
 
@@ -53,7 +54,8 @@ def compute(request: Request, settings: AppSettings, body: IndicatorComputeReque
     """以全部歷史計算後裁切到 start..end（裁切不影響暖機）。"""
     check_range(body.start, body.end)
     resolved = [_resolve(settings, position, spec) for position, spec in enumerate(body.indicators)]
-    bars = load_bars(request, settings, body.symbol, body.adjust)
+    with market_snapshot(settings) as market:
+        bars = load_bars(request, market, body.symbol, body.adjust)
     priced = bars.select(pl.all_horizontal(pl.col(_PRICES).is_not_null()).sum()).item()
     if priced > MAX_INPUT_BARS:
         raise HTTPException(422, f"輸入 {priced} 根超過上限 {MAX_INPUT_BARS}")
@@ -69,7 +71,7 @@ def compute(request: Request, settings: AppSettings, body: IndicatorComputeReque
             "schema_version": 1,
             "symbol": body.symbol,
             "adjust": body.adjust,
-            "data_version": require_data_version(settings),
+            "data_version": require(market.data_version),
             "date": dates(days["date"]),
             "results": results,
         }

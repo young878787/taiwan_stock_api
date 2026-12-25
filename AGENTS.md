@@ -18,9 +18,9 @@ uv run pytest -k backtest                     # 依名稱挑選
 ```
 
 - Python ≥ 3.11，一律經 `uv run` 執行（src layout：pytest 靠 `pythonpath=["src"]` 解析 import）。
-- Lint：ruff + ast-grep + 行數／檔數上限（CI 只跑 lint）；**共通硬邊界**（Polars-only、Parquet 只經 storage 寫、DuckDB 不落檔、服務層禁 print／須台北時區、分層依賴、測試禁連網、文件一致性）清單見 `docs/guides/hard-boundaries.md`，commit 前該檔列出的 lint 全套與 `uv run pytest` 皆須全綠；不得為過關放寬規則。
+- Lint：ruff + ast-grep + 行數／檔數上限（CI 只跑 lint）；**共通硬邊界**（Polars-only、Parquet 只經 storage 寫、DuckDB 不落檔、`src` 禁 sqlite3、服務層禁 print／須台北時區、分層依賴、測試禁連網、文件一致性）清單見 `docs/guides/hard-boundaries.md`，commit 前該檔列出的 lint 全套與 `uv run pytest` 皆須全綠；不得為過關放寬規則。
 - 測試全部離線、HTTP 全 mock，不需要網路或 `FINMIND_TOKEN`；勿在測試打真實 API。
-- 共用 fixture 在 `tests/conftest.py`：`make_daily_bars()`、`test_settings`（tmp_path 隔離）、`store`、`duck`。
+- 共用 fixture 在 `tests/conftest.py`：`make_daily_bars()`、`test_settings`（tmp_path 與資料庫都隔離）、`store`、`duck`。測試自己起拋棄式 PostgreSQL，碰不到正式資料庫。
 
 ## 專案 skills
 
@@ -29,7 +29,7 @@ uv run pytest -k backtest                     # 依名稱挑選
 ## 核心不變量
 
 - 資料處理用 **Polars，不是 pandas**（依賴裡根本沒有 pandas）。**唯一例外**：`qlab` 子專案的 h5/qlib 生態用 pandas（與 `factor_report.py` / RD-Agent 產物一致）。
-- 所有 Adapter 輸出必須符合 `models/schema.py` 的 Normalized Schema。要新增資料表/欄位時，需同步改該檔的 `TABLES` + `TABLE_DTYPES`，並把表名加進 `DuckStore.register_views` 的預設 tuple。
+- 所有 Adapter 輸出必須符合 `models/schema.py` 的 Normalized Schema。要新增資料表/欄位時，需同步改該檔的 `TABLES` + `TABLE_DTYPES` + `TABLE_KEYS`、加一個 `src/kstock/db/migrations/` 的編號 SQL 檔，並把表名加進 `DuckStore.register_views` 的預設 tuple。
 - 成交量一律標準化成**股**（`volume_shares`）；張→股轉換（×1000）只發生在 Adapter 層，策略端只讀 `volume_shares`。
 - 型別慣例：`daily.date` 是 `pl.Date`；`hourly.date` 是「naive 台北時間、小時開頭」的 `Datetime("us")`。
 - **併發與排程**：預設寫同步函式，async 只在 `daemon`／`server`／`api`。要寫背景工作、輪詢、佇列或批次抓取時，先查 `docs/guides/concurrency.md` 第 1 節的對照表，不自創寫法。
@@ -38,31 +38,35 @@ uv run pytest -k backtest                     # 依名稱挑選
 
 ```
 adapters（FinMind/TWSE/yfinance）→ normalizers → models/schema.py
-  → ParquetStore：data/normalized/<table>/year=YYYY/data.parquet
-                 （無 date 表走 write_reference_table 單檔：<table>/data.parquet）
+  → MarketStore：正本寫 PostgreSQL 的 market schema，同一次寫入更新 Parquet 快取檔
+                 data/normalized/<table>/year=YYYY/data.parquet（無 date 表為單檔 <table>/data.parquet）
   → DuckStore：view 直接 read_parquet(glob)，不落 .db 檔（register_view 支援兩種版式）
   → features（技術指標）/ backtest（向量化引擎）
 ```
 
-- 寫入邏輯會讀舊檔合併，鍵見 `models/schema.py` 的 `TABLE_KEYS`（多為 `(symbol, date)`）；同鍵依來源優先序 `twse = tpex > finmind > shioaji > 其他`，同級才 last-wins，低級只能補洞。同一天重跑是冪等更新而非 append，內容沒變不重寫檔案；`write_normalized` 回傳 `WriteStats`（新增／更新／被擋列數與前後雜湊）供 audit。
-- **無 date 參考表**（instrument）用 `ParquetStore.write_reference_table(table, df, subset)`：單檔 upsert、以 `subset`（instrument 用 `["symbol"]`）為冪等鍵；入庫 CLI：`uv run python -m kstock.instruments`。
+- **正本是 PostgreSQL，Parquet 是可重建的快取**（[ADR 0014](docs/decisions/0014-single-release-postgres.md)）：讀取（qlab、回測、分塊建置）照舊讀 Parquet；不要手改 `data/normalized/` 的檔案，會被資料庫重建蓋掉。手動重建：`uv run python -m kstock.ops rebuild-cache`（先停 collector）。
+- 寫入邏輯會與既有資料合併，鍵見 `models/schema.py` 的 `TABLE_KEYS`（多為 `(symbol, date)`）；同鍵依來源優先序 `twse = tpex > finmind > shioaji > 其他`，同級才 last-wins，低級只能補洞。同一天重跑是冪等更新而非 append，內容沒變不重寫檔案；`write_normalized` 回傳 `WriteStats`（新增／更新／被擋列數與前後雜湊）供 audit。
+- **無 date 參考表**（instrument）用 `MarketStore.write_reference_table(table, df, subset)`：單檔 upsert、以 `subset`（instrument 用 `["symbol"]`）為冪等鍵；入庫 CLI：`uv run python -m kstock.instruments`。
 
 ## 看盤終端（daemon／API v2／web）
 
 ```bash
 uv run python -m kstock.daemon                  # 常駐採集（依 contracts/jobs.json）
-uv run python -m kstock.server --dev            # API v2，127.0.0.1:8010
+uv run python -m kstock.server                  # 前端、K 線分塊與 API v2，http://localhost:8010
 uv run python -m kstock.server.openapi --check  # contracts/openapi.v2.json 是否最新
-uv run python -m kstock.ops status              # 燈號；另有 jobs/logs/payload/rerun/alerts
+uv run python -m kstock.ops status              # 燈號；另有 jobs/logs/payload/rerun/alerts/rebuild-cache
+uv run python -m kstock.ops user add <名稱>     # 建帳號（管理者加 --admin）；另有 list/passwd/disable/enable
+deploy/install.sh                               # 安裝或升級正式版（使用者層 systemd）
 uv run python -m kstock.backfill --official --dry-run   # 官方全市場回補（docs/guides/backfill.md）
 uv run python -m kstock.backfill_intraday --dry-run     # 選配：Fugle 回補 15 分K（要 FUGLE_API_KEY）
 pnpm -C web lint && pnpm -C web test && pnpm -C web build    # 動到 web/ 必跑；E2E 為 pnpm -C web test:e2e
 ```
 
-- **單一寫入者**：`data/normalized` 與 `data/serve` 只能在持有 collector 鎖時寫。不帶 `--official` 的 FinMind 回補與 `kstock.update` 不拿鎖，執行前先停 daemon。
+- **單一寫入者**：行情（`market` schema 與 `data/normalized`）與 `data/serve` 只能在持有 collector 鎖時寫。不帶 `--official` 的 FinMind 回補與 `kstock.update` 不拿鎖，執行前先停 daemon。
 - **契約先行**：Schema、排程、指標、OpenAPI 改動先改 `contracts/`，前端型別由它產生，不手寫。
-- **認證**：由 Caddy 帳密統一負責並注入 API token；前端不保管 token。只公開 `serve/bars/daily/` 的分塊，`/metrics` 不對外。
-- **盤中行情**（[ADR 0012](docs/decisions/0012-intraday-in-api-process.md)）：`KSTOCK_LIVE_SOURCE=mis` 只在正式 API 開啟，限單人自用，不得公開或轉送、不得調高頻率上限。分K（`bars_15m`）只供看盤，**不得用於回測或因子**；API 只寫 `data/raw/mis/`，正本由 collector 寫。
+- **認證與隔離**：每人一個帳號，登入後以 Cookie 識別；`/api`、`/serve`、`/metrics` 底下除登入端點外一律要登入。個人資料（自選、版面、線條、回測、偏好）一律先綁定 `user_id` 才能查，別人的資料回 404；日誌、工作紀錄、告警明細、`/metrics` 限管理者。
+- **正式服務直接跑這個工作目錄的程式**：要改程式先開 worktree；切分支或改到一半時服務重啟，就會載入未完成的版本。
+- **盤中行情**（[ADR 0012](docs/decisions/0012-intraday-in-api-process.md)、[0014](docs/decisions/0014-single-release-postgres.md)）：`KSTOCK_LIVE_SOURCE=mis` 只在正式 API 開啟，限家中成員登入後使用，不得公開或轉送外人、不得調高頻率上限。分K（`bars_15m`）只供看盤，**不得用於回測或因子**；API 只寫 `data/raw/mis/`，正本由 collector 寫。
 - 部署、備份、燈號與錯誤處置見 `docs/guides/operations.md`。
 - **研究宇宙**：正式口徑為市值前 100 名企業（見「評估規則」）。全市場回補完成、舊 h5 備份之前，不要重跑任何 `qlab export*`；順序見 `docs/guides/backfill.md`「回補後重建 qlab 資料」。
 
@@ -70,6 +74,7 @@ pnpm -C web lint && pnpm -C web test && pnpm -C web build    # 動到 web/ 必�
 
 - `config/settings.py` **在 import 時就載入專案根目錄 `.env`**；`Settings` 為 frozen dataclass，env 覆寫集中在 `__post_init__`，另有模組級單例 `settings` 可直接 import。
 - `KSTOCK_DATA_DIR` 可覆寫資料根目錄（預設 `<repo>/data`，不入版控）。金鑰留空不影響離線功能。
+- 資料庫連線是 `KSTOCK_DB_HOST`／`_PORT`／`_NAME`／`_USER`／`_PASSWORD`；密碼視同金鑰。沒填密碼時，會用到資料庫的指令直接拒絕執行；只讀 Parquet 的 qlab 與回測不受影響。
 
 ## qlab 子專案（Qlib + RD-Agent 因子研究）
 

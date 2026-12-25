@@ -1,7 +1,7 @@
 id: obs-no-business-import
 language: python
 severity: error
-message: kstock.obs 只能依賴標準庫與 kstock.config，不得 import 業務模組（硬邊界 HB-10）
+message: kstock.obs 只能依賴標準庫、kstock.config 與 kstock.db，不得 import 業務模組（硬邊界 HB-10）
 note: |
   為什麼：obs（日誌、執行脈絡、告警、燈號）被所有層依賴；它若反向 import 業務模組，任何一層都會形成環，
   且日誌系統的故障會牽連資料管道。

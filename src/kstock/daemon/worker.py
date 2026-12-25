@@ -22,7 +22,8 @@ from kstock.obs.formatter import Masker
 RATE_LIMIT_BACKOFF_S = (60, 180, 420)
 DEFAULT_RETRY_MIN = 1  # 只給 max_attempts 型工作（契約目前都是 1 次）
 QUARANTINE_RULE = "job_quarantined"
-NON_WRITERS = frozenset({"maintenance"})  # 不寫正本與服務層、不用官方客戶端；卡住時不擋其他工作
+# 不寫正本與服務層、不用官方客戶端；卡住時不擋其他工作
+NON_WRITERS = frozenset({"maintenance", "database_backup"})
 _MISMATCH_KEY = "quality_mismatch"
 _PAYLOAD_ERRORS = frozenset(
     {ErrorType.UPSTREAM_SCHEMA_CHANGED, ErrorType.QUALITY_GATE, ErrorType.BUG, ErrorType.RATE_LIMITED}

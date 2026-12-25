@@ -11,7 +11,7 @@ from kstock.models.schema import validate_columns
 from kstock.pipeline.validation import ValidationReport, compare_sources
 from kstock.quality.checks import QualityReport, check_daily_quality
 from kstock.storage.duckdb import DuckStore
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
 @dataclass
@@ -31,7 +31,7 @@ class DailyUpdatePipeline:
     def __init__(
         self,
         adapter: DataSourceAdapter,
-        store: ParquetStore,
+        store: MarketStore,
         duck: DuckStore | None = None,
         validator_adapter: DataSourceAdapter | None = None,
     ) -> None:

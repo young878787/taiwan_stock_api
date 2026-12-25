@@ -11,7 +11,7 @@ import pytest
 from conftest import make_daily_bars
 from kstock.config.settings import Settings
 from kstock.models.schema import TABLE_DTYPES
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 from qlab.dataset import data_check, export_h5
 
 DATES = ["2024-01-02", "2024-01-03", "2024-01-04"]
@@ -25,7 +25,7 @@ def settings(tmp_path, monkeypatch) -> Settings:
     bars = make_daily_bars("2330", DATES, [590.0, 598.0, 601.0])
     blank = pl.when(pl.col("date") == pl.date(2024, 1, 3))
     bars = bars.with_columns(blank.then(None).otherwise(pl.col(c)).alias(c) for c in PRICES)
-    ParquetStore(settings_=settings).write_normalized("daily", bars)
+    MarketStore(settings_=settings).write_normalized("daily", bars)
     return settings
 
 
@@ -62,7 +62,7 @@ def test_nan_in_h5_where_source_has_a_price_is_flagged(settings):
 
 def test_transfer_from_otc_to_tse_stays_one_instrument(settings):
     """官方列的 market 是當時市場：上櫃轉上市後，h5 與正本仍以最新市場別的單一鍵對應。"""
-    store = ParquetStore(settings_=settings)
+    store = MarketStore(settings_=settings)
     early = make_daily_bars("2330", DATES[:1], [590.0]).with_columns(market=pl.lit("OTC"), source=pl.lit("tpex"))
     store.write_normalized("daily", early)
     assert store.read_normalized("daily")["market"].n_unique() == 2
@@ -77,7 +77,7 @@ def test_transfer_from_otc_to_tse_stays_one_instrument(settings):
 
 def test_old_h5_with_outdated_market_label_still_matches_by_symbol(settings):
     """上市轉上櫃：舊 h5 標 TSE、正本最新是 OTC，同一代碼的列仍要對得上，並提示標的鍵會改變。"""
-    store = ParquetStore(settings_=settings)
+    store = MarketStore(settings_=settings)
     late = make_daily_bars("2330", ["2024-01-05"], [605.0]).with_columns(market=pl.lit("OTC"), source=pl.lit("tpex"))
     store.write_normalized("daily", late)
     report = data_check.verify_daily_pv(_h5(settings, [590.0, float("nan"), 601.0]))
@@ -100,7 +100,7 @@ def test_symbol_split_into_two_instruments_is_flagged(settings):
 def _official_h5(settings, monkeypatch, tmp_path):
     """1 拆 4 ＋ 之後除息：因子 1 → 4 → 4.x，超出舊口徑「≤1」的值域。"""
     monkeypatch.setattr(export_h5, "kstock_settings", settings)
-    store = ParquetStore(settings_=settings)
+    store = MarketStore(settings_=settings)
     store.write_normalized("daily", make_daily_bars("0050", DATES, [200.0, 51.0, 49.0]))
     events = [
         ("0050", date(2024, 1, 3), 200.0, 50.0, "split", "twse"),

@@ -1,14 +1,13 @@
 """演練共用：把 `deploy/*.service` 範本轉成暫時性使用者 unit、啟停、查詢、計時、清理。
 
 unit 放在 `$XDG_RUNTIME_DIR/systemd/user/`（重開機即消失），名稱一律 `kstock-drill-` 開頭。
-範本原樣使用，只改使用者 systemd 做不到或演練必須不同的行（見 `render`）。
+範本原樣使用，只改演練必須不同的行（見 `render`）。資料庫是每次演練各起一個的拋棄式叢集，不碰正式的 5432。
 """
 
 from __future__ import annotations
 
 import json
 import os
-import secrets
 import shutil
 import subprocess
 import sys
@@ -22,6 +21,9 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tests"))
+from pg_cluster import Cluster  # noqa: E402
+
 DEPLOY = ROOT / "deploy"
 ENTRY = DEPLOY / "drills" / "drill_entry.py"
 PYTHON = ROOT / ".venv" / "bin" / "python"
@@ -30,8 +32,7 @@ COLLECTOR, API = "kstock-drill-collector.service", "kstock-drill-api.service"
 PORT = 18010
 # 停止後 unit 會被回收、`systemctl show` 只剩預設值，改由 ExecStopPost 把結束狀態印進 journal
 _REPORT_EXIT = 'ExecStopPost=/bin/sh -c \'echo "drill-exit result=$SERVICE_RESULT code=$EXIT_CODE status=$EXIT_STATUS"\''
-# 使用者 systemd 沒有權限做這些（啟動會以 218/CAPABILITIES 失敗）
-_USER_UNSUPPORTED = ("PrivateDevices=", "ProtectKernelModules=", "ProtectKernelLogs=", "ProtectClock=")
+USERNAME, PASSWORD = "drill", "drill-only-password"
 
 
 def stamp(moment: float | None = None) -> str:
@@ -107,10 +108,14 @@ class Drill:
             folder.mkdir(parents=True, exist_ok=True)
         self.name = name
         self.started = time.time()
-        self.token = secrets.token_urlsafe(24)
+        self.cluster = Cluster()
+        self.cluster.create("drill")
+        self.db = self.cluster.settings("drill")
+        self.client = httpx.Client(base_url=f"http://127.0.0.1:{PORT}", timeout=30)
         self.sink = WebhookSink()
         self.offset = 0.0
         self.log_file = workdir / "drills.log"
+        self.create_user()
 
     def log(self, message: str) -> None:
         line = f"{stamp()} [{self.name}] {message}"
@@ -127,7 +132,12 @@ class Drill:
         writable = f"{self.data}:/tmp:/dev/null:/dev/shm" if landlock else ""
         return {
             "KSTOCK_DATA_DIR": str(self.data),
-            "KSTOCK_API_TOKEN": self.token,
+            "KSTOCK_DB_HOST": self.db.db_host,
+            "KSTOCK_DB_PORT": str(self.db.db_port),
+            "KSTOCK_DB_NAME": self.db.db_name,
+            "KSTOCK_DB_USER": self.db.db_user,
+            "KSTOCK_DB_PASSWORD": self.db.db_password,
+            "KSTOCK_LIVE_SOURCE": "off",
             "KSTOCK_ALERT_WEBHOOK": self.sink.url,
             "FINMIND_TOKEN": "",
             "KSTOCK_DRILL_WORKDIR": str(self.dir),
@@ -146,8 +156,6 @@ class Drill:
         env_file.chmod(0o600)
         lines = []
         for line in template.replace("@KSTOCK_ROOT@", str(ROOT)).replace("@KSTOCK_DATA_DIR@", str(self.data)).splitlines():
-            if line.startswith(("User=", *_USER_UNSUPPORTED)):
-                continue
             if line.startswith("EnvironmentFile="):
                 line = f"EnvironmentFile={env_file}"
             elif line.startswith("ExecStart="):
@@ -200,17 +208,33 @@ class Drill:
         runs = self.runs()
         return bool(runs) and all(r["state"] not in ("scheduled", "running", "retry_wait") for r in runs)
 
+    def create_user(self) -> None:
+        from kstock.db import close_all
+        from kstock.userstate import Accounts
+
+        Accounts(self.db).create(USERNAME, PASSWORD, "admin")
+        close_all()
+
     def status(self) -> dict | None:
+        """燈號；API 還沒起來或資料庫連不上（503）時是 None。第一次用到時登入。"""
         try:
-            response = httpx.get(
-                f"http://127.0.0.1:{PORT}/api/v2/system/status",
-                headers={"Authorization": f"Bearer {self.token}"},
-                timeout=5,
-            )
+            if not self.client.cookies:
+                login = self.client.post("/api/v2/auth/login", json={"username": USERNAME, "password": PASSWORD})
+                if login.status_code == 503:
+                    return None
+                login.raise_for_status()
+            response = self.client.get("/api/v2/system/status")
         except httpx.TransportError:
+            return None
+        if response.status_code == 503:
             return None
         response.raise_for_status()
         return response.json()
+
+    def close(self) -> None:
+        self.sink.close()
+        self.client.close()
+        self.cluster.close()
 
     def events(self, event: str) -> list[dict]:
         found = []

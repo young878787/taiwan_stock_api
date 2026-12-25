@@ -1,172 +1,34 @@
-# kstock — 台股 Open Data RESTful API 與量化研究資料管道
+# kstock — 台股量化研究資料管道與看盤終端
 
-本專案包含可繳交的 RESTful API 作業：從 TWSE 下載一份 Open Data JSON，沿用既有日 K Schema，以 SQLite 保存資料，透過 FastAPI 提供完整 CRUD，並附 Swagger UI、Python API Client 與離線測試。
-
-```text
-TWSE OpenAPI → 單一原始 JSON → Polars 正規化 → SQLite ↔ FastAPI ↔ Python Client
-```
-
-原有 FinMind / Parquet / DuckDB 研究流程保留在下方。API 的新增、修改與刪除只影響 SQLite。
-
-## 作業快速開始
-
-需要 Python ≥ 3.11 與 [uv](https://docs.astral.sh/uv/getting-started/installation/)。在專案根目錄執行，不需設定 `.env` 或 `FINMIND_TOKEN`：
-
-```powershell
-uv sync
-uv run python -m kstock.pipeline.opendata
-uv run uvicorn kstock.api.app:app --host 127.0.0.1 --port 8000
-```
-
-第二個指令讀取附帶的 `datasets/twse_daily.json`，匯入 `data/kstock.sqlite3` 並產生 `docs/rest-api/openapi.json`；缺少資料檔時才下載。第三個指令啟動 Server，保持該終端開啟，按 Ctrl+C 可停止。
-
-- Swagger UI：[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)，展開端點後選 **Try it out → Execute**。
-- ReDoc：[http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)。
-- 線上 OpenAPI：[http://127.0.0.1:8000/openapi.json](http://127.0.0.1:8000/openapi.json)。
-
-這些網址在本機 Server 運行時才有效；靜態 API 規格已附在 `docs/rest-api/openapi.json`。Swagger UI / ReDoc 預設從 CDN 載入前端資源，瀏覽文件介面需要網路；附帶快照的匯入與 pytest 不需要網路。
-
-另開終端執行 Client 與測試：
-
-```powershell
-uv run python -m kstock.api.client
-uv run pytest
-```
-
-Client 會實際執行列表、新增、讀取、重複新增、更新、驗證錯誤、刪除及確認不存在，保存最新 `docs/rest-api/api_examples.json`。示範使用本次專用 `DEMO...` 主鍵，最後清理該筆，不改動官方資料。Server 使用不同位置時可指定 `--base-url http://127.0.0.1:8001`。
-
-## Open Data 來源與儲存
-
-| 項目 | 內容 |
-|---|---|
-| 資料集 | [盤後資訊 > 個股日成交資訊](https://data.gov.tw/dataset/11549) |
-| 官方 API | [TWSE STOCK_DAY_ALL](https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL) |
-| 授權 | 政府資料開放授權條款第 1 版；使用時保留來源標示 |
-| 單一資料檔 | `datasets/twse_daily.json`，完整保留官方 JSON 陣列與欄位 |
-| Dump／下載時間 | 2026-09-27 14:37:39（Asia/Taipei；以快照檔建立時間記錄，來源 JSON 沒有下載時間欄位） |
-| 資料涵蓋範圍 | 2026-09-24 至 2026-09-24，單一交易日快照；不是歷史日 K 區間 |
-| 快照大小／筆數 | `datasets/twse_daily.json`，434,759 bytes、1,380 筆；官方日期欄 `1150924` 對應西元 `2026-09-24` |
-| SQLite | `data/kstock.sqlite3`，可由快照重建，不入版控 |
-| 資料表 | `daily`，自然主鍵 `(symbol, date)` |
-
-發布來源為臺灣證券交易所，政府平臺列示提供機關為金融監督管理委員會證券期貨局。GitHub 應提交這份原始 JSON，讓助教可以檢查來源並重建資料庫；SQLite 檔案已列入 `data/` 忽略規則，clone 後執行 `uv run python -m kstock.pipeline.opendata` 會離線匯入隨附快照。這避免重複提交同一批內容，也讓資料庫能從公開來源檔重建。
-
-此 dump 只有 **2026-09-24 一個交易日**，不是多日歷史行情。`2026-09-27 14:37:39` 是本機取得並保存快照的時間；`2026-09-24` 才是該批行情的交易日期。資料可能包含 ETF 等證券。
-
-民國日期轉成西元 ISO 日期，成交股數保持股，逗號數字轉成 Python 數字，官方空值保留為 `null`。API 回傳既有日 K 的 11 欄，名稱與漲跌價差留在原始 JSON。
-
-需要更新來源時，先停止 Server，再明確重新下載與匯入：
-
-```powershell
-uv run python -m kstock.pipeline.opendata --download
-```
-
-重跑匯入依 `(symbol, date)` 更新，不累加重複列；其他日期／主鍵保留。**匯入會用官方值覆蓋相同主鍵的本機修改，並重新建立曾刪除的官方資料。** Server 重啟不會重新匯入，因此 CRUD 修改可持續保留。原始快照只在驗證通過後被取代；SQLite 整批寫入採單一交易。若 DB 寫入失敗，修正問題後重跑即可。
-
-`KSTOCK_DATA_DIR` 可覆寫 SQLite 所在資料根目錄；資料集與文件仍固定放在專案的 `datasets/` 與 `docs/`。
-
-## RESTful API 規格
-
-正式資源為日 K `daily-bars`，路徑前綴 `/api/v1`。所有 CRUD 都針對本機資料庫。
-
-| Method | URL Path | 功能 | 成功狀態 |
-|---|---|---|---|
-| GET | `/api/v1/daily-bars` | 列表與篩選、分頁 | 200 |
-| POST | `/api/v1/daily-bars` | 新增日 K | 201 + `Location` |
-| GET | `/api/v1/daily-bars/{symbol}/{date}` | 讀取單筆 | 200 |
-| PUT | `/api/v1/daily-bars/{symbol}/{date}` | 完整替換既有內容 | 200 |
-| DELETE | `/api/v1/daily-bars/{symbol}/{date}` | 刪除單筆 | 204，無 body |
-
-列表參數：`symbol`、`start_date`、`end_date`、`limit`（預設 100，上限 500）、`offset`（預設 0）。日期區間含首尾，結果按日期降冪、代碼升冪排序；回傳 `{items, total, limit, offset}`。
-
-單筆不存在回 404，新增重複主鍵回 409，非法日期／數值／未知欄位回 422。PUT 不建立新資料，也不修改主鍵；必須送完整內容。`market` 固定 `TSE`，`source` 只接受 `twse` 或 `manual`。價格、成交金額、股數及成交筆數可為 `null`；有值時不可為負數，價格須符合最高／最低價邊界，股數與筆數須為 SQLite 64-bit 範圍內的整數。
-
-### Request / Response 範例
-
-以下新增範例使用教學主鍵；完整真實請求與回應見 [docs/rest-api/api_examples.json](docs/rest-api/api_examples.json)。
-
-```http
-POST /api/v1/daily-bars
-Content-Type: application/json
-
-{
-  "symbol": "DEMO0001",
-  "market": "TSE",
-  "date": "2000-01-01",
-  "open": 100.0,
-  "high": 105.0,
-  "low": 99.0,
-  "close": 102.0,
-  "volume_shares": 1000,
-  "turnover_twd": 102000.0,
-  "trade_count": 10,
-  "source": "manual"
-}
-```
-
-回應 `201 Created`，`Location: /api/v1/daily-bars/DEMO0001/2000-01-01`，body 為上述資料。`GET /api/v1/daily-bars/DEMO0001/2000-01-01` 讀取同一筆。PUT 使用相同內容但**移除 `symbol`、`date`**，修改 `close` 為 103；DELETE 同一路徑回 204。刪除後再 GET：
-
-```http
-HTTP/1.1 404 Not Found
-Content-Type: application/json
-
-{"detail": "找不到日 K"}
-```
-
-Python Client 可直接重用：
-
-```python
-import httpx
-from kstock.api.client import StockAPIClient
-
-with httpx.Client(base_url="http://127.0.0.1:8000", timeout=10) as session:
-    client = StockAPIClient(session)
-    print(client.list(symbol="2330", limit=5).json())
-```
-
-
-## 繳交清單與驗證
-
-| 作業要求 | 繳交位置 |
-|---|---|
-| Open Data 單一檔案 | `datasets/twse_daily.json` |
-| Python 程式碼 | `src/kstock/`、`pyproject.toml` |
-| API 規格與文件 | `docs/rest-api/openapi.json`、Server 的 `/docs`、本 README |
-| 實際 API Request / Response | `docs/rest-api/api_examples.json` |
-| Python API Client | `src/kstock/api/client.py` |
-| 環境建置與執行 | 本 README |
-| AI 輔助開發必要檔案 | `docs/rest-api/ai_development.md`、設計分析與測試 |
-| 可重現驗證 | `tests/`，`uv run pytest` |
-
-SQLite 不需隨 GitHub 提交，助教可以用快照重建。`datasets/` 與 `docs/` 不在忽略清單內，提交時須一併包含。不要繳交 `.env`、金鑰或 `.venv`。若使用 Google Drive，保留同樣目錄結構並確認分享權限；目前只在本機整理，尚未上傳或發布。
-
-實際驗證：全部 **132 個離線測試通過**；真實 TWSE 快照 **1,380 筆**匯入 SQLite；本機 Server 的 **10 個 Client HTTP 請求通過**，涵蓋 200 / 201 / 204 / 404 / 409 / 422；Chrome 確認 Swagger UI 正常顯示五個端點。現行 Starlette TestClient 對 `httpx` 有一則棄用警告，未影響測試通過。
-
-## 原有研究流程
-
-依循 `docs/design/taiwan_stock_api_architecture_summary.md` 的第一步實作：
+從證交所、櫃買中心的官方端點每日採集全市場行情，存進 PostgreSQL 長期保存，供回測、因子研究與看盤網站使用。
 
 ```
-FinMind → Adapter → Normalized Schema → Parquet → DuckDB → Backtest
+官方端點／FinMind → Adapter → Normalized Schema → PostgreSQL（正本）＋ Parquet（快取）
+  ├→ DuckDB → 回測、因子研究（qlab）
+  └→ 預建 K 線分塊 → API v2 → 看盤網站（web/）
 ```
+
+模組職責見 [ARCHITECTURE.md](ARCHITECTURE.md)，設計見 [總體架構](docs/design/taiwan_stock_api_architecture_summary.md) 與 [看盤終端](docs/design/trading_terminal_architecture.md)。
 
 ## 快速開始
 
+需要 Python ≥ 3.11、[uv](https://docs.astral.sh/uv/getting-started/installation/) 與 PostgreSQL 16。
+
 ```bash
-cp .env.example .env   # 填入 FINMIND_TOKEN（可後補）
+cp .env.example .env   # 填資料庫帳密；FINMIND_TOKEN 可後補
 uv sync                # 建立虛擬環境並安裝依賴（含 dev: pytest）
-uv run pytest          # 執行測試（全部離線運行，不需網路/金鑰）
+uv run pytest          # 全部測試（離線；自己起拋棄式資料庫，不碰正式的）
 ```
+
+建立資料庫與帳號見[維運手冊 §2](docs/guides/operations.md#2-安裝)。
 
 ## 看盤終端（K 線、繪圖、回測）
 
-本機試用（前端 http://localhost:5173，API http://127.0.0.1:8010）。`data/normalized` 要先有日 K；`.env` 不要設 `KSTOCK_API_TOKEN`，
-設了之後開發用前端會收到 401（要帶 token 的用法走 Caddy）：
+正式版只有一個入口 http://localhost:8010，前端、K 線分塊與 API 都由同一個程序送出，要登入才能使用：
 
 ```bash
-uv run python -m kstock.ops rerun serving_rebuild     # 由正本建服務層 data/serve/
-uv run python -m kstock.server --dev                  # API v2
-corepack enable pnpm && pnpm -C web install && pnpm -C web dev
+uv run python -m kstock.ops user add <名稱> --admin   # 建立第一個帳號（密碼互動輸入）
+deploy/install.sh                                     # 建置前端、安裝使用者層服務並啟動
 ```
 
 | 指令 | 用途 |
@@ -191,8 +53,9 @@ corepack enable pnpm && pnpm -C web install && pnpm -C web dev
 ### 市值前 100 名企業
 
 ```bash
-curl "http://127.0.0.1:8010/api/v2/universe/market-cap?limit=100"                    # 最新
-curl "http://127.0.0.1:8010/api/v2/universe/market-cap?date=2015-06-30&market=OTC"   # 指定日期、只看上櫃
+# $J 是登入後的 Cookie 檔，取得方式見維運手冊 §7
+curl -b "$J" "http://localhost:8010/api/v2/universe/market-cap?limit=100"                    # 最新
+curl -b "$J" "http://localhost:8010/api/v2/universe/market-cap?date=2015-06-30&market=OTC"   # 指定日期、只看上櫃
 ```
 
 - 上市櫃普通股（不含 ETF、特別股、存託憑證），市值＝收盤價（原始價）× 同一天的發行股數，單位新臺幣元。
@@ -200,24 +63,33 @@ curl "http://127.0.0.1:8010/api/v2/universe/market-cap?date=2015-06-30&market=OT
 - 資料要先回補（`kstock.backfill --official`，含 `issued_shares`）；行情不完整時回 503，不給殘缺的名單。
 - 回測請用 `membership()` 的逐時點名單，不要拿最新名單回測過去（[ADR 0009](docs/decisions/0009-market-cap-universe.md)）。
 
-正式部署（systemd、Caddy、帳密）、備份還原與除錯見[維運手冊](docs/guides/operations.md)。
+### 跨標的查詢與下載
+
+```bash
+curl -b "$J" "http://localhost:8010/api/v2/query/bars?start=2026-12-24&end=2026-12-24&sort=-turnover_twd&limit=50"   # 單日全市場
+curl -b "$J" "http://localhost:8010/api/v2/query/bars?symbols=2330,2317&start=2020-01-01&limit=5000&format=csv" -o bars.csv   # 多檔區間，CSV
+curl -b "$J" "http://localhost:8010/api/v2/query/chips?kind=institutional&symbols=2330&start=2026-12-01"             # 籌碼
+```
+
+- 不帶 `symbols` 時 `start` 與 `end` 必須是同一天。篩選例：`filter=volume_shares:gte:1000000`，可重複。
+- 每頁預設 1,000 列、最多 5,000 列；下一頁帶 `cursor`（JSON 的 `next_cursor`，CSV 在 `X-Next-Cursor` 標頭）。每人同時最多 2 個查詢。
+
+安裝、升級、備份還原與除錯見[維運手冊](docs/guides/operations.md)。
 
 ## 目錄結構
 
 | 路徑 | 說明 |
 |---|---|
 | `src/kstock/adapters/` | FinMind / TWSE / Yahoo Finance 資料來源 Adapter |
-| `src/kstock/api/` | FastAPI 日 K CRUD、HTTP 契約與 Python Client |
 | `src/kstock/normalizers/` | 成交量單位、價格還原等標準化 |
-| `src/kstock/storage/` | SQLite 作業儲存層 + Parquet 分層儲存 + DuckDB 查詢層 |
+| `src/kstock/storage/` | 行情正本（PostgreSQL）、Parquet 快取檔、DuckDB 查詢層 |
 | `src/kstock/features/` | 技術指標（回報率、MA、RSI 等） |
 | `src/kstock/backtest/` | 向量化回測引擎 |
 | `src/kstock/pipeline/` | 資料更新管道（下載 → 標準化 → 寫入） |
-| `src/kstock/{obs,ingest,serving,indicators,userstate,server,daemon,ops}/` | 看盤終端的後端，職責見 [ARCHITECTURE.md](ARCHITECTURE.md) |
+| `src/kstock/{db,obs,ingest,live,serving,indicators,userstate,server,daemon,ops}/` | 看盤終端的後端，職責見 [ARCHITECTURE.md](ARCHITECTURE.md) |
 | `web/`、`contracts/`、`deploy/` | 前端、跨語言契約、部署範本 |
-| `datasets/` | 作業繳交用的單一 TWSE 原始 JSON |
-| `docs/` | 架構與作業分析、OpenAPI、HTTP 實測、AI 開發紀錄 |
-| `tests/` | 研究流程與 API 測試（全部離線，mock HTTP） |
+| `docs/` | 設計、操作指南、決策（ADR）、流程圖與計畫書 |
+| `tests/` | 全部離線：HTTP 用錄製樣本，資料庫用拋棄式叢集 |
 | `data/` | raw / normalized / features（由程式產生，不入版控） |
 
 ## 標準 Schema（NORMALIZED 層）
@@ -241,7 +113,10 @@ curl "http://127.0.0.1:8010/api/v2/universe/market-cap?date=2015-06-30&market=OT
 | `TWSE_BASE_URL` | TWSE OpenAPI（公開，無需金鑰） |
 | `SHIOAJI_KEY` / `SHIOAJI_SECRET` | 第二階段使用，先保留 |
 | `KSTOCK_DATA_DIR` | 資料根目錄（預設 `./data`） |
-| `KSTOCK_API_TOKEN` | API v2 的 Bearer token；其餘部署用變數見 `deploy/env.example` |
+| `KSTOCK_DB_HOST`／`_PORT`／`_NAME`／`_USER`／`_PASSWORD` | PostgreSQL 連線；密碼必填（視同金鑰） |
+| `KSTOCK_BACKUP_DIR` | 每日備份位置；預設與資料庫同一顆硬碟，建議改到別處 |
+
+其餘部署用變數見 `deploy/env.example`。
 
 ## AI 因子研究（qlab 子專案：Qlib + RD-Agent）
 
@@ -276,12 +151,12 @@ uv run python -m qlab backtest --top-symbols 100 --direction short
 ```python
 from kstock.config.settings import settings
 from kstock.adapters.finmind import FinMindAdapter
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 from kstock.storage.duckdb import DuckStore
 from kstock.pipeline.daily import DailyUpdatePipeline
 
 fm = FinMindAdapter(token=settings.finmind_token)
-store = ParquetStore(settings.data_dir)
+store = MarketStore(settings.data_dir)
 pipeline = DailyUpdatePipeline(adapter=fm, store=store, duck=DuckStore(settings))
 pipeline.run(symbols=["2330"], start_date="2024-01-01", end_date="2026-12-31")
 
@@ -304,7 +179,7 @@ store.write_normalized("margin", margin)
 
 - 法人資料源 `TaiwanStockInstitutionalInvestorsBuySellWide`（寬表），自營商合計 = 自行買賣 + 避險。
 - 融資券資料源 `TaiwanStockMarginPurchaseShortSale`，單位為張，Adapter 自動 ×1000 轉股。
-- 皆輸出標準 schema（`models/schema.py`），可寫入 Parquet 或由 DuckDB 查詢。
+- 皆輸出標準 schema（`models/schema.py`），由 `MarketStore` 寫入、由 DuckDB 查詢。
 
 ### 選股宇宙（採集清單 / collection manifest）
 
@@ -361,9 +236,9 @@ FinMind 免費等級無盤中資料（tick / KBar / 5 秒指標皆需 VIP），
 ```python
 from kstock.adapters.yfinance import YFinanceAdapter
 from kstock.pipeline.hourly import HourlyUpdatePipeline
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
-store = ParquetStore(settings.data_dir)
+store = MarketStore(settings.data_dir)
 pipeline = HourlyUpdatePipeline(adapter=YFinanceAdapter(), store=store)
 pipeline.run(symbols=["2330"], start_date="2024-08-27")  # date 欄位 = naive 台北時間的小時開始
 ```

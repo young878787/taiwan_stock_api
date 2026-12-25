@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { catalog, validateParams } from "../../../src/indicators";
 import { readFavorites, toggleFavorite } from "../../../src/ui/indicators/favorites";
@@ -14,17 +14,12 @@ import {
   withTemplate,
 } from "../../../src/ui/indicators/templates";
 import { newLayout } from "../../../src/ui/state/defaults";
+import { fakePreferences, signInForTest } from "../account/fake_preferences";
 
 const sma = { id: "sma", params: { n: 5, source: "close" } };
 const template = (name: string) => ({ name, indicators: [sma] });
 
-beforeEach(() => {
-  const saved = new Map<string, string>();
-  vi.stubGlobal("window", {
-    localStorage: { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value) },
-  });
-});
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => signInForTest(fakePreferences().preferences));
 
 describe("內建樣版", () => {
   const listed = (name: string) =>

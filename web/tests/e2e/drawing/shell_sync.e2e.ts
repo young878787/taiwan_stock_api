@@ -1,17 +1,18 @@
 /**
- * 線條同步（計畫書 P0）：對真實後端（本機、全新資料夾）驗證逐條寫入、即時通知、離線補送與衝突。
+ * 線條同步（計畫書 P0）：對真實後端（本機、全新資料庫）驗證逐條寫入、即時通知、離線補送與衝突。
  * 每個測試用不同代碼，互不干擾。
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 import { PORT, REAL_HEADER } from "../vite.config";
 import { synthetic } from "../chart_mock";
-import { area, drawingMain, drawingRows, drawTrendLine, mockShell, pickDash, styleBar, switchTo, openTab, useRealDrawings, type ShellMock } from "../shell/shell_mock";
+import { area, drawingMain, drawingRows, drawTrendLine, mockShell, pickDash, styleBar, switchTo, openTab, signIn, useRealDrawings, type ShellMock } from "../shell/shell_mock";
 
-async function device(browser: Browser, symbol: string, context?: BrowserContext): Promise<{ page: Page; mock: ShellMock; context: BrowserContext }> {
+async function device(browser: Browser, symbol: string, context?: BrowserContext, username?: string): Promise<{ page: Page; mock: ShellMock; context: BrowserContext }> {
   const owner = context ?? (await browser.newContext({ baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1280, height: 720 } }));
+  const user = await signIn(owner, username);
   const page = await owner.newPage();
-  const mock = await mockShell(page, [...new Set(["2330", symbol])].map((s) => synthetic(s, 600, 250)));
+  const mock = await mockShell(page, [...new Set(["2330", symbol])].map((s) => synthetic(s, 600, 250)), { user });
   await useRealDrawings(page);
   await page.route(/\/(api\/v2|serve)\//, (route) => (mock.offline ? route.abort("connectionrefused") : route.fallback()));
   await page.goto("/"); // 同一瀏覽器的第二個分頁會接續上次的標的
@@ -103,4 +104,24 @@ test("離線期間兩邊改同一條：採伺服器版本並提示，可用我�
   await expect(a.page.getByRole("alert")).toHaveCount(0);
   await a.context.close();
   await b.context.close();
+});
+
+test("換人登入：前一個人沒送完的線條不會進別人的帳號，等他登入才補送", async ({ browser }) => {
+  const a = await device(browser, "2454", undefined, "second");
+  a.mock.offline = true;
+  await drawTrendLine(a.page);
+  await expect(sync(a.page)).toHaveText("離線，待送 1 筆");
+  await a.page.close();
+
+  const b = await device(browser, "2454", a.context, "fourth");
+  await expect(sync(b.page)).toHaveText("線條已儲存");
+  await expect(drawingRows(b.page)).toHaveCount(0);
+  expect(await serverItems(b.page, "2454")).toEqual([]);
+  await b.page.close();
+
+  const again = await device(browser, "2454", a.context, "second");
+  await expect(drawingRows(again.page)).toHaveCount(1);
+  await expect(sync(again.page)).toHaveText("線條已儲存");
+  expect(await serverItems(again.page, "2454")).toHaveLength(1);
+  await a.context.close();
 });

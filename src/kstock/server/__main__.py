@@ -1,4 +1,4 @@
-"""`python -m kstock.server [--host 127.0.0.1] [--port 8010] [--dev]`。"""
+"""`python -m kstock.server [--host 127.0.0.1] [--port 8010]`：API、K 線分塊與前端都由這個程序送出。"""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from collections.abc import Sequence
 import uvicorn
 
 from kstock.config.settings import settings
+from kstock.db import close_all
 from kstock.server.app import create_app
 
 
@@ -27,12 +28,11 @@ class Server(uvicorn.Server):
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="kstock.server", description="kstock API v2")
-    parser.add_argument("--host", default="127.0.0.1", help="非本機位址必須先設 KSTOCK_API_TOKEN")
+    parser.add_argument("--host", default="127.0.0.1", help="非本機位址必須先設 KSTOCK_TLS_CERT 與 KSTOCK_TLS_KEY")
     parser.add_argument("--port", type=int, default=8010)
-    parser.add_argument("--dev", action="store_true", help="由本程序提供 /serve 分塊（正式環境交給 Caddy）")
     args = parser.parse_args(argv)
     try:
-        app = create_app(settings, host=args.host, dev=args.dev)
+        app = create_app(settings, host=args.host)
     except ValueError as exc:
         parser.error(str(exc))
     # 不讓 uvicorn 自行設定日誌：錯誤改走 kstock.obs（server_logs），存取日誌由 middleware 記
@@ -40,13 +40,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         app,
         host=args.host,
         port=args.port,
+        ssl_certfile=settings.tls_cert,
+        ssl_keyfile=settings.tls_key,
         log_config=None,
         access_log=False,
         log_level="info",
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_S,
     )
     server = Server(config)
-    server.run()
+    try:
+        server.run()
+    finally:
+        close_all()
     if not server.started:
         sys.exit(_STARTUP_FAILURE)
 

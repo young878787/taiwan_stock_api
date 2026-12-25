@@ -64,7 +64,7 @@ it.each([
   [new ApiError(429, "回測佇列已滿（上限 8 件）", null), "回測佇列已滿（上限 8 件）"],
   [new ApiError(503, "尚無日K資料", null), "尚無日K資料"],
   [new ApiError(0, "Failed to fetch", null), "連不上伺服器"],
-  [new ApiError(401, "缺少 token", null), "未授權"],
+  [new ApiError(401, "請先登入", null), "未授權"],
   [new ApiError(500, "Internal Server Error", "req-9"), "req-9"],
 ])("describeError：%s", (error, expected) => {
   expect(describeError(error)).toContain(expected);

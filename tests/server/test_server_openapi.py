@@ -17,6 +17,8 @@ from kstock.userstate import (
     DrawingOpsResponse,
     DrawingSet,
     Layout,
+    Preference,
+    PreferenceRequest,
     Watchlist,
 )
 
@@ -25,6 +27,11 @@ COMMITTED = CONTRACTS / "openapi.v2.json"
 # contracts 的 Schema → 回應（請求）模型
 MODELS = {
     "api/alerts": models.AlertsResponse,
+    "api/auth_user": models.AuthUser,
+    "api/login_request": models.LoginRequest,
+    "api/password_request": models.PasswordRequest,
+    "api/preference": Preference,
+    "api/preference_request": PreferenceRequest,
     "api/backtest_job": BacktestJob,
     "api/backtest_result": BacktestResult,
     "api/bars_json": models.BarsResponse,
@@ -43,6 +50,8 @@ MODELS = {
     "api/live_quotes": models.LiveQuotesResponse,
     "api/logs": models.LogsResponse,
     "api/market_cap": models.MarketCapResponse,
+    "api/query_bars": models.QueryBarsResponse,
+    "api/query_chips": models.QueryChipsResponse,
     "api/quotes": models.QuotesResponse,
     "api/research_report": models.ResearchReport,
     "api/research_reports": models.ResearchReportsResponse,
@@ -98,6 +107,12 @@ def test_committed_openapi_is_current():
 def test_openapi_lists_the_endpoints():
     paths = json.loads(openapi.render())["paths"]
     assert {f"{method.upper()} {path}" for path, item in paths.items() for method in item} == {
+        "POST /api/v2/auth/login",
+        "POST /api/v2/auth/logout",
+        "GET /api/v2/auth/me",
+        "POST /api/v2/auth/password",
+        "GET /api/v2/user/preferences/{key}",
+        "PUT /api/v2/user/preferences/{key}",
         "GET /api/v2/symbols",
         "GET /api/v2/symbols/{symbol}/meta",
         "GET /api/v2/bars/{symbol}",
@@ -105,6 +120,8 @@ def test_openapi_lists_the_endpoints():
         "GET /api/v2/live/quotes",
         "POST /api/v2/live/focus",
         "GET /api/v2/chips/{symbol}",
+        "GET /api/v2/query/bars",
+        "GET /api/v2/query/chips",
         "GET /api/v2/quotes",
         "GET /api/v2/indicators",
         "GET /api/v2/universe/market-cap",

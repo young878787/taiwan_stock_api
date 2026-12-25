@@ -9,7 +9,7 @@ import polars as pl
 
 from kstock.config.settings import Settings
 from kstock.models.schema import TABLE_DTYPES
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 from kstock.userstate import StrategySpec
 
 REPO = Path(__file__).resolve().parents[2]
@@ -46,7 +46,7 @@ def seed_daily(settings: Settings, symbol: str, days: list[date], close: list[fl
         },
         schema=TABLE_DTYPES["daily"],
     )
-    ParquetStore(settings_=settings).write_normalized("daily", frame)
+    MarketStore(settings_=settings).write_normalized("daily", frame)
 
 
 def seed_instrument(settings: Settings, symbol: str, industry: str | None) -> None:
@@ -54,7 +54,7 @@ def seed_instrument(settings: Settings, symbol: str, industry: str | None) -> No
         [{"symbol": symbol, "name": "測試", "market": "TSE", "industry": industry, "status": "active"}],
         schema=TABLE_DTYPES["instrument"],
     )
-    ParquetStore(settings_=settings).write_reference_table("instrument", frame, ["symbol"])
+    MarketStore(settings_=settings).write_reference_table("instrument", frame, ["symbol"])
 
 
 def seed_events(settings: Settings, symbol: str, events: list[tuple[date, float, float]]) -> None:
@@ -73,7 +73,7 @@ def seed_events(settings: Settings, symbol: str, events: list[tuple[date, float,
         ],
         schema=TABLE_DTYPES["adj_event"],
     )
-    ParquetStore(settings_=settings).write_normalized("adj_event", frame)
+    MarketStore(settings_=settings).write_normalized("adj_event", frame)
 
 
 def seed_index(settings: Settings, values: dict[date, float], index_id: str = "TAIEX_TRI") -> None:
@@ -81,7 +81,7 @@ def seed_index(settings: Settings, values: dict[date, float], index_id: str = "T
         [{"index_id": index_id, "date": day, "close": close, "source": "twse"} for day, close in values.items()],
         schema=TABLE_DTYPES["index_daily"],
     )
-    ParquetStore(settings_=settings).write_normalized("index_daily", frame)
+    MarketStore(settings_=settings).write_normalized("index_daily", frame)
 
 
 def spec_of(template: str, params: dict, days: list[date], symbol: str = "2330", **changes) -> StrategySpec:

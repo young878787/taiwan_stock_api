@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
-import sqlite3
+import json
 import threading
 import time
-from functools import partial
 
 import pytest
 from pydantic import ValidationError
-from userstate_support import example, schema_errors
+from userstate_support import example, open_store, schema_errors
 
-from kstock.userstate import UserStateStore, Watchlist, default_db_path, open_user_state
+from kstock import db
+from kstock.userstate import UserStateStore, Watchlist
 
 
 @pytest.fixture
-def state(tmp_path) -> UserStateStore:
-    return UserStateStore(tmp_path / "nested" / "app.sqlite3")
+def state(test_settings) -> UserStateStore:
+    return open_store(test_settings)
 
 
 @pytest.mark.parametrize(
@@ -55,12 +55,11 @@ def test_drawings_symbol_must_match_path(state):
     assert state.get_drawings("2317").items == []
 
 
-
-def test_data_survives_reopen(tmp_path):
-    path = tmp_path / "app.sqlite3"
+def test_data_survives_reopen(state, test_settings):
     doc = example("watchlist", "valid_core.json")
-    UserStateStore(path).put_watchlist(doc)
-    assert UserStateStore(path).get_watchlist(doc["id"]).to_contract() == doc
+    state.put_watchlist(doc)
+    db.close_all()
+    assert open_store(test_settings).get_watchlist(doc["id"]).to_contract() == doc
 
 
 def test_invalid_documents_are_not_written(state):
@@ -81,26 +80,14 @@ def test_layout_with_unknown_indicator_is_not_written(state):
     assert state.list_layouts() == []
 
 
-def test_stored_layout_stays_readable_after_catalog_change(state):
+def test_stored_layout_stays_readable_after_catalog_change(state, test_settings):
     """目錄日後移除指標時，舊版面仍讀得出來（目錄檢查只在寫入時）。"""
     doc = state.put_layout(example("layout", "valid_default.json")).to_contract()
     doc["indicators"] = [{"id": "removed_one", "params": {}}]
-    with sqlite3.connect(state.path) as raw:
-        import json
-
-        raw.execute("UPDATE layouts SET body=?", (json.dumps(doc),))
+    with db.open_database(test_settings).connection() as raw:
+        raw.execute("UPDATE app.layouts SET body = %s::jsonb", (json.dumps(doc),))
     assert state.get_layout(doc["id"]).indicators[0].id == "removed_one"
     assert len(state.list_layouts()) == 1
-
-
-def test_factory_uses_given_or_default_path(tmp_path, monkeypatch):
-    from kstock.config.settings import Settings
-
-    assert open_user_state(tmp_path / "x.sqlite3").path == tmp_path / "x.sqlite3"
-    monkeypatch.setattr("kstock.userstate.store.settings", Settings(data_dir=tmp_path / "data"))
-    assert default_db_path() == tmp_path / "data" / "app.sqlite3"
-    assert open_user_state().path == tmp_path / "data" / "app.sqlite3"
-    assert (tmp_path / "data" / "app.sqlite3").exists()
 
 
 # ---------------------------------------------------------------- 併發
@@ -124,9 +111,8 @@ def _run_threads(*targets):
     assert errors == []
 
 
-def test_two_connections_writing_concurrently_do_not_corrupt(tmp_path):
-    path = tmp_path / "app.sqlite3"
-    stores = [UserStateStore(path), UserStateStore(path)]
+def test_two_devices_writing_concurrently_lose_nothing(state, test_settings):
+    stores = [state, open_store(test_settings)]
     base = example("watchlist", "valid_core.json")
 
     def writer(store, prefix):
@@ -139,35 +125,33 @@ def test_two_connections_writing_concurrently_do_not_corrupt(tmp_path):
 
     _run_threads(writer(stores[0], 1), writer(stores[1], 2), writer(stores[0], 3), writer(stores[1], 4))
     assert len(stores[0].list_watchlists()) == 4 * 60 + 1
-    with sqlite3.connect(path) as raw:
-        assert raw.execute("PRAGMA integrity_check").fetchone() == ("ok",)
 
 
-def test_writer_waits_for_lock_instead_of_failing(state):
-    holder = sqlite3.connect(state.path, isolation_level=None, check_same_thread=False)
-    holder.execute("BEGIN IMMEDIATE")
+def test_writer_waits_for_lock_instead_of_failing(state, test_settings):
+    doc = example("watchlist", "valid_core.json")
+    state.put_watchlist(doc)
+    held = threading.Event()
 
-    def release():
-        time.sleep(0.3)
-        holder.execute("COMMIT")
+    def hold():
+        with db.open_database(test_settings).transaction() as conn:
+            conn.execute("SELECT 1 FROM app.watchlists FOR UPDATE")
+            held.set()
+            time.sleep(0.3)
 
-    _run_threads(release, lambda: state.put_watchlist(example("watchlist", "valid_core.json")))
-    holder.close()
-    assert len(state.list_watchlists()) == 1
+    def write():
+        held.wait(10)
+        state.put_watchlist(doc | {"name": "等到了"})
 
-
-def test_opening_up_to_date_database_does_not_wait_for_write_lock(state):
-    holder = sqlite3.connect(state.path, isolation_level=None)
-    holder.execute("BEGIN IMMEDIATE")
-    try:
-        assert UserStateStore(state.path, busy_timeout=0).list_watchlists() == []
-    finally:
-        holder.execute("ROLLBACK")
-        holder.close()
+    _run_threads(hold, write)
+    assert state.get_watchlist(doc["id"]).name == "等到了"
 
 
-def test_concurrent_first_open_of_new_database(tmp_path):
-    for attempt in range(10):
-        path = tmp_path / f"{attempt}.sqlite3"
-        _run_threads(*[partial(UserStateStore, path)] * 8)
-        assert UserStateStore(path).list_watchlists() == []
+def test_same_ids_belong_to_each_user_separately(state, test_settings):
+    """兩個人的文件 id 相同（例如瀏覽器內建的預設版面）也互不影響。"""
+    other = open_store(test_settings, "family")
+    doc = example("watchlist", "valid_core.json")
+    state.put_watchlist(doc)
+    assert other.get_watchlist(doc["id"]) is None and other.delete_watchlist(doc["id"]) is False
+    other.put_watchlist(doc | {"name": "家人的"})
+    assert state.get_watchlist(doc["id"]).to_contract() == doc
+    assert other.delete_watchlist(doc["id"]) and state.get_watchlist(doc["id"]) is not None

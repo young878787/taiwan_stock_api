@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/query_bars.schema.json",
+  "title": "GET /api/v2/query/bars",
+  "description": "跨標的日K（欄式，每個位置是一列）。原始價，未復權；量為股、金額為元，缺值為 null。排序值相同時依代碼、日期；空值排最後。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "data_version",
+    "columns",
+    "next_cursor"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "data_version": {
+      "$ref": "common.schema.json#/$defs/data_version"
+    },
+    "columns": {
+      "type": "object",
+      "required": [
+        "symbol",
+        "market",
+        "date",
+        "open",
+        "high",
+        "low",
+        "close",
+        "volume_shares",
+        "turnover_twd"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "symbol": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/symbol"
+          }
+        },
+        "market": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "common.schema.json#/$defs/market"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "date": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/date"
+          }
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "high": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "low": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "close": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "volume_shares": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "turnover_twd": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "next_cursor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "帶回 cursor 取下一頁；null 表示沒有了"
+    }
+  }
+}

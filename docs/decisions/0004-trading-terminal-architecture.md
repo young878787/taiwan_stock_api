@@ -1,6 +1,6 @@
 # 0004 看盤／繪圖／回測 Web 終端的目標架構
 
-- 狀態：採用（後果段「新增 ast-grep 規則（禁止 print）由 WP-J 實作」已由 [0005](0005-hard-boundaries.md) 提前落地；第 7 條的成本口徑由 [0006](0006-cost-by-security-type.md) 補充為依證券類別計）；契約由 [0007](0007-wp0-contracts.md) 定案；第 1 條「FinMind 只做歷史回補」被 [0008](0008-official-history-sources.md) 修改為歷史回補也以官方為主、FinMind 校驗與補洞，第 9 條的價量工作由 0008 補充為兩段；分K 與盤中行情的來源、程序位置與推播方式被 [0012](0012-intraday-in-api-process.md) 修改
+- 狀態：採用（後果段「新增 ast-grep 規則（禁止 print）由 WP-J 實作」已由 [0005](0005-hard-boundaries.md) 提前落地；第 7 條的成本口徑由 [0006](0006-cost-by-security-type.md) 補充為依證券類別計）；契約由 [0007](0007-wp0-contracts.md) 定案；第 1 條「FinMind 只做歷史回補」被 [0008](0008-official-history-sources.md) 修改為歷史回補也以官方為主、FinMind 校驗與補洞，第 9 條的價量工作由 0008 補充為兩段；分K 與盤中行情的來源、程序位置與推播方式被 [0012](0012-intraday-in-api-process.md) 修改；第 2 條的儲存、設計文件 D2 與 D9 的認證被 [0014](0014-single-release-postgres.md) 修改
 - 日期：2026-12-21
 - 來源：[設計文件](../design/trading_terminal_architecture.md)；使用者 2026-12-21 的決定（§13 全部採建議值，另追加常駐採集服務與日誌除錯架構）
 

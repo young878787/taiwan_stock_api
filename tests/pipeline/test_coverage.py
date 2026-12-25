@@ -10,10 +10,10 @@ import polars as pl
 import pytest
 
 from kstock import coverage
-from kstock.backfill_state import Checkpoint, Row, checkpoint_path, ensure_backup
+from kstock.backfill_state import Checkpoint, Row, ensure_backup
 from kstock.models.schema import TABLE_DTYPES
 from kstock.obs import now_taipei
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 D1, D2, D3, D4 = (date(2015, 3, d) for d in (2, 3, 4, 5))
 MARKET_OF = {"twse": "TSE", "tpex": "OTC", "finmind": "TSE"}
@@ -41,7 +41,7 @@ def _simple(table: str, keys: list[tuple]) -> pl.DataFrame:
 
 @pytest.fixture
 def settings(test_settings):
-    store = ParquetStore(settings_=test_settings)
+    store = MarketStore(settings_=test_settings)
     # 回補前：只有 FinMind
     store.write_normalized("daily", _bars([("2330", D1, "finmind"), ("2330", D3, "finmind")], close=11.0))
     ensure_backup(test_settings, now_taipei())
@@ -77,7 +77,7 @@ def settings(test_settings):
         "\n".join([event("daily", 3), event("margin", 4), '{"event": "other"}', "壞行"]) + "\n", encoding="utf-8"
     )
     (audit / "audit-2015-03-01.jsonl.gz").write_bytes(gzip.compress((event("daily", 5) + "\n").encode()))
-    Checkpoint(checkpoint_path(test_settings)).set_many(
+    Checkpoint(test_settings).set_many(
         [(("daily", "TSE", "2015-03-04"), Row("failed", message="逾時"))], now_taipei()
     )
     return test_settings

@@ -1,7 +1,7 @@
 import preact from "@preact/preset-vite";
 import { defineConfig } from "vitest/config";
 
-/** 開發時的後端：`uv run python -m kstock.server --dev`。changeOrigin 必須為 false，否則寫入會被判為跨站（403）。 */
+/** 開發時的後端：本機的正式版 API（要登入）。changeOrigin 必須為 false，否則寫入會被判為跨站（403）。 */
 const API = { target: "http://127.0.0.1:8010", changeOrigin: false };
 
 export default defineConfig({

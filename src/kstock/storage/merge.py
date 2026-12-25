@@ -18,6 +18,7 @@ class MergeResult:
     """合併結果。added + updated + unchanged + blocked ＝ 本批不重複的鍵數。"""
 
     frame: pl.DataFrame
+    delta: pl.DataFrame  # 要寫進資料庫的列：新增與更新
     added: int
     updated: int
     unchanged: int
@@ -102,6 +103,7 @@ def merge_partition(table: str, existing: pl.DataFrame | None, incoming: pl.Data
     collapsed = existing is not None and old.height != existing.height  # 既有檔本身有重複鍵
     return MergeResult(
         frame=frame,
+        delta=winners.drop(_PRIORITY),
         batch_duplicates=incoming.height - new.height,
         changed=bool(counts["added"] or counts["updated"] or collapsed),
         **counts,

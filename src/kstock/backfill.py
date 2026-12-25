@@ -2,7 +2,7 @@
 
 既有資料從 2021-01-04 起；本腳本把指定宇宙的資料按年分段回填到
 ``--start``（預設 2012-01-01），沿用 DailyUpdatePipeline 的標準化與
-ParquetStore 寫入（(symbol, date) unique keep=last，重跑冪等）。
+MarketStore 寫入（(symbol, date) unique keep=last，重跑冪等）。
 
 設計重點：
 - **按年分段抓**：FinMind `TaiwanStockPrice` 單次 limit=5000，2008~2026
@@ -48,7 +48,7 @@ from kstock.backfill_units import MARKETS
 from kstock.backfill_units import TABLES as OFFICIAL_TABLES
 from kstock.config.settings import settings
 from kstock.obs import setup_logging, shutdown_logging
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 DEFAULT_START = "2012-01-01"
 DEFAULT_UNIVERSE = "top_liquidity_300.txt"
@@ -165,7 +165,7 @@ def _fetch_with_retry(
 
 def backfill_symbol_year(
     adapter: FinMindAdapter,
-    store: ParquetStore,
+    store: MarketStore,
     table: str,
     symbol: str,
     start_date: str,
@@ -195,7 +195,7 @@ def run_backfill(
     write_raw: bool = False,
     dry_run: bool = False,
     adapter: FinMindAdapter | None = None,
-    store: ParquetStore | None = None,
+    store: MarketStore | None = None,
     resume_finmind: bool = False,
 ) -> BackfillStats:
     """執行回填主流程（adapter/store 可注入，測試用）。
@@ -203,7 +203,7 @@ def run_backfill(
     `resume_finmind`：跳過判定只看 [start, end] 內 source='finmind' 的列——庫裡已有官方列時，
     用 FinMind 補官方沒有的期間（上櫃法人 2014-12 以前）才不會整年被跳過。
     """
-    store = store or ParquetStore()
+    store = store or MarketStore()
     adapter = adapter or FinMindAdapter()
     end = end or date.today().isoformat()
     segments = year_segments(start, end)
@@ -259,7 +259,7 @@ def run_backfill(
 
 
 def _existing_symbol_years(
-    store: ParquetStore, tables: tuple[str, ...], finmind_window: tuple[date, date] | None = None
+    store: MarketStore, tables: tuple[str, ...], finmind_window: tuple[date, date] | None = None
 ) -> dict[str, set]:
     """各表既有 (symbol, year) 集合，供斷點續傳跳過；給 `finmind_window` 時只算範圍內的 FinMind 列。"""
     out: dict[str, set] = {}
@@ -304,7 +304,7 @@ def run_delisted_backfill(
     write_raw: bool = False,
     dry_run: bool = False,
     adapter: FinMindAdapter | None = None,
-    store: ParquetStore | None = None,
+    store: MarketStore | None = None,
 ) -> BackfillStats:
     """下市股回填：依官方 delist_date 逐檔裁切（**防代碼重用污染**）。
 
@@ -314,7 +314,7 @@ def run_delisted_backfill(
       全段都要補）；斷點續傳同樣以 _existing_symbol_years 跳過已補段。
     - 剔除下市日早於 start 的標的。
     """
-    store = store or ParquetStore()
+    store = store or MarketStore()
     adapter = adapter or FinMindAdapter()
     symbols = load_delisted_symbols(delisted_csv, start)
     stats = BackfillStats()

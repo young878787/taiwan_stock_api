@@ -1,0 +1,48 @@
+/* 登入畫面、帳號選單、變更密碼。 */
+.login {
+  height: 100%;
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.login form,
+.account-form {
+  display: grid;
+  gap: 14px;
+}
+.login form {
+  width: min(300px, 100%);
+}
+.login h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 400;
+}
+.login label,
+.account-form label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+}
+.login input,
+.account-form input {
+  height: 36px;
+}
+.login button,
+.account-form button {
+  height: 36px;
+}
+.login p,
+.account-form p {
+  margin: 0;
+  color: var(--danger);
+}
+.account-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 6px 10px 8px;
+  border-bottom: 1px solid var(--border);
+}

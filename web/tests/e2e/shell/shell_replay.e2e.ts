@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { DrawingItem } from "../../../src/data";
 import { bars, mockApi, openChart, synthetic, type Dataset } from "../chart_mock";
 import { PORT } from "../vite.config";
-import { area, clickAt, drawingRows, drawTrendLine, mockShell, openShell, openTab, switchTo, useRealDrawings, waitForChart } from "./shell_mock";
+import { area, clickAt, drawingRows, drawTrendLine, mockShell, openShell, openTab, signIn, switchTo, useRealDrawings, waitForChart } from "./shell_mock";
 
 type Event = Dataset["events"][number];
 const event = (ex_date: string, prev_close: number, ref_price: number): Event => ({ ex_date, prev_close, ref_price, kind: "cash_dividend" });
@@ -400,9 +400,10 @@ test.describe("操作", () => {
     const data = synthetic("2412", 600, 250);
     const device = async () => {
       const page = await browser.newPage({ baseURL: `http://127.0.0.1:${PORT}`, viewport: { width: 1280, height: 720 } });
-      await mockShell(page, [data]);
+      const user = await signIn(page.context());
+      await mockShell(page, [data], { user });
       await useRealDrawings(page);
-      await page.addInitScript(() => localStorage.setItem("kstock.session", JSON.stringify({ symbol: "2412" })));
+      await page.addInitScript((key) => localStorage.setItem(key, JSON.stringify({ symbol: "2412" })), `kstock.session:${user.user_id}`);
       return page;
     };
     const [a, b] = [await device(), await device()];

@@ -57,6 +57,28 @@ class ErrorBody(ContractModel):
     request_id: str = None
 
 
+# ── 登入 ──
+
+Username = Annotated[str, Field(min_length=1, max_length=32)]
+Password = Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class LoginRequest(ContractModel):
+    username: Username
+    password: Password
+
+
+class PasswordRequest(ContractModel):
+    current_password: Password
+    new_password: Annotated[str, Field(min_length=8, max_length=128)]
+
+
+class AuthUser(ContractModel):
+    user_id: UuidStr
+    username: Username
+    role: Literal["admin", "member"]
+
+
 # ── 行情 ──
 
 
@@ -282,6 +304,50 @@ class MarginChips(ContractModel):
 
 
 ChipsResponse = Annotated[InstitutionalChips | MarginChips, Field(discriminator="kind")]
+
+
+# ── 跨標的查詢 ──
+
+NextCursor = Annotated[str, Field(min_length=1)] | None
+
+
+class QueryBarsColumns(BarsColumns):
+    symbol: list[Symbol]
+    market: list[Market | None]
+
+
+class QueryBarsResponse(ContractModel):
+    schema_version: SchemaVersion
+    data_version: DataVersion
+    columns: QueryBarsColumns
+    next_cursor: NextCursor
+
+
+class QueryInstitutionalColumns(InstitutionalColumns):
+    symbol: list[Symbol]
+
+
+class QueryMarginColumns(MarginColumns):
+    symbol: list[Symbol]
+
+
+class QueryInstitutional(ContractModel):
+    schema_version: SchemaVersion
+    kind: Literal["institutional"]
+    data_version: DataVersion
+    columns: QueryInstitutionalColumns
+    next_cursor: NextCursor
+
+
+class QueryMargin(ContractModel):
+    schema_version: SchemaVersion
+    kind: Literal["margin"]
+    data_version: DataVersion
+    columns: QueryMarginColumns
+    next_cursor: NextCursor
+
+
+QueryChipsResponse = Annotated[QueryInstitutional | QueryMargin, Field(discriminator="kind")]
 
 
 # ── 指標 ──

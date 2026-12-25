@@ -8,7 +8,7 @@ import pytest
 from kstock.adapters.yfinance import YFinanceAdapter
 from kstock.pipeline.hourly import HourlyUpdatePipeline
 from kstock.storage.duckdb import DuckStore
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 
 
 def _hourly_bars(symbol: str = "2330") -> pl.DataFrame:
@@ -34,13 +34,13 @@ def _hourly_bars(symbol: str = "2330") -> pl.DataFrame:
 
 
 @pytest.fixture
-def pipeline(monkeypatch, store: ParquetStore) -> HourlyUpdatePipeline:
+def pipeline(monkeypatch, store: MarketStore) -> HourlyUpdatePipeline:
     adapter = YFinanceAdapter()
     monkeypatch.setattr(adapter, "get_hourly_bars", lambda s, a, b, m="TSE": _hourly_bars(s))
     return HourlyUpdatePipeline(adapter=adapter, store=store)
 
 
-def test_hourly_pipeline_writes_raw_and_normalized(pipeline: HourlyUpdatePipeline, store: ParquetStore):
+def test_hourly_pipeline_writes_raw_and_normalized(pipeline: HourlyUpdatePipeline, store: MarketStore):
     results = pipeline.run(["2330"], start_date="2024-01-01")
     assert len(results) == 1
     assert results[0].row_count == 2
@@ -53,14 +53,14 @@ def test_hourly_pipeline_writes_raw_and_normalized(pipeline: HourlyUpdatePipelin
     assert raw is not None and raw.height == 2
 
 
-def test_hourly_pipeline_idempotent(pipeline: HourlyUpdatePipeline, store: ParquetStore):
+def test_hourly_pipeline_idempotent(pipeline: HourlyUpdatePipeline, store: MarketStore):
     """重跑同一天資料不應重複（unique(symbol,date)）。"""
     pipeline.run(["2330"], start_date="2024-01-01")
     pipeline.run(["2330"], start_date="2024-01-01")
     assert store.read_normalized("hourly").height == 2
 
 
-def test_hourly_partitioned_by_year(pipeline: HourlyUpdatePipeline, store: ParquetStore):
+def test_hourly_partitioned_by_year(pipeline: HourlyUpdatePipeline, store: MarketStore):
     pipeline.run(["2330"])
     years = {p.parent.name for p in store.normalized_files("hourly")}
     assert years == {"year=2025", "year=2026"}

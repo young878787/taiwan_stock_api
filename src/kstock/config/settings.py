@@ -39,14 +39,22 @@ class Settings:
     # 服務層路徑：未指定時跟著 data_dir（contracts_dir 跟著 project_root），初始化後一定是 Path
     log_dir: Path | None = field(default=None)  # KSTOCK_LOG_DIR
     serve_dir: Path | None = field(default=None)  # 衍生服務層，可刪掉重建
-    run_dir: Path | None = field(default=None)  # ops.sqlite3、collector.lock
-    app_db_path: Path | None = field(default=None)  # 使用者狀態
+    run_dir: Path | None = field(default=None)  # collector.lock
     contracts_dir: Path | None = field(default=None)
+    # PostgreSQL（狀態與行情正本；kstock.db）
+    db_host: str = field(default="127.0.0.1")  # KSTOCK_DB_HOST；以 / 開頭時為 Unix socket 目錄
+    db_port: int = field(default=5432)  # KSTOCK_DB_PORT
+    db_name: str = field(default="kstock")  # KSTOCK_DB_NAME
+    db_user: str = field(default="kstock")  # KSTOCK_DB_USER
+    db_password: str = field(default="", repr=False)  # KSTOCK_DB_PASSWORD
+    backup_dir: Path | None = field(default=None)  # KSTOCK_BACKUP_DIR；預設 <data_dir>/backups/postgres
     # 可觀測性與 API
     log_level: str = field(default="INFO")  # KSTOCK_LOG_LEVEL
     log_levels: str = field(default="")  # KSTOCK_LOG_LEVELS，例 "ingest:DEBUG,api:WARNING"
     alert_webhook: str = field(default="", repr=False)  # KSTOCK_ALERT_WEBHOOK
-    api_token: str = field(default="", repr=False)  # KSTOCK_API_TOKEN
+    allowed_hosts: tuple[str, ...] = field(default=())  # KSTOCK_ALLOWED_HOSTS：本機以外可用的主機名稱，逗號分隔
+    tls_cert: Path | None = field(default=None)  # KSTOCK_TLS_CERT；綁非本機位址時必填
+    tls_key: Path | None = field(default=None)  # KSTOCK_TLS_KEY
     # 盤中即時行情（kstock.live；預設關閉）
     live_source: str = field(default="off")  # KSTOCK_LIVE_SOURCE：off／mis
     live_interval_s: float = field(default=15.0)  # KSTOCK_LIVE_INTERVAL_S
@@ -64,11 +72,13 @@ class Settings:
         object.__setattr__(self, "normalized_dir", Path(env.get("KSTOCK_NORMALIZED_DIR") or self.data_dir / "normalized"))
         if env.get("KSTOCK_LOG_DIR"):
             object.__setattr__(self, "log_dir", Path(env["KSTOCK_LOG_DIR"]))
+        if env.get("KSTOCK_BACKUP_DIR"):
+            object.__setattr__(self, "backup_dir", Path(env["KSTOCK_BACKUP_DIR"]))
         for name, default in (
             ("log_dir", self.data_dir / "logs"),
             ("serve_dir", self.data_dir / "serve"),
             ("run_dir", self.data_dir / "run"),
-            ("app_db_path", self.data_dir / "app.sqlite3"),
+            ("backup_dir", self.data_dir / "backups" / "postgres"),
             ("contracts_dir", self.project_root / "contracts"),
         ):
             if getattr(self, name) is None:
@@ -79,8 +89,15 @@ class Settings:
             object.__setattr__(self, "log_levels", env["KSTOCK_LOG_LEVELS"])
         if env.get("KSTOCK_ALERT_WEBHOOK"):
             object.__setattr__(self, "alert_webhook", env["KSTOCK_ALERT_WEBHOOK"])
-        if env.get("KSTOCK_API_TOKEN"):
-            object.__setattr__(self, "api_token", env["KSTOCK_API_TOKEN"])
+        if env.get("KSTOCK_ALLOWED_HOSTS"):
+            names = [name.strip() for name in env["KSTOCK_ALLOWED_HOSTS"].split(",")]
+            object.__setattr__(self, "allowed_hosts", tuple(name for name in names if name))
+        for name in ("tls_cert", "tls_key"):
+            if env.get(f"KSTOCK_{name.upper()}"):
+                object.__setattr__(self, name, Path(env[f"KSTOCK_{name.upper()}"]))
+        for name, cast in (("host", str), ("port", int), ("name", str), ("user", str), ("password", str)):
+            if value := env.get(f"KSTOCK_DB_{name.upper()}"):
+                object.__setattr__(self, f"db_{name}", cast(value))
         if env.get("FINMIND_TOKEN"):
             object.__setattr__(self, "finmind_token", env["FINMIND_TOKEN"])
         if env.get("FINMIND_BASE_URL"):

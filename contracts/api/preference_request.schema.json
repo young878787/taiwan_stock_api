@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/preference_request.schema.json",
+  "title": "PUT /api/v2/user/preferences/{key}",
+  "description": "整份覆寫，後寫的為準。null 代表沒存過，所以不能寫入 null。",
+  "type": "object",
+  "required": [
+    "value"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "value": {
+      "type": [
+        "object",
+        "array",
+        "string",
+        "number",
+        "boolean"
+      ]
+    }
+  }
+}

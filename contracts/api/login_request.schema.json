@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/login_request.schema.json",
+  "title": "POST /api/v2/auth/login",
+  "description": "帳號不存在、停用與密碼錯誤的回應相同（401）；同一帳號 15 分鐘內錯 5 次回 429 與 Retry-After。",
+  "type": "object",
+  "required": [
+    "username",
+    "password"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "username": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "password": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  }
+}

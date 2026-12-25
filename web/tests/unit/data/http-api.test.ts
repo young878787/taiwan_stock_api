@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApiClient } from "../../../src/data/api";
 import { ApiError } from "../../../src/data/http";
 import { contractJson } from "./fixtures";
@@ -65,6 +65,12 @@ describe("API client 端點（§6.1）", () => {
     await api.getSystemAlerts({ open: true });
     await api.getSystemLogs({ run_id: "abc", category: "ingest", level: "ERROR", since: "2026-12-21T00:00:00+08:00", limit: 50 });
     expect(await api.getMetrics()).toBe("m 1\n");
+    await api.getMe();
+    await api.login({ username: "owner", password: "secret" });
+    await api.logout();
+    await api.changePassword({ current_password: "secret", new_password: "secret-2" });
+    await api.getPreference("theme");
+    await api.putPreference("theme", "dark");
 
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       "GET /api/v2/symbols",
@@ -96,7 +102,14 @@ describe("API client 端點（§6.1）", () => {
       "GET /api/v2/system/alerts?open=true",
       "GET /api/v2/system/logs?run_id=abc&category=ingest&level=ERROR&since=2026-12-21T00%3A00%3A00%2B08%3A00&limit=50",
       "GET /metrics",
+      "GET /api/v2/auth/me",
+      "POST /api/v2/auth/login",
+      "POST /api/v2/auth/logout",
+      "POST /api/v2/auth/password",
+      "GET /api/v2/user/preferences/theme",
+      "PUT /api/v2/user/preferences/theme",
     ]);
+    expect(calls.at(-1)?.body).toEqual({ value: "dark" });
     expect(calls[15]?.body).toEqual(watchlist);
     expect(calls[15]?.headers.get("content-type")).toBe("application/json");
   });
@@ -108,16 +121,25 @@ describe("API client 端點（§6.1）", () => {
     expect(calls[0]?.url).toBe("http://127.0.0.1:8000/api/v2/research/reports/a%2Fb%3Fc");
   });
 
-  it("有 token 才送 Authorization；token 可為函式", async () => {
-    const { calls, fetch } = stub();
+  it("標明這一頁代表誰；收到 401 通知登入已失效，其他錯誤不通知", async () => {
+    let status = 200;
+    const { calls, fetch } = stub(() => Response.json({ detail: "x" }, { status }));
+    const onSignedOut = vi.fn();
     await createApiClient({ fetch }).getSystemStatus();
-    await createApiClient({ fetch, token: () => "t-1" }).getSystemStatus();
-    expect(calls.map((c) => c.headers.get("authorization"))).toEqual([null, "Bearer t-1"]);
+    const api = createApiClient({ fetch, userId: "u-1", onSignedOut });
+    await api.getSystemStatus();
+    expect(calls.map((c) => c.headers.get("x-kstock-user"))).toEqual([null, "u-1"]);
+    status = 403;
+    await expect(api.getSystemStatus()).rejects.toThrow(ApiError);
+    expect(onSignedOut).not.toHaveBeenCalled();
+    status = 401;
+    await expect(api.getSystemStatus()).rejects.toThrow(ApiError);
+    expect(onSignedOut).toHaveBeenCalledOnce();
   });
 
-  it("分塊 URL 只接受 /serve/ 下的合法檔名（避免帶 token 打到別處）", async () => {
+  it("分塊 URL 只接受 /serve/ 下的合法檔名（避免打到別處）", async () => {
     const { calls, fetch } = stub();
-    const api = createApiClient({ fetch, token: "t" });
+    const api = createApiClient({ fetch });
     for (const url of ["https://example.com/x.kbr", "/serve/../api/v2/x", "//example.com/serve/bars/daily/2330.tail.9c1e5a7b.kbr"]) {
       await expect(api.getChunk(url)).rejects.toThrow(/分塊/);
     }

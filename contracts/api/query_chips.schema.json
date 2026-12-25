@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/query_chips.schema.json",
+  "title": "GET /api/v2/query/chips",
+  "description": "跨標的籌碼（欄式，每個位置是一列）。欄名同 chips_json，一律為股。排序值相同時依代碼、日期；空值排最後。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "kind",
+    "data_version",
+    "columns",
+    "next_cursor"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "kind": {
+      "enum": [
+        "institutional",
+        "margin"
+      ]
+    },
+    "data_version": {
+      "$ref": "common.schema.json#/$defs/data_version"
+    },
+    "columns": {
+      "type": "object"
+    },
+    "next_cursor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "description": "帶回 cursor 取下一頁；null 表示沒有了"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "institutional"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "columns": {
+            "type": "object",
+            "required": [
+              "symbol",
+              "date",
+              "foreign_buy",
+              "foreign_sell",
+              "investment_trust_buy",
+              "investment_trust_sell",
+              "dealer_buy",
+              "dealer_sell"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "symbol": {
+                "type": "array",
+                "items": {
+                  "$ref": "common.schema.json#/$defs/symbol"
+                }
+              },
+              "date": {
+                "type": "array",
+                "items": {
+                  "$ref": "common.schema.json#/$defs/date"
+                }
+              },
+              "foreign_buy": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "foreign_sell": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "investment_trust_buy": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "investment_trust_sell": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "dealer_buy": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "dealer_sell": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "margin"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "columns": {
+            "type": "object",
+            "required": [
+              "symbol",
+              "date",
+              "margin_balance",
+              "margin_buy",
+              "margin_sell",
+              "short_balance",
+              "short_sell",
+              "short_cover"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "symbol": {
+                "type": "array",
+                "items": {
+                  "$ref": "common.schema.json#/$defs/symbol"
+                }
+              },
+              "date": {
+                "type": "array",
+                "items": {
+                  "$ref": "common.schema.json#/$defs/date"
+                }
+              },
+              "margin_balance": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "margin_buy": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "margin_sell": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "short_balance": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "short_sell": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "short_cover": {
+                "type": "array",
+                "items": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

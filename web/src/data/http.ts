@@ -1,4 +1,4 @@
-/** API 的傳輸層：base URL、Bearer token、條件請求與統一錯誤。 */
+/** API 的傳輸層：base URL、登入狀態、條件請求與統一錯誤。登入憑證是瀏覽器自動帶的 Cookie。 */
 
 export class ApiError extends Error {
   override readonly name = "ApiError";
@@ -18,8 +18,13 @@ export class ApiError extends Error {
 export interface HttpOptions {
   /** 例如 "http://127.0.0.1:8000"；省略＝同源。 */
   baseUrl?: string;
-  /** 只有對外部署時需要。 */
-  token?: string | (() => string | undefined);
+  /**
+   * 這個用戶端代表誰。伺服器發現與登入憑證不是同一人時回 401：別的分頁換人登入後，
+   * 這一頁還沒送完的東西才不會存進別人的帳號。
+   */
+  userId?: string;
+  /** 收到 401：登入已失效或換人。 */
+  onSignedOut?: () => void;
   fetch?: typeof fetch;
 }
 
@@ -74,8 +79,7 @@ export function createHttp(options: HttpOptions): Send {
     const url = `${base}${path}${query.size > 0 ? `?${query}` : ""}`;
 
     const headers = new Headers();
-    const token = typeof options.token === "function" ? options.token() : options.token;
-    if (token) headers.set("Authorization", `Bearer ${token}`);
+    if (options.userId) headers.set("X-Kstock-User", options.userId);
     if (request.etag) headers.set("If-None-Match", request.etag);
     const init: RequestInit = { method: request.method ?? "GET", headers };
     if (request.body !== undefined) {
@@ -95,6 +99,7 @@ export function createHttp(options: HttpOptions): Send {
       if (request.signal?.aborted || isAbort(error)) throw error;
       throw new ApiError(0, messageOf(error), null);
     }
+    if (response.status === 401) options.onSignedOut?.();
     if (!response.ok && !(response.status === 304 && request.etag)) throw await errorFrom(response);
     try {
       return await read(response);

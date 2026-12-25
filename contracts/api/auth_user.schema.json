@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kstock.local/contracts/api/auth_user.schema.json",
+  "title": "POST /api/v2/auth/login、GET /api/v2/auth/me",
+  "description": "目前登入的使用者。登入成功時另以 Set-Cookie 給登入憑證（HttpOnly，前端讀不到也不必保管）。",
+  "type": "object",
+  "required": [
+    "user_id",
+    "username",
+    "role"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "本機快取與待送佇列依它分人"
+    },
+    "username": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "role": {
+      "enum": [
+        "admin",
+        "member"
+      ],
+      "description": "admin 另可看日誌、工作紀錄、告警明細與 /metrics"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "data_version": "2026-12-18+3f2a9c1d",
+  "columns": {
+    "symbol": [
+      "2330",
+      "6488"
+    ],
+    "market": [
+      "TSE",
+      "OTC"
+    ],
+    "date": [
+      "2026-12-18",
+      "2026-12-18"
+    ],
+    "open": [
+      1500.0,
+      null
+    ],
+    "high": [
+      1510.0,
+      null
+    ],
+    "low": [
+      1495.0,
+      null
+    ],
+    "close": [
+      1505.0,
+      null
+    ],
+    "volume_shares": [
+      25000000,
+      0
+    ],
+    "turnover_twd": [
+      37600000000.0,
+      0
+    ]
+  },
+  "next_cursor": "WyJjbG9zZSJd"
+}

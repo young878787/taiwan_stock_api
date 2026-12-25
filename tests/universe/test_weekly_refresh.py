@@ -16,7 +16,7 @@ from kstock.ingest.job import JobContext
 from kstock.models.schema import TABLE_DTYPES
 from kstock.obs import TAIPEI, UpstreamSchemaChanged
 from kstock.obs.alerts import AlertStore
-from kstock.storage.parquet import ParquetStore
+from kstock.storage.market import MarketStore
 from kstock.universe import weekly_refresh as module
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "http"
@@ -101,14 +101,14 @@ def settings(test_settings) -> Settings:
 def _run(settings, official: Official, now: datetime = SUNDAY):
     client = httpx.Client(transport=httpx.MockTransport(official.handler), timeout=5)
     ctx = JobContext(
-        trade_date=now.date(), run_id="r-weekly-1", settings=settings, store=ParquetStore(settings_=settings),
+        trade_date=now.date(), run_id="r-weekly-1", settings=settings, store=MarketStore(settings_=settings),
         official=OfficialClient(client, min_interval_s=0), clock=lambda: now,
     )
     return module.weekly_refresh(ctx)
 
 
 def _alerts(settings) -> list[dict]:
-    return AlertStore.from_settings(settings).list(open_only=True)
+    return AlertStore(settings).list(open_only=True)
 
 
 def _manifest(settings) -> pl.DataFrame:
@@ -119,7 +119,7 @@ def _manifest(settings) -> pl.DataFrame:
 
 def test_refreshes_every_reference(settings, official):
     result = _run(settings, official)
-    store = ParquetStore(settings_=settings)
+    store = MarketStore(settings_=settings)
     assert store.read_normalized("instrument")["symbol"].to_list() == ["2330"]
     manifest = _manifest(settings)
     assert manifest.columns == ["symbol", "name", "delist_date", "source"]
@@ -133,6 +133,21 @@ def test_refreshes_every_reference(settings, official):
     assert summary["end"] == "2026-12-19" and "totals" in summary
     assert result.detail["calendar_years"] == [2026, 2027] and result.detail["delisted"] == manifest.height
     assert result.rows == 1 + manifest.height
+
+
+def test_cache_that_differs_from_the_database_raises_an_alert(settings, official):
+    november = SUNDAY.replace(month=11, day=22)  # 避開 12 月的成本表提醒
+    assert _run(settings, official, november).detail["cache_mismatch"] == 0 and not _alerts(settings)
+    store = MarketStore(settings_=settings)
+    with store.database.connection() as conn:
+        conn.execute("UPDATE market.instrument SET name = '被改過' WHERE symbol = '2330'")
+    FinMind.frame = httpx.ConnectError("boom")  # 這一輪不改寫 instrument
+    assert _run(settings, official, november).detail["cache_mismatch"] == 1
+    [alert] = _alerts(settings)
+    assert (alert["rule"], alert["light"]) == ("market_cache_mismatch", "red") and "instrument" in alert["message"]
+    store.rebuild("instrument")
+    _run(settings, official, november)
+    assert not _alerts(settings)
 
 
 def test_cost_schedule_reminder_only_in_december(settings, official):
@@ -152,11 +167,11 @@ def test_december_reminder_reads_deadlines_from_the_contract(settings, official)
 
 
 def test_finmind_failure_keeps_old_instrument_file(settings, official):
-    ParquetStore(settings_=settings).write_reference_table("instrument", _instrument("1101"), ["symbol"])
+    MarketStore(settings_=settings).write_reference_table("instrument", _instrument("1101"), ["symbol"])
     FinMind.frame = httpx.ConnectError("boom")
     result = _run(settings, official)
     assert result.detail["instrument"] == "kept_old"
-    assert ParquetStore(settings_=settings).read_normalized("instrument")["symbol"].to_list() == ["1101"]
+    assert MarketStore(settings_=settings).read_normalized("instrument")["symbol"].to_list() == ["1101"]
 
 
 @pytest.mark.parametrize("failure", [httpx.ConnectError("boom"), pl.DataFrame(schema=TABLE_DTYPES["instrument"])])
@@ -178,7 +193,7 @@ def test_broken_delisted_list_fails_after_other_steps_ran(settings, official):
     with pytest.raises(UpstreamSchemaChanged):
         _run(settings, official)
     assert not (settings.data_dir / "universe" / "manifests").exists()  # 不寫半套清單
-    assert ParquetStore(settings_=settings).read_normalized("calendar").height > 0
+    assert MarketStore(settings_=settings).read_normalized("calendar").height > 0
     assert (settings.data_dir / "quality" / "coverage.json").exists()
 
 

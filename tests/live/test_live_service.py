@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from datetime import date, timedelta
 
 import polars as pl
@@ -30,11 +31,11 @@ def world(test_settings, store):
     )
     store.write_normalized("daily", pl.concat([make_daily_bars(s, ["2026-12-22"], [99.0]) for s, _ in rows]))
 
-    def build(clock, reply, *, settings=test_settings, watched=("2330",)):
+    def build(clock, reply, *, settings=test_settings, people=(("2330",),)):
         source, events = FakeSource(reply), []
         service = LiveService(
-            settings, watched=lambda: watched, publish=events.append, source=source, clock=clock,
-            alerts=AlertStore.from_settings(settings, clock=clock),
+            settings, watched=lambda: people, publish=events.append, source=source, clock=clock,
+            alerts=AlertStore(settings, clock=clock),
         )
         return service, source, events
 
@@ -96,6 +97,30 @@ def test_focus_joins_the_priority_batch_and_expires(world):
     assert any("8299" in s and "2330" not in s for _, s in source.calls)  # 離開後改在補滿組，分K 不中斷
 
 
+def test_five_people_with_ten_tabs_cost_the_same_requests_as_one(world, test_settings):
+    codes = [f"{1000 + i}" for i in range(150)]
+    listing = {"symbols": [{"symbol": s, "market": "TSE", "status": "active"} for s in codes]}
+    write_atomic(symbols_path(test_settings.serve_dir), dumps(listing))
+    lists = [codes[:90], *(codes[start : start + 5] for start in (100, 110, 120, 130))]  # 第一個人的清單長到能占滿名額
+
+    def session(people, tabs):
+        clock = FakeClock("10:00:00")
+        service, source, _ = world(clock, _fresh, people=people)
+        for _ in range(20):
+            for tab in range(tabs):
+                service.focus(f"{tab:08d}-0000-4000-8000-000000000001", codes[140 + tab])
+            _run(service, clock, 30)
+        service.close()
+        shutil.rmtree(test_settings.data_dir / "raw")  # 兩次都從零開始計數
+        return source.calls
+
+    alone, crowd = session(lists[:1], 1), session(lists, 10)
+    assert len(crowd) == len(alone) > 40
+    asked = {symbol for _, symbols in crowd for symbol in symbols}
+    assert len(asked) <= 100 and all(set(own) & asked for own in lists)
+    assert all(set(own) <= asked for own in lists[1:]), "短清單要全部排得進去"
+
+
 def test_backs_off_pauses_and_recovers(world):
     clock = FakeClock("10:00:00")
     state = {"down": True}
@@ -125,7 +150,7 @@ def test_daily_limit_survives_a_restart(world, test_settings, monkeypatch):
     _run(again, clock, 1800)
     assert len(source.calls) + len(resumed.calls) == 20
     assert again.document([])["status"]["reason"] == "daily_limit" and events[-1]["status"]["state"] == "down"
-    alerts = AlertStore.from_settings(limited, clock=clock)
+    alerts = AlertStore(limited, clock=clock)
     assert [a["rule"] for a in alerts.list(open_only=True)] == [LIMIT_RULE]
     clock.now += timedelta(days=1)
     again.step()

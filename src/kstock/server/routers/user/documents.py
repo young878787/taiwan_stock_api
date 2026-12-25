@@ -1,4 +1,4 @@
-"""自選股與版面：整份文件的讀寫。本體即契約文件，只回傳呼叫端實際給過的欄位。"""
+"""自選股、版面與偏好：整份文件的讀寫。本體即契約文件，只回傳呼叫端實際給過的欄位。"""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Path, Response
 from kstock.server.models import LayoutListResponse, WatchlistListResponse
 from kstock.server.responses import errors, uncached
 from kstock.server.routers.user.shared import DELETE_ERRORS, NO_CONTENT, WRITE_ERRORS, Store, deleted
-from kstock.userstate import Layout, Watchlist
+from kstock.userstate import Layout, Preference, PreferenceKey, PreferenceRequest, Watchlist
 
 router = APIRouter(prefix="/api/v2/user", tags=["user"])
 
@@ -71,3 +71,15 @@ def put_layout(store: Store, layout_id: IdPath, body: Layout) -> Response:
 @router.delete("/layouts/{layout_id}", status_code=NO_CONTENT, responses=DELETE_ERRORS)
 def delete_layout(store: Store, layout_id: IdPath) -> Response:
     return deleted(store.delete_layout(layout_id))
+
+
+@router.get("/preferences/{key}", response_model=Preference, responses=errors(422))
+def get_preference(store: Store, key: PreferenceKey) -> Response:
+    """沒存過時回 200，`value` 與 `updated_at` 都是 null。"""
+    return _document(store.get_preference(key))
+
+
+@router.put("/preferences/{key}", response_model=Preference, responses=WRITE_ERRORS)
+def put_preference(store: Store, key: PreferenceKey, body: PreferenceRequest) -> Response:
+    """整份覆寫，後寫的為準。"""
+    return _document(store.put_preference(key, body.value))

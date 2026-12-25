@@ -1,4 +1,4 @@
-/** 頂欄：標的、週期、圖型、指標、比較、復原／重做、版面、匯出、全螢幕、主題、換頁。 */
+/** 頂欄：標的、週期、圖型、指標、比較、復原／重做、版面、匯出、全螢幕、主題、換頁、帳號。 */
 import {
   AreaChart,
   CandlestickChart,
@@ -14,6 +14,7 @@ import {
 } from "lucide-preact";
 
 import type { Layout } from "../../data";
+import { AccountMenu } from "../account/account_menu";
 import { ICON, IconButton } from "../common/icon_button";
 import { NamedMenu } from "../common/named_menu";
 import { MenuItem, Popover } from "../common/popover";
@@ -154,6 +155,7 @@ export function Topbar({ services, onIndicators }: { services: Services; onIndic
             </a>
           ))}
         </nav>
+        <AccountMenu services={services} />
       </div>
     </header>
   );

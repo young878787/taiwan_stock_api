@@ -51,7 +51,7 @@ class HealthSnapshot:
     now: datetime  # 帶時區
     is_trading_day: bool  # 今天
     expected_trading_day: date | None
-    heartbeat_age_s: float | None  # None：從未收到心跳
+    heartbeat_age_s: float | None = None  # None：從未收到心跳
     tables: tuple[TableFreshness, ...] = ()
     jobs: tuple[JobStatus, ...] = ()
     quarantine_open: int = 0
@@ -60,6 +60,7 @@ class HealthSnapshot:
     rate_limited_1h: Mapping[str, int] = field(default_factory=dict)  # 工作 → 次數
     data_version: str | None = None
     open_alerts: int = 0
+    database_error: str | None = None  # 有值時，心跳、工作與告警都是未知
 
 
 @dataclass(frozen=True)
@@ -152,13 +153,18 @@ def _freshness(snap: HealthSnapshot, rules: Mapping[str, time], clock: time) -> 
 
 
 def evaluate(snapshot: HealthSnapshot, rules: Mapping[str, time]) -> HealthReport:
-    """`rules` 來自 `load_freshness_rules`。理由依 `HEALTH_RULES` 順序。"""
+    """`rules` 來自 `load_freshness_rules`。理由依 `HEALTH_RULES` 順序。
+
+    `database_unavailable` 不在 `HEALTH_RULES`：告警本身存在資料庫，那時記不下來，由 systemd 與 `kstock.ops status` 呈現。
+    """
     snap = snapshot
     clock = now_taipei(lambda: snap.now).time()
     reasons: list[Reason] = []
 
     age = snap.heartbeat_age_s
-    if age is None or age > HEARTBEAT_STALE_S:
+    if snap.database_error is not None:
+        reasons.append(Reason("database_unavailable", "red", snap.database_error, key="database"))
+    elif age is None or age > HEARTBEAT_STALE_S:
         detail = "從未收到 collector 心跳" if age is None else f"collector 心跳已 {age:.0f} 秒未更新"
         reasons.append(Reason("heartbeat_stale", "red", detail, key="collector"))
     reasons += _freshness(snap, rules, clock)
