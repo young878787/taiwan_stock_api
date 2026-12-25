@@ -1,7 +1,8 @@
 """恢復交易日的官方基準價：減資表起點以前，補回停牌期間價格調整的唯一官方來源。純解析，不連網。
 
 - 上市 TWT84U「股價升降幅度」：「前日收盤價」欄在恢復交易日是官方算出的平盤基準，不是停牌前收盤
-  （2357 於 2010-06-24 為 225.00，停牌前收盤 50.40）。
+  （2357 於 2010-06-24 為 225.00，停牌前收盤 50.40）。較晚的回應沒有這一欄，改列「開盤競價基準」，
+  本日與前日各一欄，取前面的本日欄（2026-12-25 實測 2010 年底以前與 2016 年底以後各一種）。
 - 上櫃 dailyQuotes：恢復交易日的基準＝收盤－漲跌（4506 於 2008-03-28：15.95－0.90＝15.05）。
 
 基準價已依升降單位取檔位，與理論參考價最多差半檔。
@@ -37,7 +38,8 @@ def _parse_twse(payload: dict, day: date) -> dict[str, float]:
     check_payload_date(payload, day, where)
     result: dict[str, float] = {}
     for fields, rows in matching_tables(payload, "證券代號", where):
-        base = field_index(fields, "前日收盤價", where)
+        # 兩種欄位配置；「開盤競價基準」有兩欄，第一欄屬於「本日」
+        base = field_index(fields, "前日收盤價" if "前日收盤價" in fields else "開盤競價基準", where)
         for row in rows:
             if price := parse_number(row[base]):
                 result[str(row[0]).strip()] = price

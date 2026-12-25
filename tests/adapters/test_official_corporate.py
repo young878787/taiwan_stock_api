@@ -211,6 +211,11 @@ def test_resume_base_of_a_listed_stock_is_the_adjusted_reference():
     assert bases["2357"] == 225.0  # 停牌前收盤 50.40；減資後的官方平盤基準
 
 
+def test_resume_base_reads_the_later_twse_layout():
+    bases = resume_base.parse(load("twse/twt84u/20161223.json"), "TSE", date(2016, 12, 23))
+    assert (bases["3701"], bases["2330"]) == (5.37, 179.0)  # 「開盤競價基準」的本日欄；前日欄的 3701 是 --
+
+
 def test_resume_base_of_an_otc_stock_is_close_minus_change():
     bases = resume_base.parse(load("tpex/daily_quotes/20080328.json"), "OTC", date(2008, 3, 28))
     assert bases["4506"] == 15.05  # 15.95 − 0.90
