@@ -25,7 +25,6 @@ from kstock.backfill_state import (
     BackupError,
     Checkpoint,
     Row,
-    checkpoint_path,
     ensure_backup,
     latest_backup,
 )
@@ -181,7 +180,7 @@ class _Runner:
         self.options, self.settings, self.clock = options, settings, clock
         self.sleep, self.monotonic, self.out, self.floors = sleep, monotonic, out, floors
         self.store = MarketStore(settings_=settings)
-        self.checkpoint = Checkpoint(checkpoint_path(settings))
+        self.checkpoint = Checkpoint(settings)
         self.lock = CollectorLock(settings)
         self.client = _PacedClient(client, self._before_request, sleep)
         self.baselines = _Baselines(self.store)
@@ -590,7 +589,7 @@ def accept_quarantine(
         out("collector 鎖被占用（daemon 執行中？）")
         return EXIT_LOCKED
     try:
-        checkpoint = Checkpoint(checkpoint_path(settings))
+        checkpoint = Checkpoint(settings)
         held = {key: row for key, row in checkpoint.all().items() if row.status == "quarantined"}
         chosen = {}
         for spec in specs:
@@ -620,9 +619,9 @@ def accept_quarantine(
 
 
 def status_lines(settings: Settings) -> list[str]:
-    rows = Checkpoint(checkpoint_path(settings)).all()
+    rows = Checkpoint(settings).all()
     if not rows:
-        return [f"還沒有 checkpoint（{checkpoint_path(settings)}）"]
+        return ["還沒有 checkpoint"]
     counts: dict[tuple[str, str], Counter] = {}
     for (table, market, _), row in rows.items():
         counts.setdefault((table, market), Counter())[row.status] += 1
@@ -661,7 +660,7 @@ def plan_lines(options: Options, settings: Settings, now: datetime) -> list[str]
     queues = build_units(options.tables, options.markets, options.start, end, days)
     finished = set()
     if not options.refetch:
-        finished = {k for k, r in Checkpoint(checkpoint_path(settings)).all().items() if r.status in FINISHED}
+        finished = {k for k, r in Checkpoint(settings).all().items() if r.status in FINISHED}
     queues = {name: deque(u for u in q if u.key not in finished) for name, q in queues.items()}
     by_year, by_host = request_counts(queues, known, settings.twse_base_url)
 

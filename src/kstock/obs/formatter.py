@@ -88,6 +88,7 @@ class Masker:
         return cls([getattr(settings, name, "") for name in _SECRET_SETTINGS] + list(extra))
 
     def text(self, value: str) -> str:
+        value = value.replace("\0", "")  # 上游回應可能夾帶；資料庫的文字欄存不進去
         for secret in self._literals:
             value = value.replace(secret, MASK)
         for pattern, replacement in _PATTERNS:

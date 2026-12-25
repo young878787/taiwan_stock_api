@@ -83,7 +83,7 @@ def test_timed_out_job_fails_but_blocks_same_name_and_writers(tmp_path):
     harness.run_until(at(MON, "14:45"))
     (row,) = harness.rows("prices")
     assert row["state"] == "failed" and "逾時" in row["message"] and row["error_type"] == "bug"
-    alerts = {(a["rule"], a["key"]) for a in AlertStore.from_settings(harness.settings).list(open_only=True)}
+    alerts = {(a["rule"], a["key"]) for a in AlertStore(harness.settings).list(open_only=True)}
     assert ("job_failed", "prices") in alerts
     # 同名請求不得派出；會寫正本的工作也要等
     request = harness.service.runs.add_rerun_request("prices", MON, harness.clock.now)
@@ -229,7 +229,7 @@ def test_daemon_waits_for_lock_and_can_be_stopped(tmp_path):
 
     def release():
         released.append(harness.jobs.calls[:])
-        assert AlertStore.from_settings(harness.settings).open_count() > 0  # 等鎖期間照常判燈號
+        assert AlertStore(harness.settings).open_count() > 0  # 等鎖期間照常判燈號
         other.release()
 
     run_service(harness, lambda: None, release, harness.service.request_stop)
@@ -312,6 +312,42 @@ def test_real_process_starts_and_stops_on_sigterm(tmp_path, pg):
         for line in path.read_text(encoding="utf-8").splitlines()
     ]
     assert "daemon_started" in events and "daemon_stopped" in events
+
+
+def test_losing_the_database_ends_the_process_so_systemd_restarts_it(tmp_path, pg, monkeypatch):
+    """迴圈中途斷線：以非零結束並留下日誌；恢復後重新啟動即可接續。"""
+    from kstock.daemon import __main__ as cli
+
+    harness = Harness(tmp_path, at(MON, "15:00"))
+    harness.start()
+
+    async def lose_database(_seconds: float) -> None:
+        pg.cluster.stop()
+
+    service = harness.new_service()
+    service.waiter = lose_database
+    monkeypatch.setattr(cli, "settings", harness.settings)
+    monkeypatch.setattr(cli, "Service", lambda *args, **kwargs: service)
+    try:
+        harness.clock.advance(minutes=1)
+        monkeypatch.setattr(service, "step", _advancing(service.step, harness.clock))
+        assert cli.main([]) == 1
+    finally:
+        pg.cluster.resume()
+    lines = [line for path in (harness.settings.log_dir / "scheduler").glob("*.jsonl")
+             for line in path.read_text(encoding="utf-8").splitlines()]
+    assert "database_unavailable" in [json.loads(line)["event"] for line in lines]
+    service.lock.release()  # 真實情況由行程結束時釋放
+    harness.restart()
+    assert harness.service.runs.heartbeat_at() == harness.clock()
+
+
+def _advancing(step, clock):
+    def run() -> None:
+        clock.advance(minutes=1)
+        step()
+
+    return run
 
 
 def test_write_daily_helper_is_used_for_floor(tmp_path):

@@ -4,7 +4,6 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AdjustEvent: {
-            /** Format: date */
             ex_date: string;
             /** @enum {string} */
             kind: "cash_dividend" | "stock_dividend" | "cash_and_stock" | "capital_reduction" | "split" | "other";
@@ -12,11 +11,9 @@ export interface components {
             ref_price: number;
         };
         Alert: {
-            /** Format: date-time */
             first_at: string;
             id: number;
             key: string;
-            /** Format: date-time */
             last_at: string;
             /** @enum {string} */
             light: "yellow" | "red";
@@ -32,7 +29,6 @@ export interface components {
         };
         AppliedCost: {
             commission_rate: number;
-            /** Format: date */
             effective_from: string;
             effective_to: string | null;
             sell_tax_rate: number;
@@ -40,10 +36,15 @@ export interface components {
             /** @enum {string} */
             status: "enacted" | "pending_legislation";
         };
+        AuthUser: {
+            /** @enum {string} */
+            role: "admin" | "member";
+            user_id: string;
+            username: string;
+        };
         BacktestJob: {
             error?: components["schemas"]["JobError"] | null;
             finished_at?: string | null;
-            /** Format: uuid */
             job_id: string;
             request_id?: string;
             result?: components["schemas"]["BacktestResult"] | null;
@@ -51,7 +52,6 @@ export interface components {
             started_at?: string | null;
             /** @enum {string} */
             state: "queued" | "running" | "done" | "failed";
-            /** Format: date-time */
             submitted_at?: string;
         };
         BacktestResult: {
@@ -121,11 +121,9 @@ export interface components {
             slippage_bps?: number;
         };
         DrawingItem: {
-            /** Format: date-time */
             created_at: string;
             /** @enum {string} */
             created_mode: "raw" | "forward";
-            /** Format: uuid */
             id: string;
             /** @default false */
             locked?: boolean;
@@ -135,7 +133,6 @@ export interface components {
             text?: string;
             /** @enum {string} */
             tool: "trend_line" | "ray" | "horizontal_line" | "horizontal_ray" | "vertical_line" | "cross_line" | "arrow" | "parallel_channel" | "rectangle" | "ellipse" | "triangle" | "polyline" | "brush" | "highlighter" | "fib_retracement" | "fib_extension" | "fib_channel" | "long_position" | "short_position" | "text" | "callout" | "price_label" | "measure" | "limit_price";
-            /** Format: date-time */
             updated_at?: string;
             /** @default true */
             visible?: boolean;
@@ -144,26 +141,21 @@ export interface components {
         };
         DrawingOp: {
             base_rev: number;
-            /** Format: uuid */
             id?: string;
             item?: components["schemas"]["DrawingItem"];
-            /** Format: uuid */
             op_id: string;
             /** @enum {string} */
             type: "put" | "delete";
         };
         DrawingOpResult: {
-            /** Format: uuid */
             id: string;
             item?: components["schemas"]["DrawingItem"];
-            /** Format: uuid */
             op_id: string;
             rev: number;
             /** @enum {string} */
             status: "applied" | "duplicate" | "conflict";
         };
         DrawingOpsRequest: {
-            /** Format: uuid */
             client_id: string;
             ops: components["schemas"]["DrawingOp"][];
         };
@@ -186,7 +178,6 @@ export interface components {
             clock?: string;
             offset?: number;
             price_raw: number;
-            /** Format: date */
             time: string;
         };
         DrawingSet: {
@@ -199,7 +190,6 @@ export interface components {
             schema_version: 2;
             since_rev?: number;
             symbol: string;
-            /** Format: date-time */
             updated_at?: string;
         };
         DrawingStyle: {
@@ -240,10 +230,8 @@ export interface components {
              * @enum {string}
              */
             adjust?: "none" | "forward";
-            /** Format: date */
             end?: string;
             indicators: components["schemas"]["IndicatorSpec"][];
-            /** Format: date */
             start?: string;
             symbol: string;
         };
@@ -387,7 +375,6 @@ export interface components {
             chart_type?: "candle" | "hollow" | "ohlc" | "area";
             chips?: components["schemas"]["LayoutChips"][];
             compare?: components["schemas"]["LayoutCompare"][];
-            /** Format: uuid */
             id: string;
             indicators: components["schemas"]["LayoutIndicator"][];
             /** @enum {string} */
@@ -403,7 +390,6 @@ export interface components {
             price_scale?: "linear" | "log" | "percent";
             /** @constant */
             schema_version: 1;
-            /** Format: date-time */
             updated_at: string;
         };
         LayoutChips: {
@@ -459,7 +445,6 @@ export interface components {
             volume_shares: number;
         };
         LiveFocusRequest: {
-            /** Format: uuid */
             client_id: string;
             symbol: string;
         };
@@ -467,14 +452,12 @@ export interface components {
             bar: components["schemas"]["LiveBar"] | null;
             base: number | null;
             close: number | null;
-            /** Format: date */
             date: string;
             high: number | null;
             low: number | null;
             open: number | null;
             prev_close: number | null;
             symbol: string;
-            /** Format: date-time */
             time: string;
             volume_shares: number;
         };
@@ -520,6 +503,10 @@ export interface components {
             trade_date?: string | null;
             ts: string;
         };
+        LoginRequest: {
+            password: string;
+            username: string;
+        };
         LogsResponse: {
             events: components["schemas"]["LogEvent"][];
             truncated: boolean;
@@ -549,14 +536,12 @@ export interface components {
             market: "TSE" | "OTC";
             market_cap_twd: number;
             name: string;
-            /** Format: date */
             price_date: string;
             rank: number;
             shares_issued: number;
             symbol: string;
         };
         MarketCapResponse: {
-            /** Format: date */
             as_of: string;
             data_version: string;
             eligible_count: number;
@@ -572,6 +557,10 @@ export interface components {
             collapsed?: boolean;
             height?: number;
         };
+        PasswordRequest: {
+            current_password: string;
+            new_password: string;
+        };
         PerformanceMetrics: {
             annual_return: number;
             exposure?: number | null;
@@ -582,13 +571,23 @@ export interface components {
             volatility: number;
             win_rate?: number | null;
         };
+        Preference: {
+            /** @enum {string} */
+            key: "drawing_defaults" | "first_run" | "indicator_favorites" | "indicator_templates" | "recent_symbols" | "theme" | "watchlist_view";
+            updated_at: string | null;
+            value: unknown;
+        };
+        PreferenceRequest: {
+            value: {
+                [key: string]: unknown;
+            } | unknown[] | string | number | boolean;
+        };
         QuoteItem: {
             avg_volume_30d_shares: number | null;
             base: number | null;
             change: number | null;
             change_pct: number | null;
             close: number | null;
-            /** Format: date */
             date: string;
             ex_dividend: boolean;
             provisional: boolean;
@@ -613,7 +612,6 @@ export interface components {
             name: string;
             title: string;
             trades?: string[];
-            /** Format: date-time */
             updated_at: string;
         };
         ResearchReportsResponse: {
@@ -628,9 +626,7 @@ export interface components {
         };
         ResultPeriod: {
             bars: number;
-            /** Format: date */
             end: string;
-            /** Format: date */
             start: string;
         };
         StrategiesResponse: {
@@ -645,7 +641,6 @@ export interface components {
              * @constant
              */
             direction?: "long_only";
-            /** Format: date */
             end: string;
             /** @default 1000000 */
             initial_capital_twd?: number;
@@ -659,7 +654,6 @@ export interface components {
             position_size?: "all_in";
             /** @constant */
             schema_version: 1;
-            /** Format: date */
             start: string;
             symbol: string;
             /** @enum {string} */
@@ -716,7 +710,6 @@ export interface components {
         SystemStatus: {
             data_version: string | null;
             disk_free_gb: number | null;
-            /** Format: date-time */
             generated_at: string;
             heartbeat_age_s: number | null;
             jobs: components["schemas"]["JobSummary"][];
@@ -734,7 +727,6 @@ export interface components {
             table: string;
         };
         Trade: {
-            /** Format: date */
             entry_date: string;
             entry_price_raw: number;
             exit_date: string | null;
@@ -746,12 +738,10 @@ export interface components {
             status: "closed" | "open";
         };
         Watchlist: {
-            /** Format: uuid */
             id: string;
             name: string;
             sections?: components["schemas"]["WatchlistSection"][];
             symbols: string[];
-            /** Format: date-time */
             updated_at: string;
         };
         WatchlistListResponse: {
@@ -760,7 +750,6 @@ export interface components {
         WatchlistSection: {
             /** @default false */
             collapsed?: boolean;
-            /** Format: uuid */
             id: string;
             name: string;
             symbols: string[];

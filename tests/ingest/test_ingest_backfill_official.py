@@ -16,7 +16,7 @@ from ingest_support import FIXTURES, LOW_FLOORS, at, load, no_data_payload
 from conftest import make_daily_bars
 from kstock import backfill, backfill_official
 from kstock.backfill_official import Options, accept_quarantine, run_official
-from kstock.backfill_state import Checkpoint, checkpoint_path
+from kstock.backfill_state import Checkpoint
 from kstock.config.settings import Settings
 from kstock.ingest.job import IngestState
 from kstock.ingest.lock import collector_lock, is_locked
@@ -138,7 +138,7 @@ class Rig:
         )
 
     def statuses(self) -> dict[tuple[str, str, str], str]:
-        return {key: row.status for key, row in Checkpoint(checkpoint_path(self.settings)).all().items()}
+        return {key: row.status for key, row in Checkpoint(self.settings).all().items()}
 
     def rows(self, table: str, day: date) -> pl.DataFrame:
         return self.store.read_normalized(table).filter(pl.col("date") == day)

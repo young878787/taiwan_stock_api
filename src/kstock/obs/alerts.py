@@ -1,4 +1,4 @@
-"""告警（D11）：寫 `alert` 日誌、寫 ops.sqlite3.alert、選配 webhook。
+"""告警（D11）：寫 `alert` 日誌、寫 `ops.alert`、選配 webhook。
 
 以 `(rule, key)` 去重：未解除前只送一次（黃升紅再送一次）；解除時送「恢復」；解除後再發生是新的一列。
 webhook 送達失敗只記日誌，不拋例外、不重送。
@@ -9,39 +9,18 @@ from __future__ import annotations
 import http.client
 import json
 import re
-import sqlite3
-from collections.abc import Callable, Collection, Iterable, Iterator
-from contextlib import contextmanager
-from pathlib import Path
+from collections.abc import Callable, Collection, Iterable
 from urllib.parse import urlsplit
 
 from kstock.config.settings import Settings
 from kstock.config.settings import settings as default_settings
-from kstock.obs import opsdb
+from kstock.db import Database, open_database
 from kstock.obs.clock import Clock, isoformat_ms, now_taipei
 from kstock.obs.formatter import Masker
 from kstock.obs.logging_setup import get_logger, log_event
 
-COMPONENT = "alerts"
-_MIGRATIONS = [
-    """
-    CREATE TABLE alert (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        rule TEXT NOT NULL,
-        key TEXT NOT NULL,
-        light TEXT NOT NULL CHECK (light IN ('yellow', 'red')),
-        notified TEXT NOT NULL,
-        state TEXT NOT NULL CHECK (state IN ('open', 'resolved')),
-        first_at TEXT NOT NULL,
-        last_at TEXT NOT NULL,
-        resolved_at TEXT,
-        message TEXT NOT NULL,
-        run_id TEXT
-    );
-    CREATE UNIQUE INDEX alert_open_key ON alert(rule, key) WHERE state = 'open';
-    """
-]
 _COLUMNS = "id, rule, key, light, state, first_at, last_at, resolved_at, message, run_id"
+_TIMES = ("first_at", "last_at", "resolved_at")
 _LABELS = {"red": "紅", "yellow": "黃"}
 _RULE_RE = re.compile(r"[a-z][a-z0-9_]*")
 _LOG = get_logger("alert")
@@ -76,55 +55,20 @@ def http_sender(url: str, payload: dict, timeout: float = 5.0) -> None:
 
 
 class AlertStore:
-    """每次操作自開連線，可由多個執行緒共用同一個實例。webhook 同步送出（最久約 timeout 秒）。"""
+    """可由多個執行緒共用同一個實例。webhook 同步送出（最久約 timeout 秒），一定在交易結束之後。"""
 
     def __init__(
-        self,
-        path: str | Path,
-        *,
-        clock: Clock | None = None,
-        sender: Sender = http_sender,
-        webhook_url: str = "",
-        readonly: bool = False,
-        settings: Settings | None = None,
+        self, settings: Settings | None = None, *, clock: Clock | None = None, sender: Sender = http_sender
     ) -> None:
-        self.path = Path(path)
+        self._settings = settings or default_settings
         self.clock = clock
         self.sender = sender
-        self.webhook_url = webhook_url
-        self.readonly = readonly
-        self._masker = Masker.from_settings(settings or default_settings, extra=[webhook_url])
+        self.webhook_url = self._settings.alert_webhook
+        self._masker = Masker.from_settings(self._settings)
 
-    @classmethod
-    def from_settings(cls, settings: Settings | None = None, **kwargs) -> AlertStore:
-        settings = settings or default_settings
-        kwargs.setdefault("webhook_url", settings.alert_webhook)
-        return cls(opsdb.default_path(settings), settings=settings, **kwargs)
-
-    @contextmanager
-    def _write(self) -> Iterator[sqlite3.Connection]:
-        if self.readonly:
-            raise RuntimeError("唯讀的 AlertStore 不能寫入")
-        conn = opsdb.connect(self.path)
-        try:
-            opsdb.migrate(conn, COMPONENT, _MIGRATIONS)
-            with opsdb.transaction(conn):
-                yield conn
-        finally:
-            conn.close()
-
-    def _query(self, sql: str, params: tuple = ()) -> list[sqlite3.Row]:
-        """唯讀查詢；資料庫或資料表還不存在時回空。"""
-        try:
-            conn = opsdb.connect(self.path, readonly=True)
-        except opsdb.OpsDbMissing:
-            return []
-        try:
-            if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'alert'").fetchone():
-                return []
-            return conn.execute(sql, params).fetchall()
-        finally:
-            conn.close()
+    @property
+    def _database(self) -> Database:
+        return open_database(self._settings)
 
     def raise_alert(self, rule: str, key: str, light: str, message: str, run_id: str | None = None) -> bool:
         """回傳是否發出通知（新告警，或黃升紅）。條件持續時只更新 `last_at`、燈號與訊息。"""
@@ -133,23 +77,24 @@ class AlertStore:
         if light not in _LABELS:
             raise ValueError(f"light 只能是 yellow 或 red：{light!r}")
         message = self._masker.text(message)
-        now = isoformat_ms(now_taipei(self.clock))
-        with self._write() as conn:
-            row = conn.execute(
-                "SELECT id, notified FROM alert WHERE rule = ? AND key = ? AND state = 'open'", (rule, key)
-            ).fetchone()
-            if row is None:
-                notify = True
-                conn.execute(
-                    "INSERT INTO alert(rule, key, light, notified, state, first_at, last_at, message, run_id) "
-                    "VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?)",
-                    (rule, key, light, light, now, now, message, run_id),
-                )
-            else:
+        now = now_taipei(self.clock)
+        with self._database.transaction() as conn:
+            created = conn.execute(
+                "INSERT INTO ops.alert (rule, key, light, notified, state, first_at, last_at, message, run_id) "
+                "VALUES (%s, %s, %s, %s, 'open', %s, %s, %s, %s) ON CONFLICT (rule, key) WHERE state = 'open' DO NOTHING",
+                (rule, key, light, light, now, now, message, run_id),
+            )
+            notify = created.rowcount == 1
+            if not notify:
+                row = conn.execute(
+                    "SELECT id, notified FROM ops.alert WHERE rule = %s AND key = %s AND state = 'open' FOR UPDATE", (rule, key)
+                ).fetchone()
+                if row is None:  # 剛好被解除：下一輪檢查會再開一筆
+                    return False
                 notify = light == "red" and row["notified"] != "red"
                 conn.execute(
-                    "UPDATE alert SET light = ?, notified = ?, last_at = ?, message = ?, "
-                    "run_id = coalesce(?, run_id) WHERE id = ?",
+                    "UPDATE ops.alert SET light = %s, notified = %s, last_at = %s, message = %s, "
+                    "run_id = coalesce(%s, run_id) WHERE id = %s",
                     (light, "red" if notify else row["notified"], now, message, run_id, row["id"]),
                 )
         if notify:
@@ -159,14 +104,15 @@ class AlertStore:
 
     def resolve(self, rule: str, key: str, message: str | None = None) -> bool:
         """解除未解告警並送「恢復」；沒有未解告警時回傳 False。"""
-        now = isoformat_ms(now_taipei(self.clock))
-        with self._write() as conn:
+        now = now_taipei(self.clock)
+        with self._database.connection() as conn:
             row = conn.execute(
-                "SELECT id, message FROM alert WHERE rule = ? AND key = ? AND state = 'open'", (rule, key)
+                "UPDATE ops.alert SET state = 'resolved', resolved_at = %s "
+                "WHERE rule = %s AND key = %s AND state = 'open' RETURNING message",
+                (now, rule, key),
             ).fetchone()
-            if row is None:
-                return False
-            conn.execute("UPDATE alert SET state = 'resolved', resolved_at = ? WHERE id = ?", (now, row["id"]))
+        if row is None:
+            return False
         text = self._masker.text(message or row["message"])
         log_event(_LOG, "INFO", "alert_resolved", text, rule=rule, alert_key=key)
         self._notify(f"[恢復] {rule}/{key}: {text}")
@@ -189,14 +135,13 @@ class AlertStore:
     def list(self, open_only: bool = False, limit: int | None = None) -> list[dict]:
         """新到舊；欄位即 contracts/api/alerts.schema.json 的項目。"""
         where = "WHERE state = 'open'" if open_only else ""
-        rows = self._query(
-            f"SELECT {_COLUMNS} FROM alert {where} ORDER BY id DESC LIMIT ?", (-1 if limit is None else limit,)
-        )
-        return [dict(row) for row in rows]
+        with self._database.connection() as conn:
+            rows = conn.execute(f"SELECT {_COLUMNS} FROM ops.alert {where} ORDER BY id DESC LIMIT %s", (limit,)).fetchall()
+        return [row | {name: isoformat_ms(row[name]) for name in _TIMES if row[name] is not None} for row in rows]
 
     def open_count(self) -> int:
-        rows = self._query("SELECT count(*) FROM alert WHERE state = 'open'")
-        return rows[0][0] if rows else 0
+        with self._database.connection() as conn:
+            return conn.execute("SELECT count(*) AS n FROM ops.alert WHERE state = 'open'").fetchone()["n"]
 
     def _notify(self, text: str) -> None:
         if not self.webhook_url:

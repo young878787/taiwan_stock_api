@@ -29,12 +29,11 @@ def wired(settings):  # noqa: F811
 
 
 def test_default_source_reads_collector_files(settings):  # noqa: F811
-    """不注入替身：工作紀錄來自 ops.sqlite3、日誌來自 JSONL，燈號由兩者算出。"""
-    runs = RunStore.from_settings(settings)
+    """不注入替身：工作紀錄來自資料庫、日誌來自 JSONL，燈號由兩者算出。"""
+    runs = RunStore(settings)
     run_id = runs.add("prices", date(2026, 12, 18), "schedule")
     runs.start(run_id)
     runs.finish(run_id, "failed", error_type="network", message="連線逾時")
-    runs.close()
     with make_client(settings) as client:
         with run_context(run_id=run_id, job="prices"):
             log_event(get_logger("ingest", "test"), "ERROR", "fetch_failed", "連線逾時", error_type="network")
@@ -63,7 +62,7 @@ def test_default_source_on_empty_data_dir(tmp_path, clean_env):  # noqa: F811
     assert jobs.json() == {"runs": []} and logs.json() == {"events": [], "truncated": False}
 
 
-def test_alerts_come_from_ops_db(settings):  # noqa: F811
+def test_alerts_come_from_the_database(settings):  # noqa: F811
     with make_client(settings) as client:
         response = client.get(f"{BASE}/alerts?open=true")
     assert_contract(response, "api/alerts")
@@ -71,17 +70,13 @@ def test_alerts_come_from_ops_db(settings):  # noqa: F811
     assert alert["rule"] == "job_failed" and alert["state"] == "open"
 
 
-def test_alerts_open_filter_and_missing_db(settings):  # noqa: F811
+def test_alerts_open_filter(settings):  # noqa: F811
     from kstock.obs.alerts import AlertStore
 
-    AlertStore.from_settings(settings).resolve("job_failed", "margin:2026-12-17")
+    AlertStore(settings).resolve("job_failed", "margin:2026-12-17")
     with make_client(settings) as client:
         assert client.get(f"{BASE}/alerts?open=true").json() == {"alerts": []}
         assert [a["state"] for a in client.get(f"{BASE}/alerts").json()["alerts"]] == ["resolved"]
-        for path in settings.run_dir.iterdir():
-            path.unlink()
-        assert client.get(f"{BASE}/alerts").json() == {"alerts": []}
-        assert list(settings.run_dir.iterdir()) == []  # 唯讀：不建立資料庫
 
 
 def test_status_is_evaluated_by_obs_health(wired):
@@ -175,7 +170,7 @@ def test_metrics_request_and_snapshot_gauges(wired):
 def test_metrics_survives_broken_source(settings):  # noqa: F811
     class Broken(FakeSystemSource):
         def snapshot(self):
-            raise OSError("ops.sqlite3 壞了")
+            raise OSError("讀取失敗")
 
     with make_client(settings, system_source=Broken()) as client:
         response = client.get("/metrics")

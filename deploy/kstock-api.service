@@ -26,7 +26,7 @@ LimitCORE=0
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
-# app.sqlite3、logs/ 要寫；讀 ops.sqlite3（WAL）也需要 run/ 可寫
+# logs/、raw/mis/（盤中行情留檔）要寫
 ReadWritePaths=@KSTOCK_DATA_DIR@
 # 正本與服務層只有 collector 能寫（單一寫入者）
 ReadOnlyPaths=-@KSTOCK_DATA_DIR@/normalized -@KSTOCK_DATA_DIR@/serve

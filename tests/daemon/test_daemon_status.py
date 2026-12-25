@@ -30,7 +30,7 @@ def validator(relative: str) -> Draft202012Validator:
     return Draft202012Validator(schema, registry=registry, format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
-def test_snapshot_without_ops_db_is_red_and_creates_nothing(tmp_path):
+def test_snapshot_without_any_history_is_red_and_creates_nothing(tmp_path):
     settings = make_settings(tmp_path)
     snapshot = build_snapshot(settings, at(MON, "12:00"))
     assert snapshot.heartbeat_age_s is None and snapshot.data_version is None and snapshot.open_alerts == 0
@@ -40,6 +40,22 @@ def test_snapshot_without_ops_db_is_red_and_creates_nothing(tmp_path):
     validator("api/system_status.schema.json").validate(report.to_status())
     assert runstore.list_runs(settings) == []
     assert [j.last_state for j in runstore.job_statuses(settings)] == [None] * len(load_jobs(CONTRACTS))
+
+
+def test_database_down_is_one_red_reason_next_to_what_files_still_tell(tmp_path, pg):
+    settings = make_settings(tmp_path)
+    write_daily(settings, date(2026, 12, 18))
+    pg.cluster.stop()
+    try:
+        snapshot = build_snapshot(settings, at(MON, "12:00"))
+    finally:
+        pg.cluster.resume()
+    report = evaluate(snapshot, load_freshness_rules(CONTRACTS))
+    assert report.overall == "red" and "資料庫連不上" in report.reasons[0].detail
+    rules = [r.rule for r in report.reasons]
+    assert rules[0] == "database_unavailable" and not {"heartbeat_stale", "job_failed"} & set(rules)
+    assert {t.table: t.last_date for t in snapshot.tables}["daily"] == date(2026, 12, 18)
+    validator("api/system_status.schema.json").validate(report.to_status())
 
 
 def test_snapshot_reflects_daemon_state(tmp_path):
@@ -183,12 +199,12 @@ def test_rerun_confirmed_holiday_clears_the_failed_day(tmp_path, confirmed_at):
     assert (MON.isoformat(), "failed") in harness.states("prices")
 
     harness.jobs.script["prices"] = [HolidayError("停市")]
-    runstore.RunStore.from_settings(harness.settings, clock=harness.clock).add_rerun_request("prices", MON)
+    runstore.RunStore(harness.settings, clock=harness.clock).add_rerun_request("prices", MON)
     harness.clock.advance(minutes=2)
     harness.run_until(harness.clock() + timedelta(minutes=5), minutes=1)
 
     assert harness.states("prices")[-1] == (MON.isoformat(), "skipped_holiday")
     status = {j.job: j for j in runstore.job_statuses(harness.settings)}["prices"]
     assert status.last_state != "failed"
-    alerts = AlertStore.from_settings(harness.settings, readonly=True).list(open_only=True)
+    alerts = AlertStore(harness.settings).list(open_only=True)
     assert ("job_failed", "prices") not in [(a["rule"], a["key"]) for a in alerts]

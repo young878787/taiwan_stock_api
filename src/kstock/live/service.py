@@ -56,7 +56,7 @@ class LiveService:
         self._publish = publish
         self._source = source or MisClient(settings)
         self._clock = clock
-        self._alerts = alerts or AlertStore.from_settings(settings)
+        self._alerts = alerts or AlertStore(settings)
         self._store = ParquetStore(settings_=settings)
         self._lock = threading.Lock()  # 保護 book、focus；輪詢執行緒寫、請求執行緒讀
         self._focus: dict[str, tuple[str, datetime]] = {}

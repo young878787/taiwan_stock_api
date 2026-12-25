@@ -21,7 +21,7 @@ from kstock.obs.alerts import AlertStore
 
 
 def open_alerts(harness) -> set[tuple[str, str]]:
-    store = AlertStore.from_settings(harness.settings)
+    store = AlertStore(harness.settings)
     return {(a["rule"], a["key"]) for a in store.list(open_only=True)}
 
 
@@ -188,7 +188,7 @@ def test_bug_fails_without_retry_and_alert_survives_until_that_day_succeeds(tmp_
     harness.service.runs.add_rerun_request("prices", FRI)
     harness.run_until(at(SUN.replace(day=28), "14:40"))
     assert ("job_failed", "prices") not in open_alerts(harness)
-    alerts = AlertStore.from_settings(harness.settings).list()
+    alerts = AlertStore(harness.settings).list()
     assert [a["state"] for a in alerts if a["rule"] == "job_failed"] == ["resolved"]
 
 

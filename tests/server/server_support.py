@@ -194,7 +194,7 @@ def seed_all(settings: Settings) -> Settings:
     rebuild(store, settings.serve_dir, provisional_volume_date=None, today=date(2026, 12, 22), workers=1)
     seed_research(settings)
     seed_user_state(settings)
-    AlertStore.from_settings(settings).raise_alert("job_failed", "margin:2026-12-17", "red", "margin 逾時")
+    AlertStore(settings).raise_alert("job_failed", "margin:2026-12-17", "red", "margin 逾時")
     return settings
 
 

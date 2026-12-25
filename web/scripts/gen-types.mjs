@@ -25,6 +25,7 @@ const OUT_DIR = join(WEB, "src", "data", "types");
 const GROUPS = {
   market: ["api/common", "api/bars_json", "api/bars_intraday", "api/live_quotes", "api/live_focus_request", "api/chips_json", "api/error", "api/quotes", "api/symbol_list", "api/symbol_meta",
     "api/indicator_compute_request", "api/indicator_compute_response", "indicators"],
+  account: ["api/auth_user", "api/login_request", "api/password_request", "api/preference", "api/preference_request"],
   user: ["api/drawing_event", "api/drawing_ops_request", "api/drawing_ops_response", "api/layout", "api/layout_list", "api/watchlist", "api/watchlist_list", "drawing"],
   system: ["api/alerts", "api/job_runs", "api/logs", "api/system_status", "log_event"],
   research: ["api/backtest_job", "api/backtest_result", "api/strategies", "api/research_reports", "api/research_report", "strategy_spec", "api/market_cap"],
@@ -74,10 +75,11 @@ const OPENAPI_SOURCES = {
 };
 /** 與 Schema 型別比對的項目（左欄為 Schema 型別名）。 */
 const OPENAPI_COMPARED = [
-  "AlertsResponse", "BacktestJob", "BacktestResult", "BarsResponse", "ChipsResponse", "DrawingItem",
+  "AlertsResponse", "AuthUser", "BacktestJob", "BacktestResult", "BarsResponse", "ChipsResponse", "DrawingItem",
   "DrawingOp", "DrawingOpResult", "DrawingOpsRequest", "DrawingOpsResponse", "DrawingPoint", "DrawingSet", "DrawingStyle",
   "ErrorBody", "Indicator", "IndicatorCatalog", "IndicatorComputeRequest", "IndicatorComputeResponse", "IntradayBarsResponse",
-  "JobRunsResponse", "Layout", "LayoutListResponse", "LiveFocusRequest", "LiveQuotesResponse", "LogEvent", "LogsResponse", "MarketCapResponse", "Param", "QuotesResponse", "ResearchReport",
+  "JobRunsResponse", "Layout", "LayoutListResponse", "LiveFocusRequest", "LiveQuotesResponse", "LogEvent", "LoginRequest", "LogsResponse", "MarketCapResponse", "Param",
+  "PasswordRequest", "Preference", "PreferenceRequest", "QuotesResponse", "ResearchReport",
   "ResearchReportsResponse", "StrategiesResponse", "StrategySpec", "SymbolListResponse", "SymbolMeta", "SystemStatus",
   "Watchlist", "WatchlistListResponse",
 ];
@@ -124,6 +126,11 @@ function nameTable(schemas) {
   return table;
 }
 
+/** 沒有任何限制的屬性是「任意 JSON」；產生器預設會寫成物件，比契約窄。 */
+function anything(schema) {
+  return Object.keys(schema).every((key) => key === "description") ? { ...schema, tsType: "unknown" } : null;
+}
+
 /** 移除不影響型別的關鍵字、改寫 $ref；ctx 記錄目前檔案、分組與需要跨檔 import 的型別。 */
 function normalize(node, ctx) {
   if (Array.isArray(node)) return node.map((n) => normalize(n, ctx));
@@ -141,7 +148,7 @@ function normalize(node, ctx) {
   for (const [key, value] of Object.entries(node)) {
     if (DROPPED.has(key)) continue;
     if (SCHEMA_MAPS.has(key)) {
-      out[key] = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, normalize(v, ctx)]));
+      out[key] = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, anything(v) ?? normalize(v, ctx)]));
     } else if (DATA_KEYS.has(key)) {
       out[key] = value;
     } else if (key === "allOf") {
@@ -205,11 +212,11 @@ async function generate() {
   return outputs;
 }
 
-/** 移除說明文字：型別比對用不到，留著會讓產生檔超過單檔行數上限。 */
+/** 移除說明文字與 format 註記：型別比對用不到，留著會讓產生檔超過單檔行數上限。 */
 function stripDocs(node) {
   if (Array.isArray(node)) return node.map(stripDocs);
   if (node === null || typeof node !== "object") return node;
-  const entries = Object.entries(node).filter(([k, v]) => !((k === "description" || k === "title") && typeof v === "string"));
+  const entries = Object.entries(node).filter(([k, v]) => !(["description", "title", "format"].includes(k) && typeof v === "string"));
   return Object.fromEntries(entries.map(([k, v]) => [k, stripDocs(v)]));
 }
 

@@ -19,6 +19,7 @@ from kstock.daemon.registry import default_registry
 from kstock.daemon.runstore import RunStore, list_runs
 from kstock.daemon.scheduler import Scheduler
 from kstock.daemon.status import build_snapshot
+from kstock.db import DatabaseNotConfigured, DatabaseUnavailable
 from kstock.ingest.job import JobFunction
 from kstock.ingest.lock import LockBusy, collector_lock
 from kstock.obs import TAIPEI, Clock, now_taipei, setup_logging
@@ -183,7 +184,7 @@ def _payload(args, settings, out) -> int:
 
 
 def _alerts(args, settings, out) -> int:
-    alerts = AlertStore.from_settings(settings, readonly=True).list(open_only=args.open)
+    alerts = AlertStore(settings).list(open_only=args.open)
     if args.json:
         _dump({"alerts": alerts}, out)
         return 0
@@ -220,12 +221,9 @@ def _rerun(args, settings, registry, clock, sleep, out) -> int:
     setup_logging(settings, clock=clock)
     day = args.date
     if day is None:
-        runs = RunStore.from_settings(settings, readonly=True)
-        try:
-            calendar = CalendarView(ParquetStore(settings_=settings))
-            day = Scheduler(jobs, runs, calendar).default_trade_date(jobs[args.job], now_taipei(clock))
-        finally:
-            runs.close()
+        runs = RunStore(settings)
+        calendar = CalendarView(ParquetStore(settings_=settings))
+        day = Scheduler(jobs, runs, calendar).default_trade_date(jobs[args.job], now_taipei(clock))
         if day is None:
             print("推算不出日期，請用 --date 指定", file=out)
             return 2
@@ -266,6 +264,6 @@ def main(
     except KeyboardInterrupt:
         print("中斷；已排隊的重跑請求仍會由 collector 執行", file=out)
         return 1
-    except ValueError as exc:
+    except (ValueError, DatabaseUnavailable, DatabaseNotConfigured) as exc:
         print(f"錯誤：{exc}", file=out)
         return 2

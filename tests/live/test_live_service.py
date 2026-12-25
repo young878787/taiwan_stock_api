@@ -34,7 +34,7 @@ def world(test_settings, store):
         source, events = FakeSource(reply), []
         service = LiveService(
             settings, watched=lambda: [watched], publish=events.append, source=source, clock=clock,
-            alerts=AlertStore.from_settings(settings, clock=clock),
+            alerts=AlertStore(settings, clock=clock),
         )
         return service, source, events
 
@@ -125,7 +125,7 @@ def test_daily_limit_survives_a_restart(world, test_settings, monkeypatch):
     _run(again, clock, 1800)
     assert len(source.calls) + len(resumed.calls) == 20
     assert again.document([])["status"]["reason"] == "daily_limit" and events[-1]["status"]["state"] == "down"
-    alerts = AlertStore.from_settings(limited, clock=clock)
+    alerts = AlertStore(limited, clock=clock)
     assert [a["rule"] for a in alerts.list(open_only=True)] == [LIMIT_RULE]
     clock.now += timedelta(days=1)
     again.step()

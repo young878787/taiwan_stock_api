@@ -39,7 +39,7 @@ class Settings:
     # 服務層路徑：未指定時跟著 data_dir（contracts_dir 跟著 project_root），初始化後一定是 Path
     log_dir: Path | None = field(default=None)  # KSTOCK_LOG_DIR
     serve_dir: Path | None = field(default=None)  # 衍生服務層，可刪掉重建
-    run_dir: Path | None = field(default=None)  # ops.sqlite3、collector.lock
+    run_dir: Path | None = field(default=None)  # collector.lock
     contracts_dir: Path | None = field(default=None)
     # PostgreSQL（狀態與行情正本；kstock.db）
     db_host: str = field(default="127.0.0.1")  # KSTOCK_DB_HOST；以 / 開頭時為 Unix socket 目錄

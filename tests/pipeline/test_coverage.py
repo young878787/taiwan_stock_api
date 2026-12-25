@@ -10,7 +10,7 @@ import polars as pl
 import pytest
 
 from kstock import coverage
-from kstock.backfill_state import Checkpoint, Row, checkpoint_path, ensure_backup
+from kstock.backfill_state import Checkpoint, Row, ensure_backup
 from kstock.models.schema import TABLE_DTYPES
 from kstock.obs import now_taipei
 from kstock.storage.market import MarketStore
@@ -77,7 +77,7 @@ def settings(test_settings):
         "\n".join([event("daily", 3), event("margin", 4), '{"event": "other"}', "壞行"]) + "\n", encoding="utf-8"
     )
     (audit / "audit-2015-03-01.jsonl.gz").write_bytes(gzip.compress((event("daily", 5) + "\n").encode()))
-    Checkpoint(checkpoint_path(test_settings)).set_many(
+    Checkpoint(test_settings).set_many(
         [(("daily", "TSE", "2015-03-04"), Row("failed", message="逾時"))], now_taipei()
     )
     return test_settings

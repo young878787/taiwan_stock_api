@@ -194,7 +194,7 @@ def test_rerun_no_wait_only_enqueues(ran):
     code, text = ops(ran, "rerun", "margin", "--date", "2026-12-21", "--no-wait")
     daemon_lock.release()
     assert code == 0 and "排隊" in text and ran.jobs.calls == []
-    store = RunStore.from_settings(ran.settings, readonly=True)
+    store = RunStore(ran.settings)
     assert [r["job"] for r in store.pending_requests()] == ["margin"]
 
 
@@ -205,7 +205,7 @@ def test_rerun_takes_over_when_lock_holder_disappears(ran):
     assert other.acquire()
     code, _ = ops(ran, "rerun", "margin", "--date", "2026-12-21", sleep=lambda s: other.release())
     assert code == 0 and ran.jobs.of("margin") == [MON]
-    assert RunStore.from_settings(ran.settings, readonly=True).pending_requests() == []
+    assert RunStore(ran.settings).pending_requests() == []
 
 
 def test_rerun_timeout_keeps_the_lock_while_the_thread_lives(ran, monkeypatch):
@@ -230,6 +230,19 @@ def test_rerun_rejects_unknown_job_and_bad_date(tmp_path):
     assert ops(harness, "rerun", "nope")[0] == 2
     with pytest.raises(SystemExit):
         ops(harness, "rerun", "prices", "--date", "yesterday")
+
+
+def test_database_down(ran, pg):
+    pg.cluster.stop()
+    try:
+        code, text = ops(ran, "status")
+        assert code == 0 and "燈號：red" in text and "資料庫連不上" in text and "daily" in text
+        for command in (("jobs",), ("alerts",), ("user", "list"), ("rerun", "margin", "--date", "2026-12-21")):
+            code, text = ops(ran, *command)
+            assert code == 2 and "資料庫連不上" in text, command
+    finally:
+        pg.cluster.resume()
+    assert not is_locked(ran.settings)
 
 
 # ── 帳號管理 ──

@@ -132,7 +132,7 @@ def _cost_reminder(ctx: JobContext, today: date) -> bool:
         + "；待立法："
         + ("、".join(f"{category} 自 {since}" for since, category in pending) or "無")
     )
-    AlertStore.from_settings(ctx.settings, clock=ctx.clock).raise_alert(
+    AlertStore(ctx.settings, clock=ctx.clock).raise_alert(
         "cost_schedule_review", str(today.year), "yellow", message, run_id=ctx.run_id
     )
     return True
@@ -141,7 +141,7 @@ def _cost_reminder(ctx: JobContext, today: date) -> bool:
 def _verify_cache(ctx: JobContext) -> int:
     """逐表逐年比對資料庫與 Parquet 快取檔；不符就發紅燈，由人判斷是哪一邊被動過（不自動重建）。"""
     different = [str(partition) for partition in ctx.store.verify()]
-    alerts = AlertStore.from_settings(ctx.settings, clock=ctx.clock)
+    alerts = AlertStore(ctx.settings, clock=ctx.clock)
     if different:
         message = f"行情資料庫與快取檔內容不符：{'、'.join(different[:10])}（共 {len(different)} 個）"
         log_event(_log, "ERROR", "market_cache_mismatch", message, partitions=different)

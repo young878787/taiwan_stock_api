@@ -108,7 +108,7 @@ def _run(settings, official: Official, now: datetime = SUNDAY):
 
 
 def _alerts(settings) -> list[dict]:
-    return AlertStore.from_settings(settings).list(open_only=True)
+    return AlertStore(settings).list(open_only=True)
 
 
 def _manifest(settings) -> pl.DataFrame:

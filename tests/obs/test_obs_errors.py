@@ -92,7 +92,7 @@ def test_rate_limited_and_payload_attributes():
 def test_obs_import_does_not_pull_business_or_http_libraries():
     code = (
         "import sys, kstock.obs, kstock.obs.health, kstock.obs.alerts, kstock.obs.metrics, "
-        "kstock.obs.retention, kstock.obs.opsdb\n"
+        "kstock.obs.retention\n"
         "print(sorted(m for m in ('httpx', 'polars', 'duckdb', 'jsonschema') if m in sys.modules))\n"
     )
     done = subprocess.run(

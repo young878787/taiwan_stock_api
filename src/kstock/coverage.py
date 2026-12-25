@@ -17,7 +17,7 @@ from pathlib import Path
 
 import polars as pl
 
-from kstock.backfill_state import Checkpoint, checkpoint_path, latest_backup
+from kstock.backfill_state import Checkpoint, latest_backup
 from kstock.backfill_units import AVAILABLE_FROM, DAILY_TABLES, DEFAULT_START, MARKETS
 from kstock.config.settings import Settings, settings
 from kstock.ingest.corporate import coverage_gaps as build_gaps
@@ -332,7 +332,7 @@ def _compare(store: ParquetStore, backup: Path | None) -> dict:
 def _checkpoint(settings_: Settings) -> tuple[dict, list[dict]]:
     counts: dict[str, Counter] = {}
     bad = []
-    for (table, market, period), row in sorted(Checkpoint(checkpoint_path(settings_)).all().items()):
+    for (table, market, period), row in sorted(Checkpoint(settings_).all().items()):
         counts.setdefault(f"{table}/{market}", Counter())[row.status] += 1
         if row.status in ("failed", "quarantined"):
             bad.append({"table": table, "market": market, "period": period, "status": row.status,

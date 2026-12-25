@@ -86,7 +86,7 @@ def get_jobs(
 @router.get("/api/v2/system/alerts", dependencies=_ADMIN, response_model=AlertsResponse, responses=errors(422))
 def get_alerts(settings: AppSettings, open: bool = False) -> Response:
     """告警，新到舊（最多 500 筆）；`open=true` 只回未解除者。"""
-    store = AlertStore.from_settings(settings, readonly=True)
+    store = AlertStore(settings)
     return uncached({"alerts": store.list(open_only=open, limit=ALERTS_LIMIT)})
 
 

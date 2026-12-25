@@ -1,6 +1,13 @@
 // 由 web/scripts/gen-types.mjs 從 contracts/openapi.v2.json 產生，勿手改；重產：pnpm -C web gen:types
 // tsc 型別檢查即測試：任一行不成立，代表 API 實作與手寫 Schema 的型別分歧。
 import type {
+  AuthUser,
+  LoginRequest,
+  PasswordRequest,
+  Preference,
+  PreferenceRequest,
+} from "./account";
+import type {
   BarsResponse,
   ChipsResponse,
   ErrorBody,
@@ -57,6 +64,7 @@ type Assert<T extends true> = T;
 
 export type OpenapiCompat = [
   Assert<Same<AlertsResponse, Api["AlertsResponse"]>>,
+  Assert<Same<AuthUser, Api["AuthUser"]>>,
   Assert<Same<Omit<BacktestJob, "spec">, Omit<Api["BacktestJob"], "spec">>>,
   Assert<Same<BacktestResult, Api["BacktestResult"]>>,
   Assert<Same<BarsResponse, Api["BarsResponse"]>>,
@@ -81,9 +89,13 @@ export type OpenapiCompat = [
   Assert<Same<LiveFocusRequest, Api["LiveFocusRequest"]>>,
   Assert<Same<LiveQuotesResponse, Api["LiveQuotesResponse"]>>,
   Assert<Same<LogEvent, Api["LogEvent"]>>,
+  Assert<Same<LoginRequest, Api["LoginRequest"]>>,
   Assert<Same<LogsResponse, Api["LogsResponse"]>>,
   Assert<Same<MarketCapResponse, Api["MarketCapResponse"]>>,
   Assert<Same<Param, Api["IndicatorParam"]>>,
+  Assert<Same<PasswordRequest, Api["PasswordRequest"]>>,
+  Assert<Same<Preference, Api["Preference"]>>,
+  Assert<Same<PreferenceRequest, Api["PreferenceRequest"]>>,
   Assert<Same<QuotesResponse, Api["QuotesResponse"]>>,
   Assert<Same<ResearchReport, Api["ResearchReport"]>>,
   Assert<Same<ResearchReportsResponse, Api["ResearchReportsResponse"]>>,

@@ -65,8 +65,8 @@ class Service:
         self.official = official or OfficialClient(sleep=sleep)
         self.waiter = waiter or self._wait
         self.store = MarketStore(settings_=settings)
-        self.runs = RunStore.from_settings(settings, clock=clock)
-        self.alerts = AlertStore.from_settings(settings, clock=clock, sender=sender)
+        self.runs = RunStore(settings, clock=clock)
+        self.alerts = AlertStore(settings, clock=clock, sender=sender)
         self.scheduler = Scheduler(self.jobs, self.runs, CalendarView(self.store), catchup_days=catchup_days)
         self.settler = Settler(settings, self.runs, self.alerts, self.official)
         self.lock = CollectorLock(settings)
@@ -332,5 +332,4 @@ class Service:
         if not abandoned:
             self.lock.release()
         self._active.clear()
-        self.runs.close()
         log_event(_LOG, "INFO", "daemon_stopped", "採集服務結束")
