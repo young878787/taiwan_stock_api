@@ -48,7 +48,7 @@ class Settings:
 
 @dataclass(frozen=True)
 class Market:
-    """模擬要的行情；矩陣為 [交易日, 標的]，價格是原始價。"""
+    """模擬要的行情；矩陣為 [交易日, 標的]、Fortran 順序；價格是原始價。"""
 
     open: np.ndarray
     high: np.ndarray
@@ -112,7 +112,7 @@ def run(market: Market, signals: Signals, settings: Settings, first: int, last: 
     return Outcome(
         *core.simulate(
             first, last, MODES[settings.execution],
-            market.open, market.high, market.low, market.close, market.factor, market.final, market.priced,
+            market.open.T, market.high.T, market.low.T, market.close.T, market.factor.T, market.final.T, market.priced,
             market.commission * discount, market.tax, market.category,
             signals.day, signals.state, signals.allow, signals.leave, signals.pool, score,
             settings.packed(),

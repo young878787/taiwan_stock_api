@@ -3,7 +3,8 @@
 規則是計畫書 2.4 的 B1～B20，每日順序與算式必須和參考實作 `contracts/tools/backtest_ref.py` 相同
 （黃金樣本與隨機市場的測試比對兩者）。改規則時先改參考實作。
 
-- 訊號與 `priced`（當天有沒有價格）逐日連續（C 順序），價格逐檔連續（Fortran 順序）。
+- 訊號與 `priced`（當天有沒有價格）是 [交易日, 標的]，價格是 [標的, 交易日]；全部為 C 順序，
+  只有一檔時型別也不變，不會多編譯一次。
 - 釋放 GIL：最佳化用多條執行緒各跑一組參數，彼此不共用可寫的陣列。
 - 不開 fastmath：會改變浮點運算順序，結果就不再相同。
 """
@@ -103,7 +104,7 @@ def simulate(
     `commission`、`tax`：[交易日, 類別]，已乘折數。`state` 進場條件是否成立、`allow` 宇宙與過濾、
     `leave` 反向訊號、`pool` 排名範圍、`score` 排名分數（0 列＝沒有排名，依欄號）。
     """
-    days, count = last - first + 1, close.shape[1]
+    days, count = last - first + 1, close.shape[0]
     slots, lot, slip, minimum = int(p[P_SLOTS]), p[P_LOT], p[P_SLIP], p[P_MIN]
     use_stop, use_take = not math.isnan(p[P_STOP]), not math.isnan(p[P_TAKE])
     use_trail, use_hold, use_rank = not math.isnan(p[P_TRAIL]), not math.isnan(p[P_HOLD]), not math.isnan(p[P_RANK])
@@ -136,27 +137,27 @@ def simulate(
                 while i < n_held:
                     k = held[i]
                     j = trades[k]["col"]
-                    if math.isnan(close[t, j]):
+                    if math.isnan(close[j, t]):
                         i += 1
                         continue
-                    f = factor[t, j]
-                    base = trades[k]["entry_price"] * factor[trades[k]["entry_row"], j]
+                    f = factor[j, t]
+                    base = trades[k]["entry_price"] * factor[j, trades[k]["entry_row"]]
                     floor, reason = -math.inf, NONE
                     if use_stop:
                         floor, reason = base * (1.0 - p[P_STOP]) / f, STOP
                     if use_trail and peak[i] * (1.0 - p[P_TRAIL]) / f > floor:
                         floor, reason = peak[i] * (1.0 - p[P_TRAIL]) / f, TRAIL
                     ceiling = base * (1.0 + p[P_TAKE]) / f if use_take else math.inf
-                    if opened[t, j] <= floor:
-                        raw = opened[t, j]
-                    elif opened[t, j] >= ceiling:
-                        raw, reason = opened[t, j], TAKE
-                    elif low[t, j] <= floor:
+                    if opened[j, t] <= floor:
+                        raw = opened[j, t]
+                    elif opened[j, t] >= ceiling:
+                        raw, reason = opened[j, t], TAKE
+                    elif low[j, t] <= floor:
                         raw = floor
-                    elif high[t, j] >= ceiling:
+                    elif high[j, t] >= ceiling:
                         raw, reason = ceiling, TAKE
                     else:
-                        peak[i] = max(peak[i], high[t, j] * f)
+                        peak[i] = max(peak[i], high[j, t] * f)
                         i += 1
                         continue
                     cash += _close(trades, k, t, raw, reason, factor, slip, minimum, commission, tax, category)
@@ -171,7 +172,7 @@ def simulate(
                     row_score = score[t] if scored else no_score
                     for i in range(n_held):
                         j = trades[held[i]]["col"]
-                        if pending[i] != NONE or math.isnan(close[t, j]):
+                        if pending[i] != NONE or math.isnan(close[j, t]):
                             continue
                         if leave[t, j]:
                             pending[i] = SIGNAL
@@ -200,11 +201,11 @@ def simulate(
             while i < n_held:
                 k = held[i]
                 j = trades[k]["col"]
-                if pending[i] == NONE or math.isnan(prices[t, j]):
+                if pending[i] == NONE or math.isnan(prices[j, t]):
                     i += 1
                     continue
                 reason = pending[i]
-                cash += _close(trades, k, t, prices[t, j], reason, factor, slip, minimum, commission, tax, category)
+                cash += _close(trades, k, t, prices[j, t], reason, factor, slip, minimum, commission, tax, category)
                 busy[j] = False
                 if reason == MAX_HOLD and p[P_RESET] > 0:
                     blocked[j] = True
@@ -222,10 +223,10 @@ def simulate(
             for i in range(n_held):
                 k = held[i]
                 j, entered = trades[k]["col"], trades[k]["entry_row"]
-                if math.isnan(prices[t, j]):
-                    worth += trades[k]["entry_shares"] * (factor[last_row[i], j] / factor[entered, j]) * last_close[i]
+                if math.isnan(prices[j, t]):
+                    worth += trades[k]["entry_shares"] * (factor[j, last_row[i]] / factor[j, entered]) * last_close[i]
                 else:
-                    worth += trades[k]["entry_shares"] * (factor[t, j] / factor[entered, j]) * prices[t, j]
+                    worth += trades[k]["entry_shares"] * (factor[j, t] / factor[j, entered]) * prices[j, t]
             target = worth / slots
             kept = 0
             for i in range(total):
@@ -234,14 +235,14 @@ def simulate(
                     busy[j] = False
                 if n_held + kept >= slots:
                     continue
-                if math.isnan(prices[t, j]):
+                if math.isnan(prices[j, t]):
                     # 訊號日就是最後有價日，而且缺席已久：確定等不到，取消
-                    if not (final[signal_row, j] and t - signal_row >= DELISTED_AFTER):
+                    if not (final[j, signal_row] and t - signal_row >= DELISTED_AFTER):
                         orders[kept], order_row[kept] = j, signal_row
                         busy[j] = True
                         kept += 1
                     continue
-                price, rate = prices[t, j] * (1.0 + slip), commission[t, category[j]]
+                price, rate = prices[j, t] * (1.0 + slip), commission[t, category[j]]
                 shares = _size(min(target, cash), price, rate, lot, minimum)
                 if shares < lot:
                     if last_fail[j] < seen - 1:  # 連續沒買成只記一次
@@ -261,9 +262,9 @@ def simulate(
                 new = trades[trade_count]
                 new["col"], new["signal_row"], new["entry_row"], new["exit_row"], new["reason"] = j, signal_row, t, -1, NONE
                 new["entry_price"], new["entry_shares"], new["entry_amount"] = price, shares, amount
-                new["entry_cost"], new["entry_slippage"] = cost, shares * prices[t, j] * slip
-                held[n_held], peak[n_held], pending[n_held] = trade_count, price * factor[t, j], NONE
-                last_row[n_held], last_close[n_held] = t, close[t, j]
+                new["entry_cost"], new["entry_slippage"] = cost, shares * prices[j, t] * slip
+                held[n_held], peak[n_held], pending[n_held] = trade_count, price * factor[j, t], NONE
+                last_row[n_held], last_close[n_held] = t, close[j, t]
                 busy[j] = True
                 n_held += 1
                 trade_count += 1
@@ -273,8 +274,8 @@ def simulate(
         i = 0
         while i < n_held:
             j = trades[held[i]]["col"]
-            if final[t, j]:
-                cash += _close(trades, held[i], t, close[t, j], DELISTED, factor, slip, minimum, commission, tax, category)
+            if final[j, t]:
+                cash += _close(trades, held[i], t, close[j, t], DELISTED, factor, slip, minimum, commission, tax, category)
                 busy[j] = False
                 n_held = _drop(i, n_held, held, peak, pending, last_row, last_close)
             else:
@@ -285,9 +286,9 @@ def simulate(
         for i in range(n_held):
             k = held[i]
             j = trades[k]["col"]
-            if not math.isnan(close[t, j]):
-                last_row[i], last_close[i] = t, close[t, j]
-            value = trades[k]["entry_shares"] * (factor[last_row[i], j] / factor[trades[k]["entry_row"], j]) * last_close[i]
+            if not math.isnan(close[j, t]):
+                last_row[i], last_close[i] = t, close[j, t]
+            value = trades[k]["entry_shares"] * (factor[j, last_row[i]] / factor[j, trades[k]["entry_row"]]) * last_close[i]
             holding += value
             total_value += value
         equity[t - first], cash_curve[t - first], held_value[t - first] = total_value, cash, holding
@@ -295,7 +296,7 @@ def simulate(
     for i in range(n_held):  # 期末持倉：以最後收盤計價，不計出場成本
         k = held[i]
         j = trades[k]["col"]
-        value = trades[k]["entry_shares"] * (factor[last_row[i], j] / factor[trades[k]["entry_row"], j]) * last_close[i]
+        value = trades[k]["entry_shares"] * (factor[j, last_row[i]] / factor[j, trades[k]["entry_row"]]) * last_close[i]
         trades[k]["last_price"] = last_close[i]
         trades[k]["profit"] = value - (trades[k]["entry_amount"] + trades[k]["entry_cost"])
     return equity, cash_curve, held_value, trades[:trade_count].copy(), unfilled[:unfilled_count].copy()
@@ -306,7 +307,7 @@ def _close(trades, k, t, raw, reason, factor, slip, minimum, commission, tax, ca
     """賣出一筆持倉，回傳入帳現金。"""
     j, entered = trades[k]["col"], trades[k]["entry_row"]
     price = raw * (1.0 - slip)
-    shares = trades[k]["entry_shares"] * (factor[t, j] / factor[entered, j])
+    shares = trades[k]["entry_shares"] * (factor[j, t] / factor[j, entered])
     amount = shares * price
     fee, duty = max(minimum, amount * commission[t, category[j]]), amount * tax[t, category[j]]
     trades[k]["exit_row"], trades[k]["reason"] = t, reason

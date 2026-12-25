@@ -538,7 +538,7 @@ offset  型別         內容
 | `contracts/strategy_spec.schema.json` | 回測請求 v2（D8）：宇宙、期間、週期、五種積木、投組、成交、成本、資金 |
 | `contracts/strategy_spec_v1.schema.json` | 第一版回測請求；新執行路徑接手後移除 |
 | `contracts/optimize_spec.schema.json` | 參數最佳化請求：搜尋範圍、方法、目標、條件、驗證方式 |
-| `contracts/strategy_blocks.schema.json` | 策略積木目錄的格式：欄位可得時點、積木參數、指標定義 |
+| `contracts/strategy_blocks.json` | 策略積木目錄：欄位可得時點、積木參數、指標定義。由 `uv run python -m kstock.backtest.blocks` 產生，不手改（測試比對）；Schema：`contracts/strategy_blocks.schema.json` |
 | `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |
 | `contracts/price_limits.json` | 漲跌幅生效區間（2026-12-25 新增）：只供回測判定異常價格，不模擬漲跌停成交；Schema：`contracts/price_limits.schema.json` |
 | `contracts/drawing.schema.json` | 線條格式 v2（D7）：24 種工具、版本號 `rev`、增量欄位、非整根位置 `offset`、分K 錨點的選填時刻 `clock`（日K 忽略；省略＝當日第一根）；v1 線條內容不變即合法 |

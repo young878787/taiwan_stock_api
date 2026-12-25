@@ -66,12 +66,13 @@ def test_volume_is_rebased_across_share_changes_but_not_cash_dividends(tmp_path)
 def test_net_buying_and_missing_rows(tmp_path):
     days = _sessions(2)
     settings = make_settings(tmp_path)
-    seed_market(settings, {"sessions": days, "symbols": [_flat("1101", days)]})
+    seed_market(settings, {"sessions": days, "symbols": [_flat("1101", days), _flat("1102", days)]})
     row = dict.fromkeys(("investment_trust_buy", "investment_trust_sell", "dealer_buy", "dealer_sell"), 0.0)
     first = {"symbol": "1101", "date": date.fromisoformat(days[0]), "foreign_buy": 900.0, "foreign_sell": 400.0, "source": "twse"}
     seed_table(settings, "institutional", [{**first, **row}])
     net = load_panel(settings).extra("foreign_net")
-    assert net[0, 0] == 500.0 and np.isnan(net[1, 0])  # 沒有資料是缺值，不是 0
+    assert net[0].tolist() == [500.0, 0.0]  # 當天有公布、沒有列＝沒有進出
+    assert np.isnan(net[1]).all()  # 整天沒有資料是缺值，不是 0
 
 
 def test_market_cap_uses_a_snapshot_strictly_before_the_day(tmp_path):

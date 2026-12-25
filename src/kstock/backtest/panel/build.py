@@ -282,6 +282,10 @@ def _table(store: ParquetStore, grid: _Grid, panel: Panel, table: str) -> dict[s
         placed, r, c = grid.locate(year.select("symbol", "date", *(e.alias(n) for n, e in sources.items())))
         for name, matrix in matrices.items():
             matrix[r, c] = placed[name].fill_null(np.nan).to_numpy()
+    if table == "institutional":  # 官方表只列有進出的個股：當天有資料、這一檔沒有列＝沒有進出
+        covered = ~np.isnan(matrices["foreign_net"]).all(axis=1)
+        for matrix in matrices.values():
+            matrix[covered] = np.nan_to_num(matrix[covered], nan=0.0)
     for name, matrix in matrices.items():
         matrix[~panel.listed] = np.nan
         if name != "turnover":

@@ -13,7 +13,7 @@
 | `strategy_spec.schema.json` | 回測請求 StrategySpec v2（五種積木、投組、只做多） | `kstock.backtest`、前端回測表單 |
 | `strategy_spec_v1.schema.json`、`api/*_v1.schema.json` | 第一版回測契約；新執行路徑接手後移除 | 第一版回測 |
 | `optimize_spec.schema.json` | 參數最佳化請求 | `kstock.backtest.optimize`、前端最佳化頁 |
-| `strategy_blocks.schema.json` | 策略積木目錄的格式 | 同上兩者 |
+| `strategy_blocks.json`（+ `.schema.json`） | 策略積木目錄；由 `uv run python -m kstock.backtest.blocks` 產生，不手改 | 同上兩者 |
 | `drawing.schema.json` | 線條持久化（錨點為原始價＋交易日，畫在分K 上的另帶時刻） | WP-E、WP-F3 |
 | `log_event.schema.json` | JSONL 日誌事件欄位與 `error_type` | WP-J、`kstock.ops` |
 | `api/*.schema.json` | API v2 請求／回應（共用定義 `api/common.schema.json`） | WP-D（測試以此驗證回應）、WP-F1 |

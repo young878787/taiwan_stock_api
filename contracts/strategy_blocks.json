@@ -1,0 +1,1302 @@
+{
+  "schema_version": 1,
+  "fields": [
+    {
+      "id": "open",
+      "title": "開盤價（含息復權）",
+      "available": "close",
+      "available_text": "當日收盤",
+      "source": "daily"
+    },
+    {
+      "id": "high",
+      "title": "最高價（含息復權）",
+      "available": "close",
+      "available_text": "當日收盤",
+      "source": "daily"
+    },
+    {
+      "id": "low",
+      "title": "最低價（含息復權）",
+      "available": "close",
+      "available_text": "當日收盤",
+      "source": "daily"
+    },
+    {
+      "id": "close",
+      "title": "收盤價（含息復權）",
+      "available": "close",
+      "available_text": "當日收盤",
+      "source": "daily"
+    },
+    {
+      "id": "volume",
+      "title": "成交股數（分割、減資前後換算成同一基準）",
+      "available": "evening",
+      "available_text": "當日 18:00（含盤後定價的最終值）",
+      "source": "daily"
+    },
+    {
+      "id": "turnover",
+      "title": "成交金額（元）",
+      "available": "evening",
+      "available_text": "當日 18:00（含盤後定價的最終值）",
+      "source": "daily"
+    },
+    {
+      "id": "foreign_net",
+      "title": "外資買賣超股數（同一基準）",
+      "available": "evening",
+      "available_text": "當日 16:30",
+      "source": "institutional"
+    },
+    {
+      "id": "trust_net",
+      "title": "投信買賣超股數（同一基準）",
+      "available": "evening",
+      "available_text": "當日 16:30",
+      "source": "institutional"
+    },
+    {
+      "id": "dealer_net",
+      "title": "自營商買賣超股數（同一基準）",
+      "available": "evening",
+      "available_text": "當日 16:30",
+      "source": "institutional"
+    },
+    {
+      "id": "margin_balance",
+      "title": "融資餘額股數（同一基準）",
+      "available": "evening",
+      "available_text": "當日 21:30",
+      "source": "margin"
+    },
+    {
+      "id": "short_balance",
+      "title": "融券餘額股數（同一基準）",
+      "available": "evening",
+      "available_text": "當日 21:30",
+      "source": "margin"
+    },
+    {
+      "id": "market_cap",
+      "title": "市值（元）",
+      "available": "prior",
+      "available_text": "早於當日的最近一次快照",
+      "source": "issued_shares"
+    },
+    {
+      "id": "market_cap_rank",
+      "title": "市值名次",
+      "available": "prior",
+      "available_text": "早於當日的最近一次快照",
+      "source": "issued_shares"
+    }
+  ],
+  "executions": [
+    {
+      "id": "next_open",
+      "title": "次日開盤",
+      "accepts": [
+        "prior",
+        "close",
+        "evening"
+      ]
+    },
+    {
+      "id": "next_close",
+      "title": "次日收盤",
+      "accepts": [
+        "prior",
+        "close",
+        "evening"
+      ]
+    },
+    {
+      "id": "same_close",
+      "title": "當日盤後定價（只限價格與市值）",
+      "accepts": [
+        "prior",
+        "close"
+      ]
+    }
+  ],
+  "blocks": [
+    {
+      "id": "all_common",
+      "kind": "universe",
+      "title": "全部普通股",
+      "description": "當天仍在上市櫃交易的全部普通股，含之後下市的；不含 ETF 與興櫃時期。",
+      "fields": [],
+      "available": "prior",
+      "params": [],
+      "ordered": []
+    },
+    {
+      "id": "liquidity_top",
+      "kind": "universe",
+      "title": "流動性前 N 名",
+      "description": "普通股中，近一段期間平均成交金額最高的 N 檔；逐日更新。",
+      "fields": [
+        "turnover"
+      ],
+      "available": "evening",
+      "params": [
+        {
+          "name": "n",
+          "title": "檔數",
+          "type": "int",
+          "default": 100,
+          "min": 1,
+          "max": 2000,
+          "step": 10,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "days",
+          "title": "平均天數",
+          "type": "int",
+          "default": 20,
+          "min": 1,
+          "max": 250,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "mcap_top",
+      "kind": "universe",
+      "title": "市值前 N 名",
+      "description": "上市櫃普通股，依早於當日的最近一次市值快照排名；名單逐時點更新，沒有倖存者偏差。",
+      "fields": [
+        "market_cap_rank"
+      ],
+      "available": "prior",
+      "params": [
+        {
+          "name": "n",
+          "title": "檔數",
+          "type": "int",
+          "default": 100,
+          "min": 1,
+          "max": 2000,
+          "step": 10,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "symbols",
+      "kind": "universe",
+      "title": "指定代碼",
+      "description": "自己列出的股票或 ETF。標的由使用者事後挑選，績效含選股偏差。",
+      "fields": [],
+      "available": "prior",
+      "params": [
+        {
+          "name": "symbols",
+          "title": "代碼",
+          "type": "symbols",
+          "default": [
+            "2330"
+          ],
+          "min": 1,
+          "max": 50,
+          "step": null,
+          "unit": null,
+          "choices": null,
+          "description": "最多 50 檔"
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "always",
+      "kind": "entry",
+      "title": "一律成立",
+      "description": "不看技術面，只靠宇宙、過濾與排名決定買什麼；適合定期換股的因子策略。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [],
+      "ordered": []
+    },
+    {
+      "id": "breakout",
+      "kind": "entry",
+      "title": "通道突破",
+      "description": "收盤高於前一段期間的最高收盤後成立，直到低於前一段期間的最低收盤（都不含當根）。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "entry_n",
+          "title": "突破根數",
+          "type": "int",
+          "default": 20,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "exit_n",
+          "title": "跌破根數",
+          "type": "int",
+          "default": 10,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "ema_cross",
+      "kind": "entry",
+      "title": "EMA 交叉",
+      "description": "快線在慢線之上。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "fast",
+          "title": "快線根數",
+          "type": "int",
+          "default": 12,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "slow",
+          "title": "慢線根數",
+          "type": "int",
+          "default": 26,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": [
+        [
+          "fast",
+          "slow"
+        ]
+      ]
+    },
+    {
+      "id": "ma_bull",
+      "kind": "entry",
+      "title": "均線多頭排列",
+      "description": "短期均線高於中期、中期高於長期。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "short",
+          "title": "短期根數",
+          "type": "int",
+          "default": 5,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "mid",
+          "title": "中期根數",
+          "type": "int",
+          "default": 20,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "long",
+          "title": "長期根數",
+          "type": "int",
+          "default": 60,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": [
+        [
+          "short",
+          "mid"
+        ],
+        [
+          "mid",
+          "long"
+        ]
+      ]
+    },
+    {
+      "id": "macd_cross",
+      "kind": "entry",
+      "title": "MACD",
+      "description": "DIF 在訊號線之上，或 DIF 在 0 之上。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "fast",
+          "title": "快線根數",
+          "type": "int",
+          "default": 12,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "slow",
+          "title": "慢線根數",
+          "type": "int",
+          "default": 26,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "signal",
+          "title": "訊號線根數",
+          "type": "int",
+          "default": 9,
+          "min": 1,
+          "max": 500,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "rule",
+          "title": "條件",
+          "type": "choice",
+          "default": "dif_above_signal",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "dif_above_signal",
+              "title": "DIF 高於訊號線"
+            },
+            {
+              "value": "dif_above_zero",
+              "title": "DIF 高於 0"
+            }
+          ],
+          "description": ""
+        }
+      ],
+      "ordered": [
+        [
+          "fast",
+          "slow"
+        ]
+      ]
+    },
+    {
+      "id": "rsi_band",
+      "kind": "entry",
+      "title": "RSI 區間",
+      "description": "RSI 由下往上穿越買進值後成立，直到由下往上穿越賣出值。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "n",
+          "title": "RSI 根數",
+          "type": "int",
+          "default": 14,
+          "min": 1,
+          "max": 200,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "buy_below",
+          "title": "買進值",
+          "type": "float",
+          "default": 30,
+          "min": 1,
+          "max": 99,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "sell_above",
+          "title": "賣出值",
+          "type": "float",
+          "default": 70,
+          "min": 1,
+          "max": 99,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": [
+        [
+          "buy_below",
+          "sell_above"
+        ]
+      ]
+    },
+    {
+      "id": "inst_buy_streak",
+      "kind": "filter",
+      "title": "法人連續買超",
+      "description": "法人連續買超達到指定天數。",
+      "fields": [
+        "foreign_net",
+        "trust_net",
+        "dealer_net"
+      ],
+      "available": "evening",
+      "params": [
+        {
+          "name": "days",
+          "title": "連續天數",
+          "type": "int",
+          "default": 3,
+          "min": 1,
+          "max": 30,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "who",
+          "title": "法人",
+          "type": "choice",
+          "default": "foreign_trust",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "foreign_trust",
+              "title": "外資＋投信"
+            },
+            {
+              "value": "foreign",
+              "title": "外資"
+            },
+            {
+              "value": "trust",
+              "title": "投信"
+            },
+            {
+              "value": "dealer",
+              "title": "自營商"
+            },
+            {
+              "value": "all",
+              "title": "三大法人合計"
+            }
+          ],
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "inst_net_buy",
+      "kind": "filter",
+      "title": "法人買超占成交量",
+      "description": "近幾日法人買超股數占同期成交股數的比例達到門檻。",
+      "fields": [
+        "foreign_net",
+        "trust_net",
+        "dealer_net",
+        "volume"
+      ],
+      "available": "evening",
+      "params": [
+        {
+          "name": "days",
+          "title": "天數",
+          "type": "int",
+          "default": 5,
+          "min": 1,
+          "max": 60,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "min_ratio",
+          "title": "最低比例",
+          "type": "float",
+          "default": 0.05,
+          "min": 0,
+          "max": 1,
+          "step": 0.01,
+          "unit": "percent",
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "who",
+          "title": "法人",
+          "type": "choice",
+          "default": "foreign_trust",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "foreign_trust",
+              "title": "外資＋投信"
+            },
+            {
+              "value": "foreign",
+              "title": "外資"
+            },
+            {
+              "value": "trust",
+              "title": "投信"
+            },
+            {
+              "value": "dealer",
+              "title": "自營商"
+            },
+            {
+              "value": "all",
+              "title": "三大法人合計"
+            }
+          ],
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "margin_change",
+      "kind": "filter",
+      "title": "融資融券增減",
+      "description": "餘額在期間內減少或增加達到門檻；不能融資融券的股票不成立。除權息、股東會前的融券強制回補也會算成減少。",
+      "fields": [
+        "margin_balance",
+        "short_balance"
+      ],
+      "available": "evening",
+      "params": [
+        {
+          "name": "days",
+          "title": "天數",
+          "type": "int",
+          "default": 5,
+          "min": 1,
+          "max": 60,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "side",
+          "title": "餘額",
+          "type": "choice",
+          "default": "margin_balance",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "margin_balance",
+              "title": "融資"
+            },
+            {
+              "value": "short_balance",
+              "title": "融券"
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "direction",
+          "title": "方向",
+          "type": "choice",
+          "default": "down",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "down",
+              "title": "減少"
+            },
+            {
+              "value": "up",
+              "title": "增加"
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "pct",
+          "title": "幅度",
+          "type": "float",
+          "default": 0.05,
+          "min": 0,
+          "max": 5,
+          "step": 0.01,
+          "unit": "percent",
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "mcap_range",
+      "kind": "filter",
+      "title": "市值區間",
+      "description": "市值介於上下限之間，用早於當日的最近一次快照。",
+      "fields": [
+        "market_cap"
+      ],
+      "available": "prior",
+      "params": [
+        {
+          "name": "low",
+          "title": "下限",
+          "type": "float",
+          "default": 100,
+          "min": 0,
+          "max": 1000000,
+          "step": 10,
+          "unit": "億元",
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "high",
+          "title": "上限",
+          "type": "float",
+          "default": 1000000,
+          "min": 1,
+          "max": 10000000,
+          "step": 10,
+          "unit": "億元",
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": [
+        [
+          "low",
+          "high"
+        ]
+      ]
+    },
+    {
+      "id": "min_turnover",
+      "kind": "filter",
+      "title": "最低成交金額",
+      "description": "近一段期間平均每日成交金額達到門檻，排除流動性太低的股票。",
+      "fields": [
+        "turnover"
+      ],
+      "available": "evening",
+      "params": [
+        {
+          "name": "days",
+          "title": "平均天數",
+          "type": "int",
+          "default": 20,
+          "min": 1,
+          "max": 250,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "amount",
+          "title": "平均成交金額",
+          "type": "float",
+          "default": 50000000,
+          "min": 0,
+          "max": 100000000000.0,
+          "step": 10000000,
+          "unit": "元",
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "volume_surge",
+      "kind": "filter",
+      "title": "成交量放大",
+      "description": "當日成交量達到前一段期間平均的倍數（平均不含當日）。",
+      "fields": [
+        "volume"
+      ],
+      "available": "evening",
+      "params": [
+        {
+          "name": "days",
+          "title": "平均天數",
+          "type": "int",
+          "default": 20,
+          "min": 1,
+          "max": 250,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "ratio",
+          "title": "倍數",
+          "type": "float",
+          "default": 1.5,
+          "min": 0.1,
+          "max": 50,
+          "step": 0.1,
+          "unit": "倍",
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "bias",
+      "kind": "ranking",
+      "title": "乖離",
+      "description": "收盤價相對於均線的偏離程度；由低到高為買超跌。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "days",
+          "title": "均線天數",
+          "type": "int",
+          "default": 20,
+          "min": 2,
+          "max": 250,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "order",
+          "title": "優先順序",
+          "type": "choice",
+          "default": "high",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "high",
+              "title": "由高到低"
+            },
+            {
+              "value": "low",
+              "title": "由低到高"
+            }
+          ],
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "inst_strength",
+      "kind": "ranking",
+      "title": "法人買超強度",
+      "description": "近幾日法人買超股數占同期成交股數的比例。",
+      "fields": [
+        "foreign_net",
+        "trust_net",
+        "dealer_net",
+        "volume"
+      ],
+      "available": "evening",
+      "params": [
+        {
+          "name": "days",
+          "title": "天數",
+          "type": "int",
+          "default": 5,
+          "min": 1,
+          "max": 60,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "who",
+          "title": "法人",
+          "type": "choice",
+          "default": "foreign_trust",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "foreign_trust",
+              "title": "外資＋投信"
+            },
+            {
+              "value": "foreign",
+              "title": "外資"
+            },
+            {
+              "value": "trust",
+              "title": "投信"
+            },
+            {
+              "value": "dealer",
+              "title": "自營商"
+            },
+            {
+              "value": "all",
+              "title": "三大法人合計"
+            }
+          ],
+          "description": ""
+        },
+        {
+          "name": "order",
+          "title": "優先順序",
+          "type": "choice",
+          "default": "high",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "high",
+              "title": "由高到低"
+            },
+            {
+              "value": "low",
+              "title": "由低到高"
+            }
+          ],
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "mcap",
+      "kind": "ranking",
+      "title": "市值",
+      "description": "早於當日的最近一次市值快照。",
+      "fields": [
+        "market_cap"
+      ],
+      "available": "prior",
+      "params": [
+        {
+          "name": "order",
+          "title": "優先順序",
+          "type": "choice",
+          "default": "high",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "high",
+              "title": "由高到低"
+            },
+            {
+              "value": "low",
+              "title": "由低到高"
+            }
+          ],
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "momentum",
+      "kind": "ranking",
+      "title": "動能",
+      "description": "近一段期間的含息報酬率。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "days",
+          "title": "天數",
+          "type": "int",
+          "default": 60,
+          "min": 1,
+          "max": 500,
+          "step": 5,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "order",
+          "title": "優先順序",
+          "type": "choice",
+          "default": "high",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "high",
+              "title": "由高到低"
+            },
+            {
+              "value": "low",
+              "title": "由低到高"
+            }
+          ],
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "volume_change",
+      "kind": "ranking",
+      "title": "量能變化",
+      "description": "近一段期間平均成交量，相對於再往前同樣長度期間的變化。",
+      "fields": [
+        "volume"
+      ],
+      "available": "evening",
+      "params": [
+        {
+          "name": "days",
+          "title": "天數",
+          "type": "int",
+          "default": 5,
+          "min": 1,
+          "max": 120,
+          "step": 1,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "order",
+          "title": "優先順序",
+          "type": "choice",
+          "default": "high",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "high",
+              "title": "由高到低"
+            },
+            {
+              "value": "low",
+              "title": "由低到高"
+            }
+          ],
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "max_hold",
+      "kind": "exit",
+      "title": "最長持有",
+      "description": "買進後經過這麼多個交易日就賣。",
+      "fields": [],
+      "available": "prior",
+      "params": [
+        {
+          "name": "days",
+          "title": "交易日",
+          "type": "int",
+          "default": 60,
+          "min": 1,
+          "max": 1000,
+          "step": 5,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "rank_out",
+      "kind": "exit",
+      "title": "跌出排名",
+      "description": "在宇宙裡的排名落到這個名次以外就賣；要搭配排名積木。名次門檻放寬可以減少換手。",
+      "fields": [],
+      "available": "prior",
+      "params": [
+        {
+          "name": "n",
+          "title": "名次",
+          "type": "int",
+          "default": 30,
+          "min": 1,
+          "max": 2000,
+          "step": 5,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "signal_off",
+      "kind": "exit",
+      "title": "反向訊號",
+      "description": "進場條件不再成立時賣出。",
+      "fields": [],
+      "available": "prior",
+      "params": [],
+      "ordered": []
+    },
+    {
+      "id": "stop_loss",
+      "kind": "exit",
+      "title": "停損",
+      "description": "含息報酬跌到這個幅度就賣；跳空越過時以開盤價成交。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "pct",
+          "title": "幅度",
+          "type": "float",
+          "default": 0.1,
+          "min": 0.005,
+          "max": 0.9,
+          "step": 0.01,
+          "unit": "percent",
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "take_profit",
+      "kind": "exit",
+      "title": "停利",
+      "description": "含息報酬漲到這個幅度就賣；同一天也碰到停損時算停損。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "pct",
+          "title": "幅度",
+          "type": "float",
+          "default": 0.2,
+          "min": 0.005,
+          "max": 10,
+          "step": 0.01,
+          "unit": "percent",
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "trailing_stop",
+      "kind": "exit",
+      "title": "移動停損",
+      "description": "從買進後的最高價回落這個幅度就賣；當天創的新高從次日起才計入。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "pct",
+          "title": "幅度",
+          "type": "float",
+          "default": 0.1,
+          "min": 0.005,
+          "max": 0.9,
+          "step": 0.01,
+          "unit": "percent",
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    }
+  ],
+  "metrics": [
+    {
+      "id": "net_profit_twd",
+      "title": "淨損益",
+      "definition": "期末權益 − 期初資金，已扣手續費、證交稅與滑價"
+    },
+    {
+      "id": "total_return",
+      "title": "總報酬",
+      "definition": "期末權益 ÷ 期初資金 − 1"
+    },
+    {
+      "id": "annual_return",
+      "title": "年化報酬",
+      "definition": "（1＋總報酬）^（365.25 ÷ 日曆天數）− 1"
+    },
+    {
+      "id": "sharpe",
+      "title": "Sharpe",
+      "definition": "日報酬平均 ÷ 標準差 × √252，無風險利率 0"
+    },
+    {
+      "id": "sortino",
+      "title": "Sortino",
+      "definition": "日報酬平均 ÷ 下跌日的波動 × √252"
+    },
+    {
+      "id": "volatility",
+      "title": "年化波動",
+      "definition": "日報酬標準差 × √252"
+    },
+    {
+      "id": "max_drawdown",
+      "title": "最大回撤",
+      "definition": "逐日權益從先前高點回落的最大幅度"
+    },
+    {
+      "id": "longest_drawdown_days",
+      "title": "最長回撤",
+      "definition": "從高點到再創新高（或期末）經過最久的日曆天數"
+    },
+    {
+      "id": "calmar",
+      "title": "Calmar",
+      "definition": "年化報酬 ÷ 最大回撤"
+    },
+    {
+      "id": "excess_annual_return",
+      "title": "超額報酬",
+      "definition": "年化報酬 − 同期間 TAIEX 報酬指數（含息）的年化報酬"
+    },
+    {
+      "id": "closed_trades",
+      "title": "完整交易",
+      "definition": "已經賣出的買賣各一次算一筆；期末仍持有的另列"
+    },
+    {
+      "id": "win_rate",
+      "title": "逐筆勝率",
+      "definition": "完整交易中，扣成本後賺錢的比例"
+    },
+    {
+      "id": "profit_factor",
+      "title": "獲利因子",
+      "definition": "賺錢交易的獲利總和 ÷ 賠錢交易的虧損總和"
+    },
+    {
+      "id": "avg_holding_days",
+      "title": "平均持有",
+      "definition": "完整交易從買進到賣出的交易日數平均"
+    },
+    {
+      "id": "exposure",
+      "title": "平均持股比重",
+      "definition": "每日持股市值 ÷ 權益的平均"
+    },
+    {
+      "id": "turnover_annual",
+      "title": "年換手率",
+      "definition": "（買進金額＋賣出金額）÷ 2 ÷ 平均權益 ÷ 年數"
+    },
+    {
+      "id": "total_cost_twd",
+      "title": "總成本",
+      "definition": "手續費＋證交稅＋滑價；滑價已含在成交價裡"
+    }
+  ]
+}
