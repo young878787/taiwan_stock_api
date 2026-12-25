@@ -1,7 +1,7 @@
 """daily_pv.h5 ↔ kstock 台股日K parquet 資料庫交叉驗證。
 
 回測用的 daily_pv.h5 是 `export-h5` 從 ``data/normalized/daily``（kstock 台股
-資料庫，FinMind/TWSE/yfinance 三來源 normalized 後的 parquet）轉出的。本模組
+資料庫，normalized 後的 parquet）轉出的。本模組
 逐項確認：
 
 1. **來源一致**：h5 的標的集合 ⊆ parquet 資料庫；日期範圍一致。
@@ -51,7 +51,7 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
         "# daily_pv.h5 資料來源與品質驗證",
         "",
         f"- h5：`{h5_path}`（{len(pv):,} 列）",
-        f"- parquet 資料庫：`{kstock_settings.normalized_dir / 'daily'}`（kstock 台股日K，入庫來源 FinMind/TWSE/yfinance）",
+        f"- parquet 資料庫：`{kstock_settings.normalized_dir / 'daily'}`（kstock 台股日K，入庫來源證交所／櫃買中心，早期少數列為舊來源）",
         "",
         "| # | 檢查項 | 結果 |",
         "|---|---|---|",
@@ -73,7 +73,7 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
     _add("日期範圍", True, f"{dt_min:%Y-%m-%d} ~ {dt_max:%Y-%m-%d}")
 
     # ── 2. 與 parquet 資料庫對帳 ──
-    # 以代碼對帳，不看市場別：舊 h5 的市場別可能與官方不同（FinMind 舊列一律標 TSE）
+    # 以代碼對帳，不看市場別：舊 h5 的市場別可能與官方不同（舊來源的列一律標 TSE）
     daily = _load_parquet_daily()
     db = daily.select("symbol", "date", "close", "volume_shares").to_pandas()
     db["date"] = pd.to_datetime(db["date"])
@@ -176,7 +176,7 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
 
     # 復權價日跳動：台股漲跌停 10%，>60% 必為異常。
     # 先排除「停牌 0 收盤」相鄰的跳動（上游停牌資料，見 close≤0 檢查項），
-    # 剩餘者為除權息未回調等真異常（FinMind 事件法下應為 0）。
+    # 剩餘者為除權息未回調等真異常。
     close_s = pv_sorted["$close"]
     adj_close = close_s * pv_sorted["$factor"]
     adj_ret = adj_close.groupby(level="instrument").pct_change(fill_method=None)
@@ -191,7 +191,7 @@ def verify_daily_pv(h5_path: Path | None = None) -> str:
     residual = (
         "官方復權後仍殘留者，多為官方查不到的期間（見 README 復權來源）"
         if official
-        else "殘留者通常為減資/股票分割/面額變更（FinMind TaiwanStockCapitalReductionReferencePrice / ParValueChange 可再涵蓋）"
+        else "殘留者通常為減資/股票分割/面額變更（以官方事件重新匯出即可涵蓋）"
     )
     results.append(
         (

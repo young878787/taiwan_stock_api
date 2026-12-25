@@ -1,4 +1,4 @@
-"""`export-h5` 的官方事件復權、舊來源失敗處理，以及 `export-mcap100`。
+"""`export-h5` 的官方事件復權，以及 `export-mcap100`。
 
 手算案例：復權後事件日報酬必須等於「當日收盤 / 官方參考價 - 1」。
 """
@@ -14,7 +14,6 @@ import polars as pl
 import pytest
 
 from conftest import make_daily_bars
-from kstock.adapters.finmind import FinMindAdapter
 from kstock.config.settings import Settings
 from kstock.models.schema import TABLE_DTYPES
 from kstock.storage.market import MarketStore
@@ -28,7 +27,6 @@ DATES = ["2024-07-01", "2024-07-02", "2024-07-03"]
 def settings(test_settings, monkeypatch) -> Settings:
     monkeypatch.setattr(export_h5, "kstock_settings", test_settings)
     monkeypatch.setattr(export_mcap, "kstock_settings", test_settings)
-    monkeypatch.setattr(export_h5.time, "sleep", lambda _seconds: None)
     return test_settings
 
 
@@ -76,15 +74,13 @@ def test_official_adjustment_matches_reference_price(settings, tmp_path):
     frame = pd.read_hdf(full.path, key="data")
     assert frame.xs(pd.Timestamp(DATES[0]), level="datetime")["$factor"].tolist() == [1.0] * 4
     assert frame.xs("TSE2201", level="instrument")["$factor"].tolist() == pytest.approx([1.0, 0.5, 0.5])
-    assert full.n_adjusted == 3 and full.failed == ()
+    assert full.n_adjusted == 3
     # debug 版是正式版的子集，因子一致
     assert debug.n_symbols == 1
     pd.testing.assert_frame_equal(
         pd.read_hdf(debug.path, key="data"), frame[frame.index.get_level_values("instrument") == "TSE0050"]
     )
-    readme = (full.path.parent / "README.md").read_text(encoding="utf-8")
     assert export_h5.read_adjust_note(full.path).startswith("official")
-    assert "yfinance" not in readme
 
 
 def test_official_without_events_fails_and_writes_nothing(settings, tmp_path):
@@ -117,46 +113,6 @@ def test_readme_lists_periods_official_source_cannot_query(settings, tmp_path):
     note = export_h5.read_adjust_note(full.path)
     assert "2011-01-01 以前查不到" in note  # 上市減資
     assert "2013-01-01 以前查不到" in note  # 上櫃減資
-
-
-def _many_symbols(settings: Settings, count: int) -> None:
-    frames = [make_daily_bars(f"{1000 + i}", DATES[:2], [10.0, 10.0]) for i in range(count)]
-    MarketStore(settings_=settings).write_normalized("daily", pl.concat(frames))
-
-
-def _failing_finmind(monkeypatch, bad: set[str]) -> None:
-    def fetch_rows(self, dataset, data_id, start_date):
-        if data_id in bad:
-            raise RuntimeError("402 too many requests")
-        return []
-
-    monkeypatch.setattr(FinMindAdapter, "fetch_rows", fetch_rows)
-
-
-def test_finmind_failures_above_one_percent_abort(settings, tmp_path, monkeypatch):
-    _many_symbols(settings, 2)
-    _failing_finmind(monkeypatch, {"1001"})
-    with pytest.raises(RuntimeError, match="抓取失敗 1/2 檔.*TSE1001"):
-        _export(tmp_path, adjust_source="finmind")
-    assert not (tmp_path / "full").exists()
-
-
-def test_finmind_failures_within_one_percent_are_listed(settings, tmp_path, monkeypatch):
-    _many_symbols(settings, 100)
-    _failing_finmind(monkeypatch, {"1042"})
-    full, _debug = _export(tmp_path, adjust_source="finmind")
-    assert full.failed == ("TSE1042",)
-    note = export_h5.read_adjust_note(full.path)
-    assert note.startswith("finmind") and "TSE1042" in note and "減資" in note
-
-
-def test_yfinance_empty_history_counts_as_failure(settings, tmp_path, monkeypatch):
-    fake = ModuleType("yfinance")
-    fake.Ticker = lambda _symbol: type("T", (), {"history": lambda self, **_kw: pd.DataFrame()})()
-    monkeypatch.setitem(sys.modules, "yfinance", fake)
-    _many_symbols(settings, 2)
-    with pytest.raises(RuntimeError, match="yfinance.*抓取失敗 2/2 檔"):
-        _export(tmp_path, adjust_source="yfinance")
 
 
 def test_no_adjust_is_recorded_in_readme(settings, tmp_path):

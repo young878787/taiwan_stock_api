@@ -11,11 +11,8 @@ fin_factor 期望的格式，並透過環境變數把 ``FACTOR_CoSTEER_DATA_FOLD
 - MultiIndex ``(datetime, instrument)``，instrument 為 ``{market}{symbol}``（如 ``TSE2330``）
 - 欄位 ``$open $close $high $low $volume $factor``（$volume 為股；$factor 為累積復權因子）
 
-復權來源（``--adjust-source``，實際使用的來源寫進資料夾的 README.md）：
-
-- ``official``（預設）：正本 ``adj_event``（官方除權息、減資、面額變更、分割），以
-  :func:`kstock.serving.adjust.backward_factors` 向後復權；事件涵蓋不足即報錯，不退回其他來源。
-- ``finmind``／``yfinance``：舊來源，須明確指定；抓取失敗超過 1% 即報錯。
+復權來源（寫進資料夾的 README.md）：正本 ``adj_event``（官方除權息、減資、面額變更、分割），以
+:func:`kstock.serving.adjust.backward_factors` 向後復權；事件涵蓋不足即報錯。``--no-adjust`` 則不復權。
 
 用法::
 
@@ -26,13 +23,10 @@ fin_factor 期望的格式，並透過環境變數把 ``FACTOR_CoSTEER_DATA_FOLD
 from __future__ import annotations
 
 import sys
-import time
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
-from typing import Any
 
-import numpy as np
 import pandas as pd
 import polars as pl
 
@@ -46,7 +40,6 @@ from qlab.universe import MARKET_PREFIX, legacy_universe_warning
 PRICE_COLUMNS = ["$open", "$close", "$high", "$low", "$volume", "$factor"]
 _NOTE_PREFIX = "- 復權來源："
 UNRECORDED_NOTE = "來源 h5 未記錄（舊版匯出，可能不含減資／分割復權）；請重跑 export-h5"
-_MAX_FAILED_RATIO = 0.01
 # 事件表的首末日與日K首末日最多差這麼多天（全市場幾乎每週都有事件）
 _COVERAGE_SLACK_DAYS = 90
 
@@ -64,7 +57,6 @@ class ExportReport:
     end: str
     n_adjusted: int = 0  # 期間內 $factor 不為 1 的標的數
     note: str = ""  # 實際使用的復權來源（同 README）
-    failed: tuple[str, ...] = ()  # 舊來源抓取失敗、$factor 為 1.0 的標的
     missing: tuple[str, ...] = ()  # 市值名單中、來源資料集沒有的代碼
 
 
@@ -85,129 +77,6 @@ def _load_daily() -> pl.DataFrame:
     return with_latest_market(pl.read_parquet(files))
 
 
-def _fetch_adjust_factors(
-    symbols: list[tuple[str, str]], start: str, end: str
-) -> tuple[dict[str, pd.Series], list[str]]:
-    """用 yfinance 逐標的計算復權因子（Adj Close / Close）。
-
-    回傳 ({instrument: factor_series_by_date}, 抓取失敗的 instrument)。
-    例外與空回應都算失敗（yfinance 限流時回空表而不拋例外）。
-    """
-    from kstock.adapters.yfinance import yf_symbol
-
-    try:
-        import yfinance as yf
-    except ImportError as exc:
-        raise RuntimeError("未安裝 yfinance，無法使用 --adjust-source yfinance") from exc
-
-    out: dict[str, pd.Series] = {}
-    failed: list[str] = []
-    for market, sym in symbols:
-        ysym = yf_symbol(sym, market)
-        instrument = f"{market}{sym}"
-        try:
-            h = yf.Ticker(ysym).history(start=start, end=end, auto_adjust=False)
-            if h is None or len(h) == 0 or "Adj Close" not in h.columns:
-                failed.append(instrument)
-                continue
-            factor = (h["Adj Close"] / h["Close"]).dropna()
-            if len(factor) == 0:
-                failed.append(instrument)
-                continue
-            factor.index = pd.to_datetime(factor.index).date
-            out[instrument] = factor
-        except Exception:
-            failed.append(instrument)
-    return out, failed
-
-
-def _num(value: Any) -> float:
-    """FinMind 欄位 → float（空字串/None/非數字回 0）。"""
-    try:
-        f = float(value)
-    except (TypeError, ValueError):
-        return 0.0
-    return f if f == f else 0.0  # NaN 防禦
-
-
-def _fetch_dividend_events(
-    symbols: list[tuple[str, str]], start: str
-) -> tuple[dict[str, list[tuple[Any, float, float]]], list[str]]:
-    """用 FinMind ``TaiwanStockDividend`` 抓除權息事件。
-
-    回傳 ({instrument: [(ex_date, cash_per_share, stock_ratio), ...]}, 抓取失敗的 instrument)：
-    - ex_date：除權息交易日（現金/股票股利擇一有值即為事件日）
-    - cash_per_share：每股現金股利（元）
-    - stock_ratio：每股配股率（股）；FinMind 股票股利欄位以面額 10 元記載 → /10
-    沒有事件的標的不會出現在 dict（factor=1.0）；抓取失敗另外列出，由呼叫端決定是否中止。
-    """
-    from kstock.adapters.finmind import FinMindAdapter
-
-    adapter = FinMindAdapter()
-    out: dict[str, list[tuple[Any, float, float]]] = {}
-    failed: list[str] = []
-    for market, sym in symbols:
-        instrument = f"{market}{sym}"
-        try:
-            rows = adapter.fetch_rows("TaiwanStockDividend", data_id=sym, start_date=start)
-        except Exception:
-            failed.append(instrument)
-            continue
-        events = []
-        for r in rows:
-            cash = _num(r.get("CashEarningsDistribution")) + _num(r.get("CashStatutorySurplus"))
-            stock = _num(r.get("StockEarningsDistribution")) + _num(r.get("StockStatutorySurplus"))
-            ratio = stock / 10.0  # 面額 10 元 → 配股率
-            ex = r.get("CashExDividendTradingDate") or r.get("StockExDividendTradingDate")
-            if not ex:
-                continue
-            try:
-                ex_date = datetime.strptime(ex, "%Y-%m-%d").date()
-            except (TypeError, ValueError):
-                continue
-            if cash <= 0 and ratio <= 0:
-                continue
-            events.append((ex_date, cash, ratio))
-        if events:
-            out[instrument] = sorted(events, key=lambda e: e[0])
-        time.sleep(0.1)  # 禮貌性節流（FinMind 有頻率限制）
-    return out, failed
-
-
-def _dividend_factor_column(
-    pdf: pd.DataFrame, events_map: dict[str, list[tuple[Any, float, float]]]
-) -> pd.Series:
-    """由除權息事件計算逐列復權因子（向後調整：最新日期 factor=1）。
-
-    除權息參考價公式：ref = (prev_close - cash) / (1 + stock_ratio)，
-    單次調整因子 f = ref / prev_close；所有早於除息日的日期累積乘上 f，
-    使 adj = close × factor 在除息日平滑（與 yfinance 的回調語意一致）。
-    """
-    factor = pd.Series(1.0, index=pdf.index, name="$factor")
-    for inst, events in events_map.items():
-        mask = pdf["instrument"] == inst
-        sub = pdf.loc[mask].sort_values("datetime")
-        dates = sub["datetime"].dt.date.to_numpy()
-        closes = sub["close"].to_numpy(dtype=float)
-        fac = np.ones(len(sub))
-        for ex_date, cash, ratio in events:
-            idx = int(np.searchsorted(dates, ex_date))
-            # 前一個有效收盤（停牌 0 收盤跳過）
-            j = idx - 1
-            while j >= 0 and not (closes[j] > 0):
-                j -= 1
-            if j < 0:
-                continue
-            prev_close = closes[j]
-            if prev_close <= cash / 10:  # 極端防禦：參考價不應為負或近零
-                continue
-            f = (1.0 - cash / prev_close) / (1.0 + ratio)
-            f = min(max(f, 0.05), 1.0)  # 除權息只會讓參考價低於前收盤
-            fac[:idx] *= f
-        factor.loc[sub.index] = fac
-    return factor
-
-
 def official_factor_column(symbols: pd.Series, dates: pd.Series, events: pl.DataFrame) -> pd.Series:
     """逐列的官方向後復權因子（最早價＝真實價）；沒有事件的代碼為 1.0。
 
@@ -224,10 +93,7 @@ def official_factor_column(symbols: pd.Series, dates: pd.Series, events: pl.Data
 
 def _require_event_coverage(events: pl.DataFrame, start: date, end: date) -> None:
     """事件表要蓋住日K期間；缺的部分會靜默變成 factor=1.0，所以直接報錯。"""
-    hint = (
-        f"請停 daemon 後回補：`uv run python -m kstock.backfill --official --tables adj_event --start {start}`；"
-        "要改用舊來源須明確指定 --adjust-source finmind|yfinance"
-    )
+    hint = f"請停 daemon 後回補：`uv run python -m kstock.backfill --official --tables adj_event --start {start}`"
     if events.is_empty():
         raise AdjustCoverageError(f"正本 adj_event 是空的，無法以官方事件復權。{hint}")
     first, last = events["ex_date"].min(), events["ex_date"].max()
@@ -258,51 +124,8 @@ def _official_adjustment(pdf: pd.DataFrame) -> tuple[pd.Series, str]:
     return official_factor_column(pdf["symbol"], pdf["datetime"].dt.date, events), note
 
 
-def _require_few_failures(source: str, failed: list[str], total: int) -> str:
-    """失敗超過 1% 就中止；否則回傳要附在復權來源後的失敗清單。"""
-    if not failed:
-        return ""
-    listed = "、".join(failed[:20]) + ("…" if len(failed) > 20 else "")
-    if len(failed) > total * _MAX_FAILED_RATIO:
-        raise RuntimeError(
-            f"{source} 復權資料抓取失敗 {len(failed)}/{total} 檔（超過 {_MAX_FAILED_RATIO:.0%}），"
-            f"不寫出資料集（失敗標的的 $factor 會是 1.0）：{listed}"
-        )
-    return f"；抓取失敗（$factor=1.0）{len(failed)} 檔：{listed}"
-
-
-def _finmind_adjustment(pdf: pd.DataFrame) -> tuple[pd.Series, str, list[str]]:
-    sym_list = list(pdf[["market", "symbol"]].drop_duplicates().itertuples(index=False, name=None))
-    events, failed = _fetch_dividend_events(sym_list, pdf["datetime"].min().strftime("%Y-%m-%d"))
-    tail = _require_few_failures("finmind", failed, len(sym_list))
-    note = "finmind（TaiwanStockDividend 除權息；不含減資、面額變更、分割、現金增資）" + tail
-    return _dividend_factor_column(pdf, events), note, failed
-
-
-def _yfinance_adjustment(pdf: pd.DataFrame) -> tuple[pd.Series, str, list[str]]:
-    sym_list = list(pdf[["market", "symbol"]].drop_duplicates().itertuples(index=False, name=None))
-    start = pdf["datetime"].min().strftime("%Y-%m-%d")
-    end = (pdf["datetime"].max() + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-    adj_map, failed = _fetch_adjust_factors(sym_list, start, end)
-    tail = _require_few_failures("yfinance", failed, len(sym_list))
-    factor = pd.Series(1.0, index=pdf.index, name="$factor")
-    for mkt, sym in sym_list:
-        inst = f"{mkt}{sym}"
-        fs = adj_map.get(inst)
-        if fs is not None:
-            mask = pdf["instrument"] == inst
-            dates = pdf.loc[mask, "datetime"].dt.date
-            # yfinance 缺日（兩地假期不同步等）用前後已知因子帶入；
-            # 直接 fillna(1.0) 會在復權序列製造單日跳洞（factor≈0.34 的標的突然回 1.0）
-            mapped = dates.map(fs).ffill().bfill()
-            factor.loc[mask] = mapped.fillna(1.0).values
-    return factor, "yfinance（Adj Close / Close）" + tail, failed
-
-
-def _build_daily_pv(
-    df: pl.DataFrame, adjust: bool, adjust_source: str
-) -> tuple[pd.DataFrame, str, list[str]]:
-    """(daily_pv 長表, 復權來源說明, 抓取失敗標的)。"""
+def _build_daily_pv(df: pl.DataFrame, adjust: bool) -> tuple[pd.DataFrame, str]:
+    """(daily_pv 長表, 復權來源說明)。"""
     pdf = df.to_pandas()
     instrument = pdf["market"].str.cat(pdf["symbol"], sep="")
     pdf = pdf.assign(
@@ -316,33 +139,25 @@ def _build_daily_pv(
             "instrument": instrument,
         }
     )
-    failed: list[str] = []
-    if not adjust:
-        factor, note = pd.Series(1.0, index=pdf.index), "未復權（--no-adjust，$factor=1.0）"
-    elif adjust_source == "official":
+    if adjust:
         factor, note = _official_adjustment(pdf)
-    elif adjust_source == "finmind":
-        factor, note, failed = _finmind_adjustment(pdf)
-    elif adjust_source == "yfinance":
-        factor, note, failed = _yfinance_adjustment(pdf)
     else:
-        raise ValueError(f"未知的復權來源：{adjust_source}")
+        factor, note = pd.Series(1.0, index=pdf.index), "未復權（--no-adjust，$factor=1.0）"
     pdf["$factor"] = factor
     out = pdf.set_index(["datetime", "instrument"])[PRICE_COLUMNS].sort_index()
-    return out, note, failed
+    return out, note
 
 
 def to_daily_pv(
     df: pl.DataFrame,
     max_symbols: int | None = None,
     adjust: bool = True,
-    adjust_source: str = "official",
 ) -> pd.DataFrame:
     """台股日K Polars DataFrame → fin_factor 期望的 pandas 格式（含復權因子）。"""
     if max_symbols is not None:
         keep = df["symbol"].unique().sort()[:max_symbols]
         df = df.filter(pl.col("symbol").is_in(keep))
-    return _build_daily_pv(df, adjust, adjust_source)[0]
+    return _build_daily_pv(df, adjust)[0]
 
 
 def readme_text(note: str) -> str:
@@ -414,18 +229,16 @@ def export_daily_pv(
     debug_dir: Path | None = None,
     debug_symbols: int = 20,
     adjust: bool = True,
-    adjust_source: str = "official",
 ) -> tuple[ExportReport, ExportReport]:
     """產出台股版 daily_pv.h5（正式版 + debug 子集）與資料說明 README.md。
 
-    ``adjust_source``：official（預設，正本 ``adj_event``）、finmind 或 yfinance（舊來源）。
     因子只算一次，debug 版是正式版的子集；復權資料不足時在寫任何檔案前就報錯。
     """
     df = _load_daily()
     base = output_dir or kstock_settings.data_dir / "qlab" / "factor_source_data_tw"
     dbg = debug_dir or kstock_settings.data_dir / "qlab" / "factor_source_data_tw_debug"
 
-    pv, note, failed = _build_daily_pv(df, adjust, adjust_source)
+    pv, note = _build_daily_pv(df, adjust)
     keep = df["symbol"].unique().sort()[:debug_symbols].to_list()
     debug_pv = pv[pv.index.get_level_values("instrument").str.replace(MARKET_PREFIX, "", regex=True).isin(keep)]
 
@@ -445,7 +258,6 @@ def export_daily_pv(
                 end=str(dts.max().date()),
                 n_adjusted=n_adj,
                 note=note,
-                failed=tuple(failed),
             )
         )
     return reports[0], reports[1]
@@ -453,7 +265,7 @@ def export_daily_pv(
 
 _README_TW = """# 台股日K資料（daily_pv.h5）
 
-由 kstock `data/normalized/daily`（證交所／櫃買中心與 FinMind）轉換而來，取代 RD-Agent 預設的 qlib 中國 A 股資料。
+由 kstock `data/normalized/daily`（證交所／櫃買中心，早期少數列為舊來源）轉換而來，取代 RD-Agent 預設的 qlib 中國 A 股資料。
 
 - index：`(datetime, instrument)`；instrument 為 `{market}{symbol}`（TSE=上市、OTC=上櫃），例如 `TSE2330`。
 - `$open/$close/$high/$low`：新台幣元，**未復權原始價**。
