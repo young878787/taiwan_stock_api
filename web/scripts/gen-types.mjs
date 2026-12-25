@@ -29,8 +29,8 @@ const GROUPS = {
   user: ["api/drawing_event", "api/drawing_ops_request", "api/drawing_ops_response", "api/layout", "api/layout_list", "api/watchlist", "api/watchlist_list", "drawing"],
   system: ["api/alerts", "api/job_runs", "api/logs", "api/system_status", "log_event"],
   research: ["api/backtest_job_v1", "api/backtest_result_v1", "api/strategies_v1", "api/research_reports", "api/research_report", "strategy_spec_v1", "api/market_cap"],
-  backtest: ["api/backtest_job", "api/backtest_list", "api/backtest_result", "api/backtest_trades", "api/backtest_update", "api/optimize_result", "api/strategies",
-    "optimize_spec", "strategy_blocks", "strategy_spec"],
+  backtest: ["api/backtest_job", "api/backtest_list", "api/backtest_result", "api/backtest_trades", "api/backtest_update", "strategy_spec"],
+  strategy: ["api/optimize_result", "api/strategies", "optimize_spec", "strategy_blocks"],
 };
 
 /** 預設型別名＝檔名轉 PascalCase；這裡只列例外。 */
@@ -105,7 +105,7 @@ const OPENAPI_COMPARED = [
  */
 const OPENAPI_OMITTED = { StrategySpec: "params", BacktestJob: "spec" };
 /** 只有定義、OpenAPI 沒有對應元件。 */
-const OPENAPI_MISSING = new Set(["api/common", "api/drawing_event", ...GROUPS.backtest]); // 後者是 SSE 的 data，OpenAPI 只描述成字串
+const OPENAPI_MISSING = new Set(["api/common", "api/drawing_event", ...GROUPS.backtest, ...GROUPS.strategy]); // 後者是 SSE 的 data，OpenAPI 只描述成字串
 
 const pascal = (s) => s.split(/[_\-/]/).map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join("");
 
