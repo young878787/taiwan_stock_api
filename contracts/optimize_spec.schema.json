@@ -168,7 +168,7 @@
     },
     "path": {
       "type": "string",
-      "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$"
+      "pattern": "^(entry|ranking|weight|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$"
     }
   }
 }

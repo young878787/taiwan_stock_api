@@ -129,6 +129,7 @@ PEEKS = {
     "讀隔天的大盤": entry_only("np.roll(data.market, -1, axis=0) > data.market"),
     "同產業全期平均": entry_only("data['close'] > np.nanmean(ta.group_mean(data['close'], data.industry, data.members), axis=0)"),
     "ATR 讀隔天": entry_only("data['close'] > 1") + "\n    def exit(self, data):\n        return np.roll(ta.atr(data['high'], data['low'], data['close'], 5), -1, axis=0) > data['close'] * 0.03\n",
+    "權重讀隔天": entry_only("data['close'] > 1") + "\n    def weight(self, data):\n        return np.roll(data['close'], -1, axis=0) / data['close']\n",
     "排名讀隔天": entry_only("data['close'] > 1") + "\n    def rank(self, data):\n        return np.roll(data['close'], -1, axis=0) / data['close']\n",
 }
 

@@ -24,7 +24,7 @@ from kstock.backtest.strategy.errors import StrategyProblem, code_problem
 from kstock.backtest.strategy.params import Parameter
 
 FILE_NAME = "strategy.py"
-METHODS = ("entry", "exit", "rank")
+METHODS = ("entry", "exit", "rank", "weight")
 REENTRY = ("after_reset", "immediate")
 
 
@@ -47,6 +47,11 @@ SETTINGS: dict[str, Setting] = {
 }
 _PLAIN = ("timeframe", "reentry", "ordered", *SETTINGS)
 _RESERVED = {*_PLAIN, *METHODS, "order"}
+_ONE_TRADE = "一檔股票只買進一次、一次全部賣出，不支援分批停利與加碼；想保住獲利用 profit_lock 或 breakeven，想調整大小用 weight 在進場時決定"
+_UNSUPPORTED = {  # 寫了不會有作用的名稱，直接說明
+    **dict.fromkeys(("add", "scale_in", "scale_out", "adjust_trade_position"), _ONE_TRADE),
+    "max_weight": "單檔上限寫在 config.toml 最上層，或用 --max-weight",
+}
 _NAME = re.compile(r"[a-z][a-z0-9_]{0,40}")
 
 
@@ -148,12 +153,14 @@ def _describe(path: Path, source: bytes, cls: type[Strategy]) -> Definition:
     # 依寫在類別裡的先後，父類別在前
     members = {name: getattr(cls, name) for base in reversed(cls.__mro__) for name in vars(base) if not name.startswith("_")}
     for name, value in members.items():
+        if name in _UNSUPPORTED:
+            raise StrategyProblem(f"不能用 {name}：{_UNSUPPORTED[name]}")
         if name not in _RESERVED and not isinstance(value, Parameter):
             _maybe_typo(name)
     if not callable(members.get("entry")):
         raise StrategyProblem("要寫 entry(self, data)，回傳進場條件")
-    for name in ("exit", "rank"):
-        if name in members and not callable(members[name]):
+    for name in METHODS[1:]:
+        if name in members and not isinstance(members[name], Parameter) and not callable(members[name]):
             raise StrategyProblem(f"{name} 必須是方法")
     if cls.timeframe not in TIMEFRAMES:
         raise StrategyProblem(f"timeframe 必須是 {'、'.join(TIMEFRAMES)} 其中之一，收到 {cls.timeframe!r}")

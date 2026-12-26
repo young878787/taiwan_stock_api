@@ -19,7 +19,8 @@ from kstock.backtest.panel.fields import ATTRIBUTES, FIELDS
 from kstock.backtest.strategy.errors import StrategyProblem, code_problem, suggest
 from kstock.backtest.strategy.loader import SETTINGS, Definition
 
-_KINDS = {"entry": ("entry", "進場"), "exit": ("exit", "出場"), "rank": ("ranking", "排名")}
+_KINDS = {"entry": ("entry", "進場"), "exit": ("exit", "出場"), "rank": ("ranking", "排名"), "weight": ("weight", "權重")}
+NUMERIC = {"rank": "分數", "weight": "倍數"}  # 回傳數字的方法，其餘回傳布林
 _KEEP = 2  # 同時留幾份面板的名單：正式的一份，加上截斷檢查用的一份
 
 
@@ -131,14 +132,14 @@ class Method:
             raise StrategyProblem(f"{where}：要回傳「日期 × 股票」的矩陣，收到 {type(out).__name__}")
         if out.shape != shape:
             raise StrategyProblem(f"{where}：回傳的形狀是 {out.shape}，應該是 {shape}（日期數, 股票數）")
-        if self.name != "rank":
+        if self.name not in NUMERIC:
             if out.dtype != np.bool_:
                 raise StrategyProblem(f"{where}：要回傳布林矩陣（條件是否成立），收到 {out.dtype}")
             return out
         if out.dtype.kind not in "fiu":
-            raise StrategyProblem(f"{where}：要回傳數字矩陣（分數），收到 {out.dtype}")
+            raise StrategyProblem(f"{where}：要回傳數字矩陣（{NUMERIC[self.name]}），收到 {out.dtype}")
         out = out.astype(np.float64, copy=False)
-        return np.where(np.isfinite(out), out, np.nan)  # 除以 0 得到的無限大不能排第一
+        return np.where(np.isfinite(out), out, np.nan)  # 除以 0 得到的無限大不能排第一，也不能當倍數
 
 
 class Converted:
@@ -199,12 +200,13 @@ class Converted:
             "timeframe": self.definition.cls.timeframe,
             "entry": self.call("entry", values),
             "ranking": self.call("rank", values) if "rank" in self.methods else None,
+            "weight": self.call("weight", values) if "weight" in self.methods else None,
             "exits": [leave, *({"block": block, "params": params} for block, params in built_in.items())],
         }
 
     def paths(self, settings: Mapping[str, Any]) -> dict[str, list[str]]:
         """參數或出場設定 → 在 `strategy_spec` 裡的位置；進場與出場都用到的參數有兩個位置。"""
-        places = {"entry": "entry", "exit": "exits.0", "rank": "ranking"}
+        places = {"entry": "entry", "exit": "exits.0", "rank": "ranking", "weight": "weight"}
         found: dict[str, list[str]] = {name: [] for name in self.definition.params}
         for method, used in self.definition.uses.items():
             for name in used:

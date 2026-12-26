@@ -37,7 +37,7 @@ _TABLES: dict[str, tuple[str, ...] | None] = {
     "optimize": OPTIMIZE_KEYS,
     "stocks": ("symbols",),
 }
-_TOP = ("capital_twd", "max_positions")
+_TOP = ("capital_twd", "max_positions", "max_weight")
 _NAMED = re.compile(r"(top|liquid)([0-9]{1,6})")
 _SYMBOL_FORMS = '["2330", "2317"]（自己指定，最多 50 檔）、"top100"（市值前 100 名）、"liquid100"（成交金額前 100 名）、"all"（全部上市櫃普通股）'
 
@@ -173,7 +173,7 @@ class Request:
 
     def document(self, rules: Mapping[str, Any], start: str, end: str) -> dict[str, Any]:
         """`strategy_spec` 契約的內容。"""
-        portfolio = {"max_positions": self.config["max_positions"]} if "max_positions" in self.config else {}
+        portfolio = {name: self.config[name] for name in ("max_positions", "max_weight") if name in self.config}
         capital = {"capital_twd": self.config["capital_twd"]} if "capital_twd" in self.config else {}
         return {
             "schema_version": 2,
@@ -192,6 +192,7 @@ class Request:
         return {
             "capital_twd": spec["capital_twd"],
             "max_positions": spec["portfolio"]["max_positions"],
+            **({"max_weight": limit} if (limit := spec["portfolio"]["max_weight"]) else {}),
             "stocks": {"symbols": self.symbols},
             "period": spec["period"],
             "execution": spec["execution"],
@@ -205,7 +206,7 @@ class Request:
 
 def build(target: str, settings: Settings, *, config: str | None = None, overrides: Mapping[str, Any] | None = None,
           assignments: Sequence[str] = ()) -> Request:
-    """`overrides`：`symbols`、`start`、`end`、`capital_twd`、`slippage_bps`、`price_limits`；`assignments`：`--set` 的內容。"""
+    """`overrides`：`symbols`、`start`、`end`、`capital_twd`、`slippage_bps`、`price_limits`、`max_weight`；`assignments`：`--set` 的內容。"""
     folder = locate(target, settings)
     definition = load(folder.path / FILE_NAME)
     path = _config_path(folder, config)
@@ -226,8 +227,10 @@ def build(target: str, settings: Settings, *, config: str | None = None, overrid
         if name in changed:
             given["period"][name] = changed[name]
     given["execution"] |= {name: changed[name] for name in ("slippage_bps", "price_limits") if name in changed}
-    if "capital_twd" in changed:
-        given["capital_twd"] = changed["capital_twd"]
+    given |= {name: changed[name] for name in ("capital_twd", "max_weight") if name in changed}
+    if "max_weight" in given and "weight" not in definition.uses:
+        source = "--max-weight" if "max_weight" in changed else f"{path} 的 max_weight"
+        raise StrategyProblem(f"{source}：單檔上限要搭配 {definition.path} 裡的 weight 方法；沒有 weight 時每檔平均分配，上限不會有作用")
 
     values = {name: param.default for name, param in definition.params.items()}
     exits: dict[str, Any] = {n: v.default if isinstance(v, Parameter) else v for n, v in definition.settings.items()}
@@ -299,7 +302,7 @@ def _field(loc: Sequence[str | int], request: Request) -> str:
     if head in ("period", "execution", "cost"):
         return f"[{head}] {rest[0]}" if rest else f"[{head}]"
     if head == "portfolio":
-        return "[exits] reentry" if rest[:1] == ["reentry"] else "max_positions"
+        return "[exits] reentry" if rest[:1] == ["reentry"] else rest[0] if rest else "max_positions"
     if head == "universe":
         return "[stocks] symbols"
     if head in ("validation", "constraints", "objective", "max_trials", "seed", "space", "ordered"):

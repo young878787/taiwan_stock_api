@@ -38,6 +38,7 @@ class Settings:
     stale_exit_gain: float | None = None
     time_exit: int | None = None
     time_exit_gain: float | None = None
+    max_weight: float = 1.0  # 單檔買進金額占當時權益的上限；1＝只受現金限制
     price_limits: bool = False  # 漲停買不到、跌停賣不掉；開啟時 `run` 要給漲跌停價
 
     def without_exits(self) -> Settings:
@@ -66,6 +67,7 @@ class Settings:
             stale_gain=self.stale_exit_gain,
             time=self.time_exit,
             time_gain=self.time_exit_gain,
+            max_weight=self.max_weight,
         )
 
 
@@ -93,7 +95,7 @@ class Market:
 
 @dataclass(frozen=True)
 class Signals:
-    """矩陣為 [交易日, 標的]、C 順序；`score` 為 None 時依代碼排序。"""
+    """矩陣為 [交易日, 標的]、C 順序；`score` 為 None 時依代碼排序，`weight` 為 None 時平均分配。"""
 
     day: np.ndarray
     state: np.ndarray
@@ -101,6 +103,7 @@ class Signals:
     leave: np.ndarray
     pool: np.ndarray
     score: np.ndarray | None = None
+    weight: np.ndarray | None = None  # 每檔金額的倍數，1＝平均分配的一份；NaN 或 ≤ 0 不買
     # 平均真實區間（復權價），[交易日, 標的]、Fortran 順序；`atr_stop` 看訊號日、`atr_trail` 看當日
     atr_stop: np.ndarray | None = None
     atr_trail: np.ndarray | None = None
@@ -111,6 +114,7 @@ class Outcome:
     equity: np.ndarray
     cash: np.ndarray
     holding: np.ndarray
+    largest: np.ndarray  # 每日市值最大的一檔
     trades: np.ndarray
     unfilled: np.ndarray
 
@@ -143,6 +147,7 @@ def run(
     if settings.price_limits and limits is None:
         raise ValueError("開啟漲跌停模擬時要給漲跌停價")
     unused = np.empty((0, 0))
+    weight = unused if signals.weight is None else signals.weight
     up, down = limits if settings.price_limits else (unused, unused)
     risks = []
     for name in ("atr_stop", "atr_trail"):
@@ -155,7 +160,7 @@ def run(
             first, last, MODES[settings.execution],
             market.open.T, market.high.T, market.low.T, market.close.T, market.factor.T, market.final.T, market.priced,
             market.commission * discount, market.tax, market.category,
-            signals.day, signals.state, signals.allow, signals.leave, signals.pool, score,
+            signals.day, signals.state, signals.allow, signals.leave, signals.pool, score, weight,
             up.T, down.T, risks[0].T, risks[1].T,
             settings.packed(),
         )

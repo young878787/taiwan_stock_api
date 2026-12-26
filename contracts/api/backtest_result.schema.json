@@ -257,6 +257,19 @@
               "maximum": 1,
               "description": "平均持股市值占權益的比例"
             },
+            "max_position_weight": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "收盤時市值最大的一檔占權益的比例，取期間內最高的一天；2026-12 以前的結果沒有這一欄"
+            },
             "turnover_annual": {
               "type": "number",
               "minimum": 0,

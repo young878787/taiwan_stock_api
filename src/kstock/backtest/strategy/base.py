@@ -8,14 +8,15 @@ from kstock.backtest.strategy.errors import StrategyProblem
 
 
 class Strategy:
-    """買賣規則。必須寫 `entry(self, data)`；`exit(self, data)` 與 `rank(self, data)` 選配。
+    """買賣規則。必須寫 `entry(self, data)`；`exit(self, data)`、`rank(self, data)` 與 `weight(self, data)` 選配。
 
     - `entry`：回傳布林矩陣「條件成立中」。有名額時，條件還成立就會買。
     - `exit`：回傳布林矩陣「該賣」。沒有寫時，進場條件不再成立就賣。
     - `rank`：回傳分數矩陣，名額不足時先買分數高的；NaN 不買。
+    - `weight`：回傳倍數矩陣，1 是平均分配的一份、0.5 是半份，看訊號日的值；NaN 或 ≤ 0 不買。
     """
 
-    timeframe = "1d"  # 1d／1w／1mo；週、月只影響 entry，exit 與 rank 仍是日資料
+    timeframe = "1d"  # 1d／1w／1mo；週、月只影響 entry，其他方法仍是日資料
     reentry = "after_reset"  # 停損、停利、到期賣出後：after_reset 等進場條件消失過才再買；immediate 條件還在就能再買
 
     # 出場設定；None 代表不用。比率寫正數：跌 10% 停損是 0.10

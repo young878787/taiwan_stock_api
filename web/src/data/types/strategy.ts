@@ -246,7 +246,7 @@ export interface SearchAxis {
 }
 export interface StrategyBlock {
   id: string;
-  kind: "universe" | "entry" | "filter" | "ranking" | "exit";
+  kind: "universe" | "entry" | "filter" | "ranking" | "weight" | "exit";
   title: string;
   description: string;
   fields: string[];

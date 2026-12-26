@@ -86,6 +86,10 @@ export interface StrategySpec {
    */
   ranking?: BlockCall | null;
   /**
+   * 每檔金額的倍數，取訊號日的值：1＝平均分配的一份；沒有值或 ≤ 0 不買。null＝平均分配。沒有內建積木，只由 kbt 的策略產生
+   */
+  weight?: BlockCall | null;
+  /**
    * 任一成立就賣；同一種積木只能出現一次
    *
    * @maxItems 12
@@ -96,6 +100,10 @@ export interface StrategySpec {
      * 最多同時持有幾檔；每檔金額＝成交當時權益 ÷ 這個數字
      */
     max_positions?: number;
+    /**
+     * 單檔買進金額（含手續費）占成交當時權益的上限；要搭配 weight。null＝不另設上限
+     */
+    max_weight?: number | null;
     /**
      * 非反向訊號出場後：after_reset＝進場條件要先消失過才能再買同一檔；immediate＝條件還在就能再買
      */
@@ -244,6 +252,10 @@ export interface BacktestResult {
        * 平均持股市值占權益的比例
        */
       exposure: number;
+      /**
+       * 收盤時市值最大的一檔占權益的比例，取期間內最高的一天；2026-12 以前的結果沒有這一欄
+       */
+      max_position_weight?: number | null;
       /**
        * 年化換手率：買賣總額 ÷ 2 ÷ 平均權益 ÷ 年數
        */

@@ -8,6 +8,7 @@
 
 - 宇宙、進場、過濾：布林矩陣。進場回傳「條件成立中」的狀態，不是觸發的那一天。
 - 排名：分數矩陣，愈大愈優先；NaN 不參與排名。
+- 權重：倍數矩陣，1＝平均分配的一份；NaN 或 ≤ 0 不買。沒有內建的積木，只由 `kbt` 的策略產生。
 - 出場：布林矩陣（函式多收一個進場狀態 `fn(data, p, state)`），或用 `setting` 指定撮合核心的設定。
 
 進場在策略的週期（日、週、月）上計算；其他積木一律用日資料，天數都是交易日。
@@ -21,7 +22,7 @@ from typing import Any
 
 from kstock.backtest.panel.fields import ATTRIBUTES, FIELDS, latest
 
-KINDS = ("universe", "entry", "filter", "ranking", "exit")
+KINDS = ("universe", "entry", "filter", "ranking", "weight", "exit")
 
 
 @dataclass(frozen=True)

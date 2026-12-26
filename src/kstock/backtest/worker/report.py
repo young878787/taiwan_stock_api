@@ -55,8 +55,8 @@ def buy_and_hold(prepared: Prepared) -> np.ndarray:
     """同一檔、同樣成交時點與成本，一開始就買進、不賣出。"""
     shape = prepared.signals.state.shape
     always, never = np.ones(shape, dtype=np.uint8), np.zeros(shape, dtype=np.uint8)
-    signals = replace(prepared.signals, day=np.ones(shape[0], dtype=np.uint8), state=always, allow=always, leave=never, pool=always, score=None)
-    settings = replace(prepared.settings.without_exits(), max_positions=1)
+    signals = replace(prepared.signals, day=np.ones(shape[0], dtype=np.uint8), state=always, allow=always, leave=never, pool=always, score=None, weight=None)
+    settings = replace(prepared.settings.without_exits(), max_positions=1, max_weight=1.0)
     return replace(prepared, signals=signals, settings=settings).run().equity
 
 
@@ -258,6 +258,7 @@ def build(evaluator: Evaluator, spec: Mapping[str, Any], prepared: Prepared, out
                 **net,
                 "net_profit_twd": float(equity[-1] - capital),
                 "exposure": min(1.0, max(0.0, float((outcome.holding / equity).mean()))),
+                "max_position_weight": min(1.0, float((outcome.largest / equity).max())),
                 "turnover_annual": traded / 2 / float(equity.mean()) / years,
                 "total_cost_twd": commission + tax + slippage,
                 "commission_twd": commission,

@@ -222,6 +222,7 @@ export interface components {
             exposure: number;
             longest_drawdown_days: number;
             max_drawdown: number;
+            max_position_weight?: number | null;
             net_profit_twd: number;
             sharpe: number | null;
             slippage_twd: number;
@@ -311,6 +312,7 @@ export interface components {
         PortfolioSpec: {
             /** @default 1 */
             max_positions?: number;
+            max_weight?: number | null;
             /**
              * @default after_reset
              * @enum {string}
@@ -383,7 +385,7 @@ export interface components {
             description: string;
             fields: string[];
             id: string;
-            kind: "universe" | "entry" | "filter" | "ranking" | "exit";
+            kind: "universe" | "entry" | "filter" | "ranking" | "weight" | "exit";
             ordered: string[][];
             params: components["schemas"]["BlockParam"][];
             title: string;
@@ -417,6 +419,7 @@ export interface components {
              */
             timeframe?: "1d" | "1w" | "1mo";
             universe: components["schemas"]["BlockCall"];
+            weight?: components["schemas"]["BlockCall"] | null;
         };
         SymbolRow: {
             category: "stock" | "etf" | "etn" | "bond_etf";

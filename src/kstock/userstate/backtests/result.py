@@ -45,6 +45,7 @@ class CurveMetrics(ContractModel):
 class NetMetrics(CurveMetrics):
     net_profit_twd: float
     exposure: Ratio
+    max_position_weight: Ratio | None = None  # 2026-12 以前的結果沒有這一欄
     turnover_annual: NonNegative
     total_cost_twd: NonNegative
     commission_twd: NonNegative

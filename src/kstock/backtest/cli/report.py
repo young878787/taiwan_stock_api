@@ -46,6 +46,14 @@ def execution_text(execution: Mapping[str, Any]) -> str:
     return f"{EXECUTIONS[execution['price']]}；滑價 {execution['slippage_bps']:g} bps；{limits}"
 
 
+def sizing_text(config: Mapping[str, Any], fields: Mapping[str, Any]) -> str:
+    """每檔買多少；`fields` 的鍵是策略寫了哪些方法。"""
+    if "weight" not in fields:
+        return "平均分配"
+    limit = config.get("max_weight")
+    return "平均的一份 × weight 的倍數，" + (f"單檔買進不超過權益的 {limit:.1%}" if limit else "沒有設單檔上限")
+
+
 def params_text(params: Mapping[str, Any]) -> str:
     return "、".join(f"{name}={plain(value)}" for name, value in params.items()) or "無"
 
@@ -59,7 +67,7 @@ def conventions(meta: Mapping[str, Any], config: Mapping[str, Any]) -> list[str]
         f"策略：{meta['strategy']}（{meta['title']}，{TIMEFRAMES[meta['timeframe']]}）",
         f"成交：{execution_text(execution)}；每 {execution['lot']:,} 股為單位",
         f"成本：手續費 0.1425% × {cost['commission_discount']:g}，每筆最低 {cost['min_commission_twd']:g} 元；證交稅依類別與日期查表",
-        f"資金：{money(config['capital_twd'])} 元，最多同時持有 {config['max_positions']} 檔，平均分配{_idle(config)}",
+        f"資金：{money(config['capital_twd'])} 元，最多同時持有 {config['max_positions']} 檔，{sizing_text(config, meta['fields'])}{'' if 'weight' in meta['fields'] else _idle(config)}",
         f"資料版本：{meta['data_version']}；程式版本：{version}",
         f"執行：{meta['created_at']}，指令 {meta['command']}",
     ]
@@ -139,7 +147,7 @@ def _trades(result: Mapping[str, Any]) -> list[str]:
         f"完整交易 {orders['closed_trades']:,} 筆，期末仍持有 {orders['open_positions']} 檔",
         f"勝率 {share(orders['win_rate'])}、獲利因子 {number(orders['profit_factor'])}、平均每筆 {percent(orders['avg_return'], 2)}、"
         f"平均持有 {number(orders['avg_holding_days'], 1)} 個交易日",
-        f"年換手率 {number(net['turnover_annual'], 1)} 倍、平均持股比重 {share(net['exposure'])}",
+        f"年換手率 {number(net['turnover_annual'], 1)} 倍、平均持股比重 {share(net['exposure'])}{_largest(net)}",
         f"總成本 {money(net['total_cost_twd'])} 元（手續費 {money(net['commission_twd'])}、證交稅 {money(net['tax_twd'])}、滑價 {money(net['slippage_twd'])}）",
     ]
     if reasons := result["exit_reasons"]:
@@ -153,6 +161,12 @@ def _trades(result: Mapping[str, Any]) -> list[str]:
     if limited:
         out.append(f"因跌停而延後賣出 {orders['delayed_limit_down']:,} 筆")
     return out
+
+
+def _largest(net: Mapping[str, Any]) -> str:
+    """舊結果沒有這個數字。"""
+    value = net.get("max_position_weight")
+    return "" if value is None else f"、單檔最高占權益 {share(value)}（收盤市值，含買進後的漲跌）"
 
 
 def _yearly(rows: list[dict[str, Any]]) -> Table:

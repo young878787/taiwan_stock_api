@@ -62,6 +62,7 @@ def test_axes_reach_every_part_of_the_strategy():
     [
         ([{"path": "entry.nope", "values": [1, 2]}], {}, ("space", 0, "path"), "沒有這個參數"),
         ([{"path": "ranking.days", "values": [1, 2]}], {}, ("space", 0, "path"), "沒有設定排名"),
+        ([{"path": "weight.days", "values": [1, 2]}], {}, ("space", 0, "path"), "沒有設定權重"),
         ([{"path": "filters.0.days", "values": [1, 2]}], {}, ("space", 0, "path"), "沒有設定過濾"),
         ([{"path": "universe.symbols", "values": ["2330", "2317"]}], {}, ("space", 0, "path"), "代碼"),
         ([{"path": "portfolio.lot", "values": [1, 2]}], {}, ("space", 0, "path"), "不能搜尋"),

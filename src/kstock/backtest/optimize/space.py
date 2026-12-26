@@ -18,7 +18,7 @@ from kstock.backtest.blocks.check import SpecError, load_catalog, param_value, r
 from kstock.userstate.backtests.catalog import BlockParam, StrategyCatalog
 from kstock.userstate.backtests.spec import OptimizeSpec, PortfolioSpec, SearchAxis, StrategySpec
 
-_PLACES = {"universe": "宇宙", "entry": "進場", "ranking": "排名", "filters": "過濾", "exits": "出場"}
+_PLACES = {"universe": "宇宙", "entry": "進場", "ranking": "排名", "weight": "權重", "filters": "過濾", "exits": "出場"}
 _PORTFOLIO = {"max_positions": ("最多同時持有", "檔"), "reentry": ("停損停利後再進場", None)}
 
 
@@ -45,7 +45,7 @@ def _call(base: Mapping[str, Any], path: str) -> tuple[Mapping[str, Any] | None,
         index, name = int(rest[0]), rest[1]
         calls = base[place]
         return (calls[index] if index < len(calls) else None), place, name
-    return base[place], place, rest[0]
+    return base.get(place), place, rest[0]
 
 
 def _param(base: Mapping[str, Any], path: str, catalog: StrategyCatalog) -> tuple[BlockParam, str]:

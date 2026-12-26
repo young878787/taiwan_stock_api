@@ -1,5 +1,5 @@
 """回測第二版的參考實作：逐日、逐檔直譯計畫書 2.4 的 B1～B20（docs/plans 的 2026-12-25-backtest-v2），
-以及 2026-12-26-backtest-issues 新增的 B23（漲跌停）、B24（收盤判斷的內建出場）。
+以及 2026-12-26-backtest-issues 新增的 B23（漲跌停）、B24（收盤判斷的內建出場）、B25（單檔資金權重）。
 
 只用標準庫，不求效能。用途：產生 contracts/fixtures/backtest/ 的黃金樣本，並在測試與真實資料上核對
 `kstock.backtest.sim`。正式程式不得 import 本模組（rule: contract-tools-not-imported）。
@@ -7,7 +7,7 @@
 三個步驟：
 - `prepare(market)`：原始列 → 依交易日對齊的價格、復權因子、最後有價日、異常清單（B4、B5、B8、B9、B10）。
 - `limit_prices(panel, table)`：每檔每日的漲跌停價；不判定的格子為 None（B23）。`prepare` 已包含。
-- `simulate(panel, signals, settings)`：逐日撮合與記帳（B1～B3、B6、B7、B11～B20、B23、B24）。
+- `simulate(panel, signals, settings)`：逐日撮合與記帳（B1～B3、B6、B7、B11～B20、B23～B25）。
 - `summarise(...)`：計畫書 2.5 的指標。
 
 每個交易日的順序（先後會影響現金，屬於契約）：
@@ -215,8 +215,9 @@ def average_true_range(panel: dict, n: int) -> list[list]:
 
 
 class _Book:
-    def __init__(self, panel: dict, settings: dict) -> None:
+    def __init__(self, panel: dict, settings: dict, weight: list | None) -> None:
         self.p, self.s = panel, settings
+        self.weight = weight  # [標的][交易日] 的倍數；None＝平均分配
         self.cash = float(settings["capital_twd"])
         self.held: list[dict] = []  # 依買進順序
         self.waiting: list[tuple[int, int]] = []  # 停牌中的買單（標的, 訊號日），保留名額
@@ -277,6 +278,9 @@ class _Book:
         price = raw * (1.0 + self.s["slippage"])
         rate, _ = self.rates(j, t)
         target = equity / self.s["max_positions"]
+        if self.weight is not None:  # B25：取訊號日的倍數
+            target *= self.weight[j][signal_t]
+        target = min(target, equity * self.s["max_weight"])
         shares = self._size(min(target, self.cash), price, rate)
         if shares < self.s["lot"]:
             affordable = self._size(target, price, rate) >= self.s["lot"]
@@ -452,6 +456,7 @@ class _Book:
                 and signals["allow"][j][t]
                 and j not in busy
                 and j not in self.blocked
+                and (self.weight is None or (self.weight[j][t] is not None and self.weight[j][t] > 0))
             ]
         for trade in self.held:  # 每個交易日收盤都判斷，不限訊號日
             if not trade["pending"]:
@@ -464,8 +469,8 @@ class _Book:
 
 def simulate(panel: dict, signals: dict, settings: dict) -> dict:
     """`signals` 的每個矩陣都是 [標的][交易日]；`settings` 欄位見 `_Book` 的用法。"""
-    book, days = _Book(panel, settings), len(panel["sessions"])
-    equity, cash = [], []
+    book, days = _Book(panel, settings, signals.get("weight")), len(panel["sessions"])
+    equity, cash, largest = [], [], []
     for t in range(days):
         if settings["execution"] == "next_open":
             book.execute(t, panel["open"])
@@ -476,16 +481,19 @@ def simulate(panel: dict, signals: dict, settings: dict) -> dict:
         if settings["execution"] == "same_close":
             book.execute(t, panel["close"])
         book.delist(t)
-        total = book.cash
+        total, most = book.cash, 0.0
         for trade in book.held:
             if panel["close"][trade["j"]][t] is not None:
                 trade["last_t"], trade["last_close"] = t, panel["close"][trade["j"]][t]
             total += book.value(trade, t, None)
+            most = max(most, book.value(trade, t, None))
         equity.append(total)
         cash.append(book.cash)
+        largest.append(most)
     return {
         "equity": equity,
         "cash": cash,
+        "largest": largest,  # 每日市值最大的一檔
         "trades": [_trade_row(panel, trade, book, days - 1) for trade in book.trades],
         "unfilled": book.unfilled,
     }

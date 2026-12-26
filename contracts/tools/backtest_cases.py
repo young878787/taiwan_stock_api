@@ -13,10 +13,11 @@ import backtest_ref
 import indicators_ref
 
 CONTRACTS = Path(__file__).resolve().parent.parent
-RULES = [*(f"B{i}" for i in range(1, 21)), "B23", "B24"]
+RULES = [*(f"B{i}" for i in range(1, 21)), "B23", "B24", "B25"]
 SETTINGS = {
     "capital_twd": 1_000_000.0,
     "max_positions": 1,
+    "max_weight": 1.0,
     "reentry": "after_reset",
     "execution": "next_open",
     "lot": 1,
@@ -76,7 +77,7 @@ def _bits(text: str) -> list[int]:
     return [int(c) for c in text]
 
 
-def _case(name, covers, why, start, stocks, entry, *, exit=None, allow=None, pool=None, score=None, signal_day=None, **settings):
+def _case(name, covers, why, start, stocks, entry, *, exit=None, allow=None, pool=None, score=None, weight=None, signal_day=None, **settings):
     """`stocks(sessions)` 回傳標的清單；訊號字串一個字元一天，沒給的矩陣為中性值。"""
     days = len(next(iter(entry.values())))
     sessions = _sessions(start, days)
@@ -91,6 +92,8 @@ def _case(name, covers, why, start, stocks, entry, *, exit=None, allow=None, poo
         "score": [[float(v) if v is not None else None for v in (score or {}).get(s, [0.0] * days)] for s in order],
         "signal_day": _bits(signal_day or ones),
     }
+    if weight is not None:
+        signals["weight"] = [[None if v is None else float(v) for v in weight[s]] for s in order]
     return {
         "case": name,
         "covers": covers,
@@ -342,6 +345,28 @@ def _close_exit_cases() -> list[dict]:
     ]
 
 
+def _weight_cases() -> list[dict]:
+    """單檔資金權重（B25）。"""
+    return [
+        _case(
+            "weights", ["B25"],
+            "每檔金額＝權益 ÷ 檔數 × 訊號日的倍數，再受單檔上限與現金限制；沒有倍數、0 或負數不買，也不占名額；買單因停牌順延時仍用訊號日的倍數。",
+            "2020-03-02",
+            lambda d: [
+                _stock(d, "1101", [100, 100, 102, 104, 110, 110]),
+                _stock(d, "1102", [50, 50, 51, 52, 53, 50]),
+                _stock(d, "1103", [20, 20, 20, 20, 20, 20]),
+                _stock(d, "1104", [30, 30, 30, 30, 30, 30]),
+                _stock(d, "1105", [40, 40, "-", 41, 41, 41]),
+            ],
+            {"1101": "011100", "1102": "011111", "1103": "011111", "1104": "011111", "1105": "011111"},
+            exit={"1101": "000100"}, score={"1101": [5] * 6, "1102": [4] * 6, "1103": [3] * 6, "1104": [2] * 6, "1105": [1] * 6},
+            weight={"1101": [9, 0.5, 9, 9, 9, 9], "1102": [1, 3, 1, 1, 1, 1], "1103": [1, None, None, None, 1.2, 1], "1104": [1, 0, -1, 0, 0, 0], "1105": [1, 0.8, 9, 9, 9, 9]},
+            max_positions=4, max_weight=0.4,
+        ),
+    ]
+
+
 def _warmup_case() -> dict:
     """均線多頭（2、3、5 日）；1102 只有 4 個有價日，指標暖不起來，所以沒有訊號（B19）。"""
     closes = {"1101": [10, 10.2, 10.1, 10.4, 10.6, 10.8, 10.7, 10.3, 10.0, 9.8], "1102": ["-"] * 6 + [20, 21, 22, 23]}
@@ -377,7 +402,7 @@ def evaluate(case: dict) -> dict:
 
 
 def build() -> dict[str, dict]:
-    cases = _cases()
+    cases = [*_cases(), *_weight_cases()]
     missing = set(RULES) - {rule for case in cases for rule in case["covers"]}
     if missing:
         raise ValueError(f"沒有案例涵蓋：{sorted(missing)}")

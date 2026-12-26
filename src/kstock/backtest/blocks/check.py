@@ -16,7 +16,7 @@ from kstock.userstate.backtests.spec import BlockCall, StrategySpec
 from kstock.userstate.contract import Symbol
 
 FILE_NAME = "strategy_blocks.json"
-RULES_VERSION = 3  # 撮合、指標或積木的算法改變時加一：同樣的設定才會重算，不會拿到舊結果
+RULES_VERSION = 4  # 撮合、指標或積木的算法改變時加一：同樣的設定才會重算，不會拿到舊結果
 BLOCKING_EXITS = {  # 出場後進場條件要先消失過
     "stop_loss", "take_profit", "trailing_stop", "max_hold", "atr_stop", "breakeven", "profit_lock", "atr_trail", "stale_exit", "time_exit",
 }
@@ -97,7 +97,7 @@ def resolve(spec: StrategySpec, contracts_dir: Path) -> dict:
 
     result = spec.model_dump(mode="json")
     used: list[StrategyBlock] = []
-    for name in ("universe", "entry", "ranking"):
+    for name in ("universe", "entry", "ranking", "weight"):
         call = getattr(spec, name)
         if call is not None:
             block, result[name] = _call(call, name, (name,), catalog)
@@ -115,6 +115,8 @@ def resolve(spec: StrategySpec, contracts_dir: Path) -> dict:
             raise SpecError(("exits", i, "block"), "同一種出場條件只能用一次")
     if "rank_out" in exits and spec.ranking is None:
         raise SpecError(("exits", exits.index("rank_out"), "block"), "「跌出排名」要搭配排名積木")
+    if spec.portfolio.max_weight is not None and spec.weight is None:
+        raise SpecError(("portfolio", "max_weight"), "單檔上限要搭配權重（weight），否則每檔都是平均分配，不會有作用")
     if spec.entry.block == "always" and spec.portfolio.reentry == "after_reset" and BLOCKING_EXITS & set(exits):
         raise SpecError(
             ("portfolio", "reentry"),

@@ -85,10 +85,10 @@ class Data:
 
 
 def compute(block: Block, view: View, params: Mapping[str, Any], state: np.ndarray | None = None) -> np.ndarray:
-    """一個積木 → [K 棒, 標的] 的 C 順序矩陣（排名為 float64，其餘為布林）。"""
+    """一個積木 → [K 棒, 標的] 的 C 順序矩陣（排名與權重為 float64，其餘為布林）。"""
     bars = block.kind == "entry"
     rows, count = (view.shape[0] if bars else len(view.panel.days)), view.shape[1]
-    out = np.empty((rows, count), dtype=np.float64 if block.kind == "ranking" else np.bool_)
+    out = np.empty((rows, count), dtype=np.float64 if block.kind in ("ranking", "weight") else np.bool_)
     step = count if block.across else _BATCH
     given = {name: value for name, value in params.items() if not (block.kind == "ranking" and name == "order")}
     for start in range(0, count, max(step, 1)):
@@ -241,11 +241,13 @@ class Evaluator:
             leave=leave.view(np.uint8),
             pool=universe.member.view(np.uint8),
             score=self._signal(universe, spec["ranking"], "1d") if spec["ranking"] else None,
+            weight=self._signal(universe, spec["weight"], "1d") if spec.get("weight") else None,
             **risks,
         )
         settings = sim.Settings(
             capital_twd=spec["capital_twd"],
             max_positions=portfolio["max_positions"],
+            max_weight=portfolio.get("max_weight") or 1.0,
             reentry=portfolio["reentry"],
             execution=execution["price"],
             lot=execution["lot"],

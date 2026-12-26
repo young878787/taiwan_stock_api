@@ -226,6 +226,24 @@ def test_exits_and_their_second_parameter_can_be_searched(kbt):
     assert "抱滿 5 個交易日、最高漲幅不到 （搜尋中），回到保本線就賣" in shown and "[exits]\n" in shown.replace("  ", "") and "stale_exit_gain = " in shown
 
 
+def test_weight_parameters_can_be_searched(kbt):
+    body = GRID + """
+    aim = Float(0.02, low=0.01, high=0.03, step=0.01)
+
+    def weight(self, data):
+        return np.clip(self.aim * data["close"] / ta.atr(data["high"], data["low"], data["close"], 20), 0.25, 3.0)
+"""
+    kbt.write("risk", body, "max_weight = 0.6\n" + CONFIG)
+    done = kbt("optimize", "risk", "--json", "--no-save", "--params", "aim").json()
+    assert done["run"]["axes"] == {"weight.aim": "aim"} and done["config"]["max_weight"] == 0.6
+    result, period = done["result"], done["result"]["periods"]["search"]
+    assert len({trial["metrics"]["annual_return"] for trial in result["trials"]}) == 3
+    for trial in result["trials"]:
+        given = ("--start", period["start"], "--end", period["end"], "--set", f"aim={trial['params']['weight.aim']}")
+        alone = kbt("run", "risk", "--json", "--no-save", *given).json()["result"]
+        assert alone["metrics"]["net"]["annual_return"] == trial["metrics"]["annual_return"]
+
+
 def test_every_option_is_checked_for_peeking(kbt):
     peek = 'line = ta.mean if self.how == "mean" else (lambda x, n: np.roll(x, -1, axis=0))'
     kbt.write("mixed", MIXED.replace('line = ta.mean if self.how == "mean" else ta.ema', peek), CONFIG)

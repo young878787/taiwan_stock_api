@@ -127,6 +127,7 @@ def _settings(runs: Sequence[Saved]) -> list[list[str]]:
         ["出場設定", *(report.exits_text(config["exits"]) for config in configs)],
         ["成交", *(report.execution_text(config["execution"]) for config in configs)],
         ["最多持有", *(f"{config['max_positions']} 檔" for config in configs)],
+        ["每檔金額", *(report.sizing_text(config, run.meta["fields"]) for config, run in zip(configs, runs, strict=True))],
         ["策略程式", *(run.meta["strategy_sha256"][:8] for run in runs)],
         ["資料版本", *(run.meta["data_version"] for run in runs)],
     ]

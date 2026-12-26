@@ -54,10 +54,11 @@ def run_core(panel: dict, signals: dict, settings: dict) -> tuple[sim.Outcome, d
         leave=_flags(signals["exit"]),
         pool=_flags(signals["pool"]),
         score=np.ascontiguousarray(_floats(signals["score"])),
+        weight=np.ascontiguousarray(_floats(signals["weight"])) if signals.get("weight") else None,
         **_risks(panel, settings),
     )
     names = ("capital_twd", "max_positions", "reentry", "execution", "lot", "slippage", "min_commission_twd", "stop_loss",
-             "take_profit", "trailing_stop", "max_hold", "rank_out", "price_limits", *backtest_ref.CLOSE_EXITS, "profit_lock_trail", "stale_exit_gain", "time_exit_gain")
+             "take_profit", "trailing_stop", "max_hold", "rank_out", "price_limits", "max_weight", *backtest_ref.CLOSE_EXITS, "profit_lock_trail", "stale_exit_gain", "time_exit_gain")
     chosen = sim.Settings(**{name: settings[name] for name in names})
     outcome = sim.run(market, given, chosen, 0, len(days) - 1, discount=settings["commission_discount"], limits=_limits(panel, days))
     capital = settings["capital_twd"]
@@ -110,6 +111,7 @@ def _same(got, want, where: str) -> None:
 def check(panel: dict, outcome: sim.Outcome, summary: dict, expected: dict) -> None:
     np.testing.assert_allclose(outcome.equity, expected["equity"], rtol=1e-10)
     np.testing.assert_allclose(outcome.cash, expected["cash"], rtol=1e-10, atol=1e-4)
+    np.testing.assert_allclose(outcome.largest, expected["largest"], rtol=1e-10, atol=1e-6)
     np.testing.assert_allclose(outcome.cash + outcome.holding, outcome.equity, rtol=1e-12)
     sessions, symbols = panel["sessions"], panel["symbols"]
     assert outcome.trades.size == len(expected["trades"])
@@ -216,7 +218,7 @@ def test_random_markets(batch):
     start = date.fromisoformat(sessions[0]).toordinal()
     sessions = [date.fromordinal(start + i).isoformat() for i in range(90)]
     costs = _load("cost_schedule.json")["entries"]
-    trades, seen = 0, dict.fromkeys(("limit_up", "delayed", "stop_delayed", "judged_delayed"), 0)
+    trades, seen = 0, dict.fromkeys(("limit_up", "delayed", "stop_delayed", "judged_delayed", "weighted_limit_up", "weighted_delayed", "capped"), 0)
     reasons: set[str] = set()
     for case in range(40):
         rng = random.Random(1000 * batch + case)
@@ -236,6 +238,7 @@ def test_random_markets(batch):
             "max_hold": rng.choice([None, 1, 7]),
             "rank_out": rng.choice([None, 1, 3]),
             "price_limits": rng.random() < 0.6,
+            "max_weight": rng.choice([1.0, 1.0, 0.15, 0.4]),
             "atr_stop": rng.choice([None, None, 1.0, 2.0]),
             "atr_stop_days": rng.choice([1, 3, 10]),
             "breakeven": rng.choice([None, 0.03, 0.08]),
@@ -253,7 +256,10 @@ def test_random_markets(batch):
             settings |= dict.fromkeys(("stop_loss", "take_profit", "trailing_stop", "max_hold", "rank_out"))
             settings["price_limits"] = True
             signals["exit"] = [[0] * len(sessions) for _ in signals["exit"]]
+        if rng.random() < 0.5:
+            signals["weight"] = [[rng.choice([None, 0.0, -1.0, 0.5, 1.0, 3.0, rng.random() * 2]) for _ in sessions] for _ in signals["entry"]]
         outcome, summary = run_core(panel, signals, settings)
+        assert outcome.cash.min() >= -1e-6
         expected = backtest_ref.simulate(panel, signals, settings)
         expected |= backtest_ref.summarise(panel, expected, settings["capital_twd"])
         check(panel, outcome, summary, expected)
@@ -262,6 +268,10 @@ def test_random_markets(batch):
         seen["delayed"] += expected["orders"]["delayed_limit_down"]
         seen["stop_delayed"] += sum(t["delayed"] > 0 and t["exit_reason"] in ("stop_loss", "trailing_stop") for t in expected["trades"])
         seen["judged_delayed"] += sum(t["delayed"] > 0 and t["exit_reason"] in backtest_ref.CLOSE_EXITS for t in expected["trades"])
+        if "weight" in signals and settings["price_limits"]:
+            seen["weighted_limit_up"] += expected["orders"]["unfilled_limit_up"]
+            seen["weighted_delayed"] += expected["orders"]["delayed_limit_down"]
+        seen["capped"] += len(expected["trades"]) if "weight" in signals and settings["max_weight"] < 1.0 / settings["max_positions"] else 0
         reasons |= {t["exit_reason"] for t in expected["trades"]}
         # V3：記帳守恆
         assert math.fsum(outcome.trades["profit"]) == pytest.approx(outcome.equity[-1] - settings["capital_twd"], abs=0.01)

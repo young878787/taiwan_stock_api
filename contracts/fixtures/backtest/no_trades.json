@@ -41,6 +41,7 @@
   "settings": {
     "capital_twd": 1000000.0,
     "max_positions": 1,
+    "max_weight": 1.0,
     "reentry": "after_reset",
     "execution": "next_open",
     "lot": 1,
@@ -73,6 +74,7 @@
     ],
     "equity": [1000000.0, 1000000.0, 1000000.0, 1000000.0, 1000000.0],
     "cash": [1000000.0, 1000000.0, 1000000.0, 1000000.0, 1000000.0],
+    "largest": [0.0, 0.0, 0.0, 0.0, 0.0],
     "trades": [],
     "unfilled": [],
     "metrics": {

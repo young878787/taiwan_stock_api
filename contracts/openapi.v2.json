@@ -4227,6 +4227,19 @@
             "title": "Max Drawdown",
             "type": "number"
           },
+          "max_position_weight": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Position Weight"
+          },
           "net_profit_twd": {
             "title": "Net Profit Twd",
             "type": "number"
@@ -4512,7 +4525,7 @@
           "ordered": {
             "items": {
               "items": {
-                "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+                "pattern": "^(entry|ranking|weight|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
                 "type": "string"
               },
               "maxItems": 2,
@@ -4770,6 +4783,19 @@
             "le": 200,
             "title": "Max Positions",
             "type": "integer"
+          },
+          "max_weight": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Weight"
           },
           "reentry": {
             "default": "after_reset",
@@ -5913,7 +5939,7 @@
         "properties": {
           "also": {
             "items": {
-              "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+              "pattern": "^(entry|ranking|weight|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
               "type": "string"
             },
             "maxItems": 8,
@@ -5921,7 +5947,7 @@
             "type": "array"
           },
           "path": {
-            "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+            "pattern": "^(entry|ranking|weight|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
             "title": "Path",
             "type": "string"
           },
@@ -6092,6 +6118,7 @@
               "entry",
               "filter",
               "ranking",
+              "weight",
               "exit"
             ],
             "title": "Kind",
@@ -6257,6 +6284,16 @@
           },
           "universe": {
             "$ref": "#/components/schemas/BlockCall"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockCall"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

@@ -1,6 +1,6 @@
 """編譯後的撮合與記帳核心：一次跑完一組參數，單執行緒、逐位元可重現。
 
-規則是計畫書 2.4 的 B1～B20 與後來新增的 B23（漲跌停）、B24（收盤判斷的內建出場），每日順序與算式必須和參考實作 `contracts/tools/backtest_ref.py` 相同
+規則是計畫書 2.4 的 B1～B20 與後來新增的 B23（漲跌停）、B24（收盤判斷的內建出場）、B25（單檔資金權重），每日順序與算式必須和參考實作 `contracts/tools/backtest_ref.py` 相同
 （黃金樣本與隨機市場的測試比對兩者）。改規則時先改參考實作。
 
 - 訊號與 `priced`（當天有沒有價格）是 [交易日, 標的]，價格是 [標的, 交易日]；全部為 C 順序，
@@ -60,11 +60,11 @@ UNFILLED_DTYPE = np.dtype([("row", np.int32), ("col", np.int32), ("reason", np.i
 # 設定以一條浮點陣列傳入；沒有設定的項目為 NaN
 _KEYS = (
     "capital", "max_positions", "reset", "lot", "slippage", "minimum", "stop", "take", "trail", "max_hold", "rank_out",
-    "atr_stop", "breakeven", "lock", "lock_trail", "atr_trail", "stale", "stale_gain", "time", "time_gain",
+    "atr_stop", "breakeven", "lock", "lock_trail", "atr_trail", "stale", "stale_gain", "time", "time_gain", "max_weight",
 )
 (
     P_CAPITAL, P_SLOTS, P_RESET, P_LOT, P_SLIP, P_MIN, P_STOP, P_TAKE, P_TRAIL, P_HOLD, P_RANK,
-    P_ATR_STOP, P_BREAKEVEN, P_LOCK, P_LOCK_TRAIL, P_ATR_TRAIL, P_STALE, P_STALE_GAIN, P_TIME, P_TIME_GAIN,
+    P_ATR_STOP, P_BREAKEVEN, P_LOCK, P_LOCK_TRAIL, P_ATR_TRAIL, P_STALE, P_STALE_GAIN, P_TIME, P_TIME_GAIN, P_MAX_WEIGHT,
 ) = range(len(_KEYS))
 _JUDGED = np.array([P_ATR_STOP, P_BREAKEVEN, P_LOCK, P_ATR_TRAIL, P_STALE, P_TIME])  # 收盤判斷的內建出場
 
@@ -117,14 +117,15 @@ def simulate(
     first, last, mode,
     opened, high, low, close, factor, final, priced,
     commission, tax, category,
-    signal_day, state, allow, leave, pool, score,
+    signal_day, state, allow, leave, pool, score, weight,
     limit_up, limit_down, atr_stop, atr_trail,
     p,
 ):
-    """模擬 [first, last] 列。回傳（權益, 現金, 持股市值, 交易, 沒買成）。
+    """模擬 [first, last] 列。回傳（權益, 現金, 持股市值, 最大一檔的市值, 交易, 沒買成）。
 
     `commission`、`tax`：[交易日, 類別]，已乘折數。`state` 進場條件是否成立、`allow` 宇宙與過濾、
-    `leave` 反向訊號、`pool` 排名範圍、`score` 排名分數（0 列＝沒有排名，依欄號）。
+    `leave` 反向訊號、`pool` 排名範圍、`score` 排名分數（0 列＝沒有排名，依欄號）、
+    `weight` 每檔金額的倍數，取訊號日的值（0 列＝平均分配）。
     `limit_up`、`limit_down`：[標的, 交易日] 的漲跌停價，不判定為 NaN；0 列＝不模擬漲跌停。
     `atr_stop`、`atr_trail`：[標的, 交易日] 的平均真實區間（復權價），沒有設定該出場時為 0 列。
     """
@@ -134,9 +135,9 @@ def simulate(
     use_trail, use_hold, use_rank = not math.isnan(p[P_TRAIL]), not math.isnan(p[P_HOLD]), not math.isnan(p[P_RANK])
     judged = not np.isnan(p[_JUDGED]).all()
     intraday = use_stop or use_take or use_trail or judged  # 收盤判斷的出場也要逐日更新最高價
-    scored, limited = score.shape[0] > 0, limit_up.shape[0] > 0
+    scored, weighted, limited = score.shape[0] > 0, weight.shape[0] > 0, limit_up.shape[0] > 0
 
-    equity, cash_curve, held_value = np.empty(days), np.empty(days), np.empty(days)
+    equity, cash_curve, held_value, largest = np.empty(days), np.empty(days), np.empty(days), np.empty(days)
     trades = np.zeros(256, TRADE_DTYPE)
     unfilled = np.zeros(64, UNFILLED_DTYPE)
     trade_count = unfilled_count = 0
@@ -216,6 +217,8 @@ def simulate(
                             continue
                         if not state[t, j]:
                             blocked[j] = False
+                        elif weighted and not weight[t, j] > 0.0:  # 沒有倍數（NaN）也不買
+                            continue
                         elif allow[t, j] and pool[t, j] and not busy[j] and not blocked[j] and not math.isnan(row_score[j]):
                             orders[n_wait + n_queue], order_row[n_wait + n_queue] = j, t
                             n_queue += 1
@@ -267,7 +270,7 @@ def simulate(
                     worth += trades[k]["entry_shares"] * (factor[j, last_row[i]] / factor[j, entered]) * last_close[i]
                 else:
                     worth += trades[k]["entry_shares"] * (factor[j, t] / factor[j, entered]) * prices[j, t]
-            target = worth / slots
+            share, most = worth / slots, worth * p[P_MAX_WEIGHT]
             kept = 0
             for i in range(total):
                 j, signal_row = orders[i], order_row[i]
@@ -283,6 +286,7 @@ def simulate(
                         kept += 1
                     continue
                 price, rate = prices[j, t] * (1.0 + slip), commission[t, category[j]]
+                target = min(share * weight[signal_row, j] if weighted else share, most)
                 locked = limited and prices[j, t] >= limit_up[j, t]  # 漲停買不到，不保留名額
                 shares = 0.0 if locked else _size(min(target, cash), price, rate, lot, minimum)
                 if shares < lot:
@@ -324,7 +328,7 @@ def simulate(
                 i += 1
 
         # ── 以收盤計價 ──
-        holding, total_value = 0.0, cash
+        holding, total_value, biggest = 0.0, cash, 0.0
         for i in range(n_held):
             k = held[i]
             j = trades[k]["col"]
@@ -333,7 +337,8 @@ def simulate(
             value = trades[k]["entry_shares"] * (factor[j, last_row[i]] / factor[j, trades[k]["entry_row"]]) * last_close[i]
             holding += value
             total_value += value
-        equity[t - first], cash_curve[t - first], held_value[t - first] = total_value, cash, holding
+            biggest = max(biggest, value)
+        equity[t - first], cash_curve[t - first], held_value[t - first], largest[t - first] = total_value, cash, holding, biggest
 
     for i in range(n_held):  # 期末持倉：以最後收盤計價，不計出場成本
         k = held[i]
@@ -341,7 +346,7 @@ def simulate(
         value = trades[k]["entry_shares"] * (factor[j, last_row[i]] / factor[j, trades[k]["entry_row"]]) * last_close[i]
         trades[k]["last_price"] = last_close[i]
         trades[k]["profit"] = value - (trades[k]["entry_amount"] + trades[k]["entry_cost"])
-    return equity, cash_curve, held_value, trades[:trade_count].copy(), unfilled[:unfilled_count].copy()
+    return equity, cash_curve, held_value, largest, trades[:trade_count].copy(), unfilled[:unfilled_count].copy()
 
 
 @njit(nogil=True, cache=True)
