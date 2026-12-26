@@ -23,7 +23,8 @@ from kstock.storage.parquet import ParquetStore
 
 _TABLES = {
     "daily": "日K（價格、成交量）", "adj_event": "除權息、減資、分割", "index_daily": "指數（TAIEX 含息報酬）", "institutional": "三大法人",
-    "margin": "融資融券", "issued_shares": "發行股數（市值）", "instrument": "股票清單",
+    "margin": "融資融券", "issued_shares": "發行股數（市值）", "monthly_revenue": "月營收（所屬月份）",
+    "instrument": "股票清單",
 }
 
 TEMPLATES = Path(__file__).parent / "templates"

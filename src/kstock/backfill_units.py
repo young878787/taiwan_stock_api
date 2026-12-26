@@ -12,18 +12,20 @@ from datetime import date, datetime, time, timedelta
 
 import polars as pl
 
-from kstock.adapters import tpex, twse
+from kstock.adapters import monthly_revenue, tpex, twse
 from kstock.adapters.official import MIN_INTERVAL_S, OfficialClient
 from kstock.adapters.official_corporate import ENDPOINTS
 from kstock.ingest.gate import FLOORS
 from kstock.models.schema import TABLE_DTYPES
 from kstock.storage.parquet import ParquetStore
 
-TABLES = ("daily", "institutional", "margin", "index", "adj_event", "issued_shares")
+TABLES = ("daily", "institutional", "margin", "index", "adj_event", "issued_shares", "monthly_revenue")
 MARKETS = ("TSE", "OTC")
 DAILY_TABLES = ("daily", "institutional", "margin")  # 一個交易日一個單位
 MONTHLY_SNAPSHOT = "issued_shares"  # 一個月一個單位：抓該月最後一個已知交易日
-HOSTS = {"TSE": "www.twse.com.tw", "OTC": "www.tpex.org.tw"}
+REVENUE = "monthly_revenue"  # 一個月一個單位：整份彙總報表，日期是該月第一天
+REVENUE_QUEUE = "MOPS"  # 上市、上櫃報表在同一台主機，排同一條佇列
+HOSTS = {"TSE": "www.twse.com.tw", "OTC": "www.tpex.org.tw", REVENUE_QUEUE: monthly_revenue.HOST}
 DEFAULT_START = date(2008, 1, 1)
 QUIET_START, QUIET_END = time(14, 0), time(19, 30)  # 官方發布時段，一律不發請求
 
@@ -39,6 +41,8 @@ AVAILABLE_FROM = {
     ("index", "OTC"): date(2008, 1, 1),
     ("issued_shares", "TSE"): date(2008, 1, 2),
     ("issued_shares", "OTC"): date(2007, 4, 23),
+    ("monthly_revenue", "TSE"): date(2008, 1, 1),
+    ("monthly_revenue", "OTC"): date(2008, 1, 1),
 }
 
 # 各年代的列數下限（沒有前一日官方基準時才用）：約取 A0 完整樣本列數（裁到入庫宇宙後）的 0.85 倍。
@@ -57,6 +61,11 @@ _ERA_FLOORS: dict[tuple[str, str], tuple[tuple[date, int], ...]] = {
 }
 # 發行股數的名單與行情表同規模（MI_QFIIS 2008=712、2015=915、2026=1386），沿用行情下限
 _ERA_FLOORS |= {("issued_shares", market): _ERA_FLOORS["daily", market] for market in MARKETS}
+# 月營收：上市 2008=718、2013=832、2026=1093；上櫃 2008=541、2013=627、2026=903
+_ERA_FLOORS |= {
+    ("monthly_revenue", "TSE"): ((date(2008, 1, 1), 600), (date(2013, 1, 1), 700), (date(2024, 1, 1), 900)),
+    ("monthly_revenue", "OTC"): ((date(2008, 1, 1), 450), (date(2013, 1, 1), 530), (date(2024, 1, 1), 700)),
+}
 
 
 def era_floors(day: date) -> dict[tuple[str, str], int]:
@@ -73,7 +82,7 @@ def data_table(table: str) -> str:
 
 # ---------------------------------------------------------------- 單位
 
-Fetch = Callable[[OfficialClient], dict]
+Fetch = Callable[[OfficialClient], dict | bytes]  # 月營收是 HTML／CSV，回原始位元組
 
 
 @dataclass(frozen=True)
@@ -93,6 +102,11 @@ class Unit:
     def stream(self) -> tuple[str, str]:
         return self.table, self.market
 
+    @property
+    def host(self) -> str:
+        """adj_event 跨兩個主機，不適用。"""
+        return HOSTS[REVENUE_QUEUE if self.table == REVENUE else self.market]
+
 
 def _rwd(endpoint: str, base_url: str, **params: str) -> Fetch:
     return lambda client: twse.fetch_rwd(client, endpoint, params, base_url)
@@ -105,6 +119,8 @@ def _tpex(endpoint: str, day: date) -> Fetch:
 def fetchers(unit: Unit, base_url: str) -> list[Fetch]:
     """單位要發的請求（一個函式一次請求）；adj_event 不經這裡。"""
     day, ymd = unit.start, f"{unit.start:%Y%m%d}"
+    if unit.table == REVENUE:
+        return [lambda client: monthly_revenue.fetch(client, day, unit.market).body]
     if unit.table == "index":
         if unit.market == "OTC":
             return [_tpex("inx", day)]
@@ -140,9 +156,11 @@ def _parse_index(unit: Unit, payloads: list[dict]) -> pl.DataFrame | None:
     return frame if frame.height else None
 
 
-def parse(unit: Unit, payloads: list[dict]) -> pl.DataFrame | None:
+def parse(unit: Unit, payloads: list) -> pl.DataFrame | None:
     """官方回應 → Normalized Schema；查無資料回 None。"""
     day = unit.start
+    if unit.table == REVENUE:
+        return monthly_revenue.parse(payloads[0], day, unit.market)
     if unit.table == "index":
         return _parse_index(unit, payloads)
     if unit.table == MONTHLY_SNAPSHOT:
@@ -209,11 +227,22 @@ def _monthly_units(market: str, since: date, end: date, days: list[date]) -> lis
     return units
 
 
+def _revenue_units(market: str, since: date, end: date) -> list[Unit]:
+    """已經結束的每個月一個單位；次月也走完才算完整（申報期限在次月 10 日前後，之後還會更正）。"""
+    units = []
+    for period, first, last, whole in _periods(since.replace(day=1), end, True):
+        if whole:
+            following = last + timedelta(days=1)
+            after = date(following.year + following.month // 12, following.month % 12 + 1, 1)
+            units.append(Unit(REVENUE, market, period, first, last, after - timedelta(days=1) <= end))
+    return units
+
+
 def build_units(
     tables: tuple[str, ...], markets: tuple[str, ...], start: date, end: date, days: list[date]
 ) -> dict[str, deque[Unit]]:
-    """依主機分佇列：`ALL`（除權息，跨兩個主機）、`TSE`、`OTC`；各佇列依日期、表排序（行情排最前）。"""
-    queues: dict[str, list[tuple[date, int, Unit]]] = {market: [] for market in ("ALL", *markets)}
+    """依主機分佇列：`ALL`（除權息，跨兩個主機）、`TSE`、`OTC`、`MOPS`（月營收）；各佇列依日期、表排序（行情排最前）。"""
+    queues: dict[str, list[tuple[date, int, Unit]]] = {name: [] for name in ("ALL", *markets, REVENUE_QUEUE)}
     for order, table in enumerate(TABLES):
         if table not in tables:
             continue
@@ -224,7 +253,9 @@ def build_units(
             since = max(start, AVAILABLE_FROM[table, market])
             if since > end:
                 continue
-            if table == MONTHLY_SNAPSHOT:
+            if table == REVENUE:
+                queues[REVENUE_QUEUE] += [(u.start, order, u) for u in _revenue_units(market, since, end)]
+            elif table == MONTHLY_SNAPSHOT:
                 queues[market] += [(u.start, order, u) for u in _monthly_units(market, since, end, days)]
             elif table == "index":
                 queues[market] += [
@@ -262,7 +293,7 @@ def request_counts(
                 if unknown and unit.table != "daily" and (unit.market, unit.start) in probed:
                     continue
                 count = 1 if unknown else len(fetchers(unit, base_url))
-                by_host[HOSTS[unit.market]] += count
+                by_host[unit.host] += count
             key = (unit.table, unit.market, unit.start.year)
             by_year[key] = by_year.get(key, 0) + count
     return by_year, by_host

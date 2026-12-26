@@ -44,6 +44,31 @@ def _coverage(panel: Panel, names: set[str], start: date, end: date) -> list[str
     return notes
 
 
+def _revenue(panel: Panel, member: np.ndarray, columns: np.ndarray, days: list[date], first: int) -> list[str]:
+    """用到月營收時的固定限制，以及逐年有多少檔沒有營收：缺的多是後來下市的公司，讀者要看得到偏差有多大。"""
+    notes = [
+        "月營收一律以法定申報期限（次月 10 日，遇休市順延）當日晚間可得計；歷史上的遲交無從得知，可能有少數提前使用。數字是更正後的最新值。",
+        "月營收 2013-01 起改為合併口徑（IFRSs），和之前的金額不能直接相比；年增率用同一份報表的去年當月計算。",
+    ]
+    revenue = panel.extra("revenue")[first : first + len(days)][:, columns]
+    if np.isnan(revenue).all():
+        return notes
+    inside = member & panel.listed[first : first + len(days)][:, columns] & panel.common[columns]
+    years, found = np.array([day.year for day in days]), []
+    for year in np.unique(years):
+        rows = years == year
+        stocks = inside[rows].any(axis=0)
+        missing = stocks & ~(inside[rows] & ~np.isnan(revenue[rows])).any(axis=0)
+        if missing.any():
+            found.append(f"{year} 年 {int(missing.sum())}／{int(stocks.sum())} 檔（{missing.sum() / stocks.sum():.1%}）")
+    if found:
+        notes.append(
+            "逐年統計，名單內的普通股在當年入選期間完全沒有營收資料、不會被營收條件選到的有：" + "、".join(found)
+            + "。官方報表會拿掉後來下市的公司，缺的多屬此類，績效因此有倖存者偏差。"
+        )
+    return notes
+
+
 def _adjustment(panel: Panel, start: date, end: date) -> list[str]:
     if panel.event_span is None:
         return ["正本沒有復權事件，報酬未含息，也未處理減資與分割。"]
@@ -64,10 +89,12 @@ def limitations(
     columns: np.ndarray,
     costs: list[dict],
     *,
+    member: np.ndarray,
+    first: int,
     benchmark: np.ndarray | None,
     searched: bool = False,
 ) -> list[str]:
-    """`searched`：最佳化的結果，樣本外驗證另外說明。"""
+    """`member`：逐日名單 [`days`, `columns`]，`first` 是第一天在面板的列號。`searched`：最佳化的結果，樣本外驗證另外說明。"""
     start, end = days[0], days[-1]
     notes = [*_FIXED, *([] if searched else [_UNTESTED])]
     if spec["universe"]["block"] == "symbols":
@@ -82,6 +109,8 @@ def limitations(
     by_id = {block.id: block for block in catalog.blocks}
     used = {name for call in calls for name in by_id[call["block"]].fields}
     notes += _coverage(panel, used, start, end)
+    if any(FIELDS[name].table == "monthly_revenue" for name in used):
+        notes += _revenue(panel, member, columns, days, first)
     notes += _adjustment(panel, start, end)
 
     traded = [columns[c] for c in np.unique(trades["col"])]

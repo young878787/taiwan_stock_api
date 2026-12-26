@@ -91,6 +91,34 @@
       "available": "prior",
       "available_text": "早於當日的最近一次快照",
       "source": "issued_shares"
+    },
+    {
+      "id": "revenue",
+      "title": "最近一個月的營收（元）",
+      "available": "evening",
+      "available_text": "次月 10 日（遇休市順延）晚間；遲交者為首次看到當日",
+      "source": "monthly_revenue"
+    },
+    {
+      "id": "revenue_yoy",
+      "title": "單月營收年增率（0.2 為成長 20%）",
+      "available": "evening",
+      "available_text": "次月 10 日（遇休市順延）晚間；遲交者為首次看到當日",
+      "source": "monthly_revenue"
+    },
+    {
+      "id": "revenue_mom",
+      "title": "單月營收月增率",
+      "available": "evening",
+      "available_text": "次月 10 日（遇休市順延）晚間；遲交者為首次看到當日",
+      "source": "monthly_revenue"
+    },
+    {
+      "id": "revenue_yoy_3m",
+      "title": "近 3 個月合計營收年增率",
+      "available": "evening",
+      "available_text": "次月 10 日（遇休市順延）晚間；遲交者為首次看到當日",
+      "source": "monthly_revenue"
     }
   ],
   "executions": [
@@ -790,6 +818,53 @@
       "ordered": []
     },
     {
+      "id": "revenue_growth",
+      "kind": "filter",
+      "title": "營收年增率達標",
+      "description": "最近一次已過申報期限的月營收，比去年同期成長達到門檻；沒有營收資料的股票不成立。",
+      "fields": [
+        "revenue_yoy_3m",
+        "revenue_yoy"
+      ],
+      "available": "evening",
+      "params": [
+        {
+          "name": "min_growth",
+          "title": "最低年增率",
+          "type": "float",
+          "default": 0.2,
+          "min": -1,
+          "max": 10,
+          "step": 0.05,
+          "unit": "percent",
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "basis",
+          "title": "比較期間",
+          "type": "choice",
+          "default": "three_months",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "three_months",
+              "title": "近 3 個月合計"
+            },
+            {
+              "value": "one_month",
+              "title": "單月"
+            }
+          ],
+          "description": "近 3 個月合計可減少農曆年落在不同月份的影響。"
+        }
+      ],
+      "ordered": []
+    },
+    {
       "id": "volume_surge",
       "kind": "filter",
       "title": "成交量放大",
@@ -1009,6 +1084,62 @@
           "unit": null,
           "choices": null,
           "description": ""
+        },
+        {
+          "name": "order",
+          "title": "優先順序",
+          "type": "choice",
+          "default": "high",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "high",
+              "title": "由高到低"
+            },
+            {
+              "value": "low",
+              "title": "由低到高"
+            }
+          ],
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "revenue_yoy_rank",
+      "kind": "ranking",
+      "title": "營收年增率",
+      "description": "最近一次已過申報期限的月營收年增率；沒有營收資料的股票不參與排名。",
+      "fields": [
+        "revenue_yoy_3m",
+        "revenue_yoy"
+      ],
+      "available": "evening",
+      "params": [
+        {
+          "name": "basis",
+          "title": "比較期間",
+          "type": "choice",
+          "default": "three_months",
+          "min": null,
+          "max": null,
+          "step": null,
+          "unit": null,
+          "choices": [
+            {
+              "value": "three_months",
+              "title": "近 3 個月合計"
+            },
+            {
+              "value": "one_month",
+              "title": "單月"
+            }
+          ],
+          "description": "近 3 個月合計可減少農曆年落在不同月份的影響。"
         },
         {
           "name": "order",

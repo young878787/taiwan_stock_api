@@ -139,7 +139,9 @@ class _Job:
         used = {override or self.panel.categories[columns[c]] for c in np.unique(trades["col"])}
         costs = applied_costs(self.evaluator.cost_entries, used, days, spec)
         return out + limitations(
-            self.panel, spec, load_catalog(self.contracts_dir), days, trades, columns, costs, benchmark=self.benchmark(self.span), searched=True
+            self.panel, spec, load_catalog(self.contracts_dir), days, trades, columns, costs,
+            member=prepared.universe.member[self.span[0] : self.span[1] + 1] != 0, first=self.span[0],
+            benchmark=self.benchmark(self.span), searched=True,
         )
 
 

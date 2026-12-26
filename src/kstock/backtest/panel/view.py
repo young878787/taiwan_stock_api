@@ -101,6 +101,8 @@ class View:
             present = np.add.reduceat(~np.isnan(matrix), self.starts, axis=0, dtype=np.int32)
             total = np.add.reduceat(np.nan_to_num(matrix, nan=0.0), self.starts, axis=0)
             return np.asfortranarray(np.where(present > 0, total, np.nan).astype(matrix.dtype))
+        if how == "end":
+            return np.asfortranarray(matrix[self.signal_rows])
         return _edge(matrix, self.starts, last=how == "last")
 
     def expand(self, matrix: np.ndarray, fill: float = 0) -> np.ndarray:

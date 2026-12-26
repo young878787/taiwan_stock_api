@@ -1,6 +1,6 @@
 ---
 name: twse-api
-description: 證交所（TWSE）／櫃買中心（TPEx）／公開資訊觀測站官方端點的使用知識：已驗證與已實測端點（2026-12-21，含歷史深度：上市行情 2004-02-11、上櫃行情 2007-04-23、T86 2012-05-02、上櫃法人 2014-12-01）、回應格式（民國年、千分位、--、stat、tables[]、重複欄名、Big5 CSV）、單位（股／張）、發布時點與成交量分段補齊、HTTP 428 與 HTML 封鎖頁限流、休市與尚未公告的判別、錄製 fixture 與 MockTransport 離線測試。凡是要呼叫、解析、新增或除錯 TWSE／TPEx 端點（MI_INDEX、dailyQuotes、STOCK_DAY、STOCK_DAY_ALL、T86、TWT38U／44U／43U、MI_MARGN、TWT49U、exDailyQ、MFI94U、insti／margin、重大訊息 t51sb10、終止上市清單、休市日、ISIN 一覽表），撰寫官方來源 adapter／ingest／歷史回補工作時使用。
+description: 證交所（TWSE）／櫃買中心（TPEx）／公開資訊觀測站官方端點的使用知識：已驗證與已實測端點（2026-12-21，含歷史深度：上市行情 2004-02-11、上櫃行情 2007-04-23、T86 2012-05-02、上櫃法人 2014-12-01）、回應格式（民國年、千分位、--、stat、tables[]、重複欄名、Big5 CSV）、單位（股／張）、發布時點與成交量分段補齊、HTTP 428 與 HTML 封鎖頁限流、休市與尚未公告的判別、錄製 fixture 與 MockTransport 離線測試。凡是要呼叫、解析、新增或除錯 TWSE／TPEx 端點（MI_INDEX、dailyQuotes、STOCK_DAY、STOCK_DAY_ALL、T86、TWT38U／44U／43U、MI_MARGN、TWT49U、exDailyQ、MFI94U、insti／margin、重大訊息 t51sb10、月營收 t21sc03、終止上市清單、休市日、ISIN 一覽表），撰寫官方來源 adapter／ingest／歷史回補工作時使用。
 ---
 
 # TWSE／TPEx 官方端點

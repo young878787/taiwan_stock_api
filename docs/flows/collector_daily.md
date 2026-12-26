@@ -5,7 +5,7 @@
 ## D. 盤後採集
 
 階段：主迴圈單執行緒（`Service.step`，最多每 5 秒一輪）；工作本體在另一條執行緒，會連網與寫檔；同時只有一個會寫資料的工作。
-決策見 [0008](../decisions/0008-official-history-sources.md)、[0014](../decisions/0014-single-release-postgres.md)。
+決策見 [0008](../decisions/0008-official-history-sources.md)、[0014](../decisions/0014-single-release-postgres.md)、[0018](../decisions/0018-monthly-revenue.md)。
 
 ![盤後採集流程](images/collector_daily-1.png)
 
@@ -62,6 +62,7 @@ flowchart TD
 | 接在 `prices` 後 | `intraday_bars` | `live/settle.py` | `bars_15m` |
 | 16:30 | `institutional` | `ingest/chips.py` | `institutional` |
 | 18:00 | `prices_final` | `ingest/daily_prices.py` | `daily`（最終成交量） |
+| 20:30 | `monthly_revenue` | `ingest/revenue.py` | `monthly_revenue`（上個月的營收） |
 | 21:30 | `margin` | `ingest/chips.py` | `margin` |
 | 21:45 | `corporate` | `ingest/corporate.py` | `adj_event` |
 | 次一交易日 08:00 | `cross_check` | `ingest/reconcile.py` | 重抓官方表覆寫更正 |
@@ -72,5 +73,6 @@ flowchart TD
 | 接在 `prices`、`prices_final`、`corporate`、`cross_check` 後 | `serving_rebuild` | `serving/build.py` | `data/serve/` |
 
 - 圖中的品質檢查是價量與籌碼的路徑；`corporate` 直接經 `ingest/audit.py` 寫入，`intraday_bars` 有自己的核對。
+- `monthly_revenue` 的來源是公開資訊觀測站（`adapters/monthly_revenue.py`），欄值檢查在 `ingest/revenue.py`。申報期限以前家數少是正常的；期限日之後仍少於前一個月的 0.95 倍，已抓到的照樣寫入，工作重試到截止後失敗並告警。
 - 被隔離與失敗的工作不會觸發下游。
 - 寫入行情的順序（`MarketStore.write_normalized`）：算出新增與更新列 → 寫好 Parquet 暫存檔並算雜湊 → 一個交易寫入資料列與雜湊 → 暫存檔換成正式檔。中斷時兩邊的雜湊對不上，collector 啟動與每次寫入前會發現並由資料庫重建；`weekly_refresh` 另外逐表逐年核對內容。

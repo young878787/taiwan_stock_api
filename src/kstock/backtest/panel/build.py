@@ -12,6 +12,7 @@ from datetime import date
 import numpy as np
 import polars as pl
 
+from kstock.backtest.panel import revenue
 from kstock.backtest.panel.fields import FIELDS, PRICES
 from kstock.backtest.panel.model import FloatMatrix, Panel
 from kstock.config.settings import Settings
@@ -258,7 +259,13 @@ def _load_extra(store: ParquetStore, grid: _Grid, panel: Panel, name: str) -> di
         raise KeyError(name)
     table = FIELDS[name].table
     try:
-        loaded = _market_cap(store, grid, panel) if table == "issued_shares" else _table(store, grid, panel, table)
+        if table == "issued_shares":
+            loaded = _market_cap(store, grid, panel)
+        elif table == "monthly_revenue":
+            frame = pl.concat([pl.DataFrame(schema=revenue.SCHEMA), *_years(store, table, revenue.SCHEMA)])
+            loaded = revenue.daily_fields(frame, grid.rows["date"], grid.cols, panel.listed)
+        else:
+            loaded = _table(store, grid, panel, table)
     except FileNotFoundError as exc:
         raise StalePanel(str(exc)) from exc
     if store.data_version() != panel.data_version:

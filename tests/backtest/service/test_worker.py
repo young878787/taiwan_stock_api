@@ -97,6 +97,17 @@ def test_single_symbol_runs_compare_with_holding_it(tmp_path):
     assert engine.execute("backtest", resolved(portfolio()), lambda *_: None, threading.Event()).result["metrics"]["buy_and_hold"] is None
 
 
+def test_revenue_strategies_show_how_many_stocks_have_no_revenue(tmp_path):
+    engine = Engine(seeded(tmp_path))
+    spec = resolved(portfolio(filters=[{"block": "revenue_growth", "params": {"min_growth": 0.0}}]))
+    done = engine.execute("backtest", spec, lambda *_: None, threading.Event())
+    notes = "\n".join(done.result["limitations"])
+    assert done.trades["symbol"] and "1112" not in done.trades["symbol"]  # 1112 沒有營收
+    assert "法定申報期限" in notes and "合併口徑" in notes and "2020 年 1／12 檔（8.3%）" in notes and "倖存者偏差" in notes
+    plain = engine.execute("backtest", resolved(portfolio()), lambda *_: None, threading.Event()).result["limitations"]
+    assert not any("營收" in note for note in plain)
+
+
 def test_limitations_state_what_is_not_modelled(tmp_path):
     engine = Engine(seeded(tmp_path))
     spec = resolved(portfolio(filters=[{"block": "inst_net_buy", "params": {}}]))

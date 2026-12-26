@@ -42,7 +42,7 @@ class DuckStore:
         self,
         tables: tuple[str, ...] = (
             "daily", "hourly", "bars_15m", "minute", "tick", "instrument", "institutional", "margin",
-            "adj_event", "calendar", "index_daily", "issued_shares",
+            "adj_event", "calendar", "index_daily", "issued_shares", "monthly_revenue",
         ),
     ) -> None:
         for t in tables:

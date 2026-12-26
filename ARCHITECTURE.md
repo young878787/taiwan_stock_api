@@ -12,7 +12,7 @@ adapters（TWSE／TPEx／ISIN 一覽表）→ normalizers → models/schema.py
 看盤終端（三個常駐行程加 PostgreSQL；collector 是行情與 `serve/` 的唯一寫入者）：
 
 ```
-官方端點（TWSE／TPEx）→ ingest（閘門、audit、collector 鎖）→ PostgreSQL market ＋ data/normalized/
+官方端點（TWSE／TPEx／公開資訊觀測站）→ ingest（閘門、audit、collector 鎖）→ PostgreSQL market ＋ data/normalized/
   → serving（復權因子、KBR1 分塊、目錄）→ data/serve/
   → server（登入、前端、分塊、API v2，都在 http://localhost:8010）→ web/
 盤中（預設關閉）：證交所 MIS → live（API 程序內輪詢、組 15 分K）→ SSE → web/
@@ -27,7 +27,7 @@ daemon 排程呼叫入庫與重建兩步；狀態寫 PostgreSQL ops schema，ser
 
 | 路徑 | 職責 |
 |---|---|
-| `src/kstock/adapters/` | TWSE／TPEx 與 ISIN 一覽表的資料來源 Adapter；`intraday/` 是盤中與分K 來源（MIS、Fugle） |
+| `src/kstock/adapters/` | TWSE／TPEx、ISIN 一覽表與公開資訊觀測站月營收的資料來源 Adapter；`intraday/` 是盤中與分K 來源（MIS、Fugle） |
 | `src/kstock/normalizers/` | 成交量單位、價格還原等標準化 |
 | `src/kstock/models/schema.py` | Normalized Schema（`TABLES`、`TABLE_DTYPES`） |
 | `src/kstock/db/` | 最底層：PostgreSQL 連線池、交易、結構遷移（`migrations/`）、`pg_dump` 備份；只依賴 psycopg 與 `kstock.config` |
@@ -35,7 +35,7 @@ daemon 排程呼叫入庫與重建兩步；狀態寫 PostgreSQL ops schema，ser
 | `src/kstock/features/` | 技術指標 |
 | `src/kstock/backtest/` | 投組回測：`panel/`（正本 → 交易日 × 標的矩陣、欄位可得時點）→ `blocks/`（策略積木與目錄、設定檢查）→ `sim/`（Numba 逐日撮合、績效指標）→ `optimize/`（參數搜尋、保留期與滾動驗證、折減後 Sharpe）→ `worker/`（常駐服務與報告組裝，`python -m kstock.backtest.worker`）。命令列工具 `kbt`：`strategy/`（策略類別、參數、`ta`、轉成積木、檢查有沒有偷看未來）→ `cli/`（設定檔、執行、存檔與報告），計算用同一份 `worker` 引擎。`engine.py` 是凍結的向量化引擎，只給 qlab 用 |
 | `src/kstock/obs/` | 跨層的日誌、錯誤分類、指標、告警、健康規則；只依賴標準庫、`kstock.config` 與 `kstock.db` |
-| `src/kstock/ingest/` | 每日工作本體：價量、籌碼、除權息、日曆、跨來源比對；品質閘門、audit、collector 鎖 |
+| `src/kstock/ingest/` | 每日工作本體：價量、籌碼、月營收、除權息、日曆、跨來源比對；品質閘門、audit、collector 鎖 |
 | `src/kstock/live/` | 盤中行情：輪詢節流、名單、記憶體組 15 分K、留檔（以上在 API 程序內），以及收盤後的核對入庫 `settle`（由 collector 執行） |
 | `src/kstock/universe/` | 市值排名（`market_cap`：快照日收盤 × 同日發行股數，API 與 qlab 共用）、上市全市場清單、每週更新 |
 | `src/kstock/serving/` | 由正本重建服務層：復權因子、KBR1 分塊、標的目錄與 meta；由服務層彙整多檔最後交易日行情（`quotes.py`） |

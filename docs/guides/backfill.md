@@ -1,6 +1,6 @@
 # 官方全市場回補操作說明
 
-`python -m kstock.backfill` 用證交所／櫃買中心的逐日表回補 2008 年起的行情、法人、融資券、指數、除權息事件與發行股數（[ADR 0008](../decisions/0008-official-history-sources.md)）。官方列覆寫同鍵的舊來源列；官方沒列出的舊列原樣保留。舊指令的 `--official` 仍可帶，效果相同。
+`python -m kstock.backfill` 用證交所／櫃買中心的逐日表回補 2008 年起的行情、法人、融資券、指數、除權息事件與發行股數（[ADR 0008](../decisions/0008-official-history-sources.md)），以及公開資訊觀測站的月營收（[ADR 0018](../decisions/0018-monthly-revenue.md)）。官方列覆寫同鍵的舊來源列；官方沒列出的舊列原樣保留。舊指令的 `--official` 仍可帶，效果相同。
 
 上櫃法人 2008-01～2014-11 官方沒有資料，庫內是舊資料商停用前補的列，**刪掉就補不回來**（[ADR 0015](../decisions/0015-official-only-sources.md)）。
 
@@ -10,14 +10,14 @@
 - [ ] 停掉採集服務。回補全程要持有 collector 鎖，daemon 執行中會直接結束（exit 4）。
   - systemd 部署：`systemctl --user stop kstock-collector`；前景執行就按 Ctrl-C。
 - [ ] 磁碟可用 ≥ 3 GB（備份要正本大小加 2 GB 餘裕，不足會拒絕執行）。
-- [ ] 這台主機沒有其他程式在大量打 `www.twse.com.tw`／`www.tpex.org.tw`。
+- [ ] 這台主機沒有其他程式在大量打 `www.twse.com.tw`／`www.tpex.org.tw`／`mopsov.twse.com.tw`。
 - [ ] 看一次計畫（不連網、不寫任何檔案）：
 
 ```bash
 uv run python -m kstock.backfill --dry-run
 ```
 
-2026-12-22 以現有正本實測：上市 17,189 次請求（約 28.6 小時）、上櫃 13,108 次（約 21.8 小時），其中發行股數兩市場各 228 次。兩主機交錯並行，每主機 6 秒一次，所以總時間看上市；扣掉每天 14:00–19:30，不中斷執行約 1.5 個日曆天（未計限流退避）。
+2026-12-22 以現有正本實測：上市 17,189 次請求（約 28.6 小時）、上櫃 13,108 次（約 21.8 小時），其中發行股數兩市場各 228 次。各主機交錯並行，每主機 6 秒一次，所以總時間看上市；扣掉每天 14:00–19:30，不中斷執行約 1.5 個日曆天（未計限流退避）。
 
 ## 執行
 
@@ -31,7 +31,7 @@ tail -f data/logs/backfill.out
 - 第一次寫入前自動備份行情到 `data/backups/normalized-<時間>/`：`normalized/` 的複本（附 `SHA256SUMS`，供比對）與資料庫的 `market.dump`（供還原）。續跑沿用同一份。
 - 台北 **14:00–19:30 不發任何請求**：自動寫出資料、放掉 collector 鎖，19:30 取回鎖繼續。期間 daemon 若被啟動並拿走鎖，回補以 exit 4 結束。
 - 只回補今天以前的資料；不改 `data/run/ingest_state.json`。
-- 可縮小範圍：`--start`、`--end`、`--tables daily,institutional,margin,index,adj_event,issued_shares`、`--markets TSE,OTC`、`--max-requests N`、`--until HH:MM`。
+- 可縮小範圍：`--start`、`--end`、`--tables daily,institutional,margin,index,adj_event,issued_shares,monthly_revenue`、`--markets TSE,OTC`、`--max-requests N`、`--until HH:MM`。
 
 ### 發行股數（`issued_shares`）
 
@@ -45,6 +45,22 @@ uv run python -m kstock.backfill --tables issued_shares
 - 未走完的當月用今天以前最後一個交易日，記 `partial`，下次執行會再抓。
 - 該日查無資料一律記 `failed`（不當成休市），不會靜默跳過整個月。
 - 排名另需快照日的行情：任一市場有行情的普通股不到 95%，該快照不用。
+
+### 月營收（`monthly_revenue`）
+
+2008-01 起每月上市、上櫃各一份報表，到 2026-11 共 454 次請求；兩市場在同一台主機，每 6 秒一次，至少 45 分鐘：
+
+```bash
+systemctl --user stop kstock-collector
+uv run python -m kstock.backfill --tables monthly_revenue --dry-run   # 先看計畫
+uv run python -m kstock.backfill --tables monthly_revenue
+systemctl --user start kstock-collector
+```
+
+- **越早回補越好**：官方重新產生歷史報表時，會拿掉後來下市的公司，補不回來。重抓時報表少了的公司，庫內舊列不刪。
+- 只抓已經結束的月份。次月還沒走完的那個月記 `partial`，下次執行會再抓。
+- 回補的列 `first_seen` 是空的；每日採集已經記下的日期不會被洗掉。
+- 家數低於前一個月的 0.9 倍（沒有前一個月時用各年代下限）就隔離；已過期限卻沒有資料的月份記 `failed`。
 
 ### 分批建議
 

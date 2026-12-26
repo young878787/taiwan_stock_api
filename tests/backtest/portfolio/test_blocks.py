@@ -241,7 +241,7 @@ def test_bad_settings_are_rejected_with_a_location(changes, loc, word):
     assert caught.value.loc == loc and word in caught.value.reason
 
 
-@pytest.mark.parametrize("name", ["inst_net_buy", "inst_buy_streak", "margin_change", "min_turnover", "volume_surge"])
+@pytest.mark.parametrize("name", ["inst_net_buy", "inst_buy_streak", "margin_change", "min_turnover", "volume_surge", "revenue_growth"])
 def test_evening_data_cannot_trade_at_the_same_close(name):
     with pytest.raises(SpecError) as caught:
         spec_of(filters=[{"block": name}], execution={"price": "same_close"})

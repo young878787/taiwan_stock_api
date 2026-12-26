@@ -286,7 +286,7 @@ def build(evaluator: Evaluator, spec: Mapping[str, Any], prepared: Prepared, out
             if (own := closed[closed["reason"] == code]).size
         ],
         "anomalies": _anomalies(panel, trades, columns, first, last),
-        "limitations": limitations(panel, spec, catalog, days, trades, columns, costs, benchmark=raw),
+        "limitations": limitations(panel, spec, catalog, days, trades, columns, costs, member=member, first=first, benchmark=raw),
     }
     summary = {
         "net_profit_twd": result["metrics"]["net"]["net_profit_twd"],

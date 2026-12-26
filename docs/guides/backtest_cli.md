@@ -131,6 +131,23 @@ uv run kbt fields
 
 成交量 18:00、法人 16:30、融資券 21:30 才公布，用到它們就不能選 `same_close`。用了哪些欄位由程式自動記錄，不必宣告。
 
+### 月營收
+
+```python
+def entry(self, data):
+    return (data["revenue_yoy_3m"] > 0.2) & (data["close"] > ta.mean(data["close"], 60))
+```
+
+| 欄位 | 內容 |
+|---|---|
+| `revenue` | 最近一個月的營收（元） |
+| `revenue_yoy`、`revenue_mom` | 單月年增率、月增率；0.2 是成長 20% |
+| `revenue_yoy_3m` | 近 3 個月合計的年增率，較不受農曆年落在不同月份影響 |
+
+- **次月 10 日（遇休市順延）晚間才看得到**，最早隔天開盤成交；提早公告也不提前使用。下個月的期限到了還沒有資料，就變成 NaN，不沿用舊值。
+- **有倖存者偏差**：官方的歷史報表沒有後來下市的公司，這些股票是 NaN，條件不成立就不會買。報告會逐年列出名單內缺了幾檔，要一起看（[ADR 0018](../decisions/0018-monthly-revenue.md)）。
+- 涵蓋的月份用 `uv run kbt status` 看；沒有資料時先[回補](backfill.md#月營收monthly_revenue)。
+
 ## 5. 給 Freqtrade 使用者
 
 | Freqtrade | kbt | 差別 |

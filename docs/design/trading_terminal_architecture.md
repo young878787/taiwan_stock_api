@@ -202,6 +202,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 - **行情正本是 PostgreSQL 的 `market` schema**；`data/normalized/` 的 Parquet 是同一次寫入產生的快取，qlab、回測、因子研究照舊讀它。寫入一律經 `MarketStore`：① 依來源優先序算出新增與更新列 → ② 寫好 Parquet 暫存檔並算雜湊 → ③ 一個交易寫入資料列與雜湊（`market.partition_state`） → ④ 暫存檔換成正式檔。中斷後由雜湊發現不符並重建；`weekly_refresh` 每週全量核對。
 - 行情表：`adj_event`（除權息事件，鍵 `(symbol, ex_date)`，`kind` 值域同 `symbol_meta.schema.json`）、`calendar`（交易日，鍵 `(date, market)`）、`index_daily`（指數日K，鍵 `(index_id, date)`；加權／櫃買含開高低收，報酬指數只有收盤；ADR 0008 第 6 條的報酬指數存這裡）。依 AGENTS 規則同步 `TABLES`、`TABLE_DTYPES`、`DuckStore.register_views`。
 - 市值排名另加 `issued_shares` 表（發行股數，單位股，鍵 `(symbol, date)`；上市 `MI_QFIIS`、上櫃 `dailyQuotes`）。
+- 月營收另加 `monthly_revenue` 表（單位元，鍵 `(symbol, date)`，`date` 為所屬月份第一天；只供回測，[ADR 0018](../decisions/0018-monthly-revenue.md)）。
 - 分K 另加 `bars_15m` 表（鍵 `(symbol, date)`，`date` 為 K 棒開始的台北時間，來源優先序 `fugle > mis`；只供看盤，不進回測）。盤中快照留檔在 `data/raw/mis/`，由 API 程序寫、`intraday_bars` 工作核對官方日K 後入庫（ADR 0012）。
 - **服務層** `data/serve/` 是可隨時刪掉重建的衍生物（D4）。
 - **使用者資料**（帳號、登入狀態、自選、版面、線條、偏好、回測紀錄）放 `app` schema，API 寫；個人資料的主鍵都含 `user_id`，存取層先綁定使用者才能查。**維運狀態**（`job_run`、`alert`、`daemon_state`、回補進度等）放 `ops` schema，由 collector 與維運 CLI 寫，API 只在盤中請求達每日上限時寫一則告警。
@@ -309,6 +310,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 | `prices`（上市櫃開高低收、指數；成交量先寫暫值） | 14:30 | 每 10 min | 16:00 | `serving_rebuild`、`intraday_bars` |
 | `prices_final`（最終成交量、金額、筆數覆寫暫值） | 18:00 | 每 10 min | 19:30 | `serving_rebuild` |
 | `institutional`（三大法人） | 16:30 | 每 15 min | 19:00 | — |
+| `monthly_revenue`（上個月的月營收；2026-12-26 新增） | 20:30 | 每 30 min | 23:30 | — |
 | `margin`（融資融券） | 21:30 | 每 15 min | 23:30 | — |
 | `corporate`（除權息、減資） | 21:45 | 每 30 min | 23:45 | `serving_rebuild` |
 | `serving_rebuild` | 連鎖觸發（`prices`、`prices_final`、`corporate`、`cross_check` 成功後各一次；輸入沒變的標的略過） | 1 次 | 觸發後 30 min | — |
