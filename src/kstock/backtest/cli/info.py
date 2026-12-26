@@ -14,7 +14,7 @@ from kstock.backtest.cli import store
 from kstock.backtest.cli.config import CONFIG_NAMES, read, strategies_dir, strategy_names
 from kstock.backtest.cli.session import backtests_dir
 from kstock.backtest.cli.text import Say, Table, number, percent, share, table_text
-from kstock.backtest.panel.fields import EXECUTIONS, FIELDS
+from kstock.backtest.panel.fields import ATTRIBUTES, EXECUTIONS, FIELDS
 from kstock.backtest.strategy import ta
 from kstock.backtest.strategy.errors import StrategyProblem
 from kstock.config.settings import Settings
@@ -83,11 +83,11 @@ def _stocks(folder: Path) -> str:
 
 
 def fields(args: argparse.Namespace, settings: Settings, say: Say, command: str) -> int:
-    print('data["欄位"]：日期 × 股票 的矩陣，沒有資料的格子是 NaN')
+    print('data["欄位"]：日期 × 股票 的矩陣，沒有資料的格子是 NaN；名稱前面有 data. 的直接照寫')
     rows = []
     for name, field in FIELDS.items():
         first = "same_close" if field.available in EXECUTIONS["same_close"][1] else "next_open"
-        rows.append([name, field.title, field.available_text, f"{first}（{EXECUTIONS[first][0].split('（')[0]}）"])
+        rows.append([f"data.{name}" if name in ATTRIBUTES else name, field.title, field.available_text, f"{first}（{EXECUTIONS[first][0].split('（')[0]}）"])
     print("\n".join(table_text(Table(["欄位", "內容", "何時可得", "最早可用的 [execution] price"], rows, frozenset({1, 2, 3})))))
     print("\ndata.members：當天在股票名單內為真。和其他股票比較時一定要用它排除名單外的股票。")
     print("\nta 函式（也可以直接用 numpy）")

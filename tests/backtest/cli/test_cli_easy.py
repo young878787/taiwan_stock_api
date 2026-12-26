@@ -71,4 +71,5 @@ def test_fields_lists_everything_a_strategy_can_use(kbt):
     assert all(name in out for name in FIELDS) and all(f"ta.{name}(" in out for name in ta.__all__)
     volume = next(line for line in out.splitlines() if line.strip().startswith("volume"))
     close = next(line for line in out.splitlines() if line.strip().startswith("close"))
+    assert "data.market" in out and "data.industry" in out and "現行分類" in out
     assert "18:00" in volume and "next_open" in volume and "same_close" in close

@@ -16,7 +16,7 @@ from pydantic import ValidationError
 
 from kstock.backtest.blocks.check import SpecError, load_catalog, param_value, resolve, spec_hash
 from kstock.userstate.backtests.catalog import BlockParam, StrategyCatalog
-from kstock.userstate.backtests.spec import OptimizeSpec, PortfolioSpec, StrategySpec
+from kstock.userstate.backtests.spec import OptimizeSpec, PortfolioSpec, SearchAxis, StrategySpec
 
 _PLACES = {"universe": "宇宙", "entry": "進場", "ranking": "排名", "filters": "過濾", "exits": "出場"}
 _PORTFOLIO = {"max_positions": ("最多同時持有", "檔"), "reentry": ("停損停利後再進場", None)}
@@ -63,6 +63,16 @@ def _param(base: Mapping[str, Any], path: str, catalog: StrategyCatalog) -> tupl
     return param, f"{_PLACES[place]}「{block.title}」：{param.title}"
 
 
+def _kind(base: Mapping[str, Any], path: str, catalog: StrategyCatalog) -> str:
+    """path 指到的值是哪一種：int／float／choice。"""
+    if not path.startswith("portfolio."):
+        return _param(base, path, catalog)[0].type
+    name = path.split(".")[1]
+    if name not in _PORTFOLIO:
+        raise SpecError((), f"不能搜尋這個設定：{path}")
+    return "int" if name == "max_positions" else "choice"
+
+
 def _checked(base: Mapping[str, Any], path: str, value: object, catalog: StrategyCatalog, loc: tuple) -> object:
     if not path.startswith("portfolio."):
         return param_value(value, _param(base, path, catalog)[0], loc)
@@ -87,32 +97,55 @@ def axes(document: Mapping[str, Any], contracts_dir: Path) -> list[Axis]:
     return out
 
 
-def _axis(base: Mapping[str, Any], index: int, path: str, values: list, catalog: StrategyCatalog) -> dict[str, Any]:
-    if path.startswith("portfolio.") and path.split(".")[1] not in _PORTFOLIO:
-        raise SpecError(("space", index, "path"), f"不能搜尋這個設定：{path}")
-    try:
-        if not path.startswith("portfolio."):
-            _param(base, path, catalog)
-    except SpecError as exc:
-        raise SpecError(("space", index, "path"), exc.reason) from None
-    checked = [_checked(base, path, value, catalog, ("space", index, "values", i)) for i, value in enumerate(values)]
+def _axis(base: Mapping[str, Any], index: int, item: SearchAxis, catalog: StrategyCatalog) -> dict[str, Any]:
+    kind = _located(base, item.path, catalog, ("space", index, "path"))
+    for i, path in enumerate(item.also):
+        loc = ("space", index, "also", i)
+        if (other := _located(base, path, catalog, loc)) != kind:
+            raise SpecError(loc, f"{path} 的型別（{other}）和 {item.path}（{kind}）不同，不能共用同一個值")
+    checked = [
+        [_checked(base, path, value, catalog, ("space", index, "values", i)) for path in (item.path, *item.also)][0]
+        for i, value in enumerate(item.values)
+    ]
     unique = list(dict.fromkeys(checked))
     # 數值由小到大，相鄰的位置才代表相鄰的參數
-    return {"path": path, "values": unique if any(isinstance(v, str) for v in unique) else sorted(unique)}
+    values = unique if any(isinstance(v, str) for v in unique) else sorted(unique)
+    return {"path": item.path, "values": values, **({"also": item.also} if item.also else {})}
+
+
+def _located(base: Mapping[str, Any], path: str, catalog: StrategyCatalog, loc: tuple) -> str:
+    try:
+        return _kind(base, path, catalog)
+    except SpecError as exc:
+        raise SpecError(loc, exc.reason) from None
+
+
+def _ordered(base: Mapping[str, Any], pairs: list[list[str]], catalog: StrategyCatalog) -> list[list[str]]:
+    for i, pair in enumerate(pairs):
+        for j, path in enumerate(pair):
+            if _located(base, path, catalog, ("ordered", i, j)) == "choice":
+                raise SpecError(("ordered", i, j), f"只能比較數字的大小，{path} 是選項")
+    return pairs
 
 
 def total(document: Mapping[str, Any]) -> int:
     return math.prod(len(item["values"]) for item in document["space"])
 
 
-def combine(base: Mapping[str, Any], params: Mapping[str, Any]) -> dict[str, Any]:
-    """把一組參數填進策略；尚未檢查。"""
-    spec = copy.deepcopy(dict(base))
-    for path, value in params.items():
-        call, _, name = _call(spec, path)
-        target = call if path.startswith("portfolio.") else call["params"]
-        target[name] = value
+def combine(document: Mapping[str, Any], point: tuple[int, ...]) -> dict[str, Any]:
+    """把一組參數填進策略，共用的位置（`also`）一併改寫；尚未檢查。"""
+    spec = copy.deepcopy(dict(document["base"]))
+    for item, i in zip(document["space"], point, strict=True):
+        for path in (item["path"], *item.get("also", ())):
+            call, _, name = _call(spec, path)
+            target = call if path.startswith("portfolio.") else call["params"]
+            target[name] = item["values"][i]
     return spec
+
+
+def _value(spec: Mapping[str, Any], path: str) -> Any:
+    call, _, name = _call(spec, path)
+    return (call if path.startswith("portfolio.") else call["params"])[name]
 
 
 def points(document: Mapping[str, Any]) -> Iterator[tuple[int, ...]]:
@@ -136,8 +169,11 @@ def params_at(document: Mapping[str, Any], point: tuple[int, ...]) -> dict[str, 
 
 def candidate(document: Mapping[str, Any], point: tuple[int, ...], contracts_dir: Path) -> dict[str, Any] | None:
     """一組參數的完整策略；參數互相矛盾（例：快線不小於慢線）時為 None。"""
+    spec = combine(document, point)
+    if any(not _value(spec, low) < _value(spec, high) for low, high in document.get("ordered", ())):
+        return None
     try:
-        return resolve(StrategySpec.model_validate(combine(document["base"], params_at(document, point))), contracts_dir)
+        return resolve(StrategySpec.model_validate(spec), contracts_dir)
     except SpecError:
         return None
 
@@ -150,7 +186,10 @@ def resolve_optimization(spec: OptimizeSpec, contracts_dir: Path) -> dict[str, A
         raise SpecError(("base", *exc.loc), exc.reason) from None
     catalog = load_catalog(contracts_dir)
     document = {**spec.model_dump(mode="json"), "base": base}
-    document["space"] = [_axis(base, i, item.path, item.values, catalog) for i, item in enumerate(spec.space)]
+    document["space"] = [_axis(base, i, item, catalog) for i, item in enumerate(spec.space)]
+    # 沒有用到就不寫：先前存下來的請求內容與雜湊維持原樣
+    if not _ordered(base, document["ordered"], catalog):
+        del document["ordered"]
 
     count = total(document)
     if count < 2:

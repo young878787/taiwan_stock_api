@@ -19,7 +19,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from kstock.backtest.panel.fields import FIELDS, latest
+from kstock.backtest.panel.fields import ATTRIBUTES, FIELDS, latest
 
 KINDS = ("universe", "entry", "filter", "ranking", "exit")
 
@@ -96,7 +96,7 @@ def block(
         raise ValueError(f"未知的積木種類：{kind}")
     if id in REGISTRY:
         raise ValueError(f"積木代號重複：{id}")
-    if unknown := set(fields) - set(FIELDS):
+    if unknown := set(fields) - (set(FIELDS) - set(ATTRIBUTES)):
         raise ValueError(f"{id} 用了沒有登錄的欄位：{sorted(unknown)}")
     given = dict(params or {})
     if kind == "ranking":

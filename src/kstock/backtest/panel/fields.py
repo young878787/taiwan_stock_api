@@ -51,8 +51,11 @@ FIELDS: dict[str, FieldDef] = {
     "revenue_yoy": FieldDef("單月營收年增率（0.2 為成長 20%）", EVENING, _REVENUE_TEXT, "monthly_revenue", "end"),
     "revenue_mom": FieldDef("單月營收月增率", EVENING, _REVENUE_TEXT, "monthly_revenue", "end"),
     "revenue_yoy_3m": FieldDef("近 3 個月合計營收年增率", EVENING, _REVENUE_TEXT, "monthly_revenue", "end"),
+    "market": FieldDef("大盤：TAIEX 含息報酬指數收盤，每一欄相同", CLOSE, _CLOSE_TEXT, "index_daily", "end"),
+    "industry": FieldDef("每檔一個產業名稱（現行分類，非當時分類）", PRIOR, "隨時，但歷史期間有前視偏差", "instrument", "end"),
 }
 
+ATTRIBUTES = ("market", "industry")  # 策略寫 data.market、data.industry；不是「日期 × 股票」的面板欄位，積木不能用
 PRICES = ("open", "high", "low", "close")
 
 

@@ -6,12 +6,13 @@ import json
 from datetime import date
 
 import numpy as np
+import polars as pl
 import pytest
 from portfolio_support import CONTRACTS, golden, make_settings, seed_market, seed_table
 
 import backtest_ref
 
-from kstock.backtest.panel import PanelError, StalePanel, View, load_panel
+from kstock.backtest.panel import PanelError, StalePanel, View, industry, load_panel
 from kstock.backtest.panel.fields import EXECUTIONS, FIELDS, latest
 
 
@@ -202,6 +203,17 @@ def test_weekly_flows_sum_and_balances_take_the_last_day(tmp_path):
     np.testing.assert_array_equal(view["margin_balance"][:, 0], [103.0, np.nan])  # 週五沒有資料，取週四
     expanded = view.expand(np.array([[1], [1]], dtype=np.uint8))
     assert expanded[:, 0].tolist() == [0, 0, 0, 0, 1, 0, 1]
+
+
+def test_industry_merges_spellings_and_falls_back_to_revenue_reports():
+    listed = {"2801": "金融保險", "2882": "金融保險業", "2311": "電子工業", "9999": ""}
+    reports = pl.DataFrame(
+        [("9999", date(2020, 1, 1), "其他"), ("9999", date(2012, 1, 1), "光電業"), ("5820", date(2015, 1, 1), "金融業"),
+         ("5820", date(2016, 1, 1), "管理股票"), ("2801", date(2020, 1, 1), "航運業")],
+        schema=industry.SCHEMA, orient="row",
+    )
+    found = industry.industries(["2801", "2882", "2311", "9999", "5820", "1234"], listed, reports)
+    assert found == ["金融保險業", "金融保險業", "電子工業", "其他業", "金融保險業", "未分類"]
 
 
 def test_changed_data_is_not_mixed_into_an_old_panel(tmp_path):

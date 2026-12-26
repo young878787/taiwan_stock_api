@@ -75,6 +75,15 @@ def test_everything_needed_to_look_back_is_saved(kbt):
     assert "TAIEX" in done.out and done.out.index("口徑") < done.out.index("淨績效") < done.out.index("逐年")
 
 
+def test_reading_the_industry_is_a_stated_limitation(kbt):
+    grouped = MOMENTUM.replace('(data["volume"] > 0)', '(data["close"] >= ta.group_mean(data["close"], data.industry, data.members))')
+    kbt.write("mom", MOMENTUM)
+    kbt.write("grouped", grouped)
+    said = [kbt("run", name, "--json", "--no-save").json() for name in ("mom", "grouped")]
+    warned = [any("產業是今天的分類" in note for note in done["result"]["limitations"]) for done in said]
+    assert warned == [False, True] and said[1]["run"]["fields"]["entry"] == ["close", "industry"]
+
+
 def test_no_save_and_json_keep_stdout_clean(kbt):
     kbt.write("mom", MOMENTUM)
     done = kbt("run", "mom", "--no-save", "--json")

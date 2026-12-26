@@ -11,7 +11,7 @@
 | `price_limits.json`（+ `.schema.json`） | 漲跌幅生效區間；只供判定異常價格（回測 B10），不模擬漲跌停成交 | `kstock.quality.price_jumps` |
 | `jobs.json`（+ `.schema.json`） | collector 工作表：觸發、重試、截止、連鎖、燈號截止（freshness） | WP-K、WP-J（`kstock.obs.health`） |
 | `strategy_spec.schema.json` | 回測請求 StrategySpec v2（五種積木、投組、只做多） | `kstock.backtest`、前端回測表單 |
-| `optimize_spec.schema.json` | 參數最佳化請求 | `kstock.backtest.optimize`、前端最佳化頁 |
+| `optimize_spec.schema.json` | 參數最佳化請求；`also` 讓一個值寫進多個位置，`ordered` 是跨積木的大小順序 | `kstock.backtest.optimize`、前端最佳化頁 |
 | `strategy_blocks.json`（+ `.schema.json`） | 策略積木目錄；由 `uv run python -m kstock.backtest.blocks` 產生，不手改 | 同上兩者 |
 | `drawing.schema.json` | 線條持久化（錨點為原始價＋交易日，畫在分K 上的另帶時刻） | WP-E、WP-F3 |
 | `log_event.schema.json` | JSONL 日誌事件欄位與 `error_type` | WP-J、`kstock.ops` |

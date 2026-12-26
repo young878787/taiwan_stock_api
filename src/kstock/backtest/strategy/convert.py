@@ -15,7 +15,7 @@ import numpy as np
 from kstock.backtest.blocks.base import ORDER, REGISTRY, Block
 from kstock.backtest.blocks.evaluate import Data, compute
 from kstock.backtest.panel import Panel, PanelError, StalePanel, View
-from kstock.backtest.panel.fields import FIELDS
+from kstock.backtest.panel.fields import ATTRIBUTES, FIELDS
 from kstock.backtest.strategy.errors import StrategyProblem, code_problem, suggest
 from kstock.backtest.strategy.loader import SETTINGS, Definition
 
@@ -42,18 +42,23 @@ class Members:
 
 
 class StrategyData:
-    """策略方法拿到的 `data`：`data["close"]` 等欄位、`data.members` 與 `data.symbols`。矩陣都是唯讀。"""
+    """策略方法拿到的 `data`：`data["close"]` 等欄位、`data.market`、`data.industry`、`data.members` 與 `data.symbols`。都是唯讀。"""
 
     def __init__(self, data: Data, members: Members, seen: set[str], allowed: frozenset[str] | None) -> None:
         self._data, self._members, self._seen, self._allowed = data, members, seen, allowed
 
     def __getitem__(self, name: str) -> np.ndarray:
+        if name in ATTRIBUTES:
+            raise StrategyProblem(f"{name} 要寫成 data.{name}")
         if name not in FIELDS:
             raise StrategyProblem(f"沒有「{name}」這個欄位，{suggest(str(name), FIELDS)}")
+        self._record(name)
+        return _read_only(self._data[name])
+
+    def _record(self, name: str) -> None:
         if self._allowed is not None and name not in self._allowed:
             raise StrategyProblem(f"讀了檢查時沒有出現的欄位「{name}」；請讓每次計算都讀同樣的欄位，再決定要不要用")
         self._seen.add(name)
-        return _read_only(self._data[name])
 
     @property
     def shape(self) -> tuple[int, int]:
@@ -69,8 +74,26 @@ class StrategyData:
     def members(self) -> np.ndarray:
         """當天在名單內為真。和其他股票比較時一定要用它，否則會混入之後才入選的公司。"""
         view = self._data._view  # noqa: SLF001  積木的資料物件沒有公開面板，而引擎不為此修改
-        member = self._members.on(view.panel)[:, self._data._own]  # noqa: SLF001
-        return _read_only(member if self._data.shape[0] == len(view.panel.days) else member[view.signal_rows])
+        return _read_only(self._bars(self._members.on(view.panel)[:, self._data._own]))  # noqa: SLF001
+
+    @property
+    def market(self) -> np.ndarray:
+        """大盤（TAIEX 含息報酬指數）的收盤，每一欄相同；週、月線是該週期最後一個交易日的收盤。"""
+        self._record("market")
+        line = self._bars(self._data._view.panel.benchmark)  # noqa: SLF001
+        return np.broadcast_to(line[:, None], self._data.shape)  # 本來就是唯讀
+
+    @property
+    def industry(self) -> np.ndarray:
+        """每一欄的產業名稱，給 ta.group_mean、ta.group_rank 用。是今天的分類，歷史期間有前視偏差。"""
+        self._record("industry")
+        names = self._data._view.panel.industries  # noqa: SLF001
+        return _read_only(np.array([names[c] for c in self._data._own], dtype=np.str_))  # noqa: SLF001
+
+    def _bars(self, daily: np.ndarray) -> np.ndarray:
+        """每日的值 → 本週期的 K 棒（取訊號日那一天）。"""
+        view = self._data._view  # noqa: SLF001
+        return daily if self._data.shape[0] == len(view.panel.days) else daily[view.signal_rows]
 
 
 def _read_only(matrix: np.ndarray) -> np.ndarray:

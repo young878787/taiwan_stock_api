@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 
 from kstock.backtest.panel import Panel
-from kstock.backtest.panel.fields import FIELDS
+from kstock.backtest.panel.fields import ATTRIBUTES, FIELDS
 from kstock.backtest.sim.core import DELISTED
 from kstock.userstate.backtests.catalog import StrategyCatalog
 
@@ -29,7 +29,7 @@ def _coverage(panel: Panel, names: set[str], start: date, end: date) -> list[str
     """用到的欄位從哪一天起才有資料。"""
     notes = []
     for name in sorted(names, key=list(FIELDS).index):
-        if FIELDS[name].table == "daily":
+        if FIELDS[name].table == "daily" or name in ATTRIBUTES:
             continue
         filled = np.flatnonzero(~np.isnan(panel.extra(name)).all(axis=1))
         title = FIELDS[name].title.split("（")[0]
@@ -111,6 +111,8 @@ def limitations(
     notes += _coverage(panel, used, start, end)
     if any(FIELDS[name].table == "monthly_revenue" for name in used):
         notes += _revenue(panel, member, columns, days, first)
+    if "industry" in used:
+        notes.append("產業是今天的分類，歷史期間有前視偏差：公司當時可能屬於別的產業，查無產業的（多為下市股）歸在「未分類」。")
     notes += _adjustment(panel, start, end)
 
     traded = [columns[c] for c in np.unique(trades["col"])]

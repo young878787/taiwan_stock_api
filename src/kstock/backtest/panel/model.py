@@ -22,6 +22,7 @@ class Panel:
     names: list[str]
     categories: list[str]  # stock／etf／etn／bond_etf
     common: np.ndarray  # 普通股
+    industries: list[str]  # 現行產業，見 panel.industry
     # 原始價；開高低收同時有值或同時為 NaN
     open: FloatMatrix
     high: FloatMatrix

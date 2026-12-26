@@ -35,8 +35,11 @@ _CONSTRAINTS = ("min_trades", "max_drawdown")
 # ---------------------------------------------------------------- 搜尋空間
 
 
-def axes(session: Session, chosen: list[str] | None, fixed: set[str]) -> tuple[dict[str, tuple[str, list]], list[str]]:
-    """回傳（參數名稱 → 位置與候選值，沒有搜尋的原因）；`fixed` 是用 `--set` 固定的參數。"""
+Space = Mapping[str, tuple[list[str], list]]  # 參數名稱 → （在 strategy_spec 裡的全部位置, 候選值）
+
+
+def axes(session: Session, chosen: list[str] | None, fixed: set[str]) -> tuple[Space, list[str]]:
+    """回傳（要搜尋的參數，沒有搜尋的原因）；`fixed` 是用 `--set` 固定的參數。"""
     request = session.request
     definition = request.definition
     paths = session.converted.paths(request.exits)
@@ -50,12 +53,12 @@ def axes(session: Session, chosen: list[str] | None, fixed: set[str]) -> tuple[d
                 raise StrategyProblem(f"{name} 已經用 --set 固定，不能同時搜尋")
     found, skipped = {}, []
     for name in dict.fromkeys(chosen if chosen is not None else known):
-        why = "已經用 --set 固定" if name in fixed else _unsearchable(paths[name]) or _split_order(definition, name, chosen, known)
+        why = "已經用 --set 固定" if name in fixed else None if paths[name] else "策略程式沒有用到"
         if why is None:
             values = known[name].candidates()
             if len(values) > MAX_VALUES:
                 raise StrategyProblem(f"{definition.path} 的 {name} 有 {len(values):,} 個候選值，超過 {MAX_VALUES} 個；請加大 step 或縮小範圍")
-            found[name] = (paths[name][0], values)
+            found[name] = (paths[name], values)
         elif chosen is not None:
             raise StrategyProblem(f"不能搜尋 {name}：{why}")
         else:
@@ -67,30 +70,25 @@ def axes(session: Session, chosen: list[str] | None, fixed: set[str]) -> tuple[d
     return found, skipped
 
 
-def _unsearchable(places: list[str]) -> str | None:
-    if not places:
-        return "策略程式沒有用到"
-    if len(places) > 1:
-        return "同時用在多個方法（例如進場與出場），引擎一次只能改一處；要搜尋請拆成兩個參數"
-    return None
+def _ordered(session: Session, space: Space) -> list[list[str]]:
+    """跨方法的大小順序（例如進場用 fast、出場用 slow）；在同一個方法裡的，積木目錄已經會檢查。"""
+    definition, paths = session.request.definition, session.converted.paths(session.request.exits)
+    return [
+        [paths[low][0], paths[high][0]] for low, high in definition.cls.ordered
+        if (low in space or high in space) and paths[low] and paths[high]
+        and not any({low, high} <= set(used) for used in definition.uses.values())
+    ]
 
 
-def _split_order(definition: Any, name: str, chosen: list[str] | None, known: Mapping[str, Any]) -> str | None:
-    """`ordered` 的兩個參數不在同一個方法時，引擎不會剔除順序相反的組合。"""
-    for pair in definition.cls.ordered:
-        if name in pair and not any(set(pair) <= set(used) for used in definition.uses.values()):
-            return f"和 {pair[1] if name == pair[0] else pair[0]} 有大小順序，但用在不同的方法，無法保證順序"
-    return None
-
-
-def document(session: Session, base: Mapping[str, Any], space: Mapping[str, tuple[str, list]]) -> dict[str, Any]:
+def document(session: Session, base: Mapping[str, Any], space: Space) -> dict[str, Any]:
     given = session.request.optimize
     limit = given.get("max_trials", MAX_TRIALS)
     count = math.prod(len(values) for _, values in space.values())
     return {
         "schema_version": 1,
         "base": dict(base),
-        "space": [{"path": path, "values": values} for path, values in space.values()],
+        "space": [{"path": paths[0], "values": values, "also": paths[1:]} for paths, values in space.values()],
+        "ordered": _ordered(session, space),
         "method": "random" if isinstance(limit, int) and count > limit else "grid",
         "max_trials": limit,
         **{name: given[name] for name in ("objective", "seed") if name in given},
@@ -99,14 +97,14 @@ def document(session: Session, base: Mapping[str, Any], space: Mapping[str, tupl
     }
 
 
-def _resolved(session: Session, base: Mapping[str, Any], space: Mapping[str, tuple[str, list]]) -> dict[str, Any]:
+def _resolved(session: Session, base: Mapping[str, Any], space: Space) -> dict[str, Any]:
     try:
         return resolve_optimization(OptimizeSpec.model_validate(document(session, base, space)), session.contracts)
     except (SpecError, ValidationError) as exc:
         raise explain(exc, session.request) from None
 
 
-def _variants(session: Session, space: Mapping[str, tuple[str, list]]) -> tuple[dict[str, Any], ...]:
+def _variants(session: Session, space: Space) -> tuple[dict[str, Any], ...]:
     """選項參數的每個選項走的程式可能不同，逐一檢查；數值參數在算出最佳組合後再檢查那一組。"""
     request = session.request
     return tuple(
@@ -176,7 +174,7 @@ def optimize(args: argparse.Namespace, settings: Settings, say: Say, command: st
             ready, finished = session.stable(work, _variants(session, space))
         except Stopped:
             raise KeyboardInterrupt from None  # 一組都還沒完成
-        result, names = finished.result, {path: name for name, (path, _) in space.items()}
+        result, names = finished.result, {paths[0]: name for name, (paths, _) in space.items()}
         best = result["best"]
         if best is not None:
             found = {names[path]: value for path, value in best["params"].items()}
@@ -200,7 +198,7 @@ def optimize(args: argparse.Namespace, settings: Settings, say: Say, command: st
     return 130 if finished.partial else 0
 
 
-def _resolved_early(session: Session, space: Mapping[str, tuple[str, list]]) -> None:
+def _resolved_early(session: Session, space: Space) -> None:
     """格式錯誤不必等讀完行情才說。"""
     request = session.request
     base = session.document(request.start, request.end or request.start)

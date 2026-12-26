@@ -296,8 +296,8 @@ def _field(loc: Sequence[str | int], request: Request) -> str:
         return "[exits] reentry" if rest[:1] == ["reentry"] else "max_positions"
     if head == "universe":
         return "[stocks] symbols"
-    if head in ("validation", "constraints", "objective", "max_trials", "seed", "space"):
-        return f"[optimize] {rest[0] if head in ('validation', 'constraints') and rest else head if head != 'space' else 'params'}"
+    if head in ("validation", "constraints", "objective", "max_trials", "seed", "space", "ordered"):
+        return f"[optimize] {rest[0] if head in ('validation', 'constraints') and rest else head if head not in ('space', 'ordered') else 'params'}"
     if head == "exits" and rest and rest[0] != "0":
         return f"[exits] {[*request.exits][int(rest[0]) - 1]}"
     return f"[params] {rest[-1]}" if "params" in rest else head

@@ -148,6 +148,25 @@ def entry(self, data):
 - **有倖存者偏差**：官方的歷史報表沒有後來下市的公司，這些股票是 NaN，條件不成立就不會買。報告會逐年列出名單內缺了幾檔，要一起看（[ADR 0018](../decisions/0018-monthly-revenue.md)）。
 - 涵蓋的月份用 `uv run kbt status` 看；沒有資料時先[回補](backfill.md#月營收monthly_revenue)。
 
+### 大盤與產業
+
+```python
+def entry(self, data):
+    bull = data.market > ta.mean(data.market, 60)                          # 大盤在 60 日均線之上
+    momentum = data["close"] / ta.lag(data["close"], 60)
+    return bull & (ta.group_rank(momentum, data.industry, data.members) <= 3)   # 同產業前 3 名
+```
+
+| 寫法 | 內容 |
+|---|---|
+| `data.market` | TAIEX 含息報酬指數的收盤，形狀同 `data["close"]`、每一欄相同；當日收盤可得，可以用在 `same_close` |
+| `data.industry` | 每檔一個產業名稱，新舊寫法已合併（「金融保險」→「金融保險業」）；查無產業的歸「未分類」 |
+| `ta.group_mean(x, data.industry, data.members)` | 每天同產業、在名單內股票的平均 |
+| `ta.group_rank(x, data.industry, data.members)` | 每天在同產業、名單內的名次，1 是最大 |
+
+- **產業是今天的分類**，不是當時的：公司轉型、主管機關改分類（例如 2023 年新增綠能環保、數位雲端），歷史期間都看得到結果，有前視偏差。讀了 `data.industry`，報告就固定列出這條限制。
+- 「電子工業」「化學生技醫療」是已拆分的舊大類，多為早年下市的公司，對不到現在的分類，保留原名。
+
 ## 5. 給 Freqtrade 使用者
 
 | Freqtrade | kbt | 差別 |
@@ -213,7 +232,8 @@ uv run kbt optimize my_idea --params fast slow   # 只搜尋這兩個
 4. 最佳參數不會自動寫回檔案。決定採用，再把報告裡的 `[params]` 貼進 `config.toml`。
 
 - `--set` 固定的參數不搜尋。
-- `entry` 與 `exit` 共用的參數不能搜尋，要拆成兩個；有大小順序卻用在不同方法的參數也不能。報告會說明原因。
+- `entry`、`exit`、`rank` 共用的參數一起改，只算一個維度。`ordered` 的兩個參數用在不同方法也可以，順序相反的組合算「互相矛盾」，不執行。
+- 宣告了卻沒有任何方法用到的參數不搜尋，報告會說明。
 - 按一次 Ctrl-C：停止並保存已完成的組合。再按一次：直接放棄。
 
 ## 8. 偷看未來

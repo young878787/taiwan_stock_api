@@ -6,11 +6,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 
 from kstock.backtest.blocks import kernels
 
-__all__ = ["cross_mean", "cross_rank", "ema", "highest", "lag", "latch", "lowest", "mean", "rsi", "streak", "total"]
+__all__ = ["cross_mean", "cross_rank", "ema", "group_mean", "group_rank", "highest", "lag", "latch", "lowest", "mean", "rsi", "streak", "total"]
 
 
 def _matrix(x: np.ndarray, dtype: type = np.float64) -> np.ndarray:
@@ -93,3 +95,24 @@ def cross_mean(x: np.ndarray, members: np.ndarray) -> np.ndarray:
     count = use.sum(axis=1)
     average = np.where(use, x, 0.0).sum(axis=1) / np.where(count > 0, count, np.nan)
     return np.broadcast_to(average[:, None], x.shape)
+
+
+def _groups(x: np.ndarray, groups: np.ndarray, members: np.ndarray, one: Callable[[np.ndarray, np.ndarray], np.ndarray]) -> np.ndarray:
+    x = _matrix(x)
+    if not isinstance(groups, np.ndarray) or groups.shape != (x.shape[1],):
+        raise TypeError("groups 要傳入每檔股票一個名稱的陣列，例如 data.industry")
+    out = np.empty(x.shape)
+    for name in np.unique(groups):
+        own = groups == name
+        out[:, own] = one(x[:, own], members[:, own])
+    return out
+
+
+def group_mean(x: np.ndarray, groups: np.ndarray, members: np.ndarray) -> np.ndarray:
+    """每天同產業、在名單內股票的平均；同產業各欄的值相同。`groups` 用 data.industry，`members` 用 data.members。"""
+    return _groups(x, groups, members, cross_mean)
+
+
+def group_rank(x: np.ndarray, groups: np.ndarray, members: np.ndarray) -> np.ndarray:
+    """每天在同產業、名單內由大到小的名次，1 是最大；不在名單內或沒有值為 NaN。`groups` 用 data.industry。"""
+    return _groups(x, groups, members, cross_rank)

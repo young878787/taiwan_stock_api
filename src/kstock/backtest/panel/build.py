@@ -12,8 +12,8 @@ from datetime import date
 import numpy as np
 import polars as pl
 
-from kstock.backtest.panel import revenue
-from kstock.backtest.panel.fields import FIELDS, PRICES
+from kstock.backtest.panel import industry, revenue
+from kstock.backtest.panel.fields import ATTRIBUTES, FIELDS, PRICES
 from kstock.backtest.panel.model import FloatMatrix, Panel
 from kstock.config.settings import Settings
 from kstock.quality import price_jumps
@@ -65,6 +65,11 @@ def _years(store: ParquetStore, table: str, schema: dict[str, pl.DataType]) -> I
         yield pl.read_parquet(path, columns=list(schema)).select(pl.col(n).cast(t) for n, t in schema.items())
 
 
+def _all(store: ParquetStore, table: str, schema: dict[str, pl.DataType]) -> pl.DataFrame:
+    """小表整張讀進來；還沒有資料時是空表。"""
+    return pl.concat([pl.DataFrame(schema=schema), *_years(store, table, schema)])
+
+
 class _Grid:
     """（日期, 代碼）→ 矩陣座標。"""
 
@@ -96,8 +101,7 @@ def _axes(store: ParquetStore, index: pl.DataFrame) -> _Grid:
 
 def _index(store: ParquetStore) -> pl.DataFrame:
     schema = {"index_id": pl.Utf8, "date": pl.Date, "close": pl.Float64}
-    frame = pl.concat([pl.DataFrame(schema=schema), *_years(store, "index_daily", schema)])
-    return frame.filter((pl.col("index_id") == BENCHMARK_ID) & pl.col("close").is_finite() & (pl.col("close") > 0))
+    return _all(store, "index_daily", schema).filter((pl.col("index_id") == BENCHMARK_ID) & pl.col("close").is_finite() & (pl.col("close") > 0))
 
 
 def _prices(store: ParquetStore, grid: _Grid) -> tuple[dict[str, FloatMatrix], np.ndarray, np.ndarray]:
@@ -238,6 +242,7 @@ def _build(store: ParquetStore, version: str, settings: Settings) -> Panel:
         names=[name or symbol for symbol, name in info.select("symbol", "name").iter_rows()],
         categories=categories,
         common=common,
+        industries=industry.industries(symbols, dict(info.select("symbol", "industry").iter_rows()), _all(store, "monthly_revenue", industry.SCHEMA)),
         **prices,
         factor=factor,
         listed=listed,
@@ -255,15 +260,14 @@ def _build(store: ParquetStore, version: str, settings: Settings) -> Panel:
 
 
 def _load_extra(store: ParquetStore, grid: _Grid, panel: Panel, name: str) -> dict[str, FloatMatrix]:
-    if name not in FIELDS or name in PRICES:
+    if name not in FIELDS or name in PRICES or name in ATTRIBUTES:
         raise KeyError(name)
     table = FIELDS[name].table
     try:
         if table == "issued_shares":
             loaded = _market_cap(store, grid, panel)
         elif table == "monthly_revenue":
-            frame = pl.concat([pl.DataFrame(schema=revenue.SCHEMA), *_years(store, table, revenue.SCHEMA)])
-            loaded = revenue.daily_fields(frame, grid.rows["date"], grid.cols, panel.listed)
+            loaded = revenue.daily_fields(_all(store, table, revenue.SCHEMA), grid.rows["date"], grid.cols, panel.listed)
         else:
             loaded = _table(store, grid, panel, table)
     except FileNotFoundError as exc:

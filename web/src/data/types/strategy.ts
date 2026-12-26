@@ -6,6 +6,7 @@ import type { DataVersion, IsoDate } from "./market";
  * prior＝早於當日；close＝當日收盤；evening＝當日傍晚以後才公布，最早次日成交
  */
 export type FieldAvailability = "prior" | "close" | "evening";
+export type SpecPath = string;
 
 export interface BlockParam {
   name: string;
@@ -185,12 +186,18 @@ export interface OptimizeSpec {
   schema_version: 1;
   base: StrategySpec;
   /**
-   * 要搜尋的參數；path 不可重複
+   * 要搜尋的參數；path 與 also 合起來不可重複
    *
    * @minItems 1
    * @maxItems 6
    */
   space: SearchAxis[];
+  /**
+   * [較小的位置, 較大的位置]：不符合的組合不執行。同一個積木內的大小關係由積木目錄決定，這裡只需要列出跨積木的
+   *
+   * @maxItems 16
+   */
+  ordered?: SpecPath[][];
   /**
    * grid＝全部組合（超過 max_trials 會被拒絕）；random＝依 seed 不重複抽樣
    */
@@ -222,7 +229,7 @@ export interface OptimizeSpec {
  * path 例：entry.fast、filters.0.days、ranking.n、exits.1.pct、universe.n、portfolio.max_positions
  */
 export interface SearchAxis {
-  path: string;
+  path: SpecPath;
   /**
    * 候選值，依序；前端把範圍與間距展開成清單
    *
@@ -230,6 +237,12 @@ export interface SearchAxis {
    * @maxItems 200
    */
   values: (number | string | boolean)[];
+  /**
+   * 同一個值要一併寫入的其他位置（例如進場與出場共用一個參數）；型別要和 path 相同。結果仍以 path 為鍵，組合數只算一個維度
+   *
+   * @maxItems 8
+   */
+  also?: SpecPath[];
 }
 export interface StrategyBlock {
   id: string;

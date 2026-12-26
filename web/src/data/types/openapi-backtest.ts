@@ -268,6 +268,7 @@ export interface components {
              * @enum {string}
              */
             objective?: "sharpe" | "annual_return" | "calmar" | "sortino" | "profit_factor";
+            ordered?: string[][];
             /** @constant */
             schema_version: 1;
             /** @default 1 */
@@ -347,6 +348,7 @@ export interface components {
             trials: number | null;
         };
         SearchAxis: {
+            also?: string[];
             path: string;
             values: (number | string | boolean)[];
         };

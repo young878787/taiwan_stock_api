@@ -119,6 +119,20 @@
       "available": "evening",
       "available_text": "次月 10 日（遇休市順延）晚間；遲交者為首次看到當日",
       "source": "monthly_revenue"
+    },
+    {
+      "id": "market",
+      "title": "大盤：TAIEX 含息報酬指數收盤，每一欄相同",
+      "available": "close",
+      "available_text": "當日收盤",
+      "source": "index_daily"
+    },
+    {
+      "id": "industry",
+      "title": "每檔一個產業名稱（現行分類，非當時分類）",
+      "available": "prior",
+      "available_text": "隨時，但歷史期間有前視偏差",
+      "source": "instrument"
     }
   ],
   "executions": [

@@ -153,19 +153,55 @@ class Mixed(Strategy):
 
 
 def test_what_cannot_be_searched_is_explained(kbt):
-    kbt.write("mixed", MIXED, CONFIG)
-    done = kbt("optimize", "mixed", "--json").json()
-    assert set(done["run"]["axes"].values()) == {"stop_loss", "how"}
-    notes = "".join(done["run"]["notes"])
-    assert "沒有搜尋 both（固定為 5）：同時用在多個方法" in notes and "沒有搜尋 low_n" in notes and "有大小順序" in notes
-    for name, word in (("both", "同時用在多個方法"), ("high_n", "有大小順序"), ("take_profit", "不能搜尋 take_profit"), ("hwo", "是不是 how")):
+    kbt.write("mixed", MIXED.replace("ordered =", "unused = Int(5, low=3, high=7)\n    ordered ="), CONFIG)
+    picked = ("--params", "stop_loss", "how")
+    notes = "".join(kbt("optimize", "mixed", "--json").json()["run"]["notes"])
+    assert "沒有搜尋 unused（固定為 5）：策略程式沒有用到" in notes
+    for name, word in (("unused", "策略程式沒有用到"), ("take_profit", "不能搜尋 take_profit"), ("hwo", "是不是 how")):
         failed = kbt("optimize", "mixed", "--params", name)
         assert failed.code == 2 and word in failed.err
-    fixed = kbt("optimize", "mixed", "--json", "--set", "how=ema").json()
+    fixed = kbt("optimize", "mixed", "--json", "--params", "stop_loss", "--set", "how=ema").json()
     assert set(fixed["run"]["axes"].values()) == {"stop_loss"} and fixed["config"]["params"]["how"] == "ema"
-    assert "已經用 --set 固定" in kbt("optimize", "mixed", "--params", "how", "--set", "how=ema").err
+    assert "已經用 --set 固定" in kbt("optimize", "mixed", *picked, "--set", "how=ema").err
     off = kbt("optimize", "mixed", "--json", "--set", "stop_loss=false").json()  # 停用的出場設定不搜尋
-    assert set(off["run"]["axes"].values()) == {"how"}
+    assert set(off["run"]["axes"].values()) == {"both", "low_n", "high_n", "how"}
+
+
+SHARED = """
+class Shared(Strategy):
+    n = Int(10, low=5, high=20, step=5)
+    fast = Int(5, low=5, high=15, step=5)
+    slow = Int(20, low=10, high=20, step=10)
+    ordered = [("fast", "slow")]
+
+    def entry(self, data):
+        return (data["close"] > ta.mean(data["close"], self.n)) & (data["close"] > ta.mean(data["close"], self.fast))
+
+    def exit(self, data):
+        return (data["close"] < ta.lowest(ta.lag(data["close"], 1), self.n)) | (data["close"] < 0.97 * ta.mean(data["close"], self.slow))
+
+    def rank(self, data):
+        return data["close"] / ta.lag(data["close"], self.n)
+"""
+
+
+def test_a_parameter_shared_by_methods_is_searched_once(kbt):
+    """V4：每一組的指標與 `kbt run --set` 相同；共用參數只算一個維度；跨方法順序相反的組合不執行。"""
+    kbt.write("shared", SHARED, CONFIG)
+    done = kbt("optimize", "shared", "--json").json()
+    result, names = done["result"], done["run"]["axes"]
+    assert sorted(names.values()) == ["fast", "n", "slow"] and result["planned"] == 4 * 3 * 2
+    assert result["invalid"] == 4 * 2, "(10, 10)、(15, 10) 不執行"
+    tried = [{names[path]: value for path, value in trial["params"].items()} for trial in result["trials"]]
+    assert len(tried) == 16 and all(t["fast"] < t["slow"] for t in tried)
+    period = result["periods"]["search"]
+    for trial, values in zip(result["trials"], tried, strict=True):
+        sets = [part for name, value in values.items() for part in ("--set", f"{name}={value}")]
+        alone = kbt("run", "shared", "--json", "--no-save", "--start", period["start"], "--end", period["end"], *sets).json()["result"]
+        found = {**alone["metrics"]["net"], **alone["orders"]}
+        assert {name: found[name] for name in trial["metrics"]} == trial["metrics"], values
+    only = kbt("optimize", "shared", "--json", "--params", "fast", "--set", "slow=10").json()["result"]
+    assert (only["planned"], only["invalid"]) == (3, 2), "另一個參數固定時也要守住順序"
 
 
 def test_every_option_is_checked_for_peeking(kbt):

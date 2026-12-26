@@ -4493,6 +4493,20 @@
             "title": "Objective",
             "type": "string"
           },
+          "ordered": {
+            "items": {
+              "items": {
+                "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.[0-7]|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 16,
+            "title": "Ordered",
+            "type": "array"
+          },
           "schema_version": {
             "const": 1,
             "title": "Schema Version",
@@ -5869,6 +5883,15 @@
       "SearchAxis": {
         "additionalProperties": false,
         "properties": {
+          "also": {
+            "items": {
+              "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.[0-7]|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Also",
+            "type": "array"
+          },
           "path": {
             "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.[0-7]|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
             "title": "Path",
