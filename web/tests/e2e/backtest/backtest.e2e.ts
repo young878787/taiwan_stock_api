@@ -70,6 +70,27 @@ test("投組設定：預設值跟著換，送出的內容符合契約", async ({
   });
 });
 
+test("新出場：一種出場兩個參數，百分比與倍數各自換算", async ({ page }) => {
+  const { submitted } = await serve(page, [DONE]);
+  await fill(page);
+  for (const [i, name] of ["profit_lock", "atr_stop", "stale_exit"].entries()) {
+    await page.getByRole("button", { name: "加出場條件" }).click();
+    await select(page, "出場條件").nth(i + 1).selectOption(name);
+  }
+  await page.getByLabel("曾漲過（%）").fill("30");
+  await page.getByLabel("倍數").fill("3");
+  await submit(page);
+  await expect.poll(() => submitted.length).toBe(1);
+  expect(submitted[0]).toMatchObject({
+    exits: [
+      { block: "signal_off", params: {} },
+      { block: "profit_lock", params: { pct: 0.3, trail: 0.12 } },
+      { block: "atr_stop", params: { multiple: 3, days: 20 } },
+      { block: "stale_exit", params: { days: 60, gain: 0.05 } },
+    ],
+  });
+});
+
 test("模擬漲跌停的結果：說明文字與統計", async ({ page }) => {
   const base = result();
   const limited = { ...base, conventions: { ...base.conventions, price_limits: true }, orders: { ...base.orders, unfilled_limit_up: 5, delayed_limit_down: 2 } };

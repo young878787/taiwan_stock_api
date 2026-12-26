@@ -159,7 +159,7 @@ export function StrategyFields({ catalog, values, errors, preset, onChange }: St
             error={errors["execution.price_limits"]}
             options={[
               { value: "off", title: "不模擬：觸發就成交" },
-              { value: "on", title: "模擬：漲停不買、跌停延後賣" },
+              { value: "on", title: "漲停不買、跌停延後賣" },
             ]}
             onSelect={(priceLimits) => set({ priceLimits })}
           />
