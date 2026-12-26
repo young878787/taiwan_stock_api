@@ -110,10 +110,12 @@ def test_revenue_layout_change_raises(name, month, old, new):
         report.parse(text.replace(old, new).encode(encoding), month, "TSE")
 
 
+@pytest.mark.parametrize("page", ["<html>因為安全性考量，您所執行的頁面無法呈現</html>".encode(), (FIXTURES.parent / "blocked" / "query_overrun.html").read_bytes()])
 @pytest.mark.parametrize("month", [JAN_2008, NOV_2026])
-def test_revenue_blocked_page_is_rate_limited(month):
+def test_revenue_blocked_page_is_rate_limited(month, page):
+    """第二種是 2026-12-26 回補時錄到的：HTTP 200、開頭帶 BOM。"""
     with pytest.raises(RateLimited):
-        report.parse("<html>因為安全性考量，您所執行的頁面無法呈現</html>".encode(), month, "TSE")
+        report.parse(page, month, "TSE")
 
 
 def test_revenue_fetch_picks_the_format_by_month():

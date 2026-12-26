@@ -1,0 +1,17 @@
+{
+ "endpoint": "mops/blocked",
+ "files": [
+  {
+   "file": "query_overrun.html",
+   "url": "https://mopsov.twse.com.tw/server-java/FileDownLoad?step=9&functionName=show_file2&filePath=/t21/sii/&fileName=t21sc03_105_4.csv",
+   "fetched_at": "2026-12-26T23:14:00+08:00",
+   "http_status": 200,
+   "original_rows": [],
+   "kept_rows": [],
+   "trimmed": false,
+   "trim_rule": null,
+   "synthetic": false,
+   "note": "月營收回補時錄到的限流頁：HTTP 200、UTF-8 帶 BOM"
+  }
+ ]
+}

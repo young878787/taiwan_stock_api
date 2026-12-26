@@ -81,7 +81,7 @@ def _amount(text: str) -> int | None:
 
 def _csv_rows(body: bytes, month: date) -> dict[str, Row]:
     where = _where(month)
-    if body.lstrip()[:1] == b"<":
+    if body.removeprefix(b"\xef\xbb\xbf").lstrip()[:1] == b"<":  # 限流頁也帶 BOM
         raise RateLimited(f"{where} 回 HTML 而非 CSV（封鎖頁，{len(body)} bytes）")
     try:
         text = body.decode("utf-8").lstrip("\ufeff")  # 還沒有資料的月份會帶兩個 BOM
