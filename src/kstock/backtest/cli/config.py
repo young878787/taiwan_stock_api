@@ -30,7 +30,7 @@ OPTIMIZE_KEYS = (
 )
 _TABLES: dict[str, tuple[str, ...] | None] = {
     "period": ("start", "end"),
-    "execution": ("price", "lot", "slippage_bps"),
+    "execution": ("price", "lot", "slippage_bps", "price_limits"),
     "cost": ("commission_discount", "min_commission_twd"),
     "params": None,  # 由策略決定
     "exits": (*SETTINGS, "reentry"),
@@ -204,7 +204,7 @@ class Request:
 
 def build(target: str, settings: Settings, *, config: str | None = None, overrides: Mapping[str, Any] | None = None,
           assignments: Sequence[str] = ()) -> Request:
-    """`overrides`：`symbols`、`start`、`end`、`capital_twd`、`slippage_bps`；`assignments`：`--set` 的內容。"""
+    """`overrides`：`symbols`、`start`、`end`、`capital_twd`、`slippage_bps`、`price_limits`；`assignments`：`--set` 的內容。"""
     folder = locate(target, settings)
     definition = load(folder.path / FILE_NAME)
     path = _config_path(folder, config)
@@ -224,8 +224,7 @@ def build(target: str, settings: Settings, *, config: str | None = None, overrid
     for name in ("start", "end"):
         if name in changed:
             given["period"][name] = changed[name]
-    if "slippage_bps" in changed:
-        given["execution"]["slippage_bps"] = changed["slippage_bps"]
+    given["execution"] |= {name: changed[name] for name in ("slippage_bps", "price_limits") if name in changed}
     if "capital_twd" in changed:
         given["capital_twd"] = changed["capital_twd"]
 

@@ -101,6 +101,10 @@ export interface StrategySpec {
      * 單邊滑價（基點）：買進加、賣出減
      */
     slippage_bps?: number;
+    /**
+     * 模擬漲跌停：成交價在漲停就不買，在跌停就順延到下一個成交時點再賣；只判定普通股
+     */
+    price_limits?: boolean;
   };
   cost?: {
     schedule?: "cost_schedule.json@1";
@@ -166,6 +170,10 @@ export interface BacktestResult {
     returns: "backward_adjusted_total_return" | "unadjusted_price_return";
     benchmark: "taiex_total_return" | "unavailable";
     direction: "long_only";
+    /**
+     * 有沒有模擬漲跌停；舊結果沒有這一欄，一律沒有模擬
+     */
+    price_limits?: boolean;
   };
   costs_applied: {
     category: InstrumentCategory;
@@ -264,6 +272,14 @@ export interface BacktestResult {
      * 分配金額不足 1 個交易單位沒買成的次數（同上）
      */
     unfilled_lot: number;
+    /**
+     * 漲停沒買到的次數（同上）；沒有模擬漲跌停時為 0
+     */
+    unfilled_limit_up?: number;
+    /**
+     * 因跌停而延後賣出的交易筆數；沒有模擬漲跌停時為 0
+     */
+    delayed_limit_down?: number;
     /**
      * 完整交易中扣成本後獲利的比例
      */

@@ -1395,6 +1395,11 @@
             "title": "Execution",
             "type": "string"
           },
+          "price_limits": {
+            "default": false,
+            "title": "Price Limits",
+            "type": "boolean"
+          },
           "returns": {
             "enum": [
               "backward_adjusted_total_return",
@@ -2025,6 +2030,11 @@
             ],
             "title": "Price",
             "type": "string"
+          },
+          "price_limits": {
+            "default": false,
+            "title": "Price Limits",
+            "type": "boolean"
           },
           "slippage_bps": {
             "default": 0.0,
@@ -4630,6 +4640,12 @@
             "title": "Closed Trades",
             "type": "integer"
           },
+          "delayed_limit_down": {
+            "default": 0,
+            "ge": 0,
+            "title": "Delayed Limit Down",
+            "type": "integer"
+          },
           "open_positions": {
             "ge": 0,
             "title": "Open Positions",
@@ -4654,6 +4670,12 @@
           "unfilled_cash": {
             "ge": 0,
             "title": "Unfilled Cash",
+            "type": "integer"
+          },
+          "unfilled_limit_up": {
+            "default": 0,
+            "ge": 0,
+            "title": "Unfilled Limit Up",
             "type": "integer"
           },
           "unfilled_lot": {

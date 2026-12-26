@@ -25,6 +25,12 @@ def exits_text(exits: Mapping[str, Any]) -> str:
     return "、".join(listed) or "無"
 
 
+def execution_text(execution: Mapping[str, Any]) -> str:
+    """成交時點、滑價與漲跌停；`price_limits` 是後來才有的設定，舊結果沒有這一欄。"""
+    limits = "模擬漲跌停" if execution.get("price_limits") else "不模擬漲跌停"
+    return f"{EXECUTIONS[execution['price']]}；滑價 {execution['slippage_bps']:g} bps；{limits}"
+
+
 def params_text(params: Mapping[str, Any]) -> str:
     return "、".join(f"{name}={plain(value)}" for name, value in params.items()) or "無"
 
@@ -36,7 +42,7 @@ def conventions(meta: Mapping[str, Any], config: Mapping[str, Any]) -> list[str]
     version = f"{git['commit'][:8]}{'（有未提交的修改）' if git['dirty'] else ''}" if git else "不明"
     return [
         f"策略：{meta['strategy']}（{meta['title']}，{TIMEFRAMES[meta['timeframe']]}）",
-        f"成交：{EXECUTIONS[execution['price']]}；滑價 {execution['slippage_bps']:g} bps；每 {execution['lot']:,} 股為單位",
+        f"成交：{execution_text(execution)}；每 {execution['lot']:,} 股為單位",
         f"成本：手續費 0.1425% × {cost['commission_discount']:g}，每筆最低 {cost['min_commission_twd']:g} 元；證交稅依類別與日期查表",
         f"資金：{money(config['capital_twd'])} 元，最多同時持有 {config['max_positions']} 檔，平均分配{_idle(config)}",
         f"資料版本：{meta['data_version']}；程式版本：{version}",
@@ -123,8 +129,14 @@ def _trades(result: Mapping[str, Any]) -> list[str]:
     ]
     if reasons := result["exit_reasons"]:
         out.append("賣出原因：" + "、".join(f"{EXIT_REASONS[r['reason']]} {r['count']:,} 筆（{r['net_profit_twd']:+,.0f} 元）" for r in reasons))
-    if missed := orders["unfilled_cash"] + orders["unfilled_lot"]:
-        out.append(f"有訊號但沒買成 {missed:,} 次：現金不足 {orders['unfilled_cash']:,}、不足一個交易單位 {orders['unfilled_lot']:,}")
+    limited = result["conventions"].get("price_limits", False)
+    missed = {"現金不足": orders["unfilled_cash"], "不足一個交易單位": orders["unfilled_lot"]}
+    if limited:
+        missed["開在漲停買不到" if result["conventions"]["execution"] == "next_open" else "收在漲停買不到"] = orders["unfilled_limit_up"]
+    if total := sum(missed.values()):
+        out.append(f"有訊號但沒買成 {total:,} 次：" + "、".join(f"{name} {count:,}" for name, count in missed.items()))
+    if limited:
+        out.append(f"因跌停而延後賣出 {orders['delayed_limit_down']:,} 筆")
     return out
 
 

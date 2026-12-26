@@ -54,6 +54,7 @@ uv run kbt compare last 20261225-2101   # 編號打開頭幾碼就好，last 是
 | `[execution]` `price` | `next_open` | `next_open` 次日開盤、`next_close` 次日收盤、`same_close` 當日收盤（盤後定價，只能用價格與市值） |
 | `[execution]` `lot` | 1 | 交易單位：1 股，或 1000（整張） |
 | `[execution]` `slippage_bps` | 0 | 單邊滑價，10 = 0.1% |
+| `[execution]` `price_limits` | `false` | `true` 時模擬漲停買不到、跌停賣不掉，見第 6 節 |
 | `[cost]` `commission_discount` | 1.0 | 手續費折數，六折寫 0.6。證交稅依股票類別與日期自動查表 |
 | `[cost]` `min_commission_twd` | 20 | 每筆最低手續費（元） |
 | `[params]` | 策略的預設值 | 覆寫 `strategy.py` 裡的參數 |
@@ -184,14 +185,30 @@ def entry(self, data):
 | `max_open_trades` | `max_positions` | 資金平均分配 |
 | pairlist | `symbols` | `"top100"` 等名單逐日重算，不含未來資訊 |
 | `hyperopt` | `kbt optimize` | 另有保留期、滾動驗證與運氣檢定 |
-| 放空、分K、自訂停損函式、實盤 | 不支援 | — |
+| 放空、分K、自訂停損函式、分批進出（`adjust_trade_position`）、實盤 | 不支援 | — |
 
 ## 6. 看懂結果
 
 - **先看「超額」**：與 TAIEX 含息報酬指數相比。年化是正的但輸給大盤，不如買指數。
 - 報酬都已扣手續費、證交稅與滑價，以含息復權價計；交易明細的成交價是原始價，已含滑價。
-- **「注意與限制」每次都會全部列出，不能關閉**。最重要的兩點：沒有模擬漲跌停買不到、賣不掉；沒有模擬單量，小型股會高估。保守一點就提高 `slippage_bps`。
+- **「注意與限制」每次都會全部列出，不能關閉**。最重要的兩點：預設沒有模擬漲跌停買不到、賣不掉；沒有模擬單量，小型股會高估。保守一點就提高 `slippage_bps`。
 - 逐年表看穩定度：獲利是不是只來自其中一、兩年。
+
+### 模擬漲跌停
+
+追漲的策略、小型股一定要開來看一次：
+
+```bash
+uv run kbt run my_idea --price-limits on
+```
+
+- **成交價在漲停就不買**，名額讓給下一檔。隔天條件還成立會再試；`entry` 只在觸發當天為真的，就錯過了。
+- **成交價在跌停就延到下一個成交時點再賣**，賣出原因不變。停損也一樣：開盤就跌停的那天賣不掉。
+- 開盤漲停、盤中打開的日子其實買得到，這裡一律當作買不到，屬於保守假設。
+- ETF、上市前 5 日、前一個交易日沒有成交的日子判定不了，照舊成交；報告會列出有幾筆。
+- 報告的「交易」列出漲停沒買到幾次、因跌停延後賣出幾筆。和沒開的結果不能直接比，`kbt compare` 會提醒「成交方式不同」。
+
+理由與規則見 [ADR 0019](../decisions/0019-backtest-fills.md)。
 
 每份結果是一個資料夾 `data/backtests/<日期時間>-<策略>-<雜湊>/`：
 
@@ -283,6 +300,7 @@ top = ta.cross_rank(momentum, data.members) <= 10              # 名單內前 10
 | `--symbols 2330 2317`、`--symbols top100` | 臨時換股票，寫法同第 2 節 | 三者 |
 | `--start`、`--end` | 臨時換期間，`YYYY-MM-DD` | 三者 |
 | `--capital`、`--slippage-bps` | 臨時換期初資金（元）、單邊滑價（10 = 0.1%） | 三者 |
+| `--price-limits on`、`off` | 要不要模擬漲跌停，見第 6 節 | 三者 |
 | `--set entry_n=30` | 覆寫參數或出場設定，可重複；`--set stop_loss=false` 停用 | 三者 |
 | `--json` | 標準輸出只有 JSON，進度走標準錯誤 | `run`、`optimize` |
 | `--no-save` | 不保存 | `run`、`optimize` |
@@ -295,6 +313,7 @@ top = ta.cross_rank(momentum, data.members) <= 10              # 名單內前 10
 uv run kbt run breakout_top100 --start 2020-01-01 --end 2024-12-31   # 只看一段期間
 uv run kbt run breakout_top100 --symbols liquid100                   # 換成成交金額前 100 名
 uv run kbt run breakout_top100 --set entry_n=30 --set stop_loss=0.15 # 一次改兩項
+uv run kbt run breakout_top100 --price-limits on                     # 漲停買不到、跌停賣不掉
 uv run kbt optimize breakout_top100 --params entry_n exit_n          # 只搜尋兩個參數
 ```
 
@@ -308,7 +327,7 @@ $ uv run kbt check breakout_top100
   entry 用到的欄位：close、volume
   exit 用到的欄位：close
   rank 用到的欄位：close
-  期間：2016-01-04～2026-12-24；成交：次日開盤
+  期間：2016-01-04～2026-12-24；成交：次日開盤；滑價 10 bps；不模擬漲跌停
 ```
 
 `run` 與 `optimize` 本來就會先做同樣的檢查，通過的結果會沿用；策略、設定或行情變了才重做。

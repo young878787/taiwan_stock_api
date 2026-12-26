@@ -120,6 +120,21 @@ def test_order_of_overrides(kbt):
     assert config["period"]["end"] == "2020-12-29"  # 省略時到資料的最後一天
 
 
+def test_price_limits_from_the_file_or_the_command(kbt):
+    """設定檔與指令都可以開關；報告寫明口徑，統計只在開啟時出現。"""
+    kbt.write("mom", MOMENTUM, ALL + "[execution]\nprice_limits = true\n")
+    on = kbt("run", "mom").out
+    assert "模擬漲跌停" in on and "不模擬漲跌停" not in on and "因跌停而延後賣出" in on and "未考慮漲跌停" not in on
+    off = kbt("run", "mom", "--price-limits", "off").out
+    assert "不模擬漲跌停" in off and "因跌停而延後賣出" not in off and "未考慮漲跌停" in off
+    assert kbt("run", "mom", "--price-limits", "on", "--json", "--no-save").json()["config"]["execution"]["price_limits"] is True
+    assert "模擬漲跌停" in kbt("check", "mom").out
+    compared = kbt("compare", *(run.name for run in kbt.runs)).out
+    assert "成交方式不同" in compared and "不模擬漲跌停" in compared
+    kbt.write("bad", MOMENTUM, ALL + "[execution]\nprice_limits = \"on\"\n")
+    assert "[execution] price_limits" in kbt("run", "bad").err
+
+
 @pytest.mark.parametrize(("symbols", "count"), [("top5", 5), ("liquid3", 3), ("all", 12)])
 def test_named_lists_need_no_change_in_the_strategy(kbt, symbols, count):
     kbt.write("mom", MOMENTUM)

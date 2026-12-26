@@ -11,12 +11,18 @@ import numpy as np
 from kstock.backtest.panel import Panel
 from kstock.backtest.panel.fields import ATTRIBUTES, FIELDS
 from kstock.backtest.sim.core import DELISTED
+from kstock.backtest.sim.limits import unjudged
 from kstock.userstate.backtests.catalog import StrategyCatalog
 
 _FIXED = (
-    "策略觸發就成交：未考慮漲跌停與單量能否成交，漲停追價與小型股的績效會高估；可以提高滑價做保守測試。",
     "處置股、全額交割股沒有歷史名單，未建模；賣出款當天就用來買進（T+2 交割可抵沖，前提是券商同意）。",
     "股利以除息日再投入計，未扣股利所得稅與二代健保補充保費。",
+)
+_NO_LIMITS = "策略觸發就成交：未考慮漲跌停與單量能否成交，漲停追價與小型股的績效會高估；可以提高滑價做保守測試。"
+_WITH_LIMITS = (
+    "已模擬漲跌停：成交價在漲停就不買；在跌停就延到下一個成交時點再賣，停損也一樣。"
+    "漲跌停價由前收與升降單位推算；開盤漲停、盤中打開的日子其實買得到，這裡一律當作買不到。",
+    "未考慮單量能否成交，小型股的績效會高估；可以提高滑價做保守測試。",
 )
 _UNTESTED = "參數由使用者指定，未做樣本外驗證；反覆調整後挑最好的一組會高估績效。"
 _COVERAGE_SLACK = timedelta(days=92)  # 全市場的除權息事件每一季都有
@@ -69,6 +75,15 @@ def _revenue(panel: Panel, member: np.ndarray, columns: np.ndarray, days: list[d
     return notes
 
 
+def _fills(limits: tuple[np.ndarray, np.ndarray] | None, trades: np.ndarray) -> list[str]:
+    """漲跌停怎麼處理；開啟模擬時列出有多少筆買賣判定不了。"""
+    if limits is None:
+        return [_NO_LIMITS]
+    count = unjudged(limits, trades, DELISTED)
+    skipped = f"有 {count} 筆買賣沒有判定漲跌停、照舊成交：ETF 等非普通股、上市前 5 日、前一個交易日沒有成交，或價格跳動查無原因的日子。"
+    return [*_WITH_LIMITS, *([skipped] if count else [])]
+
+
 def _adjustment(panel: Panel, start: date, end: date) -> list[str]:
     if panel.event_span is None:
         return ["正本沒有復權事件，報酬未含息，也未處理減資與分割。"]
@@ -92,11 +107,12 @@ def limitations(
     member: np.ndarray,
     first: int,
     benchmark: np.ndarray | None,
+    limits: tuple[np.ndarray, np.ndarray] | None = None,
     searched: bool = False,
 ) -> list[str]:
-    """`member`：逐日名單 [`days`, `columns`]，`first` 是第一天在面板的列號。`searched`：最佳化的結果，樣本外驗證另外說明。"""
+    """`member`：逐日名單 [`days`, `columns`]，`first` 是第一天在面板的列號。`limits`：漲跌停價，沒有模擬時為 None。`searched`：最佳化的結果，樣本外驗證另外說明。"""
     start, end = days[0], days[-1]
-    notes = [*_FIXED, *([] if searched else [_UNTESTED])]
+    notes = [*_fills(limits, trades), *_FIXED, *([] if searched else [_UNTESTED])]
     if spec["universe"]["block"] == "symbols":
         notes.append("標的由使用者事後挑選，含選股偏差與倖存者偏差，不能推論到其他股票。")
     if (trades["reason"] == DELISTED).any():

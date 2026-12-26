@@ -1,11 +1,13 @@
-"""回測第二版的參考實作：逐日、逐檔直譯計畫書 2.4 的 B1～B20（docs/plans 的 2026-12-25-backtest-v2）。
+"""回測第二版的參考實作：逐日、逐檔直譯計畫書 2.4 的 B1～B20（docs/plans 的 2026-12-25-backtest-v2），
+以及 2026-12-26-backtest-issues 新增的 B23（漲跌停）。
 
 只用標準庫，不求效能。用途：產生 contracts/fixtures/backtest/ 的黃金樣本，並在測試與真實資料上核對
 `kstock.backtest.sim`。正式程式不得 import 本模組（rule: contract-tools-not-imported）。
 
 三個步驟：
 - `prepare(market)`：原始列 → 依交易日對齊的價格、復權因子、最後有價日、異常清單（B4、B5、B8、B9、B10）。
-- `simulate(panel, signals, settings)`：逐日撮合與記帳（B1～B3、B6、B7、B11～B20）。
+- `limit_prices(panel, table)`：每檔每日的漲跌停價；不判定的格子為 None（B23）。`prepare` 已包含。
+- `simulate(panel, signals, settings)`：逐日撮合與記帳（B1～B3、B6、B7、B11～B20、B23）。
 - `summarise(...)`：計畫書 2.5 的指標。
 
 每個交易日的順序（先後會影響現金，屬於契約）：
@@ -34,9 +36,9 @@ def _backward_factor(events: list[dict], day: str) -> float:
     return factor
 
 
-def _limit(limits: dict, day: str) -> float:
-    rates = [e["limit"] for e in limits["entries"] if e["effective_from"] <= day]
-    return rates[-1] if rates else limits["entries"][0]["limit"]
+def _in_force(entries: list[dict], day: str) -> dict:
+    """生效區間表在某一天適用的那一筆；早於第一筆就用第一筆。"""
+    return next((e for e in reversed(entries) if e["effective_from"] <= day), entries[0])
 
 
 def _listed_rows(rows: list[list]) -> list[list]:
@@ -70,7 +72,7 @@ def _jumps(item: dict, rows: list[list], segments: list[int], sessions: list[str
         change = adjusted / before - 1.0
         relisted = segments[i] != segments[at]
         nth = 0 if relisted else nth
-        rate, listed_days = _limit(limits, row[0]), i - at
+        rate, listed_days = _in_force(limits["entries"], row[0])["limit"], i - at
         fresh = nth < limits["new_listing"]["no_limit_days"] and (segments[i] > 0 or rows[0][0] > sessions[0])
         beyond = (
             change > (1.0 + rate) ** listed_days - 1.0 + limits["tolerance"]
@@ -96,8 +98,8 @@ def prepare(market: dict) -> dict:
     """`market`：sessions、limits、symbols（symbol、category、common、rows、events）。沒有價格的格子為 None。"""
     sessions = market["sessions"]
     at = {day: i for i, day in enumerate(sessions)}
-    panel: dict = {"sessions": sessions, "symbols": [], "categories": [], "excluded": {}, "anomalies": []}
-    for name in ("open", "high", "low", "close", "factor", "final"):
+    panel: dict = {"sessions": sessions, "symbols": [], "categories": [], "common": [], "excluded": {}, "anomalies": []}
+    for name in ("open", "high", "low", "close", "factor", "final", "listed"):
         panel[name] = []
     for item in sorted(market["symbols"], key=lambda s: s["symbol"]):
         rows = _listed_rows(item["rows"])
@@ -124,6 +126,9 @@ def prepare(market: dict) -> dict:
             factor.append(value)
         panel["symbols"].append(item["symbol"])
         panel["categories"].append(item["category"])
+        panel["common"].append(item["common"] and item["category"] == "stock")
+        own_days = {r[0] for r in rows}
+        panel["listed"].append([day in own_days for day in sessions])
         for name, values in columns.items():
             panel[name].append(values)
         panel["factor"].append(factor)
@@ -131,7 +136,55 @@ def prepare(market: dict) -> dict:
         panel["anomalies"] += jumps
         if len(rows) < len(item["rows"]):
             panel["excluded"][item["symbol"]] = len(item["rows"]) - len(rows)
-    return panel
+    return {**panel, **limit_prices(panel, market["limits"])}
+
+
+# ---------------------------------------------------------------- 漲跌停價（B23）
+
+
+def limit_pair(table: dict, day: str, previous: float, before: float, after: float) -> tuple[float, float]:
+    """（漲停價, 跌停價）。基準＝前收；除權息日＝前收 × 前日因子 ÷ 當日因子，取最近的檔位。
+
+    漲停向下、跌停向上取檔位。以「分」的整數計算，避免 100 × 1.1 這類浮點誤差。
+    """
+    rate = round(_in_force(table["entries"], day)["limit"] * 100)
+    steps = _in_force(table["ticks"], day)["steps"]
+
+    def tick(cents: float) -> int:
+        return next(round(s["tick"] * 100) for s in steps if s["below"] is None or cents < s["below"] * 100)
+
+    base = round(previous * 100)
+    if before != after:
+        reference = previous * 100 * before / after
+        base = math.floor(reference / tick(reference) + 0.5) * tick(reference)
+    up, down = base * (100 + rate), base * (100 - rate)  # 單位為百分之一分
+    above, below = tick(up / 100), tick(down / 100)
+    return up // (100 * above) * above / 100, -(-down // (100 * below)) * below / 100
+
+
+def limit_prices(panel: dict, table: dict) -> dict:
+    """不判定（None）：非普通股、上市前幾日、前一交易日沒有成交、當天沒有成交、B10 歸零的跳動日。"""
+    out: dict = {"limit_up": [], "limit_down": []}
+    jumped = {(a["symbol"], a["date"]) for a in panel["anomalies"]}
+    for j, symbol in enumerate(panel["symbols"]):
+        close, factor = panel["close"][j], panel["factor"][j]
+        pairs: list[tuple] = [(None, None)] * len(close)
+        last, newly, seen = None, False, 0
+        for t, day in enumerate(panel["sessions"]):
+            if not panel["listed"][j][t]:
+                continue
+            if last is None or t - last - 1 > RELISTED_AFTER:  # 一段新的掛牌期間；資料起點就在場的不是新上市
+                newly, seen = last is not None or t > 0, 0
+            last = t
+            if close[t] is None:
+                continue
+            seen += 1
+            fresh = newly and seen <= table["new_listing"]["no_limit_days"]
+            if panel["common"][j] and not fresh and t and close[t - 1] is not None and (symbol, day) not in jumped:
+                pairs[t] = limit_pair(table, day, close[t - 1], factor[t - 1], factor[t])
+        out["limit_up"].append([up for up, _ in pairs])
+        out["limit_down"].append([down for _, down in pairs])
+    return out
 
 
 # ---------------------------------------------------------------- 撮合與記帳
@@ -158,6 +211,17 @@ class _Book:
                 return e["commission_rate"] * self.s["commission_discount"], e["sell_tax_rate"]
         raise ValueError(f"成本表沒有 {category} {day}")
 
+    def locked(self, side: str, j: int, t: int, raw: float) -> bool:
+        """成交價到了漲停（買）或跌停（賣），視為成交不了（B23）；沒有開啟或不判定時一律成交。"""
+        limit = self.p[f"limit_{side}"][j][t] if self.s["price_limits"] else None
+        return limit is not None and (raw >= limit if side == "up" else raw <= limit)
+
+    def missed(self, j: int, t: int, reason: str) -> None:
+        """記一次沒買成；同一檔連續沒買成只記第一次。"""
+        if self.last_fail.get(j, -9) < self.signals_seen - 1:
+            self.unfilled.append({"date": self.p["sessions"][t], "symbol": self.p["symbols"][j], "reason": reason})
+        self.last_fail[j] = self.signals_seen
+
     def shares_at(self, trade: dict, t: int) -> float:
         """股利再投入、分割與減資後的等效股數（B9）。"""
         factor = self.p["factor"][trade["j"]]
@@ -182,16 +246,16 @@ class _Book:
         return max(shares, 0)
 
     def buy(self, j: int, signal_t: int, t: int, raw: float, equity: float) -> None:
+        if self.locked("up", j, t, raw):  # 不保留名額；條件還成立，下一次訊號會重新排隊
+            self.missed(j, t, "limit_up")
+            return
         price = raw * (1.0 + self.s["slippage"])
         rate, _ = self.rates(j, t)
         target = equity / self.s["max_positions"]
         shares = self._size(min(target, self.cash), price, rate)
         if shares < self.s["lot"]:
             affordable = self._size(target, price, rate) >= self.s["lot"]
-            if self.last_fail.get(j, -9) < self.signals_seen - 1:  # 連續沒買成只記一次
-                reason = "insufficient_cash" if affordable else "below_one_lot"
-                self.unfilled.append({"date": self.p["sessions"][t], "symbol": self.p["symbols"][j], "reason": reason})
-            self.last_fail[j] = self.signals_seen
+            self.missed(j, t, "insufficient_cash" if affordable else "below_one_lot")
             return
         amount = shares * price
         cost = max(self.s["min_commission_twd"], amount * rate)
@@ -208,6 +272,8 @@ class _Book:
             "exit_t": None,
             "exit_reason": None,
             "pending": None,
+            "stuck_t": None,  # 盤中觸發卻鎖在跌停的那一天；當天不再嘗試
+            "delayed": 0,  # 因跌停而沒賣掉的次數
             "peak": price * self.p["factor"][j][t],
             "last_t": t,
             "last_close": self.p["close"][j][t],
@@ -242,8 +308,13 @@ class _Book:
 
     def execute(self, t: int, prices: list) -> None:
         for trade in list(self.held):  # 先賣後買（B14）；沒有價格就等下一個有價日（B3）
-            if trade["pending"] and prices[trade["j"]][t] is not None:
-                self.sell(trade, t, prices[trade["j"]][t], trade["pending"])
+            raw = prices[trade["j"]][t]
+            if not trade["pending"] or raw is None or trade["stuck_t"] == t:
+                continue
+            if self.locked("down", trade["j"], t, raw):  # 賣不掉就順延，出場原因不變
+                trade["delayed"] += 1
+            else:
+                self.sell(trade, t, raw, trade["pending"])
         equity = self.cash
         for trade in self.held:
             equity += self.value(trade, t, prices)
@@ -275,15 +346,20 @@ class _Book:
                 floor, reason = trade["peak"] * (1.0 - trail) / factor, "trailing_stop"
             ceiling = entry * (1.0 + take) / factor if take is not None else math.inf
             if opened <= floor:
-                self.sell(trade, t, opened, reason)
+                raw = opened
             elif opened >= ceiling:
-                self.sell(trade, t, opened, "take_profit")
+                raw, reason = opened, "take_profit"
             elif low <= floor:
-                self.sell(trade, t, floor, reason)
+                raw = floor
             elif high >= ceiling:
-                self.sell(trade, t, ceiling, "take_profit")
+                raw, reason = ceiling, "take_profit"
             else:
                 trade["peak"] = max(trade["peak"], high * factor)
+                continue
+            if not self.locked("down", j, t, raw):
+                self.sell(trade, t, raw, reason)
+            elif not trade["pending"]:  # 觸發了卻鎖在跌停：轉成待賣；原本就在待賣的維持原因與成交時點
+                trade.update(pending=reason, stuck_t=t, delayed=trade["delayed"] + 1)
 
     def delist(self, t: int) -> None:
         """B7：最後有價日以收盤價強制出場。"""
@@ -375,6 +451,7 @@ def _trade_row(panel: dict, trade: dict, book: _Book, last: int) -> dict:
         "exit_reason": trade["exit_reason"],
         "last_price": trade["exit_price"] if closed else trade["last_close"],
         "holding_days": (trade["exit_t"] if closed else last) - trade["entry_t"],
+        "delayed": trade["delayed"],
     }
     if closed:
         profit = trade["exit_amount"] - row["exit_cost"] - paid
@@ -427,6 +504,8 @@ def order_stats(trades: list[dict], unfilled: list[dict]) -> dict:
         "sell_orders": count,
         "unfilled_cash": sum(u["reason"] == "insufficient_cash" for u in unfilled),
         "unfilled_lot": sum(u["reason"] == "below_one_lot" for u in unfilled),
+        "unfilled_limit_up": sum(u["reason"] == "limit_up" for u in unfilled),
+        "delayed_limit_down": sum(t["delayed"] > 0 for t in trades),
         "win_rate": len(wins) / count if count else None,
         "profit_factor": math.fsum(wins) / -math.fsum(losses) if losses and math.fsum(losses) < 0 else None,
         "avg_win_twd": math.fsum(wins) / len(wins) if wins else None,

@@ -19,6 +19,7 @@ from kstock.backtest import sim
 from kstock.backtest.blocks import library  # noqa: F401  載入就會登錄全部積木
 from kstock.backtest.blocks.base import REGISTRY, Block
 from kstock.backtest.panel import Panel, View
+from kstock.backtest.sim import limits
 
 CATEGORIES = ("stock", "etf", "etn", "bond_etf")
 _BATCH = 256
@@ -121,11 +122,12 @@ class Prepared:
     discount: float
     first: int
     last: int
+    limits: tuple[np.ndarray, np.ndarray] | None = None  # （漲停價, 跌停價）；沒有開啟時不算
 
     def run(self, first: int | None = None, last: int | None = None) -> sim.Outcome:
         return sim.run(
             self.universe.market, self.signals, self.settings,
-            self.first if first is None else first, self.last if last is None else last, discount=self.discount,
+            self.first if first is None else first, self.last if last is None else last, discount=self.discount, limits=self.limits,
         )
 
 
@@ -190,6 +192,18 @@ class Evaluator:
 
         return self._signals.get(key, make, lambda matrix: matrix.nbytes)
 
+    def _limits(self, universe: Universe) -> tuple[np.ndarray, np.ndarray]:
+        def make() -> tuple[np.ndarray, np.ndarray]:
+            panel, market = self.panel, universe.market
+            at = {day: i for i, day in enumerate(panel.days)}
+            column = {panel.symbols[c]: i for i, c in enumerate(universe.columns)}
+            jumps = [(at[day], column[symbol]) for symbol, day in panel.jumps.select("symbol", "date").iter_rows() if symbol in column]
+            return limits.limit_prices(
+                panel.days, market.close, market.factor, universe.view.take(panel.listed), panel.common[universe.columns], jumps, panel.limits,
+            )
+
+        return self._signals.get((universe.key, "price_limits"), make, lambda pair: sum(m.nbytes for m in pair))
+
     def prepare(self, spec: Mapping[str, Any], first: int, last: int) -> Prepared:
         """`spec` 是 `blocks.check.resolve` 的結果。"""
         cost, execution, portfolio = spec["cost"], spec["execution"], spec["portfolio"]
@@ -199,11 +213,11 @@ class Evaluator:
         for call in spec["filters"]:
             allow &= self._signal(universe, call, "1d")
         leave = np.zeros(state.shape, dtype=np.bool_)
-        limits: dict[str, Any] = {}
+        rules: dict[str, Any] = {}
         for call in spec["exits"]:
             block = REGISTRY[call["block"]]
             if block.setting:
-                limits[block.setting] = next(iter(call["params"].values()))
+                rules[block.setting] = next(iter(call["params"].values()))
             else:
                 leave |= compute(block, universe.view, call["params"], state)
         signals = sim.Signals(
@@ -222,6 +236,8 @@ class Evaluator:
             lot=execution["lot"],
             slippage=execution["slippage_bps"] / 10_000,
             min_commission_twd=cost["min_commission_twd"],
-            **limits,
+            price_limits=execution["price_limits"],
+            **rules,
         )
-        return Prepared(universe, signals, settings, cost["commission_discount"], first, last)
+        pair = self._limits(universe) if execution["price_limits"] else None
+        return Prepared(universe, signals, settings, cost["commission_discount"], first, last, pair)

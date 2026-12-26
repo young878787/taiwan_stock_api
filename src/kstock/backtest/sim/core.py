@@ -1,6 +1,6 @@
 """編譯後的撮合與記帳核心：一次跑完一組參數，單執行緒、逐位元可重現。
 
-規則是計畫書 2.4 的 B1～B20，每日順序與算式必須和參考實作 `contracts/tools/backtest_ref.py` 相同
+規則是計畫書 2.4 的 B1～B20 與後來新增的 B23（漲跌停），每日順序與算式必須和參考實作 `contracts/tools/backtest_ref.py` 相同
 （黃金樣本與隨機市場的測試比對兩者）。改規則時先改參考實作。
 
 - 訊號與 `priced`（當天有沒有價格）是 [交易日, 標的]，價格是 [標的, 交易日]；全部為 C 順序，
@@ -22,6 +22,10 @@ NEXT_OPEN, NEXT_CLOSE, SAME_CLOSE = 0, 1, 2
 REASONS = ("signal", "stop_loss", "take_profit", "trailing_stop", "max_hold", "rank_out", "delisted")
 SIGNAL, STOP, TAKE, TRAIL, MAX_HOLD, RANK_OUT, DELISTED = range(7)
 NONE = -1
+
+# 沒買成的原因代碼；順序就是 UNFILLED 的索引
+UNFILLED = ("insufficient_cash", "below_one_lot", "limit_up")
+NO_CASH, NO_LOT, LIMIT_UP = range(3)
 
 DELISTED_AFTER = 20
 
@@ -45,9 +49,10 @@ TRADE_DTYPE = np.dtype(
         ("exit_slippage", np.float64),
         ("last_price", np.float64),
         ("profit", np.float64),
+        ("delayed", np.int32),  # 因跌停而沒賣掉的次數
     ]
 )
-UNFILLED_DTYPE = np.dtype([("row", np.int32), ("col", np.int32), ("cash", np.bool_)])
+UNFILLED_DTYPE = np.dtype([("row", np.int32), ("col", np.int32), ("reason", np.int32)])
 
 # 設定以一條浮點陣列傳入；沒有設定的項目為 NaN
 _KEYS = ("capital", "max_positions", "reset", "lot", "slippage", "minimum", "stop", "take", "trail", "max_hold", "rank_out")
@@ -79,6 +84,12 @@ def _grown(array, dtype_like):
 
 
 @njit(nogil=True, cache=True)
+def _blocks(reason):
+    """這種出場之後，進場條件要先消失過才能再買（同一份清單見 `blocks.check.BLOCKING_EXITS`）。"""
+    return reason in (STOP, TAKE, TRAIL, MAX_HOLD)
+
+
+@njit(nogil=True, cache=True)
 def _outside(j, limit, score, pool, priced):
     """第 `j` 檔是否不在前 `limit` 名；不在排名範圍內（沒資格、沒分數）一律算跌出。"""
     if not pool[j] or math.isnan(score[j]):
@@ -97,19 +108,21 @@ def simulate(
     opened, high, low, close, factor, final, priced,
     commission, tax, category,
     signal_day, state, allow, leave, pool, score,
+    limit_up, limit_down,
     p,
 ):
     """模擬 [first, last] 列。回傳（權益, 現金, 持股市值, 交易, 沒買成）。
 
     `commission`、`tax`：[交易日, 類別]，已乘折數。`state` 進場條件是否成立、`allow` 宇宙與過濾、
     `leave` 反向訊號、`pool` 排名範圍、`score` 排名分數（0 列＝沒有排名，依欄號）。
+    `limit_up`、`limit_down`：[標的, 交易日] 的漲跌停價，不判定為 NaN；0 列＝不模擬漲跌停。
     """
     days, count = last - first + 1, close.shape[0]
     slots, lot, slip, minimum = int(p[P_SLOTS]), p[P_LOT], p[P_SLIP], p[P_MIN]
     use_stop, use_take = not math.isnan(p[P_STOP]), not math.isnan(p[P_TAKE])
     use_trail, use_hold, use_rank = not math.isnan(p[P_TRAIL]), not math.isnan(p[P_HOLD]), not math.isnan(p[P_RANK])
     intraday = use_stop or use_take or use_trail
-    scored = score.shape[0] > 0
+    scored, limited = score.shape[0] > 0, limit_up.shape[0] > 0
 
     equity, cash_curve, held_value = np.empty(days), np.empty(days), np.empty(days)
     trades = np.zeros(256, TRADE_DTYPE)
@@ -120,6 +133,7 @@ def simulate(
     held = np.empty(slots, np.int64)
     peak, pending = np.empty(slots), np.empty(slots, np.int64)
     last_row, last_close = np.empty(slots, np.int64), np.empty(slots)
+    stuck = np.full(count, -1, np.int64)  # 盤中觸發卻鎖在跌停的那一天；當天不再嘗試
     n_held = 0
     orders, order_row = np.empty(count + slots, np.int64), np.empty(count + slots, np.int64)
     n_wait = n_queue = 0  # orders 前段是停牌中保留的買單，後段是最近一次訊號
@@ -158,6 +172,12 @@ def simulate(
                         raw, reason = ceiling, TAKE
                     else:
                         peak[i] = max(peak[i], high[j, t] * f)
+                        i += 1
+                        continue
+                    if limited and raw <= limit_down[j, t]:  # 鎖在跌停：轉成待賣；原本就在待賣的維持原因與成交時點
+                        if pending[i] == NONE:
+                            pending[i], stuck[j] = reason, t
+                            trades[k]["delayed"] += 1
                         i += 1
                         continue
                     cash += _close(trades, k, t, raw, reason, factor, slip, minimum, commission, tax, category)
@@ -201,13 +221,17 @@ def simulate(
             while i < n_held:
                 k = held[i]
                 j = trades[k]["col"]
-                if pending[i] == NONE or math.isnan(prices[j, t]):
+                if pending[i] == NONE or math.isnan(prices[j, t]) or stuck[j] == t:
+                    i += 1
+                    continue
+                if limited and prices[j, t] <= limit_down[j, t]:  # 賣不掉就順延，出場原因不變
+                    trades[k]["delayed"] += 1
                     i += 1
                     continue
                 reason = pending[i]
                 cash += _close(trades, k, t, prices[j, t], reason, factor, slip, minimum, commission, tax, category)
                 busy[j] = False
-                if reason == MAX_HOLD and p[P_RESET] > 0:
+                if _blocks(reason) and p[P_RESET] > 0:
                     blocked[j] = True
                 n_held = _drop(i, n_held, held, peak, pending, last_row, last_close)
             total = n_wait + n_queue
@@ -243,14 +267,16 @@ def simulate(
                         kept += 1
                     continue
                 price, rate = prices[j, t] * (1.0 + slip), commission[t, category[j]]
-                shares = _size(min(target, cash), price, rate, lot, minimum)
+                locked = limited and prices[j, t] >= limit_up[j, t]  # 漲停買不到，不保留名額
+                shares = 0.0 if locked else _size(min(target, cash), price, rate, lot, minimum)
                 if shares < lot:
                     if last_fail[j] < seen - 1:  # 連續沒買成只記一次
                         if unfilled_count == unfilled.size:
                             unfilled = _grown(unfilled, unfilled)
                         unfilled[unfilled_count]["row"] = t
                         unfilled[unfilled_count]["col"] = j
-                        unfilled[unfilled_count]["cash"] = _size(target, price, rate, lot, minimum) >= lot
+                        affordable = _size(target, price, rate, lot, minimum) >= lot
+                        unfilled[unfilled_count]["reason"] = LIMIT_UP if locked else NO_CASH if affordable else NO_LOT
                         unfilled_count += 1
                     last_fail[j] = seen
                     continue

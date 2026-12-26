@@ -8,7 +8,7 @@ from datetime import date
 import numpy as np
 from numba import njit
 
-from kstock.backtest.sim.core import NONE
+from kstock.backtest.sim.core import LIMIT_UP, NO_CASH, NO_LOT, NONE
 
 DAYS_PER_YEAR = 365.25
 TRADING_DAYS = 252
@@ -75,8 +75,10 @@ def order_stats(trades: np.ndarray, unfilled: np.ndarray) -> dict:
         "open_positions": trades.size - count,
         "buy_orders": trades.size,
         "sell_orders": count,
-        "unfilled_cash": int(unfilled["cash"].sum()),
-        "unfilled_lot": int((~unfilled["cash"]).sum()),
+        "unfilled_cash": int((unfilled["reason"] == NO_CASH).sum()),
+        "unfilled_lot": int((unfilled["reason"] == NO_LOT).sum()),
+        "unfilled_limit_up": int((unfilled["reason"] == LIMIT_UP).sum()),
+        "delayed_limit_down": int((trades["delayed"] > 0).sum()),
         "win_rate": wins.size / count if count else None,
         "profit_factor": math.fsum(wins) / -lost if lost < 0 else None,
         "avg_win_twd": math.fsum(wins) / wins.size if wins.size else None,

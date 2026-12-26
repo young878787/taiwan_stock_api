@@ -73,6 +73,7 @@ class ConventionsV2(ContractModel):
     returns: Literal["backward_adjusted_total_return", "unadjusted_price_return"]
     benchmark: Literal["taiex_total_return", "unavailable"]
     direction: Literal["long_only"]
+    price_limits: bool = False  # 2026-12 以前的結果沒有這一欄，一律沒有模擬
 
 
 class AppliedCostV2(ContractModel):
@@ -93,6 +94,8 @@ class OrderStats(ContractModel):
     sell_orders: Count
     unfilled_cash: Count
     unfilled_lot: Count
+    unfilled_limit_up: Count = 0
+    delayed_limit_down: Count = 0
     win_rate: Ratio | None
     profit_factor: float | None
     avg_win_twd: float | None

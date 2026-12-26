@@ -146,6 +146,8 @@ export interface components {
             /** @constant */
             direction: "long_only";
             execution: "next_open" | "next_close" | "same_close";
+            /** @default false */
+            price_limits?: boolean;
             returns: "backward_adjusted_total_return" | "unadjusted_price_return";
         };
         CostSpecV2: {
@@ -188,6 +190,8 @@ export interface components {
              * @enum {string}
              */
             price?: "next_open" | "next_close" | "same_close";
+            /** @default false */
+            price_limits?: boolean;
             /** @default 0 */
             slippage_bps?: number;
         };
@@ -293,10 +297,14 @@ export interface components {
             avg_win_twd: number | null;
             buy_orders: number;
             closed_trades: number;
+            /** @default 0 */
+            delayed_limit_down?: number;
             open_positions: number;
             profit_factor: number | null;
             sell_orders: number;
             unfilled_cash: number;
+            /** @default 0 */
+            unfilled_limit_up?: number;
             unfilled_lot: number;
             win_rate: number | null;
         };

@@ -75,7 +75,8 @@
     "take_profit": null,
     "trailing_stop": 0.08,
     "max_hold": 4,
-    "rank_out": null
+    "rank_out": null,
+    "price_limits": false
   },
   "expected": {
     "excluded": {},
@@ -104,6 +105,7 @@
         "exit_reason": "trailing_stop",
         "last_price": 103.04,
         "holding_days": 2,
+        "delayed": 0,
         "net_profit_twd": 12188.207616000087,
         "net_return": 0.024380737449135156
       },
@@ -124,6 +126,7 @@
         "exit_reason": "max_hold",
         "last_price": 23.0,
         "holding_days": 5,
+        "delayed": 0,
         "net_profit_twd": 57697.29943750001,
         "net_return": 0.11539714443503377
       }
@@ -146,6 +149,8 @@
       "sell_orders": 2,
       "unfilled_cash": 0,
       "unfilled_lot": 0,
+      "unfilled_limit_up": 0,
+      "delayed_limit_down": 0,
       "win_rate": 1.0,
       "profit_factor": null,
       "avg_win_twd": 34942.75352675005,

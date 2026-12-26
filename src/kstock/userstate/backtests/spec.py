@@ -43,6 +43,7 @@ class ExecutionSpec(ContractModel):
     price: Execution = "next_open"
     lot: Lot = 1
     slippage_bps: Annotated[float, Field(ge=0, le=200)] = 0.0
+    price_limits: bool = False
 
 
 class CostSpecV2(ContractModel):

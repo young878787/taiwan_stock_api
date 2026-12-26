@@ -140,7 +140,7 @@ function MetricsTable({ result, catalog }: { result: BacktestResult; catalog: St
 }
 
 function OrdersAndCosts({ result }: { result: BacktestResult }) {
-  const { orders, metrics, costs_applied: costs, exit_reasons: reasons } = result;
+  const { orders, metrics, costs_applied: costs, exit_reasons: reasons, conventions } = result;
   const { net } = metrics;
   return (
     <section aria-label="買賣單與成本">
@@ -154,6 +154,18 @@ function OrdersAndCosts({ result }: { result: BacktestResult }) {
           <dt>沒買成：每檔金額不足一個交易單位</dt>
           <dd>{count(orders.unfilled_lot, "次")}</dd>
         </div>
+        {conventions.price_limits && (
+          <>
+            <div>
+              <dt>沒買成：漲停</dt>
+              <dd>{count(orders.unfilled_limit_up ?? 0, "次")}</dd>
+            </div>
+            <div>
+              <dt>跌停延後賣出</dt>
+              <dd>{count(orders.delayed_limit_down ?? 0, "筆")}</dd>
+            </div>
+          </>
+        )}
         <div>
           <dt>期末仍持有</dt>
           <dd>{count(orders.open_positions, "檔")}</dd>
@@ -317,7 +329,8 @@ export function ResultView({ api, job, result, catalog, loader, createChart, the
         </p>
       </header>
       <div class="bt-warn">
-        策略觸發就視為成交，未考慮漲跌停與單量；{result.period.bars < YEAR && "期間不到一年，年化與 Sharpe 不具參考意義；"}
+        {result.conventions.price_limits ? "已模擬漲跌停（漲停不買、跌停延後賣），未考慮單量；" : "策略觸發就視為成交，未考慮漲跌停與單量；"}
+        {result.period.bars < YEAR && "期間不到一年，年化與 Sharpe 不具參考意義；"}
         {!result.metrics.benchmark && "大盤報酬指數從缺，無法判斷是否勝過大盤；"}
         <button type="button" class="bt-link" onClick={() => limits.current?.scrollIntoView({ block: "start" })}>
           看完整的 {result.limitations.length} 條限制

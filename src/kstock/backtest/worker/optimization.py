@@ -141,7 +141,7 @@ class _Job:
         return out + limitations(
             self.panel, spec, load_catalog(self.contracts_dir), days, trades, columns, costs,
             member=prepared.universe.member[self.span[0] : self.span[1] + 1] != 0, first=self.span[0],
-            benchmark=self.benchmark(self.span), searched=True,
+            benchmark=self.benchmark(self.span), limits=prepared.limits, searched=True,
         )
 
 

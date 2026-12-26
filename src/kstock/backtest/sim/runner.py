@@ -29,6 +29,7 @@ class Settings:
     trailing_stop: float | None = None
     max_hold: int | None = None
     rank_out: int | None = None
+    price_limits: bool = False  # 漲停買不到、跌停賣不掉；開啟時 `run` 要給漲跌停價
 
     def packed(self) -> np.ndarray:
         return core.pack(
@@ -106,15 +107,21 @@ def cost_tables(entries: list[dict], days: list[date], categories: list[str]) ->
     return commission, tax
 
 
-def run(market: Market, signals: Signals, settings: Settings, first: int, last: int, *, discount: float = 1.0) -> Outcome:
-    """模擬 [first, last] 列（含）。"""
+def run(
+    market: Market, signals: Signals, settings: Settings, first: int, last: int, *, discount: float = 1.0, limits: tuple[np.ndarray, np.ndarray] | None = None,
+) -> Outcome:
+    """模擬 [first, last] 列（含）。`limits`：`sim.limits` 算出的（漲停價, 跌停價），設定開啟時才使用。"""
     score = np.empty((0, 0)) if signals.score is None else signals.score
+    if settings.price_limits and limits is None:
+        raise ValueError("開啟漲跌停模擬時要給漲跌停價")
+    up, down = limits if settings.price_limits else (np.empty((0, 0)),) * 2
     return Outcome(
         *core.simulate(
             first, last, MODES[settings.execution],
             market.open.T, market.high.T, market.low.T, market.close.T, market.factor.T, market.final.T, market.priced,
             market.commission * discount, market.tax, market.category,
             signals.day, signals.state, signals.allow, signals.leave, signals.pool, score,
+            up.T, down.T,
             settings.packed(),
         )
     )

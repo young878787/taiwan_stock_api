@@ -260,7 +260,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 > 2026-12-25 改為第二版，取代單檔模板回測；理由見 [ADR 0016](../decisions/0016-backtest-v2.md)，規則細節見[計畫書](../plans/completed/2026-12-25-backtest-v2.md) §2。
 
 - 策略由五種積木組成：宇宙、進場、過濾、排名、出場（`contracts/strategy_spec.schema.json`，`schema_version: 2`）。積木目錄 `contracts/strategy_blocks.json` 由程式的登錄產生，前端表單與最佳化範圍都以它為準。
-- 成交：策略觸發就成交，預設次日開盤；不模擬漲跌停與單量。每個欄位登錄可得時點，成交量、法人、融資券最早次日成交，選太早回 422。
+- 成交：策略觸發就成交，預設次日開盤；`execution.price_limits` 開啟時漲停不買、跌停延後賣（[ADR 0019](../decisions/0019-backtest-fills.md)），單量不模擬。每個欄位登錄可得時點，成交量、法人、融資券最早次日成交，選太早回 422。
 - 記帳：現金、股數、手續費（可打折、最低 20 元）、證交稅依類別與成交日查表、滑價；訊號與報酬用含息復權價，成交價與股數用原始價。年化用日曆天。
 - 未解釋的價格跳動（普通股復權後仍超過 `price_limits.json` 的上限）報酬以 0 計並逐筆列出。
 - 執行在獨立的 `kstock-backtest.service`，以 PostgreSQL 當佇列；全服務一次 1 件、每人最多 5 件排隊、保存最近 200 筆。
@@ -532,7 +532,7 @@ offset  型別         內容
 | `contracts/optimize_spec.schema.json` | 參數最佳化請求：搜尋範圍、方法、目標、條件、驗證方式 |
 | `contracts/strategy_blocks.json` | 策略積木目錄：欄位可得時點、積木參數、指標定義。由 `uv run python -m kstock.backtest.blocks` 產生，不手改（測試比對）；Schema：`contracts/strategy_blocks.schema.json` |
 | `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |
-| `contracts/price_limits.json` | 漲跌幅生效區間（2026-12-25 新增）：只供回測判定異常價格，不模擬漲跌停成交；Schema：`contracts/price_limits.schema.json` |
+| `contracts/price_limits.json` | 漲跌幅與升降單位的生效區間：供回測判定異常價格與漲跌停能不能成交；Schema：`contracts/price_limits.schema.json` |
 | `contracts/drawing.schema.json` | 線條格式 v2（D7）：24 種工具、版本號 `rev`、增量欄位、非整根位置 `offset`、分K 錨點的選填時刻 `clock`（日K 忽略；省略＝當日第一根）；v1 線條內容不變即合法 |
 | `contracts/api/` | API v2 請求／回應 Schema（§6.1）與共用定義 |
 | `contracts/examples/` | 每個 Schema 的 `valid_*`／`invalid_*` 範例 |

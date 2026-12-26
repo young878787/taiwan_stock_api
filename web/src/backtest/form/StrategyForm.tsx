@@ -153,6 +153,16 @@ export function StrategyFields({ catalog, values, errors, preset, onChange }: St
             hint="1 基點＝0.01%；買進加、賣出減"
             onInput={(slippageBps) => set({ slippageBps })}
           />
+          <SelectField
+            label="漲跌停"
+            value={values.priceLimits}
+            error={errors["execution.price_limits"]}
+            options={[
+              { value: "off", title: "不模擬：觸發就成交" },
+              { value: "on", title: "模擬：漲停不買、跌停延後賣" },
+            ]}
+            onSelect={(priceLimits) => set({ priceLimits })}
+          />
           <TextField label="手續費折數（2.8 折填 0.28）" value={values.discount} error={errors["cost.commission_discount"]} onInput={(discount) => set({ discount })} />
           <TextField label="最低手續費（元）" value={values.minCommission} error={errors["cost.min_commission_twd"]} onInput={(minCommission) => set({ minCommission })} />
           <SelectField label="證交稅類別" value={values.category} options={CATEGORIES} onSelect={(category) => set({ category })} />

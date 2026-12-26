@@ -135,6 +135,11 @@
           "maximum": 200,
           "default": 0,
           "description": "單邊滑價（基點）：買進加、賣出減"
+        },
+        "price_limits": {
+          "type": "boolean",
+          "default": false,
+          "description": "模擬漲跌停：成交價在漲停就不買，在跌停就順延到下一個成交時點再賣；只判定普通股"
         }
       },
       "default": {}

@@ -15,7 +15,9 @@ import backtest_ref
 
 from kstock.backtest import sim
 from kstock.backtest.sim import metrics
-from kstock.backtest.sim.core import NONE, REASONS
+from kstock.backtest.sim.core import NONE, REASONS, UNFILLED
+from kstock.backtest.sim.limits import limit_prices
+from kstock.quality.price_jumps import load_price_limits
 
 CATEGORIES = ["stock", "etf", "etn", "bond_etf"]
 CLOSE = {"rel": 1e-9, "abs": 1e-6}
@@ -53,9 +55,9 @@ def run_core(panel: dict, signals: dict, settings: dict) -> tuple[sim.Outcome, d
         score=np.ascontiguousarray(_floats(signals["score"])),
     )
     names = ("capital_twd", "max_positions", "reentry", "execution", "lot", "slippage", "min_commission_twd", "stop_loss",
-             "take_profit", "trailing_stop", "max_hold", "rank_out")
+             "take_profit", "trailing_stop", "max_hold", "rank_out", "price_limits")
     chosen = sim.Settings(**{name: settings[name] for name in names})
-    outcome = sim.run(market, given, chosen, 0, len(days) - 1, discount=settings["commission_discount"])
+    outcome = sim.run(market, given, chosen, 0, len(days) - 1, discount=settings["commission_discount"], limits=_limits(panel, days))
     capital = settings["capital_twd"]
     ordinals = np.array([d.toordinal() for d in days])
     return outcome, {
@@ -64,6 +66,17 @@ def run_core(panel: dict, signals: dict, settings: dict) -> tuple[sim.Outcome, d
         "yearly": metrics.periods(days, outcome.equity, capital, monthly=False),
         "monthly": metrics.periods(days, outcome.equity, capital, monthly=True),
     }
+
+
+def _limits(panel: dict, days: list[date]) -> tuple[np.ndarray, np.ndarray]:
+    """核心自己算的漲跌停價，每一格都要和參考實作相同。"""
+    jumps = [(panel["sessions"].index(a["date"]), panel["symbols"].index(a["symbol"])) for a in panel["anomalies"]]
+    pair = limit_prices(
+        days, _floats(panel["close"]), _floats(panel["factor"]), _flags(panel["listed"]) != 0, np.array(panel["common"]), jumps, load_price_limits(CONTRACTS),
+    )
+    for got, name in zip(pair, ("limit_up", "limit_down"), strict=True):
+        np.testing.assert_array_equal(got, _floats(panel[name]))
+    return pair
 
 
 def _same(got, want, where: str) -> None:
@@ -99,13 +112,13 @@ def check(panel: dict, outcome: sim.Outcome, summary: dict, expected: dict) -> N
         assert got == {key: want[key] for key in got}
         for name in ("entry_price", "entry_shares", "entry_amount", "entry_cost", "last_price"):
             assert row[name] == pytest.approx(want[name], **CLOSE), name
+        assert row["delayed"] == want["delayed"]
         assert row["profit"] == pytest.approx(want["net_profit_twd"], rel=1e-9, abs=1e-4)
         if closed:
             for name in ("exit_price", "exit_shares", "exit_amount"):
                 assert row[name] == pytest.approx(want[name], **CLOSE), name
             assert row["exit_commission"] + row["exit_tax"] == pytest.approx(want["exit_cost"], **CLOSE)
-    reason = {True: "insufficient_cash", False: "below_one_lot"}
-    missed = [{"date": sessions[u["row"]], "symbol": symbols[u["col"]], "reason": reason[bool(u["cash"])]} for u in outcome.unfilled]
+    missed = [{"date": sessions[u["row"]], "symbol": symbols[u["col"]], "reason": UNFILLED[u["reason"]]} for u in outcome.unfilled]
     assert missed == expected["unfilled"]
     for name, value in summary.items():
         _same(value, expected[name], name)
@@ -121,15 +134,15 @@ def test_golden_cases(name):
 
 
 def _random_market(rng: random.Random, sessions: list[str]) -> tuple[dict, dict]:
-    """停牌、下市、除權息、跳空與低價股都會出現的小型市場。"""
-    days, count = len(sessions), rng.randint(1, 9)
-    panel = {"sessions": sessions, "symbols": [f"{1101 + j}" for j in range(count)], "categories": [], "final": []}
+    """停牌、下市、除權息、跳空、漲跌停與低價股都會出現的小型市場。"""
+    days, count, table = len(sessions), rng.randint(1, 9), _load("price_limits.json")
+    panel = {"sessions": sessions, "symbols": [f"{1101 + j}" for j in range(count)], "categories": [], "final": [], "listed": [], "anomalies": []}
     prices: dict[str, list] = {name: [] for name in ("open", "high", "low", "close", "factor")}
     for _ in range(count):
         panel["categories"].append(rng.choice(CATEGORIES))
         price, factor, columns = rng.choice([8.0, 45.0, 300.0, 2500.0]), 1.0, {name: [] for name in prices}
         first, last = rng.choice([0, 0, 10]), rng.choice([days - 1, days - 1, days - 30, days - 45])
-        final = [False] * days
+        final, listed = [False] * days, [first <= t <= last for t in range(days)]
         for t in range(days):
             if rng.random() < 0.03:
                 factor, price = factor * 1.25, price / 1.25
@@ -137,16 +150,29 @@ def _random_market(rng: random.Random, sessions: list[str]) -> tuple[dict, dict]
             if not first <= t <= last or (rng.random() < 0.06 and t != last):
                 for name in ("open", "high", "low", "close"):
                     columns[name].append(None)
+                listed[t] = listed[t] and rng.random() < 0.5  # 停牌沒有這一列；沒成交有
                 continue
             opened = price * (1 + rng.gauss(0, 0.02))
+            if t and columns["close"][-1] is not None and rng.random() < 0.3:  # 開在漲停或跌停，有些一路鎖到收盤
+                before, after = columns["factor"][-2:]
+                opened = rng.choice(backtest_ref.limit_pair(table, sessions[t], columns["close"][-1], before, after))
+                if rng.random() < 0.6:
+                    price = opened
+                    for name in ("open", "high", "low", "close"):
+                        columns[name].append(opened)
+                    continue
             price = max(1.0, opened * (1 + rng.gauss(0, 0.03)))
             values = (opened, max(opened, price) * (1 + rng.random() * 0.03), min(opened, price) * (1 - rng.random() * 0.03), price)
             for name, value in zip(("open", "high", "low", "close"), values, strict=True):
                 columns[name].append(round(value, 2))
         final[last] = days - 1 - last >= backtest_ref.DELISTED_AFTER
         panel["final"].append(final)
+        panel["listed"].append(listed)
         for name, values in columns.items():
             prices[name].append(values)
+    panel["common"] = [category == "stock" for category in panel["categories"]]
+    panel |= prices
+    panel |= backtest_ref.limit_prices(panel, table)
 
     def flags(chance: float, sticky: float = 0.0) -> list[list[int]]:
         grid = []
@@ -167,7 +193,7 @@ def _random_market(rng: random.Random, sessions: list[str]) -> tuple[dict, dict]
         "pool": flags(0.95),
         "score": [[None if rng.random() < 0.05 else float(rng.randint(0, 3)) if tied else rng.random() for _ in range(days)] for _ in range(count)],
     }
-    return {**panel, **prices}, signals
+    return panel, signals
 
 
 @pytest.mark.parametrize("batch", range(10))
@@ -177,7 +203,7 @@ def test_random_markets(batch):
     start = date.fromisoformat(sessions[0]).toordinal()
     sessions = [date.fromordinal(start + i).isoformat() for i in range(90)]
     costs = _load("cost_schedule.json")["entries"]
-    trades = 0
+    trades, seen = 0, dict.fromkeys(("limit_up", "delayed", "stop_delayed"), 0)
     for case in range(20):
         rng = random.Random(1000 * batch + case)
         panel, signals = _random_market(rng, sessions)
@@ -195,15 +221,21 @@ def test_random_markets(batch):
             "trailing_stop": rng.choice([None, 0.05]),
             "max_hold": rng.choice([None, 1, 7]),
             "rank_out": rng.choice([None, 1, 3]),
+            "price_limits": rng.random() < 0.6,
             "costs": costs,
         }
         outcome, summary = run_core(panel, signals, settings)
         expected = backtest_ref.simulate(panel, signals, settings)
-        check(panel, outcome, summary, {**expected, **backtest_ref.summarise(panel, expected, settings["capital_twd"])})
+        expected |= backtest_ref.summarise(panel, expected, settings["capital_twd"])
+        check(panel, outcome, summary, expected)
         trades += len(expected["trades"])
+        seen["limit_up"] += expected["orders"]["unfilled_limit_up"]
+        seen["delayed"] += expected["orders"]["delayed_limit_down"]
+        seen["stop_delayed"] += sum(t["delayed"] > 0 and t["exit_reason"] in ("stop_loss", "trailing_stop") for t in expected["trades"])
         # V3：記帳守恆
         assert math.fsum(outcome.trades["profit"]) == pytest.approx(outcome.equity[-1] - settings["capital_twd"], abs=0.01)
     assert trades > 100
+    assert all(seen.values()), seen  # 每一批都真的碰到漲停沒買到、跌停延後、停損遇到跌停
 
 
 def test_cost_schedule_must_cover_the_period():

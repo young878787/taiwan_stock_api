@@ -113,6 +113,11 @@
         },
         "direction": {
           "const": "long_only"
+        },
+        "price_limits": {
+          "type": "boolean",
+          "default": false,
+          "description": "有沒有模擬漲跌停；舊結果沒有這一欄，一律沒有模擬"
         }
       }
     },
@@ -351,6 +356,18 @@
           "type": "integer",
           "minimum": 0,
           "description": "分配金額不足 1 個交易單位沒買成的次數（同上）"
+        },
+        "unfilled_limit_up": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "漲停沒買到的次數（同上）；沒有模擬漲跌停時為 0"
+        },
+        "delayed_limit_down": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0,
+          "description": "因跌停而延後賣出的交易筆數；沒有模擬漲跌停時為 0"
         },
         "win_rate": {
           "type": [

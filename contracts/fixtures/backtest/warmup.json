@@ -73,7 +73,8 @@
     "take_profit": null,
     "trailing_stop": null,
     "max_hold": null,
-    "rank_out": null
+    "rank_out": null,
+    "price_limits": false
   },
   "strategy": {
     "entry": {
@@ -111,6 +112,7 @@
         "exit_reason": "signal",
         "last_price": 10.0,
         "holding_days": 3,
+        "delayed": 0,
         "net_profit_twd": -39741.157200000074,
         "net_return": -0.07948303297430805
       }
@@ -133,6 +135,8 @@
       "sell_orders": 1,
       "unfilled_cash": 0,
       "unfilled_lot": 0,
+      "unfilled_limit_up": 0,
+      "delayed_limit_down": 0,
       "win_rate": 0.0,
       "profit_factor": 0.0,
       "avg_win_twd": null,

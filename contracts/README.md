@@ -8,7 +8,7 @@
 |---|---|---|
 | `indicators.json`（+ `.schema.json`） | 指標目錄：參數、輸出、暖機運算式、公式、容許誤差 | WP-C、WP-F2、`GET /api/v2/indicators` |
 | `cost_schedule.json`（+ `.schema.json`） | 成本表：類別（stock／etf／etn／bond_etf／day_trade_stock）× 生效區間、類別判定規則 | `kstock.backtest`、`engine.py` 的預設費率 |
-| `price_limits.json`（+ `.schema.json`） | 漲跌幅生效區間；只供判定異常價格（回測 B10），不模擬漲跌停成交 | `kstock.quality.price_jumps` |
+| `price_limits.json`（+ `.schema.json`） | 漲跌幅與升降單位的生效區間；供回測判定異常價格（B10）與漲跌停能不能成交（B23，設定開啟才用） | `kstock.quality.price_jumps`、`kstock.backtest.sim.limits` |
 | `jobs.json`（+ `.schema.json`） | collector 工作表：觸發、重試、截止、連鎖、燈號截止（freshness） | WP-K、WP-J（`kstock.obs.health`） |
 | `strategy_spec.schema.json` | 回測請求 StrategySpec v2（五種積木、投組、只做多） | `kstock.backtest`、前端回測表單 |
 | `optimize_spec.schema.json` | 參數最佳化請求；`also` 讓一個值寫進多個位置，`ordered` 是跨積木的大小順序 | `kstock.backtest.optimize`、前端最佳化頁 |

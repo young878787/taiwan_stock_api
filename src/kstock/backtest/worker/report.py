@@ -251,6 +251,7 @@ def build(evaluator: Evaluator, spec: Mapping[str, Any], prepared: Prepared, out
             "returns": "backward_adjusted_total_return" if panel.event_span else "unadjusted_price_return",
             "benchmark": "unavailable" if market is None else "taiex_total_return",
             "direction": "long_only",
+            "price_limits": spec["execution"]["price_limits"],
         },
         "costs_applied": costs,
         "capital_twd": capital,
@@ -286,7 +287,7 @@ def build(evaluator: Evaluator, spec: Mapping[str, Any], prepared: Prepared, out
             if (own := closed[closed["reason"] == code]).size
         ],
         "anomalies": _anomalies(panel, trades, columns, first, last),
-        "limitations": limitations(panel, spec, catalog, days, trades, columns, costs, member=member, first=first, benchmark=raw),
+        "limitations": limitations(panel, spec, catalog, days, trades, columns, costs, member=member, first=first, benchmark=raw, limits=prepared.limits),
     }
     summary = {
         "net_profit_twd": result["metrics"]["net"]["net_profit_twd"],

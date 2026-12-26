@@ -56,6 +56,7 @@ test("投組設定：預設值跟著換，送出的內容符合契約", async ({
   await page.getByRole("button", { name: "加出場條件" }).click();
   await select(page, "出場條件").nth(1).selectOption("stop_loss");
   await page.getByLabel("幅度（%）").fill("8");
+  await select(page, "漲跌停").selectOption("on");
   await submit(page);
   await expect(region(page, "每年盈利")).toBeVisible();
   expect(submitted[0]).toMatchObject({
@@ -64,9 +65,22 @@ test("投組設定：預設值跟著換，送出的內容符合契約", async ({
     ranking: { block: "momentum", params: { days: 60, order: "high" } },
     exits: [{ block: "signal_off", params: {} }, { block: "stop_loss", params: { pct: 0.08 } }],
     portfolio: { max_positions: 10 },
-    execution: { price: "next_open", lot: 1000 },
+    execution: { price: "next_open", lot: 1000, price_limits: true },
     capital_twd: 10_000_000,
   });
+});
+
+test("模擬漲跌停的結果：說明文字與統計", async ({ page }) => {
+  const base = result();
+  const limited = { ...base, conventions: { ...base.conventions, price_limits: true }, orders: { ...base.orders, unfilled_limit_up: 5, delayed_limit_down: 2 } };
+  await serve(page, [job("done", { result: limited })]);
+  await fill(page);
+  await submit(page);
+  await expect(page.getByText("已模擬漲跌停（漲停不買、跌停延後賣），未考慮單量")).toBeVisible();
+  await expect(page.getByText("策略觸發就視為成交")).toHaveCount(0);
+  const orders = region(page, "買賣單與成本");
+  await expect(orders).toContainText("沒買成：漲停5 次");
+  await expect(orders).toContainText("跌停延後賣出2 筆");
 });
 
 test("排隊、進度、取消", async ({ page }) => {

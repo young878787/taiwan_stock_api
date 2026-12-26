@@ -47,6 +47,7 @@ def _calculation(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--end", metavar="日期", help="結束日，YYYY-MM-DD")
     parser.add_argument("--capital", type=float, metavar="元", help="期初資金")
     parser.add_argument("--slippage-bps", type=float, metavar="BPS", help="單邊滑價，萬分之一")
+    parser.add_argument("--price-limits", choices=("on", "off"), help="模擬漲停買不到、跌停賣不掉；沒寫就依設定檔，設定檔沒寫為 off")
     parser.add_argument("--set", action="append", metavar="名稱=數值", help="覆寫策略參數或出場設定，可重複")
 
 

@@ -34,7 +34,7 @@ describe("預設值", () => {
       entry: { block: "ema_cross", params: { fast: 12, slow: 26 } },
       exits: [{ block: "signal_off", params: {} }],
       portfolio: { max_positions: 1 },
-      execution: { price: "next_open", lot: 1, slippage_bps: 0 },
+      execution: { price: "next_open", lot: 1, slippage_bps: 0, price_limits: false },
       capital_twd: 1_000_000,
     });
   });

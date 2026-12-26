@@ -72,6 +72,10 @@ def test_compare_warns_about_every_difference_in_basis(kbt, fixed_clock):
     assert "不能直接比高低" not in same and "運氣" in same and "days=5" in same and "days=10" in same
     differ = kbt("compare", a, c).out
     assert "期間、股票範圍、成交方式、資金不同，績效的差距不完全來自策略" in differ
+    config = json.loads((kbt.runs[1] / "config.json").read_text(encoding="utf-8"))
+    del config["execution"]["price_limits"]  # 以前的結果沒有這個設定，等同沒有模擬
+    (kbt.runs[1] / "config.json").write_text(json.dumps(config), encoding="utf-8")
+    assert "成交方式" not in kbt("compare", a, b).out and "不模擬漲跌停" in kbt("show", b).out
     meta = json.loads((kbt.runs[1] / "run.json").read_text(encoding="utf-8"))
     (kbt.runs[1] / "run.json").write_text(json.dumps(meta | {"data_version": "2020-12-30+ffffffff"}), encoding="utf-8")
     assert "資料版本不同" in kbt("compare", a, b).out

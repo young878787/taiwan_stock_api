@@ -183,10 +183,9 @@ def _final_days(close: FloatMatrix, listed: np.ndarray) -> np.ndarray:
 
 
 def _jumps(
-    grid: _Grid, close: FloatMatrix, factor: FloatMatrix, listed: np.ndarray, columns: np.ndarray, settings: Settings
+    grid: _Grid, close: FloatMatrix, factor: FloatMatrix, listed: np.ndarray, columns: np.ndarray, limits: price_jumps.PriceLimits
 ) -> pl.DataFrame:
     """B10。先用單日上限粗篩，只把有嫌疑的標的交給 `price_jumps`（規則只有那一份）。"""
-    limits = price_jumps.load_price_limits(settings.contracts_dir)
     single = grid.rows.select(limits.rate(pl.col("date")).alias("rate"))["rate"].to_numpy() + limits.tolerance
     suspects = []
     for c in columns:
@@ -229,7 +228,8 @@ def _build(store: ParquetStore, version: str, settings: Settings) -> Panel:
     events = _events(store)
     located = _located(events, grid)
     factor = _factors(located, grid.shape)
-    jumps = _jumps(grid, prices["close"], factor, listed, np.flatnonzero(common), settings)
+    limits = price_jumps.load_price_limits(settings.contracts_dir)
+    jumps = _jumps(grid, prices["close"], factor, listed, np.flatnonzero(common), limits)
     placed, r, c = grid.locate(jumps)
     for row, col, change in zip(r, c, placed["return"], strict=True):
         factor[row:, col] *= 1.0 / (1.0 + change)
@@ -251,6 +251,7 @@ def _build(store: ParquetStore, version: str, settings: Settings) -> Panel:
         benchmark=benchmark,
         excluded=excluded,
         jumps=jumps,
+        limits=limits,
         event_span=(events["ex_date"].min(), events["ex_date"].max()) if events.height else None,
         loader=lambda panel, name: _load_extra(store, grid, panel, name),
     )
