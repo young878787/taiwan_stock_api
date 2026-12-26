@@ -29,6 +29,7 @@ _ID = re.compile(r"[0-9]{8}-[0-9]{6}-.+-[0-9a-f]{8}(-[0-9]+)?")
 EXIT_REASONS = {
     "signal": "反向訊號", "stop_loss": "停損", "take_profit": "停利", "trailing_stop": "移動停損",
     "max_hold": "持有到期", "rank_out": "跌出排名", "delisted": "下市",
+    "atr_stop": "ATR 停損", "breakeven": "保本出場", "profit_lock": "鎖利", "atr_trail": "ATR 移動停損", "stale_exit": "久抱保本", "time_exit": "時間停損",
 }
 # 交易明細：契約欄名 → CSV 標題
 TRADE_COLUMNS = {

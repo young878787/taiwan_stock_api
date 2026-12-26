@@ -6,6 +6,7 @@ import {
   errorsFromServer,
   followPreset,
   initialValues,
+  MAX_EXITS,
   tooLate,
   usedBlocks,
   validate,
@@ -34,7 +35,7 @@ describe("預設值", () => {
       entry: { block: "ema_cross", params: { fast: 12, slow: 26 } },
       exits: [{ block: "signal_off", params: {} }],
       portfolio: { max_positions: 1 },
-      execution: { price: "next_open", lot: 1, slippage_bps: 0 },
+      execution: { price: "next_open", lot: 1, slippage_bps: 0, price_limits: false },
       capital_twd: 1_000_000,
     });
   });
@@ -100,6 +101,17 @@ describe("送出前檢查", () => {
     const twice = { ...base(), exits: [pick("exit", "max_hold"), pick("exit", "max_hold")] };
     expect(errorsOf(twice)).toEqual({ "exits.1.block": "同一種出場條件只能用一次" });
     expect(errorsOf({ ...base(), exits: [pick("exit", "rank_out")] })["exits.0.block"]).toContain("排名");
+  });
+
+  it("每一種出場都能同時用，送出的設定符合契約上限", () => {
+    const all = blocksOf(CATALOG, "exit");
+    const maxItems = contract<{ properties: { exits: { maxItems: number } } }>("strategy_spec.schema.json").properties.exits.maxItems;
+    expect(MAX_EXITS).toBe(maxItems);
+    expect(all.length).toBeLessThanOrEqual(MAX_EXITS);
+    const used = { ...base(), ranking: pick("ranking", "momentum"), exits: all.map((b) => defaultBlock(CATALOG, "exit", b.id)) };
+    expect(validate(used, CATALOG).spec?.exits).toHaveLength(all.length);
+    const lock = { ...base(), exits: [pick("exit", "profit_lock", { pct: "30", trail: "12" })] };
+    expect(validate(lock, CATALOG).spec?.exits).toEqual([{ block: "profit_lock", params: { pct: 0.3, trail: 0.12 } }]);
   });
 
   it("傍晚才公布的資料不能選當日盤後定價", () => {

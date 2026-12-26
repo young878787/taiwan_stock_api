@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kstock.local/contracts/price_limits.schema.json",
-  "title": "漲跌幅生效區間表",
-  "description": "只供回測的異常價格判定（B10）使用。",
+  "title": "漲跌幅與升降單位生效區間表",
+  "description": "供回測的異常價格判定（B10）與漲跌停成交判定（B23）使用。",
   "type": "object",
-  "required": ["schema_version", "verified_on", "notes", "tolerance", "new_listing", "entries"],
+  "required": ["schema_version", "verified_on", "notes", "tolerance", "new_listing", "entries", "ticks"],
   "additionalProperties": false,
   "properties": {
     "schema_version": {"const": 1},
@@ -32,6 +32,33 @@
           "effective_from": {"type": "string", "format": "date"},
           "effective_to": {"type": ["string", "null"], "format": "date"},
           "limit": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+          "basis": {"type": "string"}
+        }
+      }
+    },
+    "ticks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["effective_from", "effective_to", "steps", "basis"],
+        "additionalProperties": false,
+        "properties": {
+          "effective_from": {"type": "string", "format": "date"},
+          "effective_to": {"type": ["string", "null"], "format": "date"},
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["below", "tick"],
+              "additionalProperties": false,
+              "properties": {
+                "below": {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "價格小於這個數就用這一檔；最後一檔為 null"},
+                "tick": {"type": "number", "exclusiveMinimum": 0}
+              }
+            }
+          },
           "basis": {"type": "string"}
         }
       }

@@ -8,6 +8,7 @@
 
 - 宇宙、進場、過濾：布林矩陣。進場回傳「條件成立中」的狀態，不是觸發的那一天。
 - 排名：分數矩陣，愈大愈優先；NaN 不參與排名。
+- 權重：倍數矩陣，1＝平均分配的一份；NaN 或 ≤ 0 不買。沒有內建的積木，只由 `kbt` 的策略產生。
 - 出場：布林矩陣（函式多收一個進場狀態 `fn(data, p, state)`），或用 `setting` 指定撮合核心的設定。
 
 進場在策略的週期（日、週、月）上計算；其他積木一律用日資料，天數都是交易日。
@@ -19,9 +20,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from kstock.backtest.panel.fields import FIELDS, latest
+from kstock.backtest.panel.fields import ATTRIBUTES, FIELDS, latest
 
-KINDS = ("universe", "entry", "filter", "ranking", "exit")
+KINDS = ("universe", "entry", "filter", "ranking", "weight", "exit")
 
 
 @dataclass(frozen=True)
@@ -68,8 +69,13 @@ class Block:
     compute: Callable | None
     # 橫跨標的比較（例如排名前 N）：不能分批計算
     across: bool = False
-    # 出場積木：撮合核心的設定名稱（值取自同一個積木的第一個參數）
+    # 出場積木：撮合核心的設定名稱
     setting: str | None = None
+
+    @property
+    def setting_names(self) -> dict[str, str]:
+        """參數 → 撮合核心與 `kbt` 的設定名稱：第一個參數沿用出場名稱，其餘為「名稱_參數」。"""
+        return {} if self.setting is None else {p: self.setting if i == 0 else f"{self.setting}_{p}" for i, p in enumerate(self.params)}
 
     @property
     def available(self) -> str:
@@ -96,7 +102,7 @@ def block(
         raise ValueError(f"未知的積木種類：{kind}")
     if id in REGISTRY:
         raise ValueError(f"積木代號重複：{id}")
-    if unknown := set(fields) - set(FIELDS):
+    if unknown := set(fields) - (set(FIELDS) - set(ATTRIBUTES)):
         raise ValueError(f"{id} 用了沒有登錄的欄位：{sorted(unknown)}")
     given = dict(params or {})
     if kind == "ranking":

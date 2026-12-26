@@ -67,7 +67,8 @@
   "execution": {
     "price": "next_open",
     "lot": 1000,
-    "slippage_bps": 10
+    "slippage_bps": 10,
+    "price_limits": true
   },
   "cost": {
     "schedule": "cost_schedule.json@1",

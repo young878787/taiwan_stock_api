@@ -67,6 +67,7 @@
   "settings": {
     "capital_twd": 250000.0,
     "max_positions": 2,
+    "max_weight": 1.0,
     "reentry": "after_reset",
     "execution": "next_open",
     "lot": 1000,
@@ -77,7 +78,19 @@
     "take_profit": null,
     "trailing_stop": null,
     "max_hold": null,
-    "rank_out": null
+    "rank_out": null,
+    "price_limits": false,
+    "atr_stop": null,
+    "atr_stop_days": 20,
+    "breakeven": null,
+    "profit_lock": null,
+    "profit_lock_trail": 0.12,
+    "atr_trail": null,
+    "atr_trail_days": 20,
+    "stale_exit": null,
+    "stale_exit_gain": 0.05,
+    "time_exit": null,
+    "time_exit_gain": 0.0
   },
   "expected": {
     "excluded": {},
@@ -88,6 +101,7 @@
     ],
     "equity": [250000.0, 249829.0, 261829.0, 273829.0, 287329.0, 302329.0, 305329.0, 305329.0, 305329.0],
     "cash": [250000.0, 129829.0, 129829.0, 129829.0, 129829.0, 129829.0, 129829.0, 129829.0, 129829.0],
+    "largest": [0.0, 120000.0, 132000.0, 144000.0, 157500.0, 172500.0, 175500.0, 175500.0, 175500.0],
     "trades": [
       {
         "symbol": "1101",
@@ -106,6 +120,7 @@
         "exit_reason": null,
         "last_price": 58.5,
         "holding_days": 7,
+        "delayed": 0,
         "net_profit_twd": 55329.0,
         "net_return": 0.46041890306313504
       }
@@ -130,6 +145,8 @@
       "sell_orders": 0,
       "unfilled_cash": 1,
       "unfilled_lot": 0,
+      "unfilled_limit_up": 0,
+      "delayed_limit_down": 0,
       "win_rate": null,
       "profit_factor": null,
       "avg_win_twd": null,

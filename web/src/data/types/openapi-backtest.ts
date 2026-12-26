@@ -146,6 +146,8 @@ export interface components {
             /** @constant */
             direction: "long_only";
             execution: "next_open" | "next_close" | "same_close";
+            /** @default false */
+            price_limits?: boolean;
             returns: "backward_adjusted_total_return" | "unadjusted_price_return";
         };
         CostSpecV2: {
@@ -188,13 +190,15 @@ export interface components {
              * @enum {string}
              */
             price?: "next_open" | "next_close" | "same_close";
+            /** @default false */
+            price_limits?: boolean;
             /** @default 0 */
             slippage_bps?: number;
         };
         ExitReasonRow: {
             count: number;
             net_profit_twd: number;
-            reason: "signal" | "stop_loss" | "take_profit" | "trailing_stop" | "max_hold" | "rank_out" | "delisted";
+            reason: "signal" | "stop_loss" | "take_profit" | "trailing_stop" | "max_hold" | "rank_out" | "delisted" | "atr_stop" | "breakeven" | "profit_lock" | "atr_trail" | "stale_exit" | "time_exit";
         };
         JobError: {
             error_type: string;
@@ -218,6 +222,7 @@ export interface components {
             exposure: number;
             longest_drawdown_days: number;
             max_drawdown: number;
+            max_position_weight?: number | null;
             net_profit_twd: number;
             sharpe: number | null;
             slippage_twd: number;
@@ -268,6 +273,7 @@ export interface components {
              * @enum {string}
              */
             objective?: "sharpe" | "annual_return" | "calmar" | "sortino" | "profit_factor";
+            ordered?: string[][];
             /** @constant */
             schema_version: 1;
             /** @default 1 */
@@ -292,16 +298,21 @@ export interface components {
             avg_win_twd: number | null;
             buy_orders: number;
             closed_trades: number;
+            /** @default 0 */
+            delayed_limit_down?: number;
             open_positions: number;
             profit_factor: number | null;
             sell_orders: number;
             unfilled_cash: number;
+            /** @default 0 */
+            unfilled_limit_up?: number;
             unfilled_lot: number;
             win_rate: number | null;
         };
         PortfolioSpec: {
             /** @default 1 */
             max_positions?: number;
+            max_weight?: number | null;
             /**
              * @default after_reset
              * @enum {string}
@@ -347,6 +358,7 @@ export interface components {
             trials: number | null;
         };
         SearchAxis: {
+            also?: string[];
             path: string;
             values: (number | string | boolean)[];
         };
@@ -373,7 +385,7 @@ export interface components {
             description: string;
             fields: string[];
             id: string;
-            kind: "universe" | "entry" | "filter" | "ranking" | "exit";
+            kind: "universe" | "entry" | "filter" | "ranking" | "weight" | "exit";
             ordered: string[][];
             params: components["schemas"]["BlockParam"][];
             title: string;
@@ -407,6 +419,7 @@ export interface components {
              */
             timeframe?: "1d" | "1w" | "1mo";
             universe: components["schemas"]["BlockCall"];
+            weight?: components["schemas"]["BlockCall"] | null;
         };
         SymbolRow: {
             category: "stock" | "etf" | "etn" | "bond_etf";
@@ -427,7 +440,7 @@ export interface components {
             exit_cost: number | null;
             exit_date: string | null;
             exit_price: number | null;
-            exit_reason: ("signal" | "stop_loss" | "take_profit" | "trailing_stop" | "max_hold" | "rank_out" | "delisted") | null;
+            exit_reason: ("signal" | "stop_loss" | "take_profit" | "trailing_stop" | "max_hold" | "rank_out" | "delisted" | "atr_stop" | "breakeven" | "profit_lock" | "atr_trail" | "stale_exit" | "time_exit") | null;
             exit_shares: number | null;
             holding_days: number;
             id: number;

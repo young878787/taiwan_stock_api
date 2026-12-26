@@ -39,6 +39,15 @@
       "freshness": [{"table": "institutional", "red_after": "19:00"}]
     },
     {
+      "name": "monthly_revenue",
+      "description": "上個月的上市櫃月營收彙總報表（公開資訊觀測站）；申報期限（次月 10 日，遇休市順延）之前只有部分公司是正常的，期限日之後家數少於前一個月的 0.95 倍才視為尚未公布",
+      "trigger": {"type": "daily", "at": "20:30", "calendar": "trading_day"},
+      "retry": {"interval_min": 30},
+      "deadline": {"at": "23:30"},
+      "on_success": [],
+      "freshness": []
+    },
+    {
       "name": "margin",
       "description": "融資融券",
       "trigger": {"type": "daily", "at": "21:30", "calendar": "trading_day"},

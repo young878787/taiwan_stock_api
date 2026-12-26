@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Mapping
 from typing import Any
 
@@ -14,15 +15,43 @@ from kstock.backtest.cli.text import Section, Table, money, number, percent, pla
 TIMEFRAMES = {"1d": "日線", "1w": "週線", "1mo": "月線"}
 EXECUTIONS = {"next_open": "次日開盤", "next_close": "次日收盤", "same_close": "當日收盤（盤後定價）"}
 CATEGORIES = {"stock": "股票", "etf": "ETF", "etn": "ETN", "bond_etf": "債券 ETF"}
-_EXITS = {
-    "stop_loss": "停損 {:.1%}", "take_profit": "停利 {:.1%}", "trailing_stop": "移動停損 {:.1%}",
-    "max_hold": "最長持有 {} 個交易日", "rank_out": "跌出前 {} 名就賣",
+_EXITS = {  # 主設定 → 說明；用到的附屬參數不在裡面時（最佳化正在搜尋它）寫「搜尋中」
+    "stop_loss": "停損 {stop_loss:.1%}", "take_profit": "停利 {take_profit:.1%}", "trailing_stop": "移動停損 {trailing_stop:.1%}",
+    "max_hold": "最長持有 {max_hold} 個交易日", "rank_out": "跌出前 {rank_out} 名就賣",
+    "breakeven": "漲過 {breakeven:.1%} 後跌回保本線就賣",
+    "stale_exit": "抱滿 {stale_exit} 個交易日、最高漲幅不到 {stale_exit_gain:.1%}，回到保本線就賣",
+    "profit_lock": "漲過 {profit_lock:.1%} 後從最高價回落 {profit_lock_trail:.1%} 就賣",
+    "atr_stop": "跌破成本 − {atr_stop:g} × ATR（{atr_stop_days} 日）就賣",
+    "atr_trail": "跌破最高價 − {atr_trail:g} × ATR（{atr_trail_days} 日）就賣",
+    "time_exit": "抱滿 {time_exit} 個交易日、獲利不到 {time_exit_gain:.1%} 就賣",
 }
 
 
+class _Searching:
+    """正在搜尋的參數：怎麼排版都是同一句話。"""
+
+    def __format__(self, _: str) -> str:
+        return "（搜尋中）"
+
+
 def exits_text(exits: Mapping[str, Any]) -> str:
-    listed = [text.format(exits[name]) for name, text in _EXITS.items() if exits.get(name)]
+    given = defaultdict(_Searching, exits)
+    listed = [text.format_map(given) for name, text in _EXITS.items() if exits.get(name)]
     return "、".join(listed) or "無"
+
+
+def execution_text(execution: Mapping[str, Any]) -> str:
+    """成交時點、滑價與漲跌停；`price_limits` 是後來才有的設定，舊結果沒有這一欄。"""
+    limits = "模擬漲跌停" if execution.get("price_limits") else "不模擬漲跌停"
+    return f"{EXECUTIONS[execution['price']]}；滑價 {execution['slippage_bps']:g} bps；{limits}"
+
+
+def sizing_text(config: Mapping[str, Any], fields: Mapping[str, Any]) -> str:
+    """每檔買多少；`fields` 的鍵是策略寫了哪些方法。"""
+    if "weight" not in fields:
+        return "平均分配"
+    limit = config.get("max_weight")
+    return "平均的一份 × weight 的倍數，" + (f"單檔買進不超過權益的 {limit:.1%}" if limit else "沒有設單檔上限")
 
 
 def params_text(params: Mapping[str, Any]) -> str:
@@ -36,9 +65,9 @@ def conventions(meta: Mapping[str, Any], config: Mapping[str, Any]) -> list[str]
     version = f"{git['commit'][:8]}{'（有未提交的修改）' if git['dirty'] else ''}" if git else "不明"
     return [
         f"策略：{meta['strategy']}（{meta['title']}，{TIMEFRAMES[meta['timeframe']]}）",
-        f"成交：{EXECUTIONS[execution['price']]}；滑價 {execution['slippage_bps']:g} bps；每 {execution['lot']:,} 股為單位",
+        f"成交：{execution_text(execution)}；每 {execution['lot']:,} 股為單位",
         f"成本：手續費 0.1425% × {cost['commission_discount']:g}，每筆最低 {cost['min_commission_twd']:g} 元；證交稅依類別與日期查表",
-        f"資金：{money(config['capital_twd'])} 元，最多同時持有 {config['max_positions']} 檔，平均分配{_idle(config)}",
+        f"資金：{money(config['capital_twd'])} 元，最多同時持有 {config['max_positions']} 檔，{sizing_text(config, meta['fields'])}{'' if 'weight' in meta['fields'] else _idle(config)}",
         f"資料版本：{meta['data_version']}；程式版本：{version}",
         f"執行：{meta['created_at']}，指令 {meta['command']}",
     ]
@@ -118,14 +147,26 @@ def _trades(result: Mapping[str, Any]) -> list[str]:
         f"完整交易 {orders['closed_trades']:,} 筆，期末仍持有 {orders['open_positions']} 檔",
         f"勝率 {share(orders['win_rate'])}、獲利因子 {number(orders['profit_factor'])}、平均每筆 {percent(orders['avg_return'], 2)}、"
         f"平均持有 {number(orders['avg_holding_days'], 1)} 個交易日",
-        f"年換手率 {number(net['turnover_annual'], 1)} 倍、平均持股比重 {share(net['exposure'])}",
+        f"年換手率 {number(net['turnover_annual'], 1)} 倍、平均持股比重 {share(net['exposure'])}{_largest(net)}",
         f"總成本 {money(net['total_cost_twd'])} 元（手續費 {money(net['commission_twd'])}、證交稅 {money(net['tax_twd'])}、滑價 {money(net['slippage_twd'])}）",
     ]
     if reasons := result["exit_reasons"]:
         out.append("賣出原因：" + "、".join(f"{EXIT_REASONS[r['reason']]} {r['count']:,} 筆（{r['net_profit_twd']:+,.0f} 元）" for r in reasons))
-    if missed := orders["unfilled_cash"] + orders["unfilled_lot"]:
-        out.append(f"有訊號但沒買成 {missed:,} 次：現金不足 {orders['unfilled_cash']:,}、不足一個交易單位 {orders['unfilled_lot']:,}")
+    limited = result["conventions"].get("price_limits", False)
+    missed = {"現金不足": orders["unfilled_cash"], "不足一個交易單位": orders["unfilled_lot"]}
+    if limited:
+        missed["開在漲停買不到" if result["conventions"]["execution"] == "next_open" else "收在漲停買不到"] = orders["unfilled_limit_up"]
+    if total := sum(missed.values()):
+        out.append(f"有訊號但沒買成 {total:,} 次：" + "、".join(f"{name} {count:,}" for name, count in missed.items()))
+    if limited:
+        out.append(f"因跌停而延後賣出 {orders['delayed_limit_down']:,} 筆")
     return out
+
+
+def _largest(net: Mapping[str, Any]) -> str:
+    """舊結果沒有這個數字。"""
+    value = net.get("max_position_weight")
+    return "" if value is None else f"、單檔最高占權益 {share(value)}（收盤市值，含買進後的漲跌）"
 
 
 def _yearly(rows: list[dict[str, Any]]) -> Table:

@@ -36,6 +36,8 @@ from kstock.backfill_units import (
     MONTHLY_SNAPSHOT,
     QUIET_END,
     QUIET_START,
+    REVENUE,
+    REVENUE_QUEUE,
     TABLES,
     Unit,
     build_units,
@@ -57,6 +59,7 @@ from kstock.ingest.corporate import fetch_events
 from kstock.ingest.gate import check_frame, count_problems
 from kstock.ingest.job import IngestState, save_payload
 from kstock.ingest.lock import CollectorLock
+from kstock.ingest.revenue import check_revenue, previous_month, rows_of, write_revenue
 from kstock.obs import (
     TAIPEI,
     Clock,
@@ -70,12 +73,14 @@ from kstock.obs import (
     run_context,
 )
 from kstock.storage.market import MarketStore
+from kstock.storage.stats import WriteStats
 
 EXIT_OK, EXIT_ERROR, EXIT_PENDING, EXIT_LOCKED = 0, 1, 3, 4
 RATE_LIMIT_BACKOFF_S = (60, 180, 420)  # 三次退避後仍限流就結束
 NETWORK_BACKOFF_S = (5, 15, 45)
 MAX_FAILED_STREAK = 5  # 同一（表, 市場）連續失敗就停掉該串，避免整段白打
 MAX_QUARANTINE_STREAK = 3
+REVENUE_RATIO = 0.9  # 歷史報表的家數會因下市公司被拿掉而略減（上櫃 2012-12 → 2013-01 為 0.92）
 _LOOKBACK = timedelta(days=14)  # 同 ingest.gate 的基準回看天數
 _OFFICIAL_SOURCE = {"TSE": "twse", "OTC": "tpex"}
 _STOP_TEXT = {
@@ -287,6 +292,12 @@ class _Runner:
         if unit.table == MONTHLY_SNAPSHOT:  # 記 holiday 會讓整個月靜默缺漏
             self._fail(unit, f"{unit.start} 查無發行股數（該月最後一個已知交易日）")
             return
+        if unit.table == REVENUE:
+            if unit.complete:
+                self._fail(unit, "申報期限已過，報表卻沒有資料")
+            else:
+                self._record(unit, "partial", message="還沒有公司公告")
+            return
         if unit.table in DAILY_TABLES:
             trading = unit.start in self.known
         else:
@@ -302,6 +313,12 @@ class _Runner:
             floors = self.floors if self.floors is not None else era_floors(unit.start)
             baseline = self.baselines.before(table, unit.market, unit.start)
             problems += shares_count_problems(unit.market, frame.height, baseline, floors)
+        if unit.table == REVENUE and unit.complete:
+            floors = self.floors if self.floors is not None else era_floors(unit.start)
+            baseline = rows_of(self.store, unit.market, previous_month(unit.start))
+            wanted = baseline * REVENUE_RATIO if baseline else floors.get((table, unit.market), 1)
+            if frame.height < wanted:
+                problems.append(f"家數 {frame.height} 低於 {wanted:.0f}（前一個月 {baseline} 家）")
         if unit.table == "index" and unit.market == "TSE":
             if absent := sorted({"TAIEX", "TAIEX_TRI"} - set(frame["index_id"])):
                 problems.append(f"同月缺少 {'、'.join(absent)}")
@@ -351,7 +368,7 @@ class _Runner:
         if not items:
             return
         table, market = key
-        stats = write_audited(self.store, table, pl.concat([frame for _, frame in items]))
+        stats = _write(self.store, table, pl.concat([frame for _, frame in items]))
         entries = [(u.key, Row("done" if u.complete else "partial", f.height)) for u, f in items]
         self.checkpoint.set_many(entries, self._now())
         self.recorded.update(row.status for _, row in entries)
@@ -374,7 +391,7 @@ class _Runner:
         elif self.queues.get("ALL"):
             return "ALL"
         else:
-            names = [name for name in MARKETS if self.queues.get(name)]
+            names = [name for name in (*MARKETS, REVENUE_QUEUE) if self.queues.get(name)]
         return min(names, key=lambda n: self.next_at.get(HOSTS[n], 0.0), default=None)
 
     def _closed_by_daily(self, unit: Unit) -> bool:
@@ -551,8 +568,15 @@ def _value_problems(table: str, frame: pl.DataFrame) -> list[str]:
     """逐日的欄值檢查（回補與人工放行共用）。"""
     problems = []
     for (day,), part in frame.partition_by("date", as_dict=True).items():
-        problems += check_shares(part, day) if table == MONTHLY_SNAPSHOT else check_frame(table, part, day)
+        if table == REVENUE:
+            problems += check_revenue(part, day)
+        else:
+            problems += check_shares(part, day) if table == MONTHLY_SNAPSHOT else check_frame(table, part, day)
     return problems
+
+
+def _write(store: MarketStore, table: str, frame: pl.DataFrame) -> WriteStats:
+    return write_revenue(store, frame)[0] if table == REVENUE else write_audited(store, table, frame)
 
 
 def run_official(
@@ -608,7 +632,7 @@ def accept_quarantine(
                 out(f"不放行 {table} {market} {period}，欄值檢查不過：{'；'.join(problems)}")
                 code = EXIT_ERROR
                 continue
-            write_audited(store, target, frame.select(empty_frame(table).columns))
+            _write(store, target, frame.select(empty_frame(table).columns))
             checkpoint.set_many([((table, market, period), Row("done", frame.height, "人工放行"))], now)
             log_event(_gate_log, "WARNING", "quarantine_accepted", f"人工放行 {table} {market} {period}",
                       rows=frame.height, table=target, market=market, problems=row.message)
@@ -664,8 +688,8 @@ def plan_lines(options: Options, settings: Settings, now: datetime) -> list[str]
     for year in sorted({y for *_, y in by_year}):
         lines.append(f"{year} | " + " | ".join(f"{by_year.get((t, m, year), 0):,}" for t, m in columns))
     lines.append("合計 | " + " | ".join(f"{sum(n for (t, m, _), n in by_year.items() if (t, m) == c):,}" for c in columns))
-    tse, otc = by_host[HOSTS["TSE"]], by_host[HOSTS["OTC"]]
-    longest = max(tse, otc)
+    tse, otc, mops = (by_host[HOSTS[name]] for name in ("TSE", "OTC", REVENUE_QUEUE))
+    longest = max(tse, otc, mops)
     done_at = finish_time(now, longest)
     split = sum(
         2 for q in queues.values() for u in q
@@ -675,7 +699,8 @@ def plan_lines(options: Options, settings: Settings, now: datetime) -> list[str]
         "",
         f"上市主機請求：{tse:,}（約 {tse * MIN_INTERVAL_S / 3600:.1f} 小時）",
         f"上櫃主機請求：{otc:,}（約 {otc * MIN_INTERVAL_S / 3600:.1f} 小時）",
-        f"合計請求：{tse + otc:,}；兩主機交錯並行，有效執行時間約 {longest * MIN_INTERVAL_S / 3600:.1f} 小時",
+        f"公開資訊觀測站請求：{mops:,}（約 {mops * MIN_INTERVAL_S / 3600:.1f} 小時）",
+        f"合計請求：{tse + otc + mops:,}；各主機交錯並行，有效執行時間約 {longest * MIN_INTERVAL_S / 3600:.1f} 小時",
         f"現在起不中斷執行（每天扣掉 14:00–19:30，即每天最多 18.5 小時）：約 {done_at:%Y-%m-%d %H:%M} 完成"
         f"（{(done_at - now).total_seconds() / 86400:.1f} 個日曆天；未計限流退避與下載時間）",
         "對照 ADR 0008 的估算（上市約 4,700 交易日 × 4 表、約 31 小時）：除權息改為一年一次查詢（不是每日一張表）；"

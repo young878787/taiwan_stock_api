@@ -97,7 +97,7 @@ _BASIS: dict[str, Callable[[Saved], object]] = {
     "種類": lambda run: KINDS[run.meta["kind"]],
     "期間": lambda run: run.meta["period"],
     "股票範圍": lambda run: run.meta["universe"],
-    "成交方式": _setting("execution"),
+    "成交方式": lambda run: {"price_limits": False} | run.config()["execution"],
     "成本": _setting("cost"),
     "資金": _setting("capital_twd"),
     "資料版本": lambda run: run.meta["data_version"],
@@ -125,7 +125,9 @@ def _settings(runs: Sequence[Saved]) -> list[list[str]]:
         ["期間", *(f"{run.meta['period']['start']}～{run.meta['period']['end']}" for run in runs)],
         ["參數", *(report.params_text(config["params"]) for config in configs)],
         ["出場設定", *(report.exits_text(config["exits"]) for config in configs)],
+        ["成交", *(report.execution_text(config["execution"]) for config in configs)],
         ["最多持有", *(f"{config['max_positions']} 檔" for config in configs)],
+        ["每檔金額", *(report.sizing_text(config, run.meta["fields"]) for config, run in zip(configs, runs, strict=True))],
         ["策略程式", *(run.meta["strategy_sha256"][:8] for run in runs)],
         ["資料版本", *(run.meta["data_version"] for run in runs)],
     ]

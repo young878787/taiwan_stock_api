@@ -116,6 +116,7 @@ def drill_registry(settings):
         "margin": partial(margin, floors=floors),
         "corporate": fake,
         "issued_shares": fake,
+        "monthly_revenue": fake,
         "cross_check": fake,
         "weekly_refresh": fake,
     }

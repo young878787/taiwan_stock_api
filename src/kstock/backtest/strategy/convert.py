@@ -15,11 +15,12 @@ import numpy as np
 from kstock.backtest.blocks.base import ORDER, REGISTRY, Block
 from kstock.backtest.blocks.evaluate import Data, compute
 from kstock.backtest.panel import Panel, PanelError, StalePanel, View
-from kstock.backtest.panel.fields import FIELDS
+from kstock.backtest.panel.fields import ATTRIBUTES, FIELDS
 from kstock.backtest.strategy.errors import StrategyProblem, code_problem, suggest
 from kstock.backtest.strategy.loader import SETTINGS, Definition
 
-_KINDS = {"entry": ("entry", "進場"), "exit": ("exit", "出場"), "rank": ("ranking", "排名")}
+_KINDS = {"entry": ("entry", "進場"), "exit": ("exit", "出場"), "rank": ("ranking", "排名"), "weight": ("weight", "權重")}
+NUMERIC = {"rank": "分數", "weight": "倍數"}  # 回傳數字的方法，其餘回傳布林
 _KEEP = 2  # 同時留幾份面板的名單：正式的一份，加上截斷檢查用的一份
 
 
@@ -42,18 +43,23 @@ class Members:
 
 
 class StrategyData:
-    """策略方法拿到的 `data`：`data["close"]` 等欄位、`data.members` 與 `data.symbols`。矩陣都是唯讀。"""
+    """策略方法拿到的 `data`：`data["close"]` 等欄位、`data.market`、`data.industry`、`data.members` 與 `data.symbols`。都是唯讀。"""
 
     def __init__(self, data: Data, members: Members, seen: set[str], allowed: frozenset[str] | None) -> None:
         self._data, self._members, self._seen, self._allowed = data, members, seen, allowed
 
     def __getitem__(self, name: str) -> np.ndarray:
+        if name in ATTRIBUTES:
+            raise StrategyProblem(f"{name} 要寫成 data.{name}")
         if name not in FIELDS:
             raise StrategyProblem(f"沒有「{name}」這個欄位，{suggest(str(name), FIELDS)}")
+        self._record(name)
+        return _read_only(self._data[name])
+
+    def _record(self, name: str) -> None:
         if self._allowed is not None and name not in self._allowed:
             raise StrategyProblem(f"讀了檢查時沒有出現的欄位「{name}」；請讓每次計算都讀同樣的欄位，再決定要不要用")
         self._seen.add(name)
-        return _read_only(self._data[name])
 
     @property
     def shape(self) -> tuple[int, int]:
@@ -69,8 +75,26 @@ class StrategyData:
     def members(self) -> np.ndarray:
         """當天在名單內為真。和其他股票比較時一定要用它，否則會混入之後才入選的公司。"""
         view = self._data._view  # noqa: SLF001  積木的資料物件沒有公開面板，而引擎不為此修改
-        member = self._members.on(view.panel)[:, self._data._own]  # noqa: SLF001
-        return _read_only(member if self._data.shape[0] == len(view.panel.days) else member[view.signal_rows])
+        return _read_only(self._bars(self._members.on(view.panel)[:, self._data._own]))  # noqa: SLF001
+
+    @property
+    def market(self) -> np.ndarray:
+        """大盤（TAIEX 含息報酬指數）的收盤，每一欄相同；週、月線是該週期最後一個交易日的收盤。"""
+        self._record("market")
+        line = self._bars(self._data._view.panel.benchmark)  # noqa: SLF001
+        return np.broadcast_to(line[:, None], self._data.shape)  # 本來就是唯讀
+
+    @property
+    def industry(self) -> np.ndarray:
+        """每一欄的產業名稱，給 ta.group_mean、ta.group_rank 用。是今天的分類，歷史期間有前視偏差。"""
+        self._record("industry")
+        names = self._data._view.panel.industries  # noqa: SLF001
+        return _read_only(np.array([names[c] for c in self._data._own], dtype=np.str_))  # noqa: SLF001
+
+    def _bars(self, daily: np.ndarray) -> np.ndarray:
+        """每日的值 → 本週期的 K 棒（取訊號日那一天）。"""
+        view = self._data._view  # noqa: SLF001
+        return daily if self._data.shape[0] == len(view.panel.days) else daily[view.signal_rows]
 
 
 def _read_only(matrix: np.ndarray) -> np.ndarray:
@@ -108,14 +132,14 @@ class Method:
             raise StrategyProblem(f"{where}：要回傳「日期 × 股票」的矩陣，收到 {type(out).__name__}")
         if out.shape != shape:
             raise StrategyProblem(f"{where}：回傳的形狀是 {out.shape}，應該是 {shape}（日期數, 股票數）")
-        if self.name != "rank":
+        if self.name not in NUMERIC:
             if out.dtype != np.bool_:
                 raise StrategyProblem(f"{where}：要回傳布林矩陣（條件是否成立），收到 {out.dtype}")
             return out
         if out.dtype.kind not in "fiu":
-            raise StrategyProblem(f"{where}：要回傳數字矩陣（分數），收到 {out.dtype}")
+            raise StrategyProblem(f"{where}：要回傳數字矩陣（{NUMERIC[self.name]}），收到 {out.dtype}")
         out = out.astype(np.float64, copy=False)
-        return np.where(np.isfinite(out), out, np.nan)  # 除以 0 得到的無限大不能排第一
+        return np.where(np.isfinite(out), out, np.nan)  # 除以 0 得到的無限大不能排第一，也不能當倍數
 
 
 class Converted:
@@ -169,18 +193,23 @@ class Converted:
     def rules(self, values: Mapping[str, Any], settings: Mapping[str, Any]) -> dict[str, Any]:
         """`strategy_spec` 裡屬於買賣規則的部分。"""
         leave = self.call("exit", values) if "exit" in self.methods else {"block": "signal_off", "params": {}}
+        built_in: dict[str, dict[str, Any]] = {}
+        for name, value in settings.items():
+            built_in.setdefault(SETTINGS[name].block, {})[SETTINGS[name].key] = value
         return {
             "timeframe": self.definition.cls.timeframe,
             "entry": self.call("entry", values),
             "ranking": self.call("rank", values) if "rank" in self.methods else None,
-            "exits": [leave, *({"block": name, "params": {SETTINGS[name][0]: value}} for name, value in settings.items())],
+            "weight": self.call("weight", values) if "weight" in self.methods else None,
+            "exits": [leave, *({"block": block, "params": params} for block, params in built_in.items())],
         }
 
     def paths(self, settings: Mapping[str, Any]) -> dict[str, list[str]]:
         """參數或出場設定 → 在 `strategy_spec` 裡的位置；進場與出場都用到的參數有兩個位置。"""
-        places = {"entry": "entry", "exit": "exits.0", "rank": "ranking"}
+        places = {"entry": "entry", "exit": "exits.0", "rank": "ranking", "weight": "weight"}
         found: dict[str, list[str]] = {name: [] for name in self.definition.params}
         for method, used in self.definition.uses.items():
             for name in used:
                 found[name].append(f"{places[method]}.{name}")
-        return found | {name: [f"exits.{i}.{SETTINGS[name][0]}"] for i, name in enumerate(settings, start=1)}
+        blocks = list(dict.fromkeys(SETTINGS[name].block for name in settings))
+        return found | {name: [f"exits.{blocks.index(SETTINGS[name].block) + 1}.{SETTINGS[name].key}"] for name in settings}

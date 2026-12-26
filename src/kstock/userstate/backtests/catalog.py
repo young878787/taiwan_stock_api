@@ -10,7 +10,7 @@ from kstock.userstate.backtests.spec import Execution
 from kstock.userstate.contract import ContractModel, SchemaVersion
 
 Available = Literal["prior", "close", "evening"]
-BlockKind = Literal["universe", "entry", "filter", "ranking", "exit"]
+BlockKind = Literal["universe", "entry", "filter", "ranking", "weight", "exit"]
 
 
 class Choice(ContractModel):

@@ -1,0 +1,324 @@
+{
+  "case": "limit_rate_and_reference_price",
+  "covers": ["B23"],
+  "description": "2015-06-01 前後為 7%／10%；除息日以參考價（最近檔位）為基準；停牌後的第一天、上市前 5 日、歸零的跳動日不判定。",
+  "market": {
+    "sessions": ["2015-05-27", "2015-05-28", "2015-05-29", "2015-06-01", "2015-06-02", "2015-06-03", "2015-06-04", "2015-06-05"],
+    "symbols": [
+      {
+        "symbol": "1101",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2015-05-27", 100.0, 100.0, 100.0, 100.0, "twse"],
+          ["2015-05-28", 107.0, 107.0, 107.0, 107.0, "twse"],
+          ["2015-05-29", 107.0, 107.0, 107.0, 107.0, "twse"],
+          ["2015-06-01", 107.0, 107.0, 107.0, 107.0, "twse"],
+          ["2015-06-02", 114.0, 114.0, 114.0, 114.0, "twse"],
+          ["2015-06-03", 114.0, 114.0, 114.0, 114.0, "twse"],
+          ["2015-06-04", 114.0, 114.0, 114.0, 114.0, "twse"],
+          ["2015-06-05", 114.0, 114.0, 114.0, 114.0, "twse"]
+        ],
+        "events": []
+      },
+      {
+        "symbol": "1102",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2015-05-27", 100.0, 100.0, 100.0, 100.0, "twse"],
+          ["2015-05-28", 100.0, 100.0, 100.0, 100.0, "twse"],
+          ["2015-05-29", 104.5, 104.5, 104.5, 104.5, "twse"],
+          ["2015-06-01", 104.0, 104.0, 104.0, 104.0, "twse"],
+          ["2015-06-02", 104.0, 104.0, 104.0, 104.0, "twse"],
+          ["2015-06-03", 104.0, 104.0, 104.0, 104.0, "twse"],
+          ["2015-06-04", 104.0, 104.0, 104.0, 104.0, "twse"],
+          ["2015-06-05", 104.0, 104.0, 104.0, 104.0, "twse"]
+        ],
+        "events": [
+          {"ex_date": "2015-05-29", "prev_close": 100.0, "ref_price": 97.77}
+        ]
+      },
+      {
+        "symbol": "1103",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2015-05-27", 50.0, 50.0, 50.0, 50.0, "twse"],
+          ["2015-05-28", 50.0, 50.0, 50.0, 50.0, "twse"],
+          ["2015-06-01", 55.0, 55.0, 55.0, 55.0, "twse"],
+          ["2015-06-02", 54.0, 54.0, 54.0, 54.0, "twse"],
+          ["2015-06-03", 54.0, 54.0, 54.0, 54.0, "twse"],
+          ["2015-06-04", 54.0, 54.0, 54.0, 54.0, "twse"],
+          ["2015-06-05", 54.0, 54.0, 54.0, 54.0, "twse"]
+        ],
+        "events": []
+      },
+      {
+        "symbol": "1104",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2015-05-28", 20.0, 20.0, 20.0, 20.0, "twse"],
+          ["2015-05-29", 21.4, 21.4, 21.4, 21.4, "twse"],
+          ["2015-06-01", 21.0, 21.0, 21.0, 21.0, "twse"],
+          ["2015-06-02", 21.0, 21.0, 21.0, 21.0, "twse"],
+          ["2015-06-03", 21.0, 21.0, 21.0, 21.0, "twse"],
+          ["2015-06-04", 21.0, 21.0, 21.0, 21.0, "twse"],
+          ["2015-06-05", 21.0, 21.0, 21.0, 21.0, "twse"]
+        ],
+        "events": []
+      },
+      {
+        "symbol": "1105",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2015-05-27", 80.0, 80.0, 80.0, 80.0, "twse"],
+          ["2015-05-28", 80.0, 80.0, 80.0, 80.0, "twse"],
+          ["2015-05-29", 160.0, 160.0, 160.0, 160.0, "twse"],
+          ["2015-06-01", 160.0, 160.0, 160.0, 160.0, "twse"],
+          ["2015-06-02", 160.0, 160.0, 160.0, 160.0, "twse"],
+          ["2015-06-03", 160.0, 160.0, 160.0, 160.0, "twse"],
+          ["2015-06-04", 160.0, 160.0, 160.0, 160.0, "twse"],
+          ["2015-06-05", 160.0, 160.0, 160.0, 160.0, "twse"]
+        ],
+        "events": []
+      }
+    ]
+  },
+  "signals": {
+    "entry": [
+      [1, 0, 0, 1, 0, 0, 0, 0],
+      [0, 1, 1, 0, 0, 0, 0, 0],
+      [0, 1, 0, 0, 0, 0, 0, 0],
+      [0, 1, 0, 0, 0, 0, 0, 0],
+      [0, 1, 0, 0, 0, 0, 0, 0]
+    ],
+    "exit": [
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0, 0, 0, 0]
+    ],
+    "allow": [
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "pool": [
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1, 1, 1, 1]
+    ],
+    "score": [
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    ],
+    "signal_day": [1, 1, 1, 1, 1, 1, 1, 1]
+  },
+  "settings": {
+    "capital_twd": 1000000.0,
+    "max_positions": 5,
+    "max_weight": 1.0,
+    "reentry": "after_reset",
+    "execution": "next_open",
+    "lot": 1,
+    "slippage": 0.0,
+    "commission_discount": 1.0,
+    "min_commission_twd": 20.0,
+    "stop_loss": null,
+    "take_profit": null,
+    "trailing_stop": null,
+    "max_hold": null,
+    "rank_out": null,
+    "price_limits": true,
+    "atr_stop": null,
+    "atr_stop_days": 20,
+    "breakeven": null,
+    "profit_lock": null,
+    "profit_lock_trail": 0.12,
+    "atr_trail": null,
+    "atr_trail_days": 20,
+    "stale_exit": null,
+    "stale_exit_gain": 0.05,
+    "time_exit": null,
+    "time_exit_gain": 0.0
+  },
+  "expected": {
+    "excluded": {},
+    "anomalies": [
+      {
+        "symbol": "1105",
+        "date": "2015-05-29",
+        "prev_date": "2015-05-28",
+        "prev_close": 80.0,
+        "close": 160.0,
+        "adjusted_return": 1.0,
+        "reason": "limit"
+      }
+    ],
+    "final": [
+      [],
+      [],
+      [],
+      [],
+      []
+    ],
+    "equity": [1000000.0, 1000000.0, 999430.8766600001, 995131.392635, 991234.2169850001, 991234.2169850001, 991234.2169850001, 991234.2169850001],
+    "cash": [1000000.0, 1000000.0, 600046.07666, 201806.39263500003, 3506.2169850000355, 3506.2169850000355, 3506.2169850000355, 3506.2169850000355],
+    "largest": [0.0, 0.0, 199704.8, 199680.0, 199680.0, 199680.0, 199680.0, 199680.0],
+    "trades": [
+      {
+        "symbol": "1104",
+        "status": "open",
+        "signal_date": "2015-05-28",
+        "entry_date": "2015-05-29",
+        "entry_price": 21.4,
+        "entry_shares": 9332,
+        "entry_amount": 199704.8,
+        "entry_cost": 284.57934,
+        "exit_date": null,
+        "exit_price": null,
+        "exit_shares": null,
+        "exit_amount": null,
+        "exit_cost": null,
+        "exit_reason": null,
+        "last_price": 21.0,
+        "holding_days": 5,
+        "delayed": 0,
+        "net_profit_twd": -4017.379339999985,
+        "net_return": -0.020087963437148717
+      },
+      {
+        "symbol": "1105",
+        "status": "open",
+        "signal_date": "2015-05-28",
+        "entry_date": "2015-05-29",
+        "entry_price": 160.0,
+        "entry_shares": 1248,
+        "entry_amount": 199680.0,
+        "entry_cost": 284.544,
+        "exit_date": null,
+        "exit_price": null,
+        "exit_shares": null,
+        "exit_amount": null,
+        "exit_cost": null,
+        "exit_reason": null,
+        "last_price": 160.0,
+        "holding_days": 5,
+        "delayed": 0,
+        "net_profit_twd": -284.5439999999944,
+        "net_return": -0.0014229722645230267
+      },
+      {
+        "symbol": "1103",
+        "status": "open",
+        "signal_date": "2015-05-28",
+        "entry_date": "2015-06-01",
+        "entry_price": 55.0,
+        "entry_shares": 3615,
+        "entry_amount": 198825.0,
+        "entry_cost": 283.325625,
+        "exit_date": null,
+        "exit_price": null,
+        "exit_shares": null,
+        "exit_amount": null,
+        "exit_cost": null,
+        "exit_reason": null,
+        "last_price": 54.0,
+        "holding_days": 4,
+        "delayed": 0,
+        "net_profit_twd": -3898.3256249999977,
+        "net_return": -0.0195789182233499
+      },
+      {
+        "symbol": "1102",
+        "status": "open",
+        "signal_date": "2015-05-29",
+        "entry_date": "2015-06-01",
+        "entry_price": 104.0,
+        "entry_shares": 1912,
+        "entry_amount": 198848.0,
+        "entry_cost": 283.3584,
+        "exit_date": null,
+        "exit_price": null,
+        "exit_shares": null,
+        "exit_amount": null,
+        "exit_cost": null,
+        "exit_reason": null,
+        "last_price": 104.0,
+        "holding_days": 4,
+        "delayed": 0,
+        "net_profit_twd": -283.35839999999735,
+        "net_return": -0.0014229722645230413
+      },
+      {
+        "symbol": "1101",
+        "status": "open",
+        "signal_date": "2015-06-01",
+        "entry_date": "2015-06-02",
+        "entry_price": 114.0,
+        "entry_shares": 1737,
+        "entry_amount": 198018.0,
+        "entry_cost": 282.17565,
+        "exit_date": null,
+        "exit_price": null,
+        "exit_shares": null,
+        "exit_amount": null,
+        "exit_cost": null,
+        "exit_reason": null,
+        "last_price": 114.0,
+        "holding_days": 3,
+        "delayed": 0,
+        "net_profit_twd": -282.1756499999901,
+        "net_return": -0.0014229722645230048
+      }
+    ],
+    "unfilled": [
+      {"date": "2015-05-28", "symbol": "1101", "reason": "limit_up"},
+      {"date": "2015-05-29", "symbol": "1102", "reason": "limit_up"}
+    ],
+    "metrics": {
+      "total_return": -0.008765783014999973,
+      "annual_return": -0.3004465362608527,
+      "sharpe": -10.148084294504784,
+      "sortino": -9.01986730974755,
+      "volatility": 0.03117265471024575,
+      "max_drawdown": 0.008765783014999973,
+      "longest_drawdown_days": 8,
+      "calmar": -34.27492281599143
+    },
+    "orders": {
+      "closed_trades": 0,
+      "open_positions": 5,
+      "buy_orders": 5,
+      "sell_orders": 0,
+      "unfilled_cash": 0,
+      "unfilled_lot": 0,
+      "unfilled_limit_up": 2,
+      "delayed_limit_down": 0,
+      "win_rate": null,
+      "profit_factor": null,
+      "avg_win_twd": null,
+      "avg_loss_twd": null,
+      "avg_return": null,
+      "avg_holding_days": null
+    },
+    "yearly": [
+      {"period": "2015", "net_profit_twd": -8765.783014999935, "net_return": -0.008765783014999973, "max_drawdown": 0.008765783014999973}
+    ],
+    "monthly": [
+      {"period": "2015-05", "net_profit_twd": -569.1233399999328, "net_return": -0.0005691233399999218, "max_drawdown": 0.0005691233399999218},
+      {"period": "2015-06", "net_profit_twd": -8196.659675000003, "net_return": -0.008201327241752265, "max_drawdown": 0.008201327241752265}
+    ]
+  }
+}

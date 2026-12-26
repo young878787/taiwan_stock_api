@@ -18,6 +18,7 @@ from kstock.config.settings import Settings
 def request(args: argparse.Namespace, settings: Settings) -> config.Request:
     overrides = {
         "symbols": args.symbols, "start": args.start, "end": args.end, "capital_twd": args.capital, "slippage_bps": args.slippage_bps,
+        "price_limits": None if args.price_limits is None else args.price_limits == "on", "max_weight": args.max_weight,
     }
     return config.build(args.strategy, settings, config=args.config, overrides=overrides, assignments=args.set or ())
 
@@ -93,9 +94,10 @@ def check(args: argparse.Namespace, settings: Settings, say: Say, command: str) 
     print(f"✓ {asked.folder.name}（{asked.definition.title}）通過檢查{'（策略、設定與資料都沒變，沿用先前的結果）' if ready.reused else ''}")
     print(f"  參數：{report.params_text(asked.values)}")
     print(f"  出場設定：{report.exits_text(asked.exits)}")
+    print(f"  每檔金額：{report.sizing_text(asked.config, fields)}")
     for method, names in fields.items():
         print(f"  {method} 用到的欄位：{'、'.join(names) or '無'}")
-    print(f"  期間：{spec['period']['start']}～{spec['period']['end']}；成交：{report.EXECUTIONS[spec['execution']['price']]}")
+    print(f"  期間：{spec['period']['start']}～{spec['period']['end']}；成交：{report.execution_text(spec['execution'])}")
     print("  輸出格式、可得時點與截斷重算都通過；截斷重算能抓到多數偷看未來的錯誤，不能證明絕對沒有")
     for note in ready.notes:
         print(f"  注意：{note}")

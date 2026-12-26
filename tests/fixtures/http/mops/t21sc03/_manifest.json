@@ -1,0 +1,155 @@
+{
+ "endpoint": "mops/t21sc03",
+ "files": [
+  {
+   "file": "otc_101_12.html",
+   "url": "https://mopsov.twse.com.tw/nas/t21/otc/t21sc03_101_12.html",
+   "fetched_at": "2026-12-26T20:29:00+08:00",
+   "http_status": 200,
+   "original_rows": [
+    679
+   ],
+   "kept_rows": [
+    10
+   ],
+   "trimmed": true,
+   "trim_rule": "保留表頭、全部產業分段、合計列與代碼 4205, 3611, 5371, 4188, 5529, 5530, 6199, 5364, 8069, 6016；其餘位元組照原樣（cp950，含漏掉的 </tr>）",
+   "synthetic": false
+  },
+  {
+   "file": "otc_102_1.csv",
+   "url": "https://mopsov.twse.com.tw/server-java/FileDownLoad?step=9&functionName=show_file2&filePath=/t21/otc/&fileName=t21sc03_102_1.csv",
+   "fetched_at": "2026-12-26T20:29:00+08:00",
+   "http_status": 200,
+   "original_rows": [
+    627
+   ],
+   "kept_rows": [
+    5
+   ],
+   "trimmed": true,
+   "trim_rule": "保留欄名列與代碼 1259, 1565, 8069, 4174, 1336",
+   "synthetic": false
+  },
+  {
+   "file": "otc_115_11.csv",
+   "url": "https://mopsov.twse.com.tw/server-java/FileDownLoad?step=9&functionName=show_file2&filePath=/t21/otc/&fileName=t21sc03_115_11.csv",
+   "fetched_at": "2026-12-26T20:29:00+08:00",
+   "http_status": 200,
+   "original_rows": [
+    903
+   ],
+   "kept_rows": [
+    8
+   ],
+   "trimmed": true,
+   "trim_rule": "保留欄名列與代碼 1240, 1259, 8069, 5864, 6016, 3512, 6785, 5483",
+   "synthetic": false
+  },
+  {
+   "file": "otc_116_1.csv",
+   "url": "https://mopsov.twse.com.tw/server-java/FileDownLoad?step=9&functionName=show_file2&filePath=/t21/otc/&fileName=t21sc03_116_1.csv",
+   "fetched_at": "2026-12-26T20:29:00+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0
+   ],
+   "kept_rows": [
+    0
+   ],
+   "trimmed": false,
+   "trim_rule": "",
+   "synthetic": false
+  },
+  {
+   "file": "otc_97_1.html",
+   "url": "https://mopsov.twse.com.tw/nas/t21/otc/t21sc03_97_1.html",
+   "fetched_at": "2026-12-26T20:29:00+08:00",
+   "http_status": 200,
+   "original_rows": [
+    948
+   ],
+   "kept_rows": [
+    13
+   ],
+   "trimmed": true,
+   "trim_rule": "保留表頭、全部產業分段、合計列與代碼 4205, 4113, 5483, 5820, 6016, 4174, 5607, 5608, 8069, 8383, 4102；其餘位元組照原樣（cp950，含漏掉的 </tr>）",
+   "synthetic": false
+  },
+  {
+   "file": "sii_101_12.html",
+   "url": "https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_101_12.html",
+   "fetched_at": "2026-12-26T20:29:00+08:00",
+   "http_status": 200,
+   "original_rows": [
+    844
+   ],
+   "kept_rows": [
+    9
+   ],
+   "trimmed": true,
+   "trim_rule": "保留表頭、全部產業分段、合計列與代碼 1101, 2330, 2317, 2540, 2542, 2888, 912000, 912398, 2882；其餘位元組照原樣（cp950，含漏掉的 </tr>）",
+   "synthetic": false
+  },
+  {
+   "file": "sii_102_1.csv",
+   "url": "https://mopsov.twse.com.tw/server-java/FileDownLoad?step=9&functionName=show_file2&filePath=/t21/sii/&fileName=t21sc03_102_1.csv",
+   "fetched_at": "2026-12-26T20:29:00+08:00",
+   "http_status": 200,
+   "original_rows": [
+    832
+   ],
+   "kept_rows": [
+    6
+   ],
+   "trimmed": true,
+   "trim_rule": "保留欄名列與代碼 1101, 1102, 2330, 2317, 2882, 912000",
+   "synthetic": false
+  },
+  {
+   "file": "sii_115_11.csv",
+   "url": "https://mopsov.twse.com.tw/server-java/FileDownLoad?step=9&functionName=show_file2&filePath=/t21/sii/&fileName=t21sc03_115_11.csv",
+   "fetched_at": "2026-12-26T20:29:00+08:00",
+   "http_status": 200,
+   "original_rows": [
+    1093
+   ],
+   "kept_rows": [
+    10
+   ],
+   "trimmed": true,
+   "trim_rule": "保留欄名列與代碼 1101, 1102, 2330, 2317, 2882, 6901, 6838, 6919, 9946, 910322, 2408",
+   "synthetic": false
+  },
+  {
+   "file": "sii_116_1.csv",
+   "url": "https://mopsov.twse.com.tw/server-java/FileDownLoad?step=9&functionName=show_file2&filePath=/t21/sii/&fileName=t21sc03_116_1.csv",
+   "fetched_at": "2026-12-26T20:29:00+08:00",
+   "http_status": 200,
+   "original_rows": [
+    0
+   ],
+   "kept_rows": [
+    0
+   ],
+   "trimmed": false,
+   "trim_rule": "",
+   "synthetic": false
+  },
+  {
+   "file": "sii_97_1.html",
+   "url": "https://mopsov.twse.com.tw/nas/t21/sii/t21sc03_97_1.html",
+   "fetched_at": "2026-12-26T20:29:00+08:00",
+   "http_status": 200,
+   "original_rows": [
+    1090
+   ],
+   "kept_rows": [
+    17
+   ],
+   "trimmed": true,
+   "trim_rule": "保留表頭、全部產業分段、合計列與代碼 1101, 1102, 1704, 1707, 2311, 2330, 2317, 2547, 2548, 2883, 2888, 9904；其餘位元組照原樣（cp950，含漏掉的 </tr>）",
+   "synthetic": false
+  }
+ ]
+}

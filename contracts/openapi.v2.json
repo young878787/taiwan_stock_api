@@ -1395,6 +1395,11 @@
             "title": "Execution",
             "type": "string"
           },
+          "price_limits": {
+            "default": false,
+            "title": "Price Limits",
+            "type": "boolean"
+          },
           "returns": {
             "enum": [
               "backward_adjusted_total_return",
@@ -2026,6 +2031,11 @@
             "title": "Price",
             "type": "string"
           },
+          "price_limits": {
+            "default": false,
+            "title": "Price Limits",
+            "type": "boolean"
+          },
           "slippage_bps": {
             "default": 0.0,
             "maximum": 200.0,
@@ -2057,7 +2067,13 @@
               "trailing_stop",
               "max_hold",
               "rank_out",
-              "delisted"
+              "delisted",
+              "atr_stop",
+              "breakeven",
+              "profit_lock",
+              "atr_trail",
+              "stale_exit",
+              "time_exit"
             ],
             "title": "Reason",
             "type": "string"
@@ -4211,6 +4227,19 @@
             "title": "Max Drawdown",
             "type": "number"
           },
+          "max_position_weight": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Position Weight"
+          },
           "net_profit_twd": {
             "title": "Net Profit Twd",
             "type": "number"
@@ -4493,6 +4522,20 @@
             "title": "Objective",
             "type": "string"
           },
+          "ordered": {
+            "items": {
+              "items": {
+                "pattern": "^(entry|ranking|weight|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+                "type": "string"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "maxItems": 16,
+            "title": "Ordered",
+            "type": "array"
+          },
           "schema_version": {
             "const": 1,
             "title": "Schema Version",
@@ -4616,6 +4659,12 @@
             "title": "Closed Trades",
             "type": "integer"
           },
+          "delayed_limit_down": {
+            "default": 0,
+            "ge": 0,
+            "title": "Delayed Limit Down",
+            "type": "integer"
+          },
           "open_positions": {
             "ge": 0,
             "title": "Open Positions",
@@ -4640,6 +4689,12 @@
           "unfilled_cash": {
             "ge": 0,
             "title": "Unfilled Cash",
+            "type": "integer"
+          },
+          "unfilled_limit_up": {
+            "default": 0,
+            "ge": 0,
+            "title": "Unfilled Limit Up",
             "type": "integer"
           },
           "unfilled_lot": {
@@ -4728,6 +4783,19 @@
             "le": 200,
             "title": "Max Positions",
             "type": "integer"
+          },
+          "max_weight": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Weight"
           },
           "reentry": {
             "default": "after_reset",
@@ -5869,8 +5937,17 @@
       "SearchAxis": {
         "additionalProperties": false,
         "properties": {
+          "also": {
+            "items": {
+              "pattern": "^(entry|ranking|weight|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Also",
+            "type": "array"
+          },
           "path": {
-            "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.[0-7]|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+            "pattern": "^(entry|ranking|weight|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
             "title": "Path",
             "type": "string"
           },
@@ -6041,6 +6118,7 @@
               "entry",
               "filter",
               "ranking",
+              "weight",
               "exit"
             ],
             "title": "Kind",
@@ -6155,7 +6233,7 @@
             "items": {
               "$ref": "#/components/schemas/BlockCall"
             },
-            "maxItems": 8,
+            "maxItems": 12,
             "title": "Exits",
             "type": "array"
           },
@@ -6206,6 +6284,16 @@
           },
           "universe": {
             "$ref": "#/components/schemas/BlockCall"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockCall"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -6758,7 +6846,13 @@
                   "trailing_stop",
                   "max_hold",
                   "rank_out",
-                  "delisted"
+                  "delisted",
+                  "atr_stop",
+                  "breakeven",
+                  "profit_lock",
+                  "atr_trail",
+                  "stale_exit",
+                  "time_exit"
                 ],
                 "type": "string"
               },

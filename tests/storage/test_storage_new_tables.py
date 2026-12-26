@@ -58,6 +58,7 @@ def test_keys_and_date_columns():
         "index_daily": ("index_id", "date"),
         "instrument": ("symbol",),
         "issued_shares": ("symbol", "date"),
+        "monthly_revenue": ("symbol", "date"),
     }
     assert s.TABLE_DATE_COLUMN == {t: ("ex_date" if t == "adj_event" else "date") for t in s.TABLE_KEYS if t != "instrument"}
 

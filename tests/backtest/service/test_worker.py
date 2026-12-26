@@ -90,11 +90,25 @@ def test_single_symbol_runs_compare_with_holding_it(tmp_path):
     done = engine.execute("backtest", spec, lambda *_: None, threading.Event())
     held = done.result["metrics"]["buy_and_hold"]
     # 買進持有＝「任何時候都成立」的進場、不出場，應與直接這樣設定的策略相同
+    # 對照不能套用策略的任何出場，新增出場時也一樣
+    judged = strategy(exits=[{"block": name, "params": {}} for name in ("breakeven", "stale_exit", "profit_lock", "atr_stop", "atr_trail", "time_exit")])
+    assert engine.execute("backtest", resolved(judged), lambda *_: None, threading.Event()).result["metrics"]["buy_and_hold"] == held
     always = resolved(strategy(entry={"block": "always", "params": {}}, exits=[]))
     direct = engine.execute("backtest", always, lambda *_: None, threading.Event())
     assert held["total_return"] == pytest.approx(direct.result["metrics"]["net"]["total_return"], rel=1e-12)
     assert done.result["curve"]["buy_and_hold"][-1] == pytest.approx(direct.result["curve"]["equity"][-1], rel=1e-12)
     assert engine.execute("backtest", resolved(portfolio()), lambda *_: None, threading.Event()).result["metrics"]["buy_and_hold"] is None
+
+
+def test_revenue_strategies_show_how_many_stocks_have_no_revenue(tmp_path):
+    engine = Engine(seeded(tmp_path))
+    spec = resolved(portfolio(filters=[{"block": "revenue_growth", "params": {"min_growth": 0.0}}]))
+    done = engine.execute("backtest", spec, lambda *_: None, threading.Event())
+    notes = "\n".join(done.result["limitations"])
+    assert done.trades["symbol"] and "1112" not in done.trades["symbol"]  # 1112 沒有營收
+    assert "法定申報期限" in notes and "合併口徑" in notes and "2020 年 1／12 檔（8.3%）" in notes and "倖存者偏差" in notes
+    plain = engine.execute("backtest", resolved(portfolio()), lambda *_: None, threading.Event()).result["limitations"]
+    assert not any("營收" in note for note in plain)
 
 
 def test_limitations_state_what_is_not_modelled(tmp_path):

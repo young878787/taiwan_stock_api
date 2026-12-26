@@ -16,9 +16,10 @@ from typing import Any
 import numpy as np
 
 from kstock.backtest import sim
-from kstock.backtest.blocks import library  # noqa: F401  載入就會登錄全部積木
+from kstock.backtest.blocks import kernels, library  # noqa: F401  載入就會登錄全部積木
 from kstock.backtest.blocks.base import REGISTRY, Block
 from kstock.backtest.panel import Panel, View
+from kstock.backtest.sim import limits
 
 CATEGORIES = ("stock", "etf", "etn", "bond_etf")
 _BATCH = 256
@@ -84,10 +85,10 @@ class Data:
 
 
 def compute(block: Block, view: View, params: Mapping[str, Any], state: np.ndarray | None = None) -> np.ndarray:
-    """一個積木 → [K 棒, 標的] 的 C 順序矩陣（排名為 float64，其餘為布林）。"""
+    """一個積木 → [K 棒, 標的] 的 C 順序矩陣（排名與權重為 float64，其餘為布林）。"""
     bars = block.kind == "entry"
     rows, count = (view.shape[0] if bars else len(view.panel.days)), view.shape[1]
-    out = np.empty((rows, count), dtype=np.float64 if block.kind == "ranking" else np.bool_)
+    out = np.empty((rows, count), dtype=np.float64 if block.kind in ("ranking", "weight") else np.bool_)
     step = count if block.across else _BATCH
     given = {name: value for name, value in params.items() if not (block.kind == "ranking" and name == "order")}
     for start in range(0, count, max(step, 1)):
@@ -121,11 +122,12 @@ class Prepared:
     discount: float
     first: int
     last: int
+    limits: tuple[np.ndarray, np.ndarray] | None = None  # （漲停價, 跌停價）；沒有開啟時不算
 
     def run(self, first: int | None = None, last: int | None = None) -> sim.Outcome:
         return sim.run(
             self.universe.market, self.signals, self.settings,
-            self.first if first is None else first, self.last if last is None else last, discount=self.discount,
+            self.first if first is None else first, self.last if last is None else last, discount=self.discount, limits=self.limits,
         )
 
 
@@ -190,6 +192,31 @@ class Evaluator:
 
         return self._signals.get(key, make, lambda matrix: matrix.nbytes)
 
+    def _limits(self, universe: Universe) -> tuple[np.ndarray, np.ndarray]:
+        def make() -> tuple[np.ndarray, np.ndarray]:
+            panel, market = self.panel, universe.market
+            at = {day: i for i, day in enumerate(panel.days)}
+            column = {panel.symbols[c]: i for i, c in enumerate(universe.columns)}
+            jumps = [(at[day], column[symbol]) for symbol, day in panel.jumps.select("symbol", "date").iter_rows() if symbol in column]
+            return limits.limit_prices(
+                panel.days, market.close, market.factor, universe.view.take(panel.listed), panel.common[universe.columns], jumps, panel.limits,
+            )
+
+        return self._signals.get((universe.key, "price_limits"), make, lambda pair: sum(m.nbytes for m in pair))
+
+    def _atr(self, universe: Universe, n: int) -> np.ndarray:
+        """復權價的平均真實區間；分批計算，全市場時不必同時留好幾份中間矩陣。"""
+
+        def make() -> np.ndarray:
+            view = universe.view
+            out = np.empty((len(self.panel.days), view.shape[1]), order="F")
+            for start in range(0, out.shape[1], _BATCH):
+                data = Data(view, start, min(start + _BATCH, out.shape[1]), bars=False)
+                out[:, start : start + _BATCH] = kernels.atr(data["high"], data["low"], data["close"], n)
+            return out
+
+        return self._signals.get((universe.key, "atr", n), make, lambda matrix: matrix.nbytes)
+
     def prepare(self, spec: Mapping[str, Any], first: int, last: int) -> Prepared:
         """`spec` 是 `blocks.check.resolve` 的結果。"""
         cost, execution, portfolio = spec["cost"], spec["execution"], spec["portfolio"]
@@ -199,13 +226,14 @@ class Evaluator:
         for call in spec["filters"]:
             allow &= self._signal(universe, call, "1d")
         leave = np.zeros(state.shape, dtype=np.bool_)
-        limits: dict[str, Any] = {}
+        rules: dict[str, Any] = {}
         for call in spec["exits"]:
             block = REGISTRY[call["block"]]
             if block.setting:
-                limits[block.setting] = next(iter(call["params"].values()))
+                rules |= {name: call["params"][param] for param, name in block.setting_names.items()}
             else:
                 leave |= compute(block, universe.view, call["params"], state)
+        risks = {name: self._atr(universe, rules.pop(f"{name}_days")) for name in ("atr_stop", "atr_trail") if name in rules}
         signals = sim.Signals(
             day=View(self.panel, timeframe=spec["timeframe"]).signal_days(),
             state=state.view(np.uint8),
@@ -213,15 +241,20 @@ class Evaluator:
             leave=leave.view(np.uint8),
             pool=universe.member.view(np.uint8),
             score=self._signal(universe, spec["ranking"], "1d") if spec["ranking"] else None,
+            weight=self._signal(universe, spec["weight"], "1d") if spec.get("weight") else None,
+            **risks,
         )
         settings = sim.Settings(
             capital_twd=spec["capital_twd"],
             max_positions=portfolio["max_positions"],
+            max_weight=portfolio.get("max_weight") or 1.0,
             reentry=portfolio["reentry"],
             execution=execution["price"],
             lot=execution["lot"],
             slippage=execution["slippage_bps"] / 10_000,
             min_commission_twd=cost["min_commission_twd"],
-            **limits,
+            price_limits=execution["price_limits"],
+            **rules,
         )
-        return Prepared(universe, signals, settings, cost["commission_discount"], first, last)
+        pair = self._limits(universe) if execution["price_limits"] else None
+        return Prepared(universe, signals, settings, cost["commission_discount"], first, last, pair)

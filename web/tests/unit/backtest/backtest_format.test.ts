@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { definition, percent, percentagePoints, price, rate, shortTwd, tone, twd } from "../../../src/backtest/format";
+import { definition, EXIT_LABELS, percent, percentagePoints, price, rate, shortTwd, tone, twd } from "../../../src/backtest/format";
 import { areaPath, barPath, linePath, monthEnds, niceTicks, yearStarts } from "../../../src/backtest/result/axis";
 import { heat } from "../../../src/backtest/result/MonthlyHeatmap";
-import { CATALOG } from "./backtest_support";
+import { CATALOG, contract } from "./backtest_support";
 
 describe("數值一律帶單位", () => {
   it("百分比、百分點、費率、金額", () => {
@@ -21,6 +21,13 @@ describe("數值一律帶單位", () => {
     expect(twd(1200, true)).toBe("+1,200 元");
     expect(price(142.0711)).toBe("142.0711");
     expect(price(1500)).toBe("1,500.00");
+  });
+
+  it("契約裡每一種賣出原因都有名稱，而且不重複", () => {
+    const reasons = JSON.stringify(contract<unknown>("api/backtest_result.schema.json"));
+    for (const [reason, label] of Object.entries(EXIT_LABELS)) expect(reasons, label).toContain(`"${reason}"`);
+    for (const block of CATALOG.blocks.filter((b) => b.kind === "exit" && b.id !== "signal_off")) expect(EXIT_LABELS, block.id).toHaveProperty(block.id);
+    expect(new Set(Object.values(EXIT_LABELS)).size).toBe(Object.keys(EXIT_LABELS).length);
   });
 
   it("座標軸的短金額", () => {

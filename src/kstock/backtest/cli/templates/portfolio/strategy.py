@@ -5,7 +5,7 @@ from kstock.backtest.strategy import Float, Int, Strategy, ta
 
 class MyStrategy(Strategy):
     timeframe = "1d"  # 1d 日線／1w 週線／1mo 月線
-    stop_loss = 0.10  # 跌 10% 停損；另有 take_profit、trailing_stop、max_hold、rank_out
+    stop_loss = 0.10  # 跌 10% 停損；另有保本、鎖利、ATR 等，用 kbt fields 查
 
     # 參數：第一個數字是回測用的值，low～high 與 step 是最佳化要試的範圍
     entry_n = Int(20, low=10, high=60, step=10)

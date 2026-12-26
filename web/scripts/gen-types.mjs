@@ -64,7 +64,7 @@ const DEF_NAMES = {
   "api/drawing_ops_response": { result: "DrawingOpResult" },
   strategy_spec: { block: "BlockCall" },
   strategy_blocks: { available: "FieldAvailability", param: "BlockParam", block: "StrategyBlock" },
-  optimize_spec: { axis: "SearchAxis" },
+  optimize_spec: { axis: "SearchAxis", path: "SpecPath" },
 };
 /** 只有定義、本身不描述任何回應的 Schema。 */
 const DEFS_ONLY = new Set(["api/common"]);

@@ -18,7 +18,7 @@ import numpy as np
 
 from kstock.backtest.blocks.evaluate import Evaluator, compute
 from kstock.backtest.panel import Panel, View
-from kstock.backtest.strategy.convert import Converted
+from kstock.backtest.strategy.convert import NUMERIC, Converted
 from kstock.backtest.strategy.errors import StrategyProblem
 
 VERSION = 1  # 檢查方式改變時加一，先前通過的紀錄就不再算數
@@ -73,6 +73,8 @@ def inspect_strategy(
     spent = time.monotonic() - started
 
     bars = View(evaluator.panel, columns, timeframe)
+    if "weight" in full:
+        _any_weight(converted, full["weight"], universe.member, rows)
     notes = _overlap(full, bars, universe.member, rows)
     if spent > SLOW_S:
         notes.append(f"策略算一次要 {spent:.0f} 秒；逐檔寫迴圈會很慢，請改用整個矩陣一次算完的寫法（ta 或 numpy）。")
@@ -109,8 +111,8 @@ def _compare(
     converted: Converted, panel: Panel, columns: np.ndarray, name: str, full: np.ndarray, short: np.ndarray, bars: View, until: int
 ) -> None:
     before = full[: short.shape[0]]
-    if name == "rank":
-        # 分數可能帶有加總順序的捨入誤差，差在第 9 位以後不算
+    if name in NUMERIC:
+        # 數字可能帶有加總順序的捨入誤差，差在第 9 位以後不算
         differ = ~(np.isclose(before, short, rtol=1e-9, atol=0.0) | (np.isnan(before) & np.isnan(short)) | (before == short))
     else:
         differ = before != short
@@ -118,8 +120,8 @@ def _compare(
         return
     row, col = (int(v[-1]) for v in np.nonzero(differ))
     days = bars.signal_rows if name == "entry" else np.arange(len(panel.days))
-    if name == "rank":
-        change = f"分數是 {short[row, col]:g}，加入之後的資料卻變成 {before[row, col]:g}"
+    if name in NUMERIC:
+        change = f"{NUMERIC[name]}是 {short[row, col]:g}，加入之後的資料卻變成 {before[row, col]:g}"
     else:
         says = {True: "成立", False: "不成立"}
         change = f"結果是「{says[bool(short[row, col])]}」，加入之後的資料卻變成「{says[bool(before[row, col])]}」"
@@ -128,6 +130,13 @@ def _compare(
         f"只看 {panel.days[until - 1]} 以前的資料時{change}。常見原因：往前位移（例如 np.roll 用負數）、"
         "用整段期間的平均或標準差做標準化"
     )
+
+
+def _any_weight(converted: Converted, weight: np.ndarray, member: np.ndarray, rows: tuple[int, int]) -> None:
+    """期間內名單裡沒有一格大於 0，就一檔都買不到；多半是欄位沒有資料或天數設太長。"""
+    period = slice(rows[0], rows[1] + 1)
+    if not (weight[period][member[period]] > 0).any():
+        raise StrategyProblem(f"{converted.definition.path}（weight）：期間內全部是 NaN 或 ≤ 0，一檔都不會買；1 是平均分配的一份")
 
 
 def _overlap(full: Mapping[str, np.ndarray], bars: View, member: np.ndarray, rows: tuple[int, int]) -> list[str]:

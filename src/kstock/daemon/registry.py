@@ -9,6 +9,7 @@ from kstock.ingest.corporate import corporate
 from kstock.ingest.daily_prices import prices, prices_final
 from kstock.ingest.job import IngestState, JobContext, JobFunction, JobResult
 from kstock.ingest.reconcile import cross_check
+from kstock.ingest.revenue import monthly_revenue
 from kstock.ingest.trading_calendar import require_trading_day
 from kstock.live.settle import intraday_bars
 from kstock.obs import QualityGateFailed, get_logger, log_event
@@ -75,6 +76,7 @@ def default_registry(settings: Settings) -> dict[str, JobFunction]:
         "intraday_bars": intraday_bars,
         "prices_final": prices_final,
         "institutional": institutional,
+        "monthly_revenue": monthly_revenue,
         "margin": margin,
         "corporate": corporate,
         "cross_check": cross_check,
