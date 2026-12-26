@@ -192,11 +192,14 @@ class Converted:
     def rules(self, values: Mapping[str, Any], settings: Mapping[str, Any]) -> dict[str, Any]:
         """`strategy_spec` 裡屬於買賣規則的部分。"""
         leave = self.call("exit", values) if "exit" in self.methods else {"block": "signal_off", "params": {}}
+        built_in: dict[str, dict[str, Any]] = {}
+        for name, value in settings.items():
+            built_in.setdefault(SETTINGS[name].block, {})[SETTINGS[name].key] = value
         return {
             "timeframe": self.definition.cls.timeframe,
             "entry": self.call("entry", values),
             "ranking": self.call("rank", values) if "rank" in self.methods else None,
-            "exits": [leave, *({"block": name, "params": {SETTINGS[name][0]: value}} for name, value in settings.items())],
+            "exits": [leave, *({"block": block, "params": params} for block, params in built_in.items())],
         }
 
     def paths(self, settings: Mapping[str, Any]) -> dict[str, list[str]]:
@@ -206,4 +209,5 @@ class Converted:
         for method, used in self.definition.uses.items():
             for name in used:
                 found[name].append(f"{places[method]}.{name}")
-        return found | {name: [f"exits.{i}.{SETTINGS[name][0]}"] for i, name in enumerate(settings, start=1)}
+        blocks = list(dict.fromkeys(SETTINGS[name].block for name in settings))
+        return found | {name: [f"exits.{blocks.index(SETTINGS[name].block) + 1}.{SETTINGS[name].key}"] for name in settings}

@@ -198,7 +198,7 @@ export interface components {
         ExitReasonRow: {
             count: number;
             net_profit_twd: number;
-            reason: "signal" | "stop_loss" | "take_profit" | "trailing_stop" | "max_hold" | "rank_out" | "delisted";
+            reason: "signal" | "stop_loss" | "take_profit" | "trailing_stop" | "max_hold" | "rank_out" | "delisted" | "atr_stop" | "breakeven" | "profit_lock" | "atr_trail" | "stale_exit" | "time_exit";
         };
         JobError: {
             error_type: string;
@@ -437,7 +437,7 @@ export interface components {
             exit_cost: number | null;
             exit_date: string | null;
             exit_price: number | null;
-            exit_reason: ("signal" | "stop_loss" | "take_profit" | "trailing_stop" | "max_hold" | "rank_out" | "delisted") | null;
+            exit_reason: ("signal" | "stop_loss" | "take_profit" | "trailing_stop" | "max_hold" | "rank_out" | "delisted" | "atr_stop" | "breakeven" | "profit_lock" | "atr_trail" | "stale_exit" | "time_exit") | null;
             exit_shares: number | null;
             holding_days: number;
             id: number;

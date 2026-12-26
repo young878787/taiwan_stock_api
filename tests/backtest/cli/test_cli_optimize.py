@@ -204,6 +204,28 @@ def test_a_parameter_shared_by_methods_is_searched_once(kbt):
     assert (only["planned"], only["invalid"]) == (3, 2), "另一個參數固定時也要守住順序"
 
 
+def test_exits_and_their_second_parameter_can_be_searched(kbt):
+    """同一個出場的兩個設定各是一個維度；每一組與 `kbt run --set` 相同，結果可以貼回 [exits]。"""
+    body = GRID.replace("class Grid(Strategy):", """class Grid(Strategy):
+    reentry = "immediate"
+    max_hold = 60
+    stale_exit = Int(5, low=5, high=15, step=5)
+    stale_exit_gain = Float(0.05, low=0.02, high=0.08, step=0.03)
+    breakeven = Float(0.05, low=0.03, high=0.05, step=0.02)""")
+    kbt.write("grid", body, CONFIG)
+    done = kbt("optimize", "grid", "--json", "--params", "stale_exit", "stale_exit_gain", "breakeven").json()
+    result, names = done["result"], done["run"]["axes"]
+    assert set(names.values()) == {"stale_exit", "stale_exit_gain", "breakeven"} and result["planned"] == 3 * 3 * 2
+    period = result["periods"]["search"]
+    for trial in result["trials"][::6]:
+        sets = [part for path, value in trial["params"].items() for part in ("--set", f"{names[path]}={value}")]
+        alone = kbt("run", "grid", "--json", "--no-save", "--start", period["start"], "--end", period["end"], *sets).json()["result"]
+        found = {**alone["metrics"]["net"], **alone["orders"]}
+        assert {name: found[name] for name in trial["metrics"]} == trial["metrics"]
+    shown = kbt("optimize", "grid", "--params", "stale_exit_gain").out
+    assert "抱滿 5 個交易日、最高漲幅不到 （搜尋中），回到保本線就賣" in shown and "[exits]\n" in shown.replace("  ", "") and "stale_exit_gain = " in shown
+
+
 def test_every_option_is_checked_for_peeking(kbt):
     peek = 'line = ta.mean if self.how == "mean" else (lambda x, n: np.roll(x, -1, axis=0))'
     kbt.write("mixed", MIXED.replace('line = ta.mean if self.how == "mean" else ta.ema', peek), CONFIG)

@@ -58,7 +58,7 @@ uv run kbt compare last 20261225-2101   # 編號打開頭幾碼就好，last 是
 | `[cost]` `commission_discount` | 1.0 | 手續費折數，六折寫 0.6。證交稅依股票類別與日期自動查表 |
 | `[cost]` `min_commission_twd` | 20 | 每筆最低手續費（元） |
 | `[params]` | 策略的預設值 | 覆寫 `strategy.py` 裡的參數 |
-| `[exits]` | 策略的設定 | 覆寫 `stop_loss`、`take_profit`、`trailing_stop`、`max_hold`、`rank_out`、`reentry`；寫 `false` 停用 |
+| `[exits]` | 策略的設定 | 覆寫第 4 節的出場設定與 `reentry`；寫 `false` 停用 |
 | `[optimize]` | 見第 7 節 | 只有 `kbt optimize` 會用 |
 
 `symbols` 的四種寫法，換寫法不必改策略：
@@ -114,7 +114,7 @@ class Breakout(Strategy):
 
 - **`data["close"]` 是「日期 × 股票」的矩陣**，一次算完全部股票。條件用 `&`、`|`、`~` 組合，每個條件加括號；不要逐檔寫迴圈，會很慢。
 - **`entry` 是「條件成立中」，不是只有觸發那天**。有名額時，條件還成立就會買。只想在觸發當天買，就只讓那天為真，並自己寫 `exit`。
-- 停損、停利後，要等進場條件消失過才會再買同一檔；`reentry = "immediate"` 可改成條件還在就能再買。
+- 停損、停利等內建出場（`rank_out` 除外）賣出後，要等進場條件消失過才會再買同一檔；`reentry = "immediate"` 可改成條件還在就能再買。
 - `timeframe` 是週、月時，只有 `entry` 看週、月 K；`exit` 與 `rank` 拿到日線，在該週期最後一個交易日評估。
 - 參數有大小關係時寫 `ordered = [("fast", "slow")]`，順序相反的組合不會執行。
 - 參數有三種：`Int`、`Float`、`Choice("mean", ["mean", "ema"])`。停損等設定也可以寫成 `Float(...)`，就能一起最佳化。
@@ -122,15 +122,47 @@ class Breakout(Strategy):
 
 改完先檢查，不必等回測：`uv run kbt check my_idea`。
 
-## 4. 欄位與 ta 速查
+## 4. 欄位、出場設定與 ta 速查
 
 ```bash
 uv run kbt fields
 ```
 
-列出全部資料欄位、何時可得、最早可用的成交時點，以及 `ta` 的函式。這裡不另外抄一份，以指令輸出為準。
+列出全部資料欄位、何時可得、最早可用的成交時點，全部出場設定與預設值，以及 `ta` 的函式。這裡只說明用法，數值範圍以指令輸出為準。
 
 成交量 18:00、法人 16:30、融資券 21:30 才公布，用到它們就不能選 `same_close`。用了哪些欄位由程式自動記錄，不必宣告。
+
+### 出場設定
+
+寫在策略類別裡，或在 `config.toml` 的 `[exits]`、`--set` 覆寫。沒寫就不用；可以同時用好幾種，任一成立就賣出全部。
+
+```python
+class Example(Strategy):
+    breakeven = Float(0.10, low=0.05, high=0.20, step=0.05)   # 寫成 Float／Int 就能一起最佳化
+    stale_exit = 60
+    stale_exit_gain = 0.08                                    # 附屬參數；省略時用預設值
+```
+
+| 設定 | 什麼時候賣 | 判斷時點 |
+|---|---|---|
+| `stop_loss`、`take_profit` | 跌、漲到這個幅度 | 盤中，碰到就成交 |
+| `trailing_stop` | 從最高價回落這個幅度；當天的新高次日才計入 | 盤中，碰到就成交 |
+| `breakeven = 0.10` | 曾漲過 10%，之後收盤跌回保本線 | 收盤 |
+| `profit_lock = 0.30`、`profit_lock_trail`（0.12） | 曾漲過 30%，之後收盤從最高價回落 12% | 收盤 |
+| `atr_stop = 2.5`、`atr_stop_days`（20） | 收盤跌破「成本 − 2.5 × 訊號日的 ATR」 | 收盤 |
+| `atr_trail = 5.0`、`atr_trail_days`（20） | 收盤跌破「最高價 − 5 × 當日的 ATR」 | 收盤 |
+| `stale_exit = 60`、`stale_exit_gain`（0.05） | 抱滿 60 個交易日、最高漲幅仍不到 5%，收盤一回到保本線 | 收盤 |
+| `time_exit = 60`、`time_exit_gain`（0.0） | 抱滿 60 個交易日、獲利仍低於門檻，不等解套 | 收盤 |
+| `max_hold = 60` | 抱滿 60 個交易日 | 收盤 |
+| `rank_out = 30` | 跌出前 30 名，要搭配 `rank` | 收盤 |
+
+- 收盤判斷的依成交時點賣出：預設是次日開盤，實際賣價可能比門檻差。
+- **保本線**是扣掉實際手續費、證交稅與滑價後不賺不賠的價格，比買價高約 0.59%（不打折、滑價 0）；次日開盤賣出，仍可能小賠。
+- 成本是含滑價的買價；收盤判斷用的最高價含當天高點；天數含停牌日；全部以含息復權價計算，除息不算下跌。
+- 同一天好幾個成立時只記一個原因，順序：`exit()` → `rank_out` → `atr_stop` → `breakeven` → `profit_lock` → `atr_trail` → `stale_exit` → `time_exit` → `max_hold`。
+- 上市不久、訊號日還算不出 ATR 的股票，`atr_stop` 不會作用；要避免就在 `entry` 排除。
+- 只寫附屬參數、沒寫主設定會報錯。附屬參數不能寫 `false`，要停用就停用主設定。
+- 不能分批賣出，也不能加碼（[ADR 0019](../decisions/0019-backtest-fills.md)）。
 
 ### 月營收
 
@@ -181,11 +213,13 @@ def entry(self, data):
 | `stoploss = -0.10` | `stop_loss = 0.10` | 寫正數 |
 | `minimal_roi` | `take_profit` | 固定幅度，不隨時間遞減 |
 | `trailing_stop` | `trailing_stop = 0.10` | 從持有期間的高點回落多少就賣 |
+| `trailing_stop_positive_offset` | `profit_lock`、`profit_lock_trail` | 漲過多少才啟動；在收盤判斷 |
+| `custom_stoploss`（保本、ATR、時間） | `breakeven`、`atr_stop`、`atr_trail`、`stale_exit`、`time_exit` | 內建固定規則，見第 4 節；不能自訂函式 |
 | `IntParameter(10, 60, default=20)` | `Int(20, low=10, high=60, step=10)` | — |
 | `max_open_trades` | `max_positions` | 資金平均分配 |
 | pairlist | `symbols` | `"top100"` 等名單逐日重算，不含未來資訊 |
 | `hyperopt` | `kbt optimize` | 另有保留期、滾動驗證與運氣檢定 |
-| 放空、分K、自訂停損函式、分批進出（`adjust_trade_position`）、實盤 | 不支援 | — |
+| 放空、分K、分批進出（`adjust_trade_position`）、實盤 | 不支援 | — |
 
 ## 6. 看懂結果
 
@@ -249,6 +283,7 @@ uv run kbt optimize my_idea --params fast slow   # 只搜尋這兩個
 4. 最佳參數不會自動寫回檔案。決定採用，再把報告裡的 `[params]` 貼進 `config.toml`。
 
 - `--set` 固定的參數不搜尋。
+- 出場設定與附屬參數寫成 `Float`、`Int` 也能搜尋，例如 `--params breakeven stale_exit_gain`。
 - `entry`、`exit`、`rank` 共用的參數一起改，只算一個維度。`ordered` 的兩個參數用在不同方法也可以，順序相反的組合算「互相矛盾」，不執行。
 - 宣告了卻沒有任何方法用到的參數不搜尋，報告會說明。
 - 按一次 Ctrl-C：停止並保存已完成的組合。再按一次：直接放棄。
@@ -365,6 +400,7 @@ JSON 的內容：`id`、`path`（沒有保存時是 `null`）、`run`（指令�
 | 訊息 | 處理 |
 |---|---|
 | `尚無日K資料`、`這個資料夾沒有日K` | 設定 `KSTOCK_DATA_DIR` 指到有行情的 `data/` |
+| `寫了 stale_exit_gain，但沒有設定 stale_exit` | 附屬參數要和主設定一起寫，見第 4 節 |
 | `偷看了未來` | 見第 8 節；訊息會指出是哪個方法與日期 |
 | `盤後定價撮合時還沒公布` | 改用 `next_open`，或不要用那個欄位 |
 | `用到一個檢查時沒有發現的參數` | 直接寫 `self.參數名稱`，不要用 `getattr` |

@@ -68,8 +68,13 @@ class Block:
     compute: Callable | None
     # 橫跨標的比較（例如排名前 N）：不能分批計算
     across: bool = False
-    # 出場積木：撮合核心的設定名稱（值取自同一個積木的第一個參數）
+    # 出場積木：撮合核心的設定名稱
     setting: str | None = None
+
+    @property
+    def setting_names(self) -> dict[str, str]:
+        """參數 → 撮合核心與 `kbt` 的設定名稱：第一個參數沿用出場名稱，其餘為「名稱_參數」。"""
+        return {} if self.setting is None else {p: self.setting if i == 0 else f"{self.setting}_{p}" for i, p in enumerate(self.params)}
 
     @property
     def available(self) -> str:

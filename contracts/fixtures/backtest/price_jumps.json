@@ -132,7 +132,18 @@
     "trailing_stop": null,
     "max_hold": null,
     "rank_out": null,
-    "price_limits": false
+    "price_limits": false,
+    "atr_stop": null,
+    "atr_stop_days": 20,
+    "breakeven": null,
+    "profit_lock": null,
+    "profit_lock_trail": 0.12,
+    "atr_trail": null,
+    "atr_trail_days": 20,
+    "stale_exit": null,
+    "stale_exit_gain": 0.05,
+    "time_exit": null,
+    "time_exit_gain": 0.0
   },
   "expected": {
     "excluded": {"1103": 2},

@@ -16,8 +16,10 @@ from kstock.userstate.backtests.spec import BlockCall, StrategySpec
 from kstock.userstate.contract import Symbol
 
 FILE_NAME = "strategy_blocks.json"
-RULES_VERSION = 2  # 撮合、指標或積木的算法改變時加一：同樣的設定才會重算，不會拿到舊結果
-BLOCKING_EXITS = {"stop_loss", "take_profit", "trailing_stop", "max_hold"}  # 出場後進場條件要先消失過
+RULES_VERSION = 3  # 撮合、指標或積木的算法改變時加一：同樣的設定才會重算，不會拿到舊結果
+BLOCKING_EXITS = {  # 出場後進場條件要先消失過
+    "stop_loss", "take_profit", "trailing_stop", "max_hold", "atr_stop", "breakeven", "profit_lock", "atr_trail", "stale_exit", "time_exit",
+}
 _SYMBOLS = TypeAdapter(list[Symbol])
 
 

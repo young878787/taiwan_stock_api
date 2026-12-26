@@ -1,6 +1,6 @@
 """編譯後的撮合與記帳核心：一次跑完一組參數，單執行緒、逐位元可重現。
 
-規則是計畫書 2.4 的 B1～B20 與後來新增的 B23（漲跌停），每日順序與算式必須和參考實作 `contracts/tools/backtest_ref.py` 相同
+規則是計畫書 2.4 的 B1～B20 與後來新增的 B23（漲跌停）、B24（收盤判斷的內建出場），每日順序與算式必須和參考實作 `contracts/tools/backtest_ref.py` 相同
 （黃金樣本與隨機市場的測試比對兩者）。改規則時先改參考實作。
 
 - 訊號與 `priced`（當天有沒有價格）是 [交易日, 標的]，價格是 [標的, 交易日]；全部為 C 順序，
@@ -19,8 +19,11 @@ from numba import njit
 NEXT_OPEN, NEXT_CLOSE, SAME_CLOSE = 0, 1, 2
 
 # 出場原因的代碼；順序就是 REASONS 的索引
-REASONS = ("signal", "stop_loss", "take_profit", "trailing_stop", "max_hold", "rank_out", "delisted")
-SIGNAL, STOP, TAKE, TRAIL, MAX_HOLD, RANK_OUT, DELISTED = range(7)
+REASONS = (
+    "signal", "stop_loss", "take_profit", "trailing_stop", "max_hold", "rank_out", "delisted",
+    "atr_stop", "breakeven", "profit_lock", "atr_trail", "stale_exit", "time_exit",
+)
+SIGNAL, STOP, TAKE, TRAIL, MAX_HOLD, RANK_OUT, DELISTED, ATR_STOP, BREAKEVEN, LOCK, ATR_TRAIL, STALE, TIME = range(len(REASONS))
 NONE = -1
 
 # 沒買成的原因代碼；順序就是 UNFILLED 的索引
@@ -55,8 +58,15 @@ TRADE_DTYPE = np.dtype(
 UNFILLED_DTYPE = np.dtype([("row", np.int32), ("col", np.int32), ("reason", np.int32)])
 
 # 設定以一條浮點陣列傳入；沒有設定的項目為 NaN
-_KEYS = ("capital", "max_positions", "reset", "lot", "slippage", "minimum", "stop", "take", "trail", "max_hold", "rank_out")
-P_CAPITAL, P_SLOTS, P_RESET, P_LOT, P_SLIP, P_MIN, P_STOP, P_TAKE, P_TRAIL, P_HOLD, P_RANK = range(len(_KEYS))
+_KEYS = (
+    "capital", "max_positions", "reset", "lot", "slippage", "minimum", "stop", "take", "trail", "max_hold", "rank_out",
+    "atr_stop", "breakeven", "lock", "lock_trail", "atr_trail", "stale", "stale_gain", "time", "time_gain",
+)
+(
+    P_CAPITAL, P_SLOTS, P_RESET, P_LOT, P_SLIP, P_MIN, P_STOP, P_TAKE, P_TRAIL, P_HOLD, P_RANK,
+    P_ATR_STOP, P_BREAKEVEN, P_LOCK, P_LOCK_TRAIL, P_ATR_TRAIL, P_STALE, P_STALE_GAIN, P_TIME, P_TIME_GAIN,
+) = range(len(_KEYS))
+_JUDGED = np.array([P_ATR_STOP, P_BREAKEVEN, P_LOCK, P_ATR_TRAIL, P_STALE, P_TIME])  # 收盤判斷的內建出場
 
 
 def pack(**values: float | None) -> np.ndarray:
@@ -86,7 +96,7 @@ def _grown(array, dtype_like):
 @njit(nogil=True, cache=True)
 def _blocks(reason):
     """這種出場之後，進場條件要先消失過才能再買（同一份清單見 `blocks.check.BLOCKING_EXITS`）。"""
-    return reason in (STOP, TAKE, TRAIL, MAX_HOLD)
+    return reason not in (SIGNAL, RANK_OUT, DELISTED)
 
 
 @njit(nogil=True, cache=True)
@@ -108,7 +118,7 @@ def simulate(
     opened, high, low, close, factor, final, priced,
     commission, tax, category,
     signal_day, state, allow, leave, pool, score,
-    limit_up, limit_down,
+    limit_up, limit_down, atr_stop, atr_trail,
     p,
 ):
     """模擬 [first, last] 列。回傳（權益, 現金, 持股市值, 交易, 沒買成）。
@@ -116,12 +126,14 @@ def simulate(
     `commission`、`tax`：[交易日, 類別]，已乘折數。`state` 進場條件是否成立、`allow` 宇宙與過濾、
     `leave` 反向訊號、`pool` 排名範圍、`score` 排名分數（0 列＝沒有排名，依欄號）。
     `limit_up`、`limit_down`：[標的, 交易日] 的漲跌停價，不判定為 NaN；0 列＝不模擬漲跌停。
+    `atr_stop`、`atr_trail`：[標的, 交易日] 的平均真實區間（復權價），沒有設定該出場時為 0 列。
     """
     days, count = last - first + 1, close.shape[0]
     slots, lot, slip, minimum = int(p[P_SLOTS]), p[P_LOT], p[P_SLIP], p[P_MIN]
     use_stop, use_take = not math.isnan(p[P_STOP]), not math.isnan(p[P_TAKE])
     use_trail, use_hold, use_rank = not math.isnan(p[P_TRAIL]), not math.isnan(p[P_HOLD]), not math.isnan(p[P_RANK])
-    intraday = use_stop or use_take or use_trail
+    judged = not np.isnan(p[_JUDGED]).all()
+    intraday = use_stop or use_take or use_trail or judged  # 收盤判斷的出場也要逐日更新最高價
     scored, limited = score.shape[0] > 0, limit_up.shape[0] > 0
 
     equity, cash_curve, held_value = np.empty(days), np.empty(days), np.empty(days)
@@ -207,6 +219,10 @@ def simulate(
                         elif allow[t, j] and pool[t, j] and not busy[j] and not blocked[j] and not math.isnan(row_score[j]):
                             orders[n_wait + n_queue], order_row[n_wait + n_queue] = j, t
                             n_queue += 1
+                if judged:
+                    for i in range(n_held):
+                        if pending[i] == NONE and not math.isnan(close[trades[held[i]]["col"], t]):
+                            pending[i] = _judge(trades, held[i], t, peak[i], close, factor, slip, minimum, commission, tax, category, atr_stop, atr_trail, p)
                 if use_hold:
                     for i in range(n_held):
                         if pending[i] == NONE and t - trades[held[i]]["entry_row"] >= p[P_HOLD]:
@@ -329,13 +345,42 @@ def simulate(
 
 
 @njit(nogil=True, cache=True)
-def _close(trades, k, t, raw, reason, factor, slip, minimum, commission, tax, category):
-    """賣出一筆持倉，回傳入帳現金。"""
+def _sale(trades, k, t, raw, factor, slip, minimum, commission, tax, category):
+    """這時賣掉的（成交價, 股數, 金額, 手續費, 證交稅）。"""
     j, entered = trades[k]["col"], trades[k]["entry_row"]
     price = raw * (1.0 - slip)
     shares = trades[k]["entry_shares"] * (factor[j, t] / factor[j, entered])
     amount = shares * price
-    fee, duty = max(minimum, amount * commission[t, category[j]]), amount * tax[t, category[j]]
+    return price, shares, amount, max(minimum, amount * commission[t, category[j]]), amount * tax[t, category[j]]
+
+
+@njit(nogil=True, cache=True)
+def _judge(trades, k, t, peak, close, factor, slip, minimum, commission, tax, category, atr_stop, atr_trail, p):
+    """收盤判斷的內建出場：回傳第一個成立的原因。沒有設定的為 NaN，比較結果都是不成立。"""
+    j, entered = trades[k]["col"], trades[k]["entry_row"]
+    price, cost = close[j, t] * factor[j, t], trades[k]["entry_price"] * factor[j, entered]
+    best, days = peak / cost - 1.0, t - entered
+    _, _, amount, fee, duty = _sale(trades, k, t, close[j, t], factor, slip, minimum, commission, tax, category)
+    received, paid = amount - fee - duty, trades[k]["entry_amount"] + trades[k]["entry_cost"]  # 相等就是保本線
+    if atr_stop.shape[0] and price <= cost - p[P_ATR_STOP] * atr_stop[j, trades[k]["signal_row"]]:
+        return ATR_STOP
+    if best >= p[P_BREAKEVEN] and received <= paid:
+        return BREAKEVEN
+    if best >= p[P_LOCK] and price <= peak * (1.0 - p[P_LOCK_TRAIL]):
+        return LOCK
+    if atr_trail.shape[0] and price <= peak - p[P_ATR_TRAIL] * atr_trail[j, t]:
+        return ATR_TRAIL
+    if days >= p[P_STALE] and best < p[P_STALE_GAIN] and received >= paid:
+        return STALE
+    if days >= p[P_TIME] and price < cost * (1.0 + p[P_TIME_GAIN]):
+        return TIME
+    return NONE
+
+
+@njit(nogil=True, cache=True)
+def _close(trades, k, t, raw, reason, factor, slip, minimum, commission, tax, category):
+    """賣出一筆持倉，回傳入帳現金。"""
+    price, shares, amount, fee, duty = _sale(trades, k, t, raw, factor, slip, minimum, commission, tax, category)
     trades[k]["exit_row"], trades[k]["reason"] = t, reason
     trades[k]["exit_price"], trades[k]["exit_shares"], trades[k]["exit_amount"] = price, shares, amount
     trades[k]["exit_commission"], trades[k]["exit_tax"], trades[k]["exit_slippage"] = fee, duty, shares * raw * slip

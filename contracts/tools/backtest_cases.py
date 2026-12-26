@@ -13,7 +13,7 @@ import backtest_ref
 import indicators_ref
 
 CONTRACTS = Path(__file__).resolve().parent.parent
-RULES = [*(f"B{i}" for i in range(1, 21)), "B23"]
+RULES = [*(f"B{i}" for i in range(1, 21)), "B23", "B24"]
 SETTINGS = {
     "capital_twd": 1_000_000.0,
     "max_positions": 1,
@@ -29,6 +29,17 @@ SETTINGS = {
     "max_hold": None,
     "rank_out": None,
     "price_limits": False,
+    "atr_stop": None,
+    "atr_stop_days": 20,
+    "breakeven": None,
+    "profit_lock": None,
+    "profit_lock_trail": 0.12,
+    "atr_trail": None,
+    "atr_trail_days": 20,
+    "stale_exit": None,
+    "stale_exit_gain": 0.05,
+    "time_exit": None,
+    "time_exit_gain": 0.0,
 }
 
 
@@ -233,6 +244,7 @@ def _cases() -> list[dict]:
             {"1101": "110000", "1102": "001111"}, exit={"1101": "001000", "1102": "000001"}, execution="same_close",
         ),
         *_limit_cases(),
+        *_close_exit_cases(),
     ]
 
 
@@ -285,6 +297,47 @@ def _limit_cases() -> list[dict]:
             ],
             {"1101": "10010000", "1102": "01100000", "1103": "01000000", "1104": "01000000", "1105": "01000000"},
             max_positions=5, price_limits=True,
+        ),
+    ]
+
+
+def _close_exit_cases() -> list[dict]:
+    """B24：收盤判斷、次日開盤賣出的內建出場。買價 100、不計滑價時，保本線約為 100.59。"""
+    return [
+        _case(
+            "breakeven_and_profit_lock", ["B24"],
+            "當日高點漲過 10% 才啟動保本，收盤在成本之上、扣稅費後不賺才賣；漲過 30% 後從最高價回落 12% 鎖利；賣出後條件要先消失過才再買。",
+            "2020-03-02",
+            lambda d: [
+                _stock(d, "1101", [100, 100, (105, 109, 100, 100.5), (105, 110, 105, 105), 100.6, 100.5, 100, 100, 100]),
+                _stock(d, "1102", [100, 100, 109, 119, (125, 130.5, 125, 130), 118, 114.5, 114, 114]),
+                _stock(d, "1103", [100, 100, 109, 119, (125, 129.5, 118, 119), 110, 101, 100, 100]),
+            ],
+            {"1101": "111111011", "1102": "111111111", "1103": "100000000"}, max_positions=3, breakeven=0.10, profit_lock=0.30,
+        ),
+        _case(
+            "stale_and_time_exit", ["B24"],
+            "抱滿 4 天且最高漲幅不到 5%：回到保本線就賣，沒回到就等第 6 天的時間停損；停牌日算天數但當天不判斷；漲過 5% 的只看時間停損。",
+            "2020-03-02",
+            lambda d: [
+                _stock(d, "1101", [100, 100, 98, 99, 101, 101, 101, 101, 101, 101]),
+                _stock(d, "1102", [100, 100, 98, 98, 98, 100.5, 100.5, 99, 99, 99]),
+                _stock(d, "1103", [100, 100, (104, 106, 104, 104), 104, 104, 104, 103, 103, 103, 101]),
+                _stock(d, "1104", [100, 100, 98, 98, 98, "-", "-", "-", 97, 97]),
+            ],
+            {s: "1000000000" for s in ("1101", "1102", "1103", "1104")}, max_positions=4, stale_exit=4, time_exit=6, time_exit_gain=0.02,
+        ),
+        _case(
+            "atr_exits", ["B24"],
+            "ATR 用復權價的簡單平均：停損看訊號日的 ATR，移動停損看當日的 ATR；除息不算下跌；訊號日的 ATR 天數不足時停損不作用；同日成立時停損優先。",
+            "2020-03-02",
+            lambda d: [
+                _stock(d, "1101", [(100, 102, 98, 100)] * 4 + [(100, 101, 95, 96), (96, 97, 91, 91.5), 91, 91, 91]),
+                _stock(d, "1102", [(100, 102, 98, 100)] * 4 + [(100, 110, 100, 109), (109, 119, 109, 118), 112, 106, 106], events=[(6, 118, 112)]),
+                _stock(d, "1103", [*["-"] * 2, (50, 51, 49, 50), (50, 51, 49, 50), 46, 45, 45, 45, 45]),
+            ],
+            {"1101": "000100000", "1102": "000100000", "1103": "001000000"},
+            max_positions=3, atr_stop=2.0, atr_stop_days=3, atr_trail=1.5, atr_trail_days=2, breakeven=0.10,
         ),
     ]
 

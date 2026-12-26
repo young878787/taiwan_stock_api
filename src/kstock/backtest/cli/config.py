@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from kstock.backtest.blocks.base import REGISTRY
 from kstock.backtest.blocks.check import SpecError
 from kstock.backtest.strategy.errors import StrategyProblem, suggest
-from kstock.backtest.strategy.loader import FILE_NAME, REENTRY, SETTINGS, Definition, check_order, check_setting, load
+from kstock.backtest.strategy.loader import FILE_NAME, REENTRY, SETTINGS, Definition, check_order, check_setting, complete_exits, load, turned_off
 from kstock.backtest.strategy.params import Parameter
 from kstock.config.settings import Settings
 
@@ -197,7 +197,8 @@ class Request:
             "execution": spec["execution"],
             "cost": {name: spec["cost"][name] for name in _TABLES["cost"]},
             "params": self.values,
-            "exits": {**{name: self.exits.get(name, False) for name in SETTINGS}, "reentry": self.reentry},
+            # 沒有用到的主設定寫 false，它們的附屬參數不列
+            "exits": {**{n: self.exits.get(n, False) for n, s in SETTINGS.items() if s.main or n in self.exits}, "reentry": self.reentry},
             **({"optimize": self.optimize} if self.optimize else {}),
         }
 
@@ -230,6 +231,7 @@ def build(target: str, settings: Settings, *, config: str | None = None, overrid
 
     values = {name: param.default for name, param in definition.params.items()}
     exits: dict[str, Any] = {n: v.default if isinstance(v, Parameter) else v for n, v in definition.settings.items()}
+    off = {name for name in SETTINGS if getattr(definition.cls, name) is False}
     reentry = given["exits"].pop("reentry", definition.cls.reentry)
     if reentry not in REENTRY:
         raise StrategyProblem(f"{path} 的 [exits] reentry 必須是 {'、'.join(REENTRY)} 其中之一，收到 {reentry!r}")
@@ -242,11 +244,16 @@ def build(target: str, settings: Settings, *, config: str | None = None, overrid
             if name in values:
                 values[name] = definition.params[name].check(name, value)
             elif name in SETTINGS and not where.endswith("[params]"):
-                exits[name] = None if value is False else check_setting(name, value)
+                if value is False:
+                    turned_off(name)
+                    exits.pop(name, None)
+                    off.add(name)
+                else:
+                    exits[name] = check_setting(name, value)
             else:
                 known = [*values, *(() if where.endswith("[params]") else SETTINGS)]
                 raise StrategyProblem(f"策略沒有 {name} 這個參數；{suggest(name, known) if known else '這個策略沒有參數'}")
-    exits = {name: exits[name] for name in SETTINGS if exits.get(name) is not None}
+    exits = complete_exits(exits, off)
     if "rank_out" in exits and "rank" not in definition.uses:
         raise StrategyProblem(f"rank_out（跌出排名就賣）要搭配 {definition.path} 裡的 rank 方法")
     with _at(str(path)):
@@ -298,7 +305,8 @@ def _field(loc: Sequence[str | int], request: Request) -> str:
     if head in ("validation", "constraints", "objective", "max_trials", "seed", "space", "ordered"):
         return f"[optimize] {rest[0] if head in ('validation', 'constraints') and rest else head if head not in ('space', 'ordered') else 'params'}"
     if head == "exits" and rest and rest[0] != "0":
-        return f"[exits] {[*request.exits][int(rest[0]) - 1]}"
+        block = list(dict.fromkeys(SETTINGS[name].block for name in request.exits))[int(rest[0]) - 1]
+        return f"[exits] {REGISTRY[block].setting_names.get(rest[-1], block)}"
     return f"[params] {rest[-1]}" if "params" in rest else head
 
 

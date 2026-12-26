@@ -5,7 +5,20 @@ import type { OptimizeResult, OptimizeSpec } from "./strategy";
 /**
  * signal＝反向訊號；delisted＝最後一個有價日強制出場
  */
-export type ExitReason = "signal" | "stop_loss" | "take_profit" | "trailing_stop" | "max_hold" | "rank_out" | "delisted";
+export type ExitReason =
+  | "signal"
+  | "stop_loss"
+  | "take_profit"
+  | "trailing_stop"
+  | "max_hold"
+  | "rank_out"
+  | "delisted"
+  | "atr_stop"
+  | "breakeven"
+  | "profit_lock"
+  | "atr_trail"
+  | "stale_exit"
+  | "time_exit";
 
 /**
  * POST /api/v2/backtests、/api/v2/optimizations（202 或 200）與 GET /api/v2/backtests/{job_id}
@@ -75,7 +88,7 @@ export interface StrategySpec {
   /**
    * 任一成立就賣；同一種積木只能出現一次
    *
-   * @maxItems 8
+   * @maxItems 12
    */
   exits?: BlockCall[];
   portfolio?: {

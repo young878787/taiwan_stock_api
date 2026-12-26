@@ -1226,6 +1226,109 @@
       "ordered": []
     },
     {
+      "id": "atr_stop",
+      "kind": "exit",
+      "title": "ATR 停損",
+      "description": "收盤跌破「成本 − 倍數 × 訊號日的 ATR」就賣。訊號日的 ATR 天數不足時不作用。",
+      "fields": [
+        "high",
+        "low",
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "multiple",
+          "title": "倍數",
+          "type": "float",
+          "default": 2.5,
+          "min": 0.1,
+          "max": 20,
+          "step": 0.5,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "days",
+          "title": "ATR 天數",
+          "type": "int",
+          "default": 20,
+          "min": 1,
+          "max": 250,
+          "step": 5,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "atr_trail",
+      "kind": "exit",
+      "title": "ATR 移動停損",
+      "description": "收盤跌破「買進後的最高價 − 倍數 × 當日的 ATR」就賣。",
+      "fields": [
+        "high",
+        "low",
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "multiple",
+          "title": "倍數",
+          "type": "float",
+          "default": 5.0,
+          "min": 0.1,
+          "max": 20,
+          "step": 0.5,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "days",
+          "title": "ATR 天數",
+          "type": "int",
+          "default": 20,
+          "min": 1,
+          "max": 250,
+          "step": 5,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "breakeven",
+      "kind": "exit",
+      "title": "保本出場",
+      "description": "曾經漲過這個幅度後，收盤跌回保本線就賣。保本線是扣掉手續費、證交稅與滑價後不賺不賠的價格。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "pct",
+          "title": "曾漲過",
+          "type": "float",
+          "default": 0.1,
+          "min": 0.005,
+          "max": 10,
+          "step": 0.01,
+          "unit": "percent",
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
       "id": "max_hold",
       "kind": "exit",
       "title": "最長持有",
@@ -1242,6 +1345,43 @@
           "max": 1000,
           "step": 5,
           "unit": null,
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "profit_lock",
+      "kind": "exit",
+      "title": "鎖利",
+      "description": "曾經漲過這個幅度後，收盤從買進後的最高價回落指定幅度就賣。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "pct",
+          "title": "曾漲過",
+          "type": "float",
+          "default": 0.3,
+          "min": 0.005,
+          "max": 10,
+          "step": 0.05,
+          "unit": "percent",
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "trail",
+          "title": "回落幅度",
+          "type": "float",
+          "default": 0.12,
+          "min": 0.005,
+          "max": 0.9,
+          "step": 0.01,
+          "unit": "percent",
           "choices": null,
           "description": ""
         }
@@ -1279,6 +1419,43 @@
       "fields": [],
       "available": "prior",
       "params": [],
+      "ordered": []
+    },
+    {
+      "id": "stale_exit",
+      "kind": "exit",
+      "title": "久抱保本",
+      "description": "抱滿這麼多個交易日、期間最高漲幅仍不到門檻，收盤一回到保本線就賣。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "days",
+          "title": "交易日",
+          "type": "int",
+          "default": 60,
+          "min": 1,
+          "max": 1000,
+          "step": 5,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "gain",
+          "title": "最高漲幅門檻",
+          "type": "float",
+          "default": 0.05,
+          "min": 0.005,
+          "max": 10,
+          "step": 0.01,
+          "unit": "percent",
+          "choices": null,
+          "description": ""
+        }
+      ],
       "ordered": []
     },
     {
@@ -1322,6 +1499,43 @@
           "type": "float",
           "default": 0.2,
           "min": 0.005,
+          "max": 10,
+          "step": 0.01,
+          "unit": "percent",
+          "choices": null,
+          "description": ""
+        }
+      ],
+      "ordered": []
+    },
+    {
+      "id": "time_exit",
+      "kind": "exit",
+      "title": "時間停損",
+      "description": "抱滿這麼多個交易日、收盤的獲利仍低於門檻就賣，不等解套。",
+      "fields": [
+        "close"
+      ],
+      "available": "close",
+      "params": [
+        {
+          "name": "days",
+          "title": "交易日",
+          "type": "int",
+          "default": 60,
+          "min": 1,
+          "max": 1000,
+          "step": 5,
+          "unit": null,
+          "choices": null,
+          "description": ""
+        },
+        {
+          "name": "gain",
+          "title": "獲利門檻",
+          "type": "float",
+          "default": 0.0,
+          "min": 0.0,
           "max": 10,
           "step": 0.01,
           "unit": "percent",

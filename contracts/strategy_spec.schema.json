@@ -77,7 +77,7 @@
     },
     "exits": {
       "type": "array",
-      "maxItems": 8,
+      "maxItems": 12,
       "items": {
         "$ref": "#/$defs/block"
       },

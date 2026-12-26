@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 
 from kstock.backtest import sim
-from kstock.backtest.blocks import library  # noqa: F401  載入就會登錄全部積木
+from kstock.backtest.blocks import kernels, library  # noqa: F401  載入就會登錄全部積木
 from kstock.backtest.blocks.base import REGISTRY, Block
 from kstock.backtest.panel import Panel, View
 from kstock.backtest.sim import limits
@@ -204,6 +204,19 @@ class Evaluator:
 
         return self._signals.get((universe.key, "price_limits"), make, lambda pair: sum(m.nbytes for m in pair))
 
+    def _atr(self, universe: Universe, n: int) -> np.ndarray:
+        """復權價的平均真實區間；分批計算，全市場時不必同時留好幾份中間矩陣。"""
+
+        def make() -> np.ndarray:
+            view = universe.view
+            out = np.empty((len(self.panel.days), view.shape[1]), order="F")
+            for start in range(0, out.shape[1], _BATCH):
+                data = Data(view, start, min(start + _BATCH, out.shape[1]), bars=False)
+                out[:, start : start + _BATCH] = kernels.atr(data["high"], data["low"], data["close"], n)
+            return out
+
+        return self._signals.get((universe.key, "atr", n), make, lambda matrix: matrix.nbytes)
+
     def prepare(self, spec: Mapping[str, Any], first: int, last: int) -> Prepared:
         """`spec` 是 `blocks.check.resolve` 的結果。"""
         cost, execution, portfolio = spec["cost"], spec["execution"], spec["portfolio"]
@@ -217,9 +230,10 @@ class Evaluator:
         for call in spec["exits"]:
             block = REGISTRY[call["block"]]
             if block.setting:
-                rules[block.setting] = next(iter(call["params"].values()))
+                rules |= {name: call["params"][param] for param, name in block.setting_names.items()}
             else:
                 leave |= compute(block, universe.view, call["params"], state)
+        risks = {name: self._atr(universe, rules.pop(f"{name}_days")) for name in ("atr_stop", "atr_trail") if name in rules}
         signals = sim.Signals(
             day=View(self.panel, timeframe=spec["timeframe"]).signal_days(),
             state=state.view(np.uint8),
@@ -227,6 +241,7 @@ class Evaluator:
             leave=leave.view(np.uint8),
             pool=universe.member.view(np.uint8),
             score=self._signal(universe, spec["ranking"], "1d") if spec["ranking"] else None,
+            **risks,
         )
         settings = sim.Settings(
             capital_twd=spec["capital_twd"],

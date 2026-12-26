@@ -123,6 +123,19 @@ def test_bad_sharing_points_at_the_position(axis, ordered, loc, text):
     assert caught.value.loc == loc and text in caught.value.reason
 
 
+def test_all_twelve_exits_can_be_searched():
+    """契約、模型與搜尋範圍的位置上限要一致：exits.0～exits.11。"""
+    names = ("signal_off", "stop_loss", "take_profit", "trailing_stop", "max_hold", "rank_out",
+             "breakeven", "stale_exit", "profit_lock", "atr_stop", "atr_trail", "time_exit")
+    base = {"exits": [{"block": name, "params": {}} for name in names], "ranking": {"block": "momentum", "params": {}}}
+    document = resolved(request(DAYS, [{"path": "exits.11.days", "values": [20, 40]}, {"path": "exits.8.trail", "values": [0.05, 0.1]}], base=base))
+    assert schema_errors("optimize_spec", document) == [] and space.total(document) == 4
+    beyond = {**document, "space": [{"path": "exits.12.days", "values": [20, 40]}]}
+    assert schema_errors("optimize_spec", beyond)
+    with pytest.raises(ValueError, match="exits"):
+        resolved(request(DAYS, [{"path": "exits.12.days", "values": [20, 40]}], base=base))
+
+
 def test_a_position_can_only_be_used_once():
     with pytest.raises(ValueError, match="不可重複"):
         resolved(request(DAYS, [DAYS_AXIS, {"path": "exits.1.days", "values": [1, 2]}], base=HOLD))

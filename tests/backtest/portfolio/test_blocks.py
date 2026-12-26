@@ -91,7 +91,8 @@ def test_whole_backtest_never_looks_ahead(panel, truncated, timeframe):
         timeframe=timeframe,
         filters=[{"block": "min_turnover", "params": {"days": 5, "amount": 1e6}}],
         ranking={"block": "momentum", "params": {"days": 10}},
-        exits=[{"block": "signal_off", "params": {}}, {"block": "stop_loss", "params": {"pct": 0.06}}, {"block": "rank_out", "params": {"n": 8}}],
+        exits=[{"block": "signal_off", "params": {}}, {"block": "stop_loss", "params": {"pct": 0.06}}, {"block": "atr_stop", "params": {"days": 5}},
+               {"block": "atr_trail", "params": {"days": 5}}, {"block": "breakeven", "params": {"pct": 0.05}}, {"block": "rank_out", "params": {"n": 8}}],
     )
     outcomes = []
     for source in (panel, truncated):

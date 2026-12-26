@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 
 import type { StrategyCatalog } from "../../data";
 import { BlockEditor, SelectField, TextField } from "./fields";
-import { blocksOf, defaultBlock, MAX_BLOCKS, tooLate, withUniverse, type BlockValue, type Errors, type FormValues, type Preset } from "./spec";
+import { blocksOf, defaultBlock, MAX_EXITS, MAX_FILTERS, tooLate, withUniverse, type BlockValue, type Errors, type FormValues, type Preset } from "./spec";
 
 export interface StrategyFormProps {
   catalog: StrategyCatalog;
@@ -79,7 +79,7 @@ export function StrategyFields({ catalog, values, errors, preset, onChange }: St
       </Group>
       <Group title="過濾" note="全部成立才買；不加也可以。">
         {list("filters", "filter", "過濾條件")}
-        {values.filters.length < MAX_BLOCKS && (
+        {values.filters.length < MAX_FILTERS && (
           <button type="button" onClick={() => set({ filters: [...values.filters, defaultBlock(catalog, "filter", "min_turnover")] })}>
             加過濾條件
           </button>
@@ -104,7 +104,7 @@ export function StrategyFields({ catalog, values, errors, preset, onChange }: St
       </Group>
       <Group title="出場" note="任一成立就賣；一個都不加就抱到期末。">
         {list("exits", "exit", "出場條件")}
-        {nextExit && values.exits.length < MAX_BLOCKS && (
+        {nextExit && values.exits.length < MAX_EXITS && (
           <button type="button" onClick={() => set({ exits: [...values.exits, defaultBlock(catalog, "exit", nextExit.id)] })}>
             加出場條件
           </button>

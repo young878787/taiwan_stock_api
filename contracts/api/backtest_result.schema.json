@@ -754,7 +754,13 @@
         "trailing_stop",
         "max_hold",
         "rank_out",
-        "delisted"
+        "delisted",
+        "atr_stop",
+        "breakeven",
+        "profit_lock",
+        "atr_trail",
+        "stale_exit",
+        "time_exit"
       ],
       "description": "signal＝反向訊號；delisted＝最後一個有價日強制出場"
     }

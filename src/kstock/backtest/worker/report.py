@@ -56,9 +56,7 @@ def buy_and_hold(prepared: Prepared) -> np.ndarray:
     shape = prepared.signals.state.shape
     always, never = np.ones(shape, dtype=np.uint8), np.zeros(shape, dtype=np.uint8)
     signals = replace(prepared.signals, day=np.ones(shape[0], dtype=np.uint8), state=always, allow=always, leave=never, pool=always, score=None)
-    settings = replace(
-        prepared.settings, max_positions=1, stop_loss=None, take_profit=None, trailing_stop=None, max_hold=None, rank_out=None
-    )
+    settings = replace(prepared.settings.without_exits(), max_positions=1)
     return replace(prepared, signals=signals, settings=settings).run().equity
 
 

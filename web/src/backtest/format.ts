@@ -59,6 +59,12 @@ export const EXIT_LABELS: Record<ExitReason, string> = {
   max_hold: "持有到期",
   rank_out: "跌出排名",
   delisted: "下市出場",
+  atr_stop: "ATR 停損",
+  breakeven: "保本出場",
+  profit_lock: "鎖利",
+  atr_trail: "ATR 移動停損",
+  stale_exit: "久抱保本",
+  time_exit: "時間停損",
 };
 
 export type Trade = BacktestTrades["items"][number];

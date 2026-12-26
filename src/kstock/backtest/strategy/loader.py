@@ -26,9 +26,24 @@ from kstock.backtest.strategy.params import Parameter
 FILE_NAME = "strategy.py"
 METHODS = ("entry", "exit", "rank")
 REENTRY = ("after_reset", "immediate")
-# 出場設定的名稱就是內建出場積木的代號；值是那個積木唯一的參數
-SETTINGS: dict[str, tuple[str, Param]] = {
-    name: next(iter(block.params.items())) for name, block in REGISTRY.items() if block.setting
+
+
+@dataclass(frozen=True)
+class Setting:
+    """一個出場設定：內建出場積木 `block` 的參數 `key`。`name` 和 `block` 相同的是主設定，其餘是附屬參數。"""
+
+    name: str
+    block: str
+    key: str
+    param: Param
+
+    @property
+    def main(self) -> bool:
+        return self.name == self.block
+
+
+SETTINGS: dict[str, Setting] = {
+    name: Setting(name, block.id, key, block.params[key]) for block in REGISTRY.values() for key, name in block.setting_names.items()
 }
 _PLAIN = ("timeframe", "reentry", "ordered", *SETTINGS)
 _RESERVED = {*_PLAIN, *METHODS, "order"}
@@ -61,10 +76,27 @@ class Definition:
 
 def check_setting(name: str, value: object) -> int | float:
     """出場設定的型別與範圍，規則同內建積木。"""
-    inner, param = SETTINGS[name]
+    param = SETTINGS[name].param
     if param.type == "float" and isinstance(value, int | float) and not isinstance(value, bool) and value < 0:
         raise StrategyProblem(f"{name} 要寫正數，例如 {-value:g}；收到 {value:g}")
     return Parameter(param.type, param.default, param.min, param.max, param.step).check(name, value)
+
+
+def turned_off(name: str) -> None:
+    """只有主設定可以寫 `false`。"""
+    if not SETTINGS[name].main:
+        raise StrategyProblem(f"{name} 不能單獨停用；不要這種出場請寫 {SETTINGS[name].block} = false")
+
+
+def complete_exits(exits: Mapping[str, Any], off: set[str]) -> dict[str, Any]:
+    """補上附屬參數的預設值，順序固定。`off`：明確停用的主設定，它們的附屬參數一起不用。"""
+    out = {}
+    for name, setting in SETTINGS.items():
+        if setting.block in exits:
+            out[name] = exits.get(name, setting.param.default)
+        elif name in exits and setting.block not in off:
+            raise StrategyProblem(f"寫了 {name}，但沒有設定 {setting.block}，不會有作用；請一起設定 {setting.block}")
+    return out
 
 
 def check_order(ordered: list[tuple[str, str]], values: Mapping[str, Any]) -> None:
@@ -134,6 +166,9 @@ def _describe(path: Path, source: bytes, cls: type[Strategy]) -> Definition:
             raise StrategyProblem(f"參數不能叫 {name}，這個名稱另有用途")
         if not _NAME.fullmatch(name):
             raise StrategyProblem(f"參數名稱 {name} 只能用小寫英文、數字與底線，且以英文開頭")
+    for name in SETTINGS:
+        if members[name] is False:
+            turned_off(name)
     settings = {name: members[name] for name in SETTINGS if members[name] is not None and members[name] is not False}
     for name, value in settings.items():
         for each in value.candidates() if isinstance(value, Parameter) else [value]:

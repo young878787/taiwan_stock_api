@@ -24,7 +24,10 @@ from kstock.userstate.contract import (
 Count = Annotated[JsonInt, Field(ge=0)]
 Ratio = Annotated[float, Field(ge=0, le=1)]
 NonNegative = Annotated[float, Field(ge=0)]
-ExitReason = Literal["signal", "stop_loss", "take_profit", "trailing_stop", "max_hold", "rank_out", "delisted"]
+ExitReason = Literal[
+    "signal", "stop_loss", "take_profit", "trailing_stop", "max_hold", "rank_out", "delisted",
+    "atr_stop", "breakeven", "profit_lock", "atr_trail", "stale_exit", "time_exit",
+]
 Limitations = Annotated[list[str], Field(min_length=1)]
 
 

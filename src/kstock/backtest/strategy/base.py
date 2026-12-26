@@ -25,6 +25,19 @@ class Strategy:
     max_hold: Any = None  # 交易日
     rank_out: Any = None  # 跌出這個名次就賣，要搭配 rank
 
+    # 以下都在收盤判斷；沒有寫附屬參數時用註解裡的預設值
+    breakeven: Any = None  # 曾漲過這個幅度，之後收盤跌回保本線（含成本）就賣
+    stale_exit: Any = None  # 抱滿這麼多交易日、最高漲幅仍不到 stale_exit_gain，收盤一回到保本線就賣
+    stale_exit_gain: Any = None  # 0.05
+    profit_lock: Any = None  # 曾漲過這個幅度，之後收盤從最高價回落 profit_lock_trail 就賣
+    profit_lock_trail: Any = None  # 0.12
+    atr_stop: Any = None  # 收盤跌破「成本 − 倍數 × 訊號日 ATR」
+    atr_stop_days: Any = None  # 20
+    atr_trail: Any = None  # 收盤跌破「最高價 − 倍數 × 當日 ATR」
+    atr_trail_days: Any = None  # 20
+    time_exit: Any = None  # 抱滿這麼多交易日、獲利仍低於 time_exit_gain 就賣
+    time_exit_gain: Any = None  # 0.0
+
     ordered: list[tuple[str, str]] = []  # 參數的大小關係，例 [("fast", "slow")] 代表 fast 必須小於 slow
 
     def __setattr__(self, name: str, value: object) -> None:

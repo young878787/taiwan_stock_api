@@ -37,7 +37,8 @@ export interface FormValues {
 /** 鍵是契約裡的路徑（`entry.params.fast`、`filters.0.block`、`period.start`）；對不上欄位的放 `form`。 */
 export type Errors = Record<string, string>;
 
-export const MAX_BLOCKS = 8;
+export const MAX_FILTERS = 8;
+export const MAX_EXITS = 12;
 const SYMBOL = /^[0-9]{4}[0-9A-Z]{0,2}$/;
 
 /** 單檔 1 股、100 萬元；投組整張、1,000 萬元（計畫書 §8 Q5）。 */

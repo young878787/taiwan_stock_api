@@ -2067,7 +2067,13 @@
               "trailing_stop",
               "max_hold",
               "rank_out",
-              "delisted"
+              "delisted",
+              "atr_stop",
+              "breakeven",
+              "profit_lock",
+              "atr_trail",
+              "stale_exit",
+              "time_exit"
             ],
             "title": "Reason",
             "type": "string"
@@ -4506,7 +4512,7 @@
           "ordered": {
             "items": {
               "items": {
-                "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.[0-7]|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+                "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
                 "type": "string"
               },
               "maxItems": 2,
@@ -5907,7 +5913,7 @@
         "properties": {
           "also": {
             "items": {
-              "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.[0-7]|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+              "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
               "type": "string"
             },
             "maxItems": 8,
@@ -5915,7 +5921,7 @@
             "type": "array"
           },
           "path": {
-            "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.[0-7]|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
+            "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$",
             "title": "Path",
             "type": "string"
           },
@@ -6200,7 +6206,7 @@
             "items": {
               "$ref": "#/components/schemas/BlockCall"
             },
-            "maxItems": 8,
+            "maxItems": 12,
             "title": "Exits",
             "type": "array"
           },
@@ -6803,7 +6809,13 @@
                   "trailing_stop",
                   "max_hold",
                   "rank_out",
-                  "delisted"
+                  "delisted",
+                  "atr_stop",
+                  "breakeven",
+                  "profit_lock",
+                  "atr_trail",
+                  "stale_exit",
+                  "time_exit"
                 ],
                 "type": "string"
               },

@@ -1,5 +1,5 @@
 """回測第二版的參考實作：逐日、逐檔直譯計畫書 2.4 的 B1～B20（docs/plans 的 2026-12-25-backtest-v2），
-以及 2026-12-26-backtest-issues 新增的 B23（漲跌停）。
+以及 2026-12-26-backtest-issues 新增的 B23（漲跌停）、B24（收盤判斷的內建出場）。
 
 只用標準庫，不求效能。用途：產生 contracts/fixtures/backtest/ 的黃金樣本，並在測試與真實資料上核對
 `kstock.backtest.sim`。正式程式不得 import 本模組（rule: contract-tools-not-imported）。
@@ -7,7 +7,7 @@
 三個步驟：
 - `prepare(market)`：原始列 → 依交易日對齊的價格、復權因子、最後有價日、異常清單（B4、B5、B8、B9、B10）。
 - `limit_prices(panel, table)`：每檔每日的漲跌停價；不判定的格子為 None（B23）。`prepare` 已包含。
-- `simulate(panel, signals, settings)`：逐日撮合與記帳（B1～B3、B6、B7、B11～B20、B23）。
+- `simulate(panel, signals, settings)`：逐日撮合與記帳（B1～B3、B6、B7、B11～B20、B23、B24）。
 - `summarise(...)`：計畫書 2.5 的指標。
 
 每個交易日的順序（先後會影響現金，屬於契約）：
@@ -22,7 +22,8 @@ from datetime import date
 
 RELISTED_AFTER = 250  # 連續缺席超過這麼多交易日，前後視為不同的證券
 DELISTED_AFTER = 20  # 距資料末端缺席這麼多交易日以上，視為下市
-BLOCKING = ("stop_loss", "take_profit", "trailing_stop", "max_hold")  # 出場後進場條件要先消失過
+CLOSE_EXITS = ("atr_stop", "breakeven", "profit_lock", "atr_trail", "stale_exit", "time_exit")  # 收盤判斷的內建出場，依判斷順序
+BLOCKING = ("stop_loss", "take_profit", "trailing_stop", *CLOSE_EXITS, "max_hold")  # 出場後進場條件要先消失過
 
 
 # ---------------------------------------------------------------- 價格整理
@@ -187,6 +188,29 @@ def limit_prices(panel: dict, table: dict) -> dict:
     return out
 
 
+# ---------------------------------------------------------------- 平均真實區間（B24）
+
+
+def average_true_range(panel: dict, n: int) -> list[list]:
+    """每檔每日最近 n 個有價日真實區間的簡單平均，用復權價；前一個收盤也要有，所以第 n＋1 個有價日才有值。"""
+    out = []
+    for j in range(len(panel["symbols"])):
+        ranges: list[float] = []
+        column: list = [None] * len(panel["sessions"])
+        before = None
+        for t in range(len(column)):
+            if panel["close"][j][t] is None:
+                continue
+            high, low, close = (panel[name][j][t] * panel["factor"][j][t] for name in ("high", "low", "close"))
+            if before is not None:
+                ranges.append(max(high, before) - min(low, before))
+            before = close
+            if len(ranges) >= n:
+                column[t] = math.fsum(ranges[-n:]) / n
+        out.append(column)
+    return out
+
+
 # ---------------------------------------------------------------- 撮合與記帳
 
 
@@ -202,6 +226,7 @@ class _Book:
         self.unfilled: list[dict] = []
         self.last_fail: dict[int, int] = {}
         self.signals_seen = 0
+        self.atr = {name: average_true_range(panel, settings[f"{name}_days"]) for name in ("atr_stop", "atr_trail") if settings[name] is not None}
 
     def rates(self, j: int, t: int) -> tuple[float, float]:
         """（手續費率, 證交稅率），依類別與成交日（B16）。"""
@@ -283,12 +308,16 @@ class _Book:
 
     # ── 賣 ──
 
-    def sell(self, trade: dict, t: int, raw: float, reason: str) -> None:
+    def sale(self, trade: dict, t: int, raw: float) -> tuple[float, float, float, float, float]:
+        """這時賣掉的（成交價, 股數, 金額, 手續費, 證交稅）。"""
         price = raw * (1.0 - self.s["slippage"])
         shares = self.shares_at(trade, t)
         rate, tax_rate = self.rates(trade["j"], t)
         amount = shares * price
-        commission, tax = max(self.s["min_commission_twd"], amount * rate), amount * tax_rate
+        return price, shares, amount, max(self.s["min_commission_twd"], amount * rate), amount * tax_rate
+
+    def sell(self, trade: dict, t: int, raw: float, reason: str) -> None:
+        price, shares, amount, commission, tax = self.sale(trade, t, raw)
         self.cash += amount - commission - tax
         trade.update(
             exit_t=t,
@@ -361,6 +390,34 @@ class _Book:
             elif not trade["pending"]:  # 觸發了卻鎖在跌停：轉成待賣；原本就在待賣的維持原因與成交時點
                 trade.update(pending=reason, stuck_t=t, delayed=trade["delayed"] + 1)
 
+    def judge(self, trade: dict, t: int) -> str | None:
+        """B24：收盤判斷的內建出場。成本是含滑價的買價，最高價含當日高點，都以復權價比較；天數含停牌日。"""
+        s, j = self.s, trade["j"]
+        raw, factor = self.p["close"][j][t], self.p["factor"][j]
+        if raw is None:
+            return None
+        price, cost = raw * factor[t], trade["entry_price"] * factor[trade["entry_t"]]
+        best, held = trade["peak"] / cost - 1.0, t - trade["entry_t"]
+        _, _, amount, commission, tax = self.sale(trade, t, raw)
+        received, paid = amount - commission - tax, trade["entry_amount"] + trade["entry_cost"]  # 相等就是保本線
+        if s["atr_stop"] is not None:
+            risk = self.atr["atr_stop"][j][trade["signal_t"]]
+            if risk is not None and price <= cost - s["atr_stop"] * risk:
+                return "atr_stop"
+        if s["breakeven"] is not None and best >= s["breakeven"] and received <= paid:
+            return "breakeven"
+        if s["profit_lock"] is not None and best >= s["profit_lock"] and price <= trade["peak"] * (1.0 - s["profit_lock_trail"]):
+            return "profit_lock"
+        if s["atr_trail"] is not None:
+            risk = self.atr["atr_trail"][j][t]
+            if risk is not None and price <= trade["peak"] - s["atr_trail"] * risk:
+                return "atr_trail"
+        if s["stale_exit"] is not None and held >= s["stale_exit"] and best < s["stale_exit_gain"] and received >= paid:
+            return "stale_exit"
+        if s["time_exit"] is not None and held >= s["time_exit"] and price < cost * (1.0 + s["time_exit_gain"]):
+            return "time_exit"
+        return None
+
     def delist(self, t: int) -> None:
         """B7：最後有價日以收盤價強制出場。"""
         for trade in list(self.held):
@@ -396,6 +453,9 @@ class _Book:
                 and j not in busy
                 and j not in self.blocked
             ]
+        for trade in self.held:  # 每個交易日收盤都判斷，不限訊號日
+            if not trade["pending"]:
+                trade["pending"] = self.judge(trade, t)
         if self.s["max_hold"] is not None:
             for trade in self.held:
                 if not trade["pending"] and t - trade["entry_t"] >= self.s["max_hold"]:

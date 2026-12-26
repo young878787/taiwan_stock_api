@@ -128,6 +128,7 @@ PEEKS = {
     "出場讀隔天": entry_only("data['close'] > 1") + "\n    def exit(self, data):\n        return np.roll(data['low'], -1, axis=0) < data['close'] * 0.98\n",
     "讀隔天的大盤": entry_only("np.roll(data.market, -1, axis=0) > data.market"),
     "同產業全期平均": entry_only("data['close'] > np.nanmean(ta.group_mean(data['close'], data.industry, data.members), axis=0)"),
+    "ATR 讀隔天": entry_only("data['close'] > 1") + "\n    def exit(self, data):\n        return np.roll(ta.atr(data['high'], data['low'], data['close'], 5), -1, axis=0) > data['close'] * 0.03\n",
     "排名讀隔天": entry_only("data['close'] > 1") + "\n    def rank(self, data):\n        return np.roll(data['close'], -1, axis=0) / data['close']\n",
 }
 
@@ -164,6 +165,13 @@ def test_honest_strategies_pass_without_hanging(evaluator, tmp_path, timeframe, 
     _, found = within(60, lambda: inspected(loaded(tmp_path, HONEST.format(timeframe=timeframe)), evaluator, universe))
     assert found.fields["entry"] == ["close", "volume", "foreign_net"]
     assert found.fields["rank"] == ["trust_net", "market_cap"]
+
+
+@pytest.mark.parametrize("timeframe", ["1d", "1w"])
+def test_atr_passes_the_peeking_check(evaluator, tmp_path, timeframe):
+    body = entry_only("data['close'] > ta.lag(data['close'], 1) + 0.2 * ta.atr(data['high'], data['low'], data['close'], 5)", f"timeframe = '{timeframe}'")
+    _, found = inspected(loaded(tmp_path, body), evaluator)
+    assert set(found.fields["entry"]) == {"close", "high", "low"}
 
 
 # ---------------------------------------------------------------- 大盤與產業

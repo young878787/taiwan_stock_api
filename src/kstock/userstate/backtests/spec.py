@@ -64,14 +64,14 @@ class StrategySpec(ContractModel):
     entry: BlockCall
     filters: Annotated[list[BlockCall], Field(max_length=8)] = Field(default_factory=list)
     ranking: BlockCall | None = None
-    exits: Annotated[list[BlockCall], Field(max_length=8)] = Field(default_factory=list)
+    exits: Annotated[list[BlockCall], Field(max_length=12)] = Field(default_factory=list)
     portfolio: PortfolioSpec = Field(default_factory=PortfolioSpec)
     execution: ExecutionSpec = Field(default_factory=ExecutionSpec)
     cost: CostSpecV2 = Field(default_factory=CostSpecV2)
     capital_twd: Annotated[float, Field(ge=1000, le=1e12)] = 1_000_000.0
 
 
-_PATH = r"^(entry|ranking|universe|filters\.[0-7]|exits\.[0-7]|portfolio)\.[a-z][a-z0-9_]{0,40}$"
+_PATH = r"^(entry|ranking|universe|filters\.[0-7]|exits\.([0-9]|1[01])|portfolio)\.[a-z][a-z0-9_]{0,40}$"
 
 
 SpecPath = Annotated[str, Field(pattern=_PATH)]

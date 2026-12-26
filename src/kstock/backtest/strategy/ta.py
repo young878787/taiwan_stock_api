@@ -12,7 +12,7 @@ import numpy as np
 
 from kstock.backtest.blocks import kernels
 
-__all__ = ["cross_mean", "cross_rank", "ema", "group_mean", "group_rank", "highest", "lag", "latch", "lowest", "mean", "rsi", "streak", "total"]
+__all__ = ["atr", "cross_mean", "cross_rank", "ema", "group_mean", "group_rank", "highest", "lag", "latch", "lowest", "mean", "rsi", "streak", "total"]
 
 
 def _matrix(x: np.ndarray, dtype: type = np.float64) -> np.ndarray:
@@ -47,6 +47,11 @@ def mean(x: np.ndarray, n: int) -> np.ndarray:
 def total(x: np.ndarray, n: int) -> np.ndarray:
     """最近 n 根的加總。"""
     return kernels.total(_matrix(x), _days(n))
+
+
+def atr(high: np.ndarray, low: np.ndarray, close: np.ndarray, n: int) -> np.ndarray:
+    """平均真實區間：最近 n 根的簡單平均，單位是價格；除以收盤就是波動幅度。"""
+    return kernels.atr(_matrix(high), _matrix(low), _matrix(close), _days(n))
 
 
 def rsi(x: np.ndarray, n: int) -> np.ndarray:

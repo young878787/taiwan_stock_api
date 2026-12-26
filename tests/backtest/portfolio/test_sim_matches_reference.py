@@ -1,4 +1,4 @@
-"""V1：Numba 核心與參考實作逐筆、逐日相同——黃金樣本，加上 200 組隨機市場。"""
+"""V1：Numba 核心與參考實作逐筆、逐日相同——黃金樣本，加上 400 組隨機市場。"""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from portfolio_support import CONTRACTS, golden
 import backtest_ref
 
 from kstock.backtest import sim
+from kstock.backtest.blocks import kernels
 from kstock.backtest.sim import metrics
 from kstock.backtest.sim.core import NONE, REASONS, UNFILLED
 from kstock.backtest.sim.limits import limit_prices
@@ -53,9 +54,10 @@ def run_core(panel: dict, signals: dict, settings: dict) -> tuple[sim.Outcome, d
         leave=_flags(signals["exit"]),
         pool=_flags(signals["pool"]),
         score=np.ascontiguousarray(_floats(signals["score"])),
+        **_risks(panel, settings),
     )
     names = ("capital_twd", "max_positions", "reentry", "execution", "lot", "slippage", "min_commission_twd", "stop_loss",
-             "take_profit", "trailing_stop", "max_hold", "rank_out", "price_limits")
+             "take_profit", "trailing_stop", "max_hold", "rank_out", "price_limits", *backtest_ref.CLOSE_EXITS, "profit_lock_trail", "stale_exit_gain", "time_exit_gain")
     chosen = sim.Settings(**{name: settings[name] for name in names})
     outcome = sim.run(market, given, chosen, 0, len(days) - 1, discount=settings["commission_discount"], limits=_limits(panel, days))
     capital = settings["capital_twd"]
@@ -66,6 +68,17 @@ def run_core(panel: dict, signals: dict, settings: dict) -> tuple[sim.Outcome, d
         "yearly": metrics.periods(days, outcome.equity, capital, monthly=False),
         "monthly": metrics.periods(days, outcome.equity, capital, monthly=True),
     }
+
+
+def _risks(panel: dict, settings: dict) -> dict[str, np.ndarray]:
+    """正式程式算的 ATR，要和參考實作相同。"""
+    high, low, close = (_floats(panel[name]) * _floats(panel["factor"]) for name in ("high", "low", "close"))
+    out = {}
+    for name in ("atr_stop", "atr_trail"):
+        if settings[name] is not None:
+            out[name] = kernels.atr(high, low, close, settings[f"{name}_days"])
+            np.testing.assert_allclose(out[name], _floats(backtest_ref.average_true_range(panel, settings[f"{name}_days"])), rtol=1e-9, atol=1e-9)
+    return out
 
 
 def _limits(panel: dict, days: list[date]) -> tuple[np.ndarray, np.ndarray]:
@@ -198,13 +211,14 @@ def _random_market(rng: random.Random, sessions: list[str]) -> tuple[dict, dict]
 
 @pytest.mark.parametrize("batch", range(10))
 def test_random_markets(batch):
-    """200 組（每批 20 組）：設定也隨機；固定種子，失敗可重現。"""
+    """400 組（每批 40 組）：設定也隨機；固定種子，失敗可重現。"""
     sessions = golden()["commission_and_tax"]["market"]["sessions"]
     start = date.fromisoformat(sessions[0]).toordinal()
     sessions = [date.fromordinal(start + i).isoformat() for i in range(90)]
     costs = _load("cost_schedule.json")["entries"]
-    trades, seen = 0, dict.fromkeys(("limit_up", "delayed", "stop_delayed"), 0)
-    for case in range(20):
+    trades, seen = 0, dict.fromkeys(("limit_up", "delayed", "stop_delayed", "judged_delayed"), 0)
+    reasons: set[str] = set()
+    for case in range(40):
         rng = random.Random(1000 * batch + case)
         panel, signals = _random_market(rng, sessions)
         settings = {
@@ -222,8 +236,23 @@ def test_random_markets(batch):
             "max_hold": rng.choice([None, 1, 7]),
             "rank_out": rng.choice([None, 1, 3]),
             "price_limits": rng.random() < 0.6,
+            "atr_stop": rng.choice([None, None, 1.0, 2.0]),
+            "atr_stop_days": rng.choice([1, 3, 10]),
+            "breakeven": rng.choice([None, 0.03, 0.08]),
+            "profit_lock": rng.choice([None, None, 0.08]),
+            "profit_lock_trail": 0.04,
+            "atr_trail": rng.choice([None, None, 1.0, 2.0]),
+            "atr_trail_days": rng.choice([2, 5]),
+            "stale_exit": rng.choice([None, None, 3]),
+            "stale_exit_gain": 0.06,
+            "time_exit": rng.choice([None, None, 5]),
+            "time_exit_gain": rng.choice([0.0, 0.02]),
             "costs": costs,
         }
+        if rng.random() < 0.5:  # 有一半的情況不讓其他出場搶先，才碰得到收盤判斷的出場
+            settings |= dict.fromkeys(("stop_loss", "take_profit", "trailing_stop", "max_hold", "rank_out"))
+            settings["price_limits"] = True
+            signals["exit"] = [[0] * len(sessions) for _ in signals["exit"]]
         outcome, summary = run_core(panel, signals, settings)
         expected = backtest_ref.simulate(panel, signals, settings)
         expected |= backtest_ref.summarise(panel, expected, settings["capital_twd"])
@@ -232,10 +261,13 @@ def test_random_markets(batch):
         seen["limit_up"] += expected["orders"]["unfilled_limit_up"]
         seen["delayed"] += expected["orders"]["delayed_limit_down"]
         seen["stop_delayed"] += sum(t["delayed"] > 0 and t["exit_reason"] in ("stop_loss", "trailing_stop") for t in expected["trades"])
+        seen["judged_delayed"] += sum(t["delayed"] > 0 and t["exit_reason"] in backtest_ref.CLOSE_EXITS for t in expected["trades"])
+        reasons |= {t["exit_reason"] for t in expected["trades"]}
         # V3：記帳守恆
         assert math.fsum(outcome.trades["profit"]) == pytest.approx(outcome.equity[-1] - settings["capital_twd"], abs=0.01)
     assert trades > 100
-    assert all(seen.values()), seen  # 每一批都真的碰到漲停沒買到、跌停延後、停損遇到跌停
+    assert all(seen.values()), seen  # 每一批都真的碰到漲停沒買到、跌停延後、停損與保本等出場遇到跌停
+    assert reasons >= {*backtest_ref.CLOSE_EXITS, "signal", "max_hold"}, reasons
 
 
 def test_cost_schedule_must_cover_the_period():

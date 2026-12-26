@@ -162,6 +162,12 @@ def lag(x: np.ndarray, n: int) -> np.ndarray:
     return _lag(_rows(x), n).T
 
 
+def atr(high: np.ndarray, low: np.ndarray, close: np.ndarray, n: int) -> np.ndarray:
+    """平均真實區間（簡單平均）；需要前一個收盤，所以第 n＋1 根才有值。"""
+    before = lag(close, 1)
+    return mean(np.maximum(high, before) - np.minimum(low, before), n)
+
+
 def rsi(x: np.ndarray, n: int) -> np.ndarray:
     """Wilder RSI；漲跌都為 0 時為 50。"""
     change = x - lag(x, 1)

@@ -90,6 +90,9 @@ def test_single_symbol_runs_compare_with_holding_it(tmp_path):
     done = engine.execute("backtest", spec, lambda *_: None, threading.Event())
     held = done.result["metrics"]["buy_and_hold"]
     # 買進持有＝「任何時候都成立」的進場、不出場，應與直接這樣設定的策略相同
+    # 對照不能套用策略的任何出場，新增出場時也一樣
+    judged = strategy(exits=[{"block": name, "params": {}} for name in ("breakeven", "stale_exit", "profit_lock", "atr_stop", "atr_trail", "time_exit")])
+    assert engine.execute("backtest", resolved(judged), lambda *_: None, threading.Event()).result["metrics"]["buy_and_hold"] == held
     always = resolved(strategy(entry={"block": "always", "params": {}}, exits=[]))
     direct = engine.execute("backtest", always, lambda *_: None, threading.Event())
     assert held["total_return"] == pytest.approx(direct.result["metrics"]["net"]["total_return"], rel=1e-12)
