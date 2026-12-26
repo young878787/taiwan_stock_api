@@ -126,6 +126,10 @@ PEEKS = {
     "全期平均標準化": entry_only("data['close'] > np.nanmean(data['close'], axis=0)"),
     "週線讀下一週收盤": entry_only("np.roll(data['close'], -1, axis=0) > data['close']", "timeframe = '1w'"),
     "出場讀隔天": entry_only("data['close'] > 1") + "\n    def exit(self, data):\n        return np.roll(data['low'], -1, axis=0) < data['close'] * 0.98\n",
+    "讀隔天的大盤": entry_only("np.roll(data.market, -1, axis=0) > data.market"),
+    "同產業全期平均": entry_only("data['close'] > np.nanmean(ta.group_mean(data['close'], data.industry, data.members), axis=0)"),
+    "ATR 讀隔天": entry_only("data['close'] > 1") + "\n    def exit(self, data):\n        return np.roll(ta.atr(data['high'], data['low'], data['close'], 5), -1, axis=0) > data['close'] * 0.03\n",
+    "權重讀隔天": entry_only("data['close'] > 1") + "\n    def weight(self, data):\n        return np.roll(data['close'], -1, axis=0) / data['close']\n",
     "排名讀隔天": entry_only("data['close'] > 1") + "\n    def rank(self, data):\n        return np.roll(data['close'], -1, axis=0) / data['close']\n",
 }
 
@@ -162,6 +166,74 @@ def test_honest_strategies_pass_without_hanging(evaluator, tmp_path, timeframe, 
     _, found = within(60, lambda: inspected(loaded(tmp_path, HONEST.format(timeframe=timeframe)), evaluator, universe))
     assert found.fields["entry"] == ["close", "volume", "foreign_net"]
     assert found.fields["rank"] == ["trust_net", "market_cap"]
+
+
+@pytest.mark.parametrize("timeframe", ["1d", "1w"])
+def test_atr_passes_the_peeking_check(evaluator, tmp_path, timeframe):
+    body = entry_only("data['close'] > ta.lag(data['close'], 1) + 0.2 * ta.atr(data['high'], data['low'], data['close'], 5)", f"timeframe = '{timeframe}'")
+    _, found = inspected(loaded(tmp_path, body), evaluator)
+    assert set(found.fields["entry"]) == {"close", "high", "low"}
+
+
+# ---------------------------------------------------------------- 大盤與產業
+
+GROUPED = """
+class S(Strategy):
+    timeframe = "{timeframe}"
+
+    def entry(self, data):
+        up = data.market > ta.mean(data.market, 5)
+        return up & (data["close"] >= ta.group_mean(data["close"], data.industry, data.members)) & data.members
+
+    def rank(self, data):
+        return -ta.group_rank(data["close"], data.industry, data.members)
+"""
+
+
+@pytest.mark.parametrize("timeframe", ["1d", "1w", "1mo"])
+def test_market_and_industry_pass_the_peeking_check(evaluator, tmp_path, timeframe):
+    converted, found = inspected(loaded(tmp_path, GROUPED.format(timeframe=timeframe)), evaluator, TOP)
+    assert found.fields == {"entry": ["close", "market", "industry"], "rank": ["close", "industry"]}
+    converted.seal(found.fields)
+    assert converted.block("entry").available == "close", "盤後定價撮合時大盤已收盤，可以用"
+
+
+@pytest.mark.parametrize("timeframe", ["1d", "1w"])
+def test_market_is_the_index_on_every_column(evaluator, tmp_path, timeframe):
+    seen = {}
+    converted = Converted(loaded(tmp_path, entry_only("data['close'] > 0", f"timeframe = '{timeframe}'")), ALL)
+    view = View(evaluator.panel, np.array([0, 3, 5]), timeframe)
+
+    def look(data):
+        seen.update(market=data.market, industry=data.industry, close=data["close"])
+        return data["close"] > 0
+
+    converted.definition.cls.entry = lambda self, data: look(data)
+    compute(converted.block("entry"), view, {})
+    line = evaluator.panel.benchmark[view.signal_rows]
+    assert seen["market"].shape == seen["close"].shape and np.isfinite(line).any()
+    for column in seen["market"].T:
+        np.testing.assert_array_equal(column, line)
+    assert seen["industry"].tolist() == [evaluator.panel.industries[c] for c in (0, 3, 5)]
+    for given in seen.values():
+        with pytest.raises(ValueError, match="read-only"):
+            given[0] = given[1]
+
+
+@pytest.mark.parametrize("name", ["market", "industry"])
+def test_market_and_industry_are_not_read_like_columns(evaluator, tmp_path, name):
+    with pytest.raises(StrategyProblem, match=f"{name} 要寫成 data.{name}"):
+        inspected(loaded(tmp_path, entry_only(f"data['{name}'] > 0")), evaluator)
+
+
+def test_group_mean_and_rank_stay_inside_the_group():
+    x = np.array([[3.0, 1.0, 8.0, 9.0, 4.0], [2.0, 2.0, np.nan, 1.0, 7.0]])
+    member = np.array([[True, True, True, False, True], [True, True, True, True, True]])
+    groups = np.array(["甲", "甲", "乙", "乙", "丙"])
+    np.testing.assert_array_equal(ta.group_mean(x, groups, member), [[2, 2, 8, 8, 4], [2, 2, 1, 1, 7]])
+    np.testing.assert_array_equal(ta.group_rank(x, groups, member), [[1, 2, 1, np.nan, 1], [1, 2, np.nan, 1, 1]])
+    with pytest.raises(TypeError, match=r"data\.industry"):
+        ta.group_mean(x, x, member)
 
 
 # ---------------------------------------------------------------- V5b 名單

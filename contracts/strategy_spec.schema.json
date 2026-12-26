@@ -75,9 +75,21 @@
       "default": null,
       "description": "名額不足時先買誰；null＝依代碼順序"
     },
+    "weight": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/block"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "每檔金額的倍數，取訊號日的值：1＝平均分配的一份；沒有值或 ≤ 0 不買。null＝平均分配。沒有內建積木，只由 kbt 的策略產生"
+    },
     "exits": {
       "type": "array",
-      "maxItems": 8,
+      "maxItems": 12,
       "items": {
         "$ref": "#/$defs/block"
       },
@@ -95,6 +107,20 @@
           "maximum": 200,
           "default": 1,
           "description": "最多同時持有幾檔；每檔金額＝成交當時權益 ÷ 這個數字"
+        },
+        "max_weight": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "單檔買進金額（含手續費）占成交當時權益的上限；要搭配 weight。null＝不另設上限"
         },
         "reentry": {
           "enum": [
@@ -135,6 +161,11 @@
           "maximum": 200,
           "default": 0,
           "description": "單邊滑價（基點）：買進加、賣出減"
+        },
+        "price_limits": {
+          "type": "boolean",
+          "default": false,
+          "description": "模擬漲跌停：成交價在漲停就不買，在跌停就順延到下一個成交時點再賣；只判定普通股"
         }
       },
       "default": {}

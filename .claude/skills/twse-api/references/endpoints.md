@@ -58,6 +58,8 @@
 | 用途 | 端點與參數 | 歷史深度 | 備註 |
 |---|---|---|---|
 | 全市場重大訊息（依日期） | `GET https://mopsov.twse.com.tw/mops/web/ajax_t51sb10?encodeURIComponent=1&firstin=true&id=&key=&TYPEK=&Stp=4&go=false&COMPANY_ID=&r1=1&KIND=L&CODE=&keyWord=&year=<民國年>&month1=<月>&begin_day=<日>&end_day=<日>` | 2001、2008、2024 年都查得到 | HTML，不是 JSON；`KIND=L` 上市、`O` 上櫃；結果分頁：**加 `PCount=100` 與 `pagenum=N`，抓到列數 < `PCount` 為止**（2026-12-22 實測）；每筆有「詳細資料」可再查全文（`ajax_t05st01`） |
+| 月營收彙總報表（2008～2012） | `GET https://mopsov.twse.com.tw/nas/t21/{sii,otc}/t21sc03_<民國年>_<月>.html` | 2008-01 起 | HTML（cp950）；電子業在大類與細類各列一次；少數列漏 `</tr>`；單位**千元**；`kstock.adapters.monthly_revenue` |
+| 月營收彙總報表（2013 起） | `GET https://mopsov.twse.com.tw/server-java/FileDownLoad?step=9&functionName=show_file2&filePath=/t21/{sii,otc}/&fileName=t21sc03_<民國年>_<月>.csv` | 2013-01 起 | CSV（UTF-8，14 欄）；單位**千元**；沒有資料的月份只有欄名；**歷史報表會拿掉後來下市的公司，也沒有各公司公告日**（2026-12-26 實測）；同上 |
 | 當日上市重大訊息 | `GET https://openapi.twse.com.tw/v1/opendata/t187ap04_L` | 只有當日 | JSON：出表日期、發言日期、發言時間、公司代號、公司名稱、`主旨 `（**欄名尾端有空白**）、符合條款、事實發生日、說明 |
 
 ## 三、候選（尚未實測；路徑與欄位僅供起點）

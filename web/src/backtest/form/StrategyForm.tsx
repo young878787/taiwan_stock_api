@@ -3,7 +3,7 @@ import type { ComponentChildren } from "preact";
 
 import type { StrategyCatalog } from "../../data";
 import { BlockEditor, SelectField, TextField } from "./fields";
-import { blocksOf, defaultBlock, MAX_BLOCKS, tooLate, withUniverse, type BlockValue, type Errors, type FormValues, type Preset } from "./spec";
+import { blocksOf, defaultBlock, MAX_EXITS, MAX_FILTERS, tooLate, withUniverse, type BlockValue, type Errors, type FormValues, type Preset } from "./spec";
 
 export interface StrategyFormProps {
   catalog: StrategyCatalog;
@@ -79,7 +79,7 @@ export function StrategyFields({ catalog, values, errors, preset, onChange }: St
       </Group>
       <Group title="過濾" note="全部成立才買；不加也可以。">
         {list("filters", "filter", "過濾條件")}
-        {values.filters.length < MAX_BLOCKS && (
+        {values.filters.length < MAX_FILTERS && (
           <button type="button" onClick={() => set({ filters: [...values.filters, defaultBlock(catalog, "filter", "min_turnover")] })}>
             加過濾條件
           </button>
@@ -104,7 +104,7 @@ export function StrategyFields({ catalog, values, errors, preset, onChange }: St
       </Group>
       <Group title="出場" note="任一成立就賣；一個都不加就抱到期末。">
         {list("exits", "exit", "出場條件")}
-        {nextExit && values.exits.length < MAX_BLOCKS && (
+        {nextExit && values.exits.length < MAX_EXITS && (
           <button type="button" onClick={() => set({ exits: [...values.exits, defaultBlock(catalog, "exit", nextExit.id)] })}>
             加出場條件
           </button>
@@ -152,6 +152,16 @@ export function StrategyFields({ catalog, values, errors, preset, onChange }: St
             error={errors["execution.slippage_bps"]}
             hint="1 基點＝0.01%；買進加、賣出減"
             onInput={(slippageBps) => set({ slippageBps })}
+          />
+          <SelectField
+            label="漲跌停"
+            value={values.priceLimits}
+            error={errors["execution.price_limits"]}
+            options={[
+              { value: "off", title: "不模擬：觸發就成交" },
+              { value: "on", title: "漲停不買、跌停延後賣" },
+            ]}
+            onSelect={(priceLimits) => set({ priceLimits })}
           />
           <TextField label="手續費折數（2.8 折填 0.28）" value={values.discount} error={errors["cost.commission_discount"]} onInput={(discount) => set({ discount })} />
           <TextField label="最低手續費（元）" value={values.minCommission} error={errors["cost.min_commission_twd"]} onInput={(minCommission) => set({ minCommission })} />

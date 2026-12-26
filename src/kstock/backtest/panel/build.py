@@ -12,7 +12,8 @@ from datetime import date
 import numpy as np
 import polars as pl
 
-from kstock.backtest.panel.fields import FIELDS, PRICES
+from kstock.backtest.panel import industry, revenue
+from kstock.backtest.panel.fields import ATTRIBUTES, FIELDS, PRICES
 from kstock.backtest.panel.model import FloatMatrix, Panel
 from kstock.config.settings import Settings
 from kstock.quality import price_jumps
@@ -64,6 +65,11 @@ def _years(store: ParquetStore, table: str, schema: dict[str, pl.DataType]) -> I
         yield pl.read_parquet(path, columns=list(schema)).select(pl.col(n).cast(t) for n, t in schema.items())
 
 
+def _all(store: ParquetStore, table: str, schema: dict[str, pl.DataType]) -> pl.DataFrame:
+    """小表整張讀進來；還沒有資料時是空表。"""
+    return pl.concat([pl.DataFrame(schema=schema), *_years(store, table, schema)])
+
+
 class _Grid:
     """（日期, 代碼）→ 矩陣座標。"""
 
@@ -95,8 +101,7 @@ def _axes(store: ParquetStore, index: pl.DataFrame) -> _Grid:
 
 def _index(store: ParquetStore) -> pl.DataFrame:
     schema = {"index_id": pl.Utf8, "date": pl.Date, "close": pl.Float64}
-    frame = pl.concat([pl.DataFrame(schema=schema), *_years(store, "index_daily", schema)])
-    return frame.filter((pl.col("index_id") == BENCHMARK_ID) & pl.col("close").is_finite() & (pl.col("close") > 0))
+    return _all(store, "index_daily", schema).filter((pl.col("index_id") == BENCHMARK_ID) & pl.col("close").is_finite() & (pl.col("close") > 0))
 
 
 def _prices(store: ParquetStore, grid: _Grid) -> tuple[dict[str, FloatMatrix], np.ndarray, np.ndarray]:
@@ -178,10 +183,9 @@ def _final_days(close: FloatMatrix, listed: np.ndarray) -> np.ndarray:
 
 
 def _jumps(
-    grid: _Grid, close: FloatMatrix, factor: FloatMatrix, listed: np.ndarray, columns: np.ndarray, settings: Settings
+    grid: _Grid, close: FloatMatrix, factor: FloatMatrix, listed: np.ndarray, columns: np.ndarray, limits: price_jumps.PriceLimits
 ) -> pl.DataFrame:
     """B10。先用單日上限粗篩，只把有嫌疑的標的交給 `price_jumps`（規則只有那一份）。"""
-    limits = price_jumps.load_price_limits(settings.contracts_dir)
     single = grid.rows.select(limits.rate(pl.col("date")).alias("rate"))["rate"].to_numpy() + limits.tolerance
     suspects = []
     for c in columns:
@@ -224,7 +228,8 @@ def _build(store: ParquetStore, version: str, settings: Settings) -> Panel:
     events = _events(store)
     located = _located(events, grid)
     factor = _factors(located, grid.shape)
-    jumps = _jumps(grid, prices["close"], factor, listed, np.flatnonzero(common), settings)
+    limits = price_jumps.load_price_limits(settings.contracts_dir)
+    jumps = _jumps(grid, prices["close"], factor, listed, np.flatnonzero(common), limits)
     placed, r, c = grid.locate(jumps)
     for row, col, change in zip(r, c, placed["return"], strict=True):
         factor[row:, col] *= 1.0 / (1.0 + change)
@@ -237,6 +242,7 @@ def _build(store: ParquetStore, version: str, settings: Settings) -> Panel:
         names=[name or symbol for symbol, name in info.select("symbol", "name").iter_rows()],
         categories=categories,
         common=common,
+        industries=industry.industries(symbols, dict(info.select("symbol", "industry").iter_rows()), _all(store, "monthly_revenue", industry.SCHEMA)),
         **prices,
         factor=factor,
         listed=listed,
@@ -245,6 +251,7 @@ def _build(store: ParquetStore, version: str, settings: Settings) -> Panel:
         benchmark=benchmark,
         excluded=excluded,
         jumps=jumps,
+        limits=limits,
         event_span=(events["ex_date"].min(), events["ex_date"].max()) if events.height else None,
         loader=lambda panel, name: _load_extra(store, grid, panel, name),
     )
@@ -254,11 +261,16 @@ def _build(store: ParquetStore, version: str, settings: Settings) -> Panel:
 
 
 def _load_extra(store: ParquetStore, grid: _Grid, panel: Panel, name: str) -> dict[str, FloatMatrix]:
-    if name not in FIELDS or name in PRICES:
+    if name not in FIELDS or name in PRICES or name in ATTRIBUTES:
         raise KeyError(name)
     table = FIELDS[name].table
     try:
-        loaded = _market_cap(store, grid, panel) if table == "issued_shares" else _table(store, grid, panel, table)
+        if table == "issued_shares":
+            loaded = _market_cap(store, grid, panel)
+        elif table == "monthly_revenue":
+            loaded = revenue.daily_fields(_all(store, table, revenue.SCHEMA), grid.rows["date"], grid.cols, panel.listed)
+        else:
+            loaded = _table(store, grid, panel, table)
     except FileNotFoundError as exc:
         raise StalePanel(str(exc)) from exc
     if store.data_version() != panel.data_version:

@@ -1,16 +1,35 @@
 {
   "schema_version": 1,
-  "verified_on": "2026-12-25",
+  "verified_on": "2026-12-26",
   "notes": [
-    "只用來判定異常價格（回測邊界契約 B10），不模擬漲跌停能不能成交。",
+    "兩個用途：判定異常價格（回測邊界契約 B10）；設定開啟 execution.price_limits 時，推算漲跌停價，判斷買不買得到、賣不賣得掉（B23）。",
     "依交易日取 effective_from ≤ 日期 ≤ effective_to 的區段；只適用普通股。ETF 可能含國外成分股而沒有漲跌幅限制，從現有資料分辨不出來，一律不判定。",
     "有掛牌但沒有成交的日子，漲跌基準仍會跟著買賣揭示價移動，所以相隔 n 個掛牌日的兩個成交價之間，容許逐日複合 n 次。停牌（沒有掛牌）的日子不計。",
-    "tolerance 吸收平盤價取檔位的捨入差；超過才算「未解釋的價格跳動」。"
+    "tolerance 吸收平盤價取檔位的捨入差；超過才算「未解釋的價格跳動」。推算漲跌停價時不使用。",
+    "ticks 是股票的升降單位：steps 由低到高，價格小於 below 就用該檔的 tick，最後一檔的 below 為 null。漲停價向下、跌停價向上取檔位，除權息參考價取最接近的檔位。"
   ],
   "tolerance": 0.015,
   "new_listing": {"no_limit_days": 5, "effective_from": "2005-03-01", "basis": "新上市（櫃）普通股掛牌後前 5 個交易日無漲跌幅限制"},
   "entries": [
     {"effective_from": "2008-01-01", "effective_to": "2015-05-31", "limit": 0.07, "basis": "漲跌幅 7%（本專案資料自 2008 年起）"},
     {"effective_from": "2015-06-01", "effective_to": null, "limit": 0.10, "basis": "2015-06-01 起放寬為 10%"}
+  ],
+  "ticks": [
+    {
+      "effective_from": "2008-01-01", "effective_to": "2027-07-04",
+      "steps": [
+        {"below": 10, "tick": 0.01}, {"below": 50, "tick": 0.05}, {"below": 100, "tick": 0.1},
+        {"below": 500, "tick": 0.5}, {"below": 1000, "tick": 1}, {"below": null, "tick": 5}
+      ],
+      "basis": "股票六級升降單位（2005-03-01 起；本專案資料自 2008 年起）"
+    },
+    {
+      "effective_from": "2027-07-05", "effective_to": null,
+      "steps": [
+        {"below": 10, "tick": 0.01}, {"below": 50, "tick": 0.05}, {"below": 100, "tick": 0.1},
+        {"below": 500, "tick": 0.5}, {"below": null, "tick": 1}
+      ],
+      "basis": "2027-07-05 起 1,000 元以上由 5 元改為 1 元（已公告）"
+    }
   ]
 }

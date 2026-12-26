@@ -10,6 +10,8 @@ from datetime import date
 import numpy as np
 import polars as pl
 
+from kstock.quality.price_jumps import PriceLimits
+
 FloatMatrix = np.ndarray
 Loader = Callable[["Panel", str], dict[str, FloatMatrix]]
 
@@ -22,6 +24,7 @@ class Panel:
     names: list[str]
     categories: list[str]  # stock／etf／etn／bond_etf
     common: np.ndarray  # 普通股
+    industries: list[str]  # 現行產業，見 panel.industry
     # 原始價；開高低收同時有值或同時為 NaN
     open: FloatMatrix
     high: FloatMatrix
@@ -34,6 +37,7 @@ class Panel:
     benchmark: np.ndarray  # TAIEX 報酬指數
     excluded: dict[str, int]  # B8 排除的列數
     jumps: pl.DataFrame  # B10（price_jumps.JUMP_SCHEMA）
+    limits: PriceLimits  # 漲跌幅與升降單位表
     event_span: tuple[date, date] | None  # 復權事件的最早與最晚日
     loader: Loader
     _extra: dict[str, FloatMatrix] = field(default_factory=dict)

@@ -202,6 +202,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 - **行情正本是 PostgreSQL 的 `market` schema**；`data/normalized/` 的 Parquet 是同一次寫入產生的快取，qlab、回測、因子研究照舊讀它。寫入一律經 `MarketStore`：① 依來源優先序算出新增與更新列 → ② 寫好 Parquet 暫存檔並算雜湊 → ③ 一個交易寫入資料列與雜湊（`market.partition_state`） → ④ 暫存檔換成正式檔。中斷後由雜湊發現不符並重建；`weekly_refresh` 每週全量核對。
 - 行情表：`adj_event`（除權息事件，鍵 `(symbol, ex_date)`，`kind` 值域同 `symbol_meta.schema.json`）、`calendar`（交易日，鍵 `(date, market)`）、`index_daily`（指數日K，鍵 `(index_id, date)`；加權／櫃買含開高低收，報酬指數只有收盤；ADR 0008 第 6 條的報酬指數存這裡）。依 AGENTS 規則同步 `TABLES`、`TABLE_DTYPES`、`DuckStore.register_views`。
 - 市值排名另加 `issued_shares` 表（發行股數，單位股，鍵 `(symbol, date)`；上市 `MI_QFIIS`、上櫃 `dailyQuotes`）。
+- 月營收另加 `monthly_revenue` 表（單位元，鍵 `(symbol, date)`，`date` 為所屬月份第一天；只供回測，[ADR 0018](../decisions/0018-monthly-revenue.md)）。
 - 分K 另加 `bars_15m` 表（鍵 `(symbol, date)`，`date` 為 K 棒開始的台北時間，來源優先序 `fugle > mis`；只供看盤，不進回測）。盤中快照留檔在 `data/raw/mis/`，由 API 程序寫、`intraday_bars` 工作核對官方日K 後入庫（ADR 0012）。
 - **服務層** `data/serve/` 是可隨時刪掉重建的衍生物（D4）。
 - **使用者資料**（帳號、登入狀態、自選、版面、線條、偏好、回測紀錄）放 `app` schema，API 寫；個人資料的主鍵都含 `user_id`，存取層先綁定使用者才能查。**維運狀態**（`job_run`、`alert`、`daemon_state`、回補進度等）放 `ops` schema，由 collector 與維運 CLI 寫，API 只在盤中請求達每日上限時寫一則告警。
@@ -259,7 +260,9 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 > 2026-12-25 改為第二版，取代單檔模板回測；理由見 [ADR 0016](../decisions/0016-backtest-v2.md)，規則細節見[計畫書](../plans/completed/2026-12-25-backtest-v2.md) §2。
 
 - 策略由五種積木組成：宇宙、進場、過濾、排名、出場（`contracts/strategy_spec.schema.json`，`schema_version: 2`）。積木目錄 `contracts/strategy_blocks.json` 由程式的登錄產生，前端表單與最佳化範圍都以它為準。
-- 成交：策略觸發就成交，預設次日開盤；不模擬漲跌停與單量。每個欄位登錄可得時點，成交量、法人、融資券最早次日成交，選太早回 422。
+- 成交：策略觸發就成交，預設次日開盤；`execution.price_limits` 開啟時漲停不買、跌停延後賣（[ADR 0019](../decisions/0019-backtest-fills.md)），單量不模擬。每個欄位登錄可得時點，成交量、法人、融資券最早次日成交，選太早回 422。
+- 出場：盤中觸發的停損、停利、移動停損，加上收盤判斷的保本、鎖利、ATR、時間停損等，一次賣出全部；保本線依實際費率計算。
+- 資金：權益平均分成 `max_positions` 份；`kbt` 的策略可用 `weight()` 調整倍數，網頁一律平均分配。
 - 記帳：現金、股數、手續費（可打折、最低 20 元）、證交稅依類別與成交日查表、滑價；訊號與報酬用含息復權價，成交價與股數用原始價。年化用日曆天。
 - 未解釋的價格跳動（普通股復權後仍超過 `price_limits.json` 的上限）報酬以 0 計並逐筆列出。
 - 執行在獨立的 `kstock-backtest.service`，以 PostgreSQL 當佇列；全服務一次 1 件、每人最多 5 件排隊、保存最近 200 筆。
@@ -309,6 +312,7 @@ db                    ── 最底層：PostgreSQL 連線、交易、結構遷�
 | `prices`（上市櫃開高低收、指數；成交量先寫暫值） | 14:30 | 每 10 min | 16:00 | `serving_rebuild`、`intraday_bars` |
 | `prices_final`（最終成交量、金額、筆數覆寫暫值） | 18:00 | 每 10 min | 19:30 | `serving_rebuild` |
 | `institutional`（三大法人） | 16:30 | 每 15 min | 19:00 | — |
+| `monthly_revenue`（上個月的月營收；2026-12-26 新增） | 20:30 | 每 30 min | 23:30 | — |
 | `margin`（融資融券） | 21:30 | 每 15 min | 23:30 | — |
 | `corporate`（除權息、減資） | 21:45 | 每 30 min | 23:45 | `serving_rebuild` |
 | `serving_rebuild` | 連鎖觸發（`prices`、`prices_final`、`corporate`、`cross_check` 成功後各一次；輸入沒變的標的略過） | 1 次 | 觸發後 30 min | — |
@@ -530,7 +534,7 @@ offset  型別         內容
 | `contracts/optimize_spec.schema.json` | 參數最佳化請求：搜尋範圍、方法、目標、條件、驗證方式 |
 | `contracts/strategy_blocks.json` | 策略積木目錄：欄位可得時點、積木參數、指標定義。由 `uv run python -m kstock.backtest.blocks` 產生，不手改（測試比對）；Schema：`contracts/strategy_blocks.schema.json` |
 | `contracts/cost_schedule.json` | 成本表：證券類別 × 生效區間 → 手續費、證交稅（D8）；Schema：`contracts/cost_schedule.schema.json` |
-| `contracts/price_limits.json` | 漲跌幅生效區間（2026-12-25 新增）：只供回測判定異常價格，不模擬漲跌停成交；Schema：`contracts/price_limits.schema.json` |
+| `contracts/price_limits.json` | 漲跌幅與升降單位的生效區間：供回測判定異常價格與漲跌停能不能成交；Schema：`contracts/price_limits.schema.json` |
 | `contracts/drawing.schema.json` | 線條格式 v2（D7）：24 種工具、版本號 `rev`、增量欄位、非整根位置 `offset`、分K 錨點的選填時刻 `clock`（日K 忽略；省略＝當日第一根）；v1 線條內容不變即合法 |
 | `contracts/api/` | API v2 請求／回應 Schema（§6.1）與共用定義 |
 | `contracts/examples/` | 每個 Schema 的 `valid_*`／`invalid_*` 範例 |

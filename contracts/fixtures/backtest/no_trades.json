@@ -41,6 +41,7 @@
   "settings": {
     "capital_twd": 1000000.0,
     "max_positions": 1,
+    "max_weight": 1.0,
     "reentry": "after_reset",
     "execution": "next_open",
     "lot": 1,
@@ -51,7 +52,19 @@
     "take_profit": null,
     "trailing_stop": null,
     "max_hold": null,
-    "rank_out": null
+    "rank_out": null,
+    "price_limits": false,
+    "atr_stop": null,
+    "atr_stop_days": 20,
+    "breakeven": null,
+    "profit_lock": null,
+    "profit_lock_trail": 0.12,
+    "atr_trail": null,
+    "atr_trail_days": 20,
+    "stale_exit": null,
+    "stale_exit_gain": 0.05,
+    "time_exit": null,
+    "time_exit_gain": 0.0
   },
   "expected": {
     "excluded": {},
@@ -61,6 +74,7 @@
     ],
     "equity": [1000000.0, 1000000.0, 1000000.0, 1000000.0, 1000000.0],
     "cash": [1000000.0, 1000000.0, 1000000.0, 1000000.0, 1000000.0],
+    "largest": [0.0, 0.0, 0.0, 0.0, 0.0],
     "trades": [],
     "unfilled": [],
     "metrics": {
@@ -80,6 +94,8 @@
       "sell_orders": 0,
       "unfilled_cash": 0,
       "unfilled_lot": 0,
+      "unfilled_limit_up": 0,
+      "delayed_limit_down": 0,
       "win_rate": null,
       "profit_factor": null,
       "avg_win_twd": null,

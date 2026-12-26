@@ -280,7 +280,7 @@ zcat data/logs/payloads/<run_id>/<檔名>.json.gz | python3 -m json.tool | head 
 | `bug` | 不重試，紅燈 | `ops logs --run` 看 traceback，回報開發；「daemon 重啟時中斷」會自動補跑 |
 
 截止時間（[`contracts/jobs.json`](../../contracts/jobs.json)）：`prices` 16:00、`prices_final` 19:30、
-`institutional` 19:00、`margin` 23:30、`corporate` 23:45、`cross_check` 12:00、`database_backup` 23:00；`intraday_bars` 接在 `prices` 之後，30 分鐘內要完成。
+`institutional` 19:00、`monthly_revenue` 23:30、`margin` 23:30、`corporate` 23:45、`cross_check` 12:00、`database_backup` 23:00；`intraday_bars` 接在 `prices` 之後，30 分鐘內要完成。
 
 ## 8. 常見情境
 

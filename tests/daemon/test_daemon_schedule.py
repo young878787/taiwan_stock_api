@@ -43,6 +43,7 @@ def test_full_trading_day_runs_in_order_and_chains_after_each_writer(tmp_path):
         "institutional",
         "prices_final",
         "serving_rebuild",
+        "monthly_revenue",
         "margin",
         "corporate",
         "serving_rebuild",

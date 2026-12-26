@@ -23,8 +23,10 @@ ADR 只記「為什麼」。**現行規則看 `docs/guides/coding-style.md`、`d
 | [0013](0013-concurrency-boundaries.md) | 併發與排程的硬邊界 | 採用 | 結構 | 補充 0005 第 1 條 | `rule:async-only-in-entrypoints`、`rule:no-loose-async-task`、`rule:routes-must-be-sync`、`rule:bounded-threads-and-queues` |
 | [0014](0014-single-release-postgres.md) | 單一正式版、使用者帳號，狀態與行情改存 PostgreSQL | 採用 | 架構 | 修改 0004 第 2 條、設計文件 §3.2、D2、D9；修改 0012 第 1 條；補充 0005 第 1 條 | `rule:no-sqlite`、`rule:db-is-lowest-layer`、`rule:parquet-write-via-store`、`test:tests/server/`、`test:tests/storage/` |
 | [0015](0015-official-only-sources.md) | 移除第三方來源，資料只來自官方端點 | 採用 | 資料 | 修改 0008 | `test:tests/adapters/test_adapter_isin.py`、`test:tests/universe/test_weekly_refresh.py` |
-| [0016](0016-backtest-v2.md) | 網頁回測改為投組級引擎，獨立服務執行，與 qlab 隔離 | 採用 | 架構 | 修改 0004 第 7 條、設計文件 D8、0007 第 7 條；補充 0005 第 1 條 | `rule:qlab-backtest-engine-only`、`rule:contract-tools-not-imported`、`test:tests/backtest/` |
+| [0016](0016-backtest-v2.md) | 網頁回測改為投組級引擎，獨立服務執行，與 qlab 隔離 | 採用 | 架構 | 修改 0004 第 7 條、設計文件 D8、0007 第 7 條；補充 0005 第 1 條；第 4 條的漲跌停由 0019 取代 | `rule:qlab-backtest-engine-only`、`rule:contract-tools-not-imported`、`test:tests/backtest/` |
 | [0017](0017-backtest-cli.md) | 回測命令列工具：在自己的程序計算，策略寫成 Python 檔 | 採用 | 架構 | 補充 0016 第 2、7 條 | `rule:service-taipei-clock`、`test:tests/backtest/strategy/`、`test:tests/backtest/cli/` |
+| [0018](0018-monthly-revenue.md) | 月營收：來源、可得日與倖存者偏差 | 採用 | 資料 | — | `test:tests/ingest/revenue/`、`test:tests/backtest/portfolio/test_panel.py` |
+| [0019](0019-backtest-fills.md) | 回測可以模擬漲跌停、內建保本與 ATR 等出場；維持一次買進、一次全部賣出 | 採用 | 評估 | 取代 0016 第 4 條的「不模擬漲跌停」 | `test:tests/backtest/portfolio/test_price_limits.py`、`test:tests/backtest/portfolio/test_built_in_exits.py`、`test:tests/backtest/portfolio/test_sim_matches_reference.py` |
 
 ## 引用寫法
 

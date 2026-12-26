@@ -5,7 +5,20 @@ import type { OptimizeResult, OptimizeSpec } from "./strategy";
 /**
  * signal＝反向訊號；delisted＝最後一個有價日強制出場
  */
-export type ExitReason = "signal" | "stop_loss" | "take_profit" | "trailing_stop" | "max_hold" | "rank_out" | "delisted";
+export type ExitReason =
+  | "signal"
+  | "stop_loss"
+  | "take_profit"
+  | "trailing_stop"
+  | "max_hold"
+  | "rank_out"
+  | "delisted"
+  | "atr_stop"
+  | "breakeven"
+  | "profit_lock"
+  | "atr_trail"
+  | "stale_exit"
+  | "time_exit";
 
 /**
  * POST /api/v2/backtests、/api/v2/optimizations（202 或 200）與 GET /api/v2/backtests/{job_id}
@@ -73,9 +86,13 @@ export interface StrategySpec {
    */
   ranking?: BlockCall | null;
   /**
+   * 每檔金額的倍數，取訊號日的值：1＝平均分配的一份；沒有值或 ≤ 0 不買。null＝平均分配。沒有內建積木，只由 kbt 的策略產生
+   */
+  weight?: BlockCall | null;
+  /**
    * 任一成立就賣；同一種積木只能出現一次
    *
-   * @maxItems 8
+   * @maxItems 12
    */
   exits?: BlockCall[];
   portfolio?: {
@@ -83,6 +100,10 @@ export interface StrategySpec {
      * 最多同時持有幾檔；每檔金額＝成交當時權益 ÷ 這個數字
      */
     max_positions?: number;
+    /**
+     * 單檔買進金額（含手續費）占成交當時權益的上限；要搭配 weight。null＝不另設上限
+     */
+    max_weight?: number | null;
     /**
      * 非反向訊號出場後：after_reset＝進場條件要先消失過才能再買同一檔；immediate＝條件還在就能再買
      */
@@ -101,6 +122,10 @@ export interface StrategySpec {
      * 單邊滑價（基點）：買進加、賣出減
      */
     slippage_bps?: number;
+    /**
+     * 模擬漲跌停：成交價在漲停就不買，在跌停就順延到下一個成交時點再賣；只判定普通股
+     */
+    price_limits?: boolean;
   };
   cost?: {
     schedule?: "cost_schedule.json@1";
@@ -166,6 +191,10 @@ export interface BacktestResult {
     returns: "backward_adjusted_total_return" | "unadjusted_price_return";
     benchmark: "taiex_total_return" | "unavailable";
     direction: "long_only";
+    /**
+     * 有沒有模擬漲跌停；舊結果沒有這一欄，一律沒有模擬
+     */
+    price_limits?: boolean;
   };
   costs_applied: {
     category: InstrumentCategory;
@@ -224,6 +253,10 @@ export interface BacktestResult {
        */
       exposure: number;
       /**
+       * 收盤時市值最大的一檔占權益的比例，取期間內最高的一天；2026-12 以前的結果沒有這一欄
+       */
+      max_position_weight?: number | null;
+      /**
        * 年化換手率：買賣總額 ÷ 2 ÷ 平均權益 ÷ 年數
        */
       turnover_annual: number;
@@ -264,6 +297,14 @@ export interface BacktestResult {
      * 分配金額不足 1 個交易單位沒買成的次數（同上）
      */
     unfilled_lot: number;
+    /**
+     * 漲停沒買到的次數（同上）；沒有模擬漲跌停時為 0
+     */
+    unfilled_limit_up?: number;
+    /**
+     * 因跌停而延後賣出的交易筆數；沒有模擬漲跌停時為 0
+     */
+    delayed_limit_down?: number;
     /**
      * 完整交易中扣成本後獲利的比例
      */

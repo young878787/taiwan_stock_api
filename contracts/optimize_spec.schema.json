@@ -25,7 +25,21 @@
       "items": {
         "$ref": "#/$defs/axis"
       },
-      "description": "要搜尋的參數；path 不可重複"
+      "description": "要搜尋的參數；path 與 also 合起來不可重複"
+    },
+    "ordered": {
+      "type": "array",
+      "maxItems": 16,
+      "default": [],
+      "description": "[較小的位置, 較大的位置]：不符合的組合不執行。同一個積木內的大小關係由積木目錄決定，這裡只需要列出跨積木的",
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "$ref": "#/$defs/path"
+        }
+      }
     },
     "method": {
       "enum": [
@@ -125,8 +139,7 @@
       "additionalProperties": false,
       "properties": {
         "path": {
-          "type": "string",
-          "pattern": "^(entry|ranking|universe|filters\\.[0-7]|exits\\.[0-7]|portfolio)\\.[a-z][a-z0-9_]{0,40}$"
+          "$ref": "#/$defs/path"
         },
         "values": {
           "type": "array",
@@ -140,8 +153,22 @@
             ]
           },
           "description": "候選值，依序；前端把範圍與間距展開成清單"
+        },
+        "also": {
+          "type": "array",
+          "maxItems": 8,
+          "uniqueItems": true,
+          "default": [],
+          "description": "同一個值要一併寫入的其他位置（例如進場與出場共用一個參數）；型別要和 path 相同。結果仍以 path 為鍵，組合數只算一個維度",
+          "items": {
+            "$ref": "#/$defs/path"
+          }
         }
       }
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^(entry|ranking|weight|universe|filters\\.[0-7]|exits\\.([0-9]|1[01])|portfolio)\\.[a-z][a-z0-9_]{0,40}$"
     }
   }
 }

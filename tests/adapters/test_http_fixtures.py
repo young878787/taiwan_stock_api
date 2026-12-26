@@ -61,10 +61,11 @@ def test_fixture_parses(path: Path):
     if path.suffix == ".json":
         assert json.loads(raw.decode("utf-8")) not in (None, "")
     elif path.suffix == ".csv":
-        rows = list(csv.reader(io.StringIO(raw.decode("cp950"))))
-        assert len(rows) > 2
+        utf8 = path.parent.name == "t21sc03"  # 月營收；116 年 1 月是還沒有資料的月份，只有欄名列
+        rows = list(csv.reader(io.StringIO(raw.decode("utf-8" if utf8 else "cp950"))))
+        assert len(rows) > 2 or (utf8 and "_116_1" in path.name)
     elif path.suffix == ".html":
-        assert "<" in raw.decode("cp950" if path.parent.name == "isin" else "utf-8")
+        assert "<" in raw.decode("cp950" if path.parent.name in ("isin", "t21sc03") else "utf-8")
     else:
         pytest.fail(f"未知的樣本格式：{path.suffix}")
 

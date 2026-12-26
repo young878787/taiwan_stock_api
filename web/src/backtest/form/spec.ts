@@ -26,6 +26,8 @@ export interface FormValues {
   price: "next_open" | "next_close" | "same_close";
   lot: "1" | "1000";
   slippageBps: string;
+  /** 模擬漲停買不到、跌停賣不掉。 */
+  priceLimits: "off" | "on";
   discount: string;
   minCommission: string;
   category: "" | "stock" | "etf" | "etn" | "bond_etf";
@@ -35,7 +37,8 @@ export interface FormValues {
 /** 鍵是契約裡的路徑（`entry.params.fast`、`filters.0.block`、`period.start`）；對不上欄位的放 `form`。 */
 export type Errors = Record<string, string>;
 
-export const MAX_BLOCKS = 8;
+export const MAX_FILTERS = 8;
+export const MAX_EXITS = 12;
 const SYMBOL = /^[0-9]{4}[0-9A-Z]{0,2}$/;
 
 /** 單檔 1 股、100 萬元；投組整張、1,000 萬元（計畫書 §8 Q5）。 */
@@ -111,6 +114,7 @@ export function initialValues(catalog: StrategyCatalog, preset: Preset): FormVal
     reentry: "after_reset",
     price: "next_open",
     slippageBps: "0",
+    priceLimits: "off",
     discount: "1",
     minCommission: "20",
     category: "",
@@ -167,6 +171,7 @@ export function valuesFromSpec(spec: StrategySpec, catalog: StrategyCatalog): Fo
     price: spec.execution?.price ?? "next_open",
     lot: spec.execution?.lot === 1000 ? "1000" : "1",
     slippageBps: String(spec.execution?.slippage_bps ?? 0),
+    priceLimits: spec.execution?.price_limits ? "on" : "off",
     discount: String(spec.cost?.commission_discount ?? 1),
     minCommission: String(spec.cost?.min_commission_twd ?? 20),
     category: spec.cost?.category_override ?? "",
@@ -246,7 +251,7 @@ export function validate(values: FormValues, catalog: StrategyCatalog): { spec: 
     ranking: calls.ranking ?? null,
     exits: list("exits", values.exits.length),
     portfolio: { max_positions: maxPositions, reentry: values.reentry },
-    execution: { price: values.price, lot: values.lot === "1000" ? 1000 : 1, slippage_bps: slippage },
+    execution: { price: values.price, lot: values.lot === "1000" ? 1000 : 1, slippage_bps: slippage, price_limits: values.priceLimits === "on" },
     cost: { schedule: "cost_schedule.json@1", commission_discount: discount, min_commission_twd: minimum, category_override: values.category || null },
     capital_twd: capital,
   };
@@ -256,7 +261,7 @@ export function validate(values: FormValues, catalog: StrategyCatalog): { spec: 
 /** 表單上有自己位置可以顯示錯誤的路徑。 */
 const FIELDS = [
   "name", "period.start", "period.end", "portfolio.max_positions", "portfolio.reentry", "execution.price", "execution.lot", "execution.slippage_bps",
-  "cost.commission_discount", "cost.min_commission_twd", "cost.category_override", "capital_twd",
+  "execution.price_limits", "cost.commission_discount", "cost.min_commission_twd", "cost.category_override", "capital_twd",
 ];
 
 /** 422 的 detail（loc 以 "body" 起頭）→ 欄位錯誤；對不上欄位的併到 form。`base` 是策略在請求裡的位置。 */

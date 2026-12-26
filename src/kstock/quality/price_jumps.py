@@ -12,10 +12,12 @@
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass
 from datetime import date
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 
@@ -34,11 +36,15 @@ JUMP_SCHEMA = {
 }
 
 
+Steps = tuple[tuple[float, float], ...]  # （價格上限, 檔位），由低到高；最後一檔的上限為無限大
+
+
 @dataclass(frozen=True)
 class PriceLimits:
     entries: tuple[tuple[date, float], ...]  # （生效日, 幅度），升冪
     tolerance: float
     no_limit_days: int
+    ticks: tuple[tuple[date, Steps], ...]  # （生效日, 升降單位），升冪
 
     def rate(self, day: pl.Expr) -> pl.Expr:
         value = pl.lit(self.entries[0][1])
@@ -46,12 +52,29 @@ class PriceLimits:
             value = pl.when(day >= since).then(limit).otherwise(value)
         return value
 
+    def regimes(self, days: list[date]) -> list[tuple[int, int, float, Steps]]:
+        """交易日軸切成幅度與檔位都不變的區段：（起列, 迄列（不含）, 幅度, 升降單位）。早於第一筆的用第一筆。"""
+
+        def in_force(table: tuple, day: date) -> Any:
+            return next((value for since, value in reversed(table) if since <= day), table[0][1])
+
+        changes = {since for since, _ in (*self.entries, *self.ticks)}
+        starts = sorted({0, *(next((i for i, day in enumerate(days) if day >= since), len(days)) for since in changes)} - {len(days)})
+        return [
+            (first, stop, in_force(self.entries, days[first]), in_force(self.ticks, days[first]))
+            for first, stop in zip(starts, [*starts[1:], len(days)], strict=True)
+        ]
+
 
 @lru_cache(maxsize=4)
 def load_price_limits(contracts_dir: Path) -> PriceLimits:
     document = json.loads((contracts_dir / "price_limits.json").read_text(encoding="utf-8"))
     entries = sorted((date.fromisoformat(e["effective_from"]), float(e["limit"])) for e in document["entries"])
-    return PriceLimits(tuple(entries), float(document["tolerance"]), int(document["new_listing"]["no_limit_days"]))
+    ticks = sorted(
+        (date.fromisoformat(e["effective_from"]), tuple((math.inf if s["below"] is None else float(s["below"]), float(s["tick"])) for s in e["steps"]))
+        for e in document["ticks"]
+    )
+    return PriceLimits(tuple(entries), float(document["tolerance"]), int(document["new_listing"]["no_limit_days"]), tuple(ticks))
 
 
 def is_common(symbol: pl.Expr) -> pl.Expr:

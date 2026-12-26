@@ -19,7 +19,7 @@ from pydantic import ValidationError
 from kstock.backtest.blocks.base import REGISTRY
 from kstock.backtest.blocks.check import SpecError
 from kstock.backtest.strategy.errors import StrategyProblem, suggest
-from kstock.backtest.strategy.loader import FILE_NAME, REENTRY, SETTINGS, Definition, check_order, check_setting, load
+from kstock.backtest.strategy.loader import FILE_NAME, REENTRY, SETTINGS, Definition, check_order, check_setting, complete_exits, load, turned_off
 from kstock.backtest.strategy.params import Parameter
 from kstock.config.settings import Settings
 
@@ -30,14 +30,14 @@ OPTIMIZE_KEYS = (
 )
 _TABLES: dict[str, tuple[str, ...] | None] = {
     "period": ("start", "end"),
-    "execution": ("price", "lot", "slippage_bps"),
+    "execution": ("price", "lot", "slippage_bps", "price_limits"),
     "cost": ("commission_discount", "min_commission_twd"),
     "params": None,  # 由策略決定
     "exits": (*SETTINGS, "reentry"),
     "optimize": OPTIMIZE_KEYS,
     "stocks": ("symbols",),
 }
-_TOP = ("capital_twd", "max_positions")
+_TOP = ("capital_twd", "max_positions", "max_weight")
 _NAMED = re.compile(r"(top|liquid)([0-9]{1,6})")
 _SYMBOL_FORMS = '["2330", "2317"]（自己指定，最多 50 檔）、"top100"（市值前 100 名）、"liquid100"（成交金額前 100 名）、"all"（全部上市櫃普通股）'
 
@@ -173,7 +173,7 @@ class Request:
 
     def document(self, rules: Mapping[str, Any], start: str, end: str) -> dict[str, Any]:
         """`strategy_spec` 契約的內容。"""
-        portfolio = {"max_positions": self.config["max_positions"]} if "max_positions" in self.config else {}
+        portfolio = {name: self.config[name] for name in ("max_positions", "max_weight") if name in self.config}
         capital = {"capital_twd": self.config["capital_twd"]} if "capital_twd" in self.config else {}
         return {
             "schema_version": 2,
@@ -192,19 +192,21 @@ class Request:
         return {
             "capital_twd": spec["capital_twd"],
             "max_positions": spec["portfolio"]["max_positions"],
+            **({"max_weight": limit} if (limit := spec["portfolio"]["max_weight"]) else {}),
             "stocks": {"symbols": self.symbols},
             "period": spec["period"],
             "execution": spec["execution"],
             "cost": {name: spec["cost"][name] for name in _TABLES["cost"]},
             "params": self.values,
-            "exits": {**{name: self.exits.get(name, False) for name in SETTINGS}, "reentry": self.reentry},
+            # 沒有用到的主設定寫 false，它們的附屬參數不列
+            "exits": {**{n: self.exits.get(n, False) for n, s in SETTINGS.items() if s.main or n in self.exits}, "reentry": self.reentry},
             **({"optimize": self.optimize} if self.optimize else {}),
         }
 
 
 def build(target: str, settings: Settings, *, config: str | None = None, overrides: Mapping[str, Any] | None = None,
           assignments: Sequence[str] = ()) -> Request:
-    """`overrides`：`symbols`、`start`、`end`、`capital_twd`、`slippage_bps`；`assignments`：`--set` 的內容。"""
+    """`overrides`：`symbols`、`start`、`end`、`capital_twd`、`slippage_bps`、`price_limits`、`max_weight`；`assignments`：`--set` 的內容。"""
     folder = locate(target, settings)
     definition = load(folder.path / FILE_NAME)
     path = _config_path(folder, config)
@@ -224,13 +226,15 @@ def build(target: str, settings: Settings, *, config: str | None = None, overrid
     for name in ("start", "end"):
         if name in changed:
             given["period"][name] = changed[name]
-    if "slippage_bps" in changed:
-        given["execution"]["slippage_bps"] = changed["slippage_bps"]
-    if "capital_twd" in changed:
-        given["capital_twd"] = changed["capital_twd"]
+    given["execution"] |= {name: changed[name] for name in ("slippage_bps", "price_limits") if name in changed}
+    given |= {name: changed[name] for name in ("capital_twd", "max_weight") if name in changed}
+    if "max_weight" in given and "weight" not in definition.uses:
+        source = "--max-weight" if "max_weight" in changed else f"{path} 的 max_weight"
+        raise StrategyProblem(f"{source}：單檔上限要搭配 {definition.path} 裡的 weight 方法；沒有 weight 時每檔平均分配，上限不會有作用")
 
     values = {name: param.default for name, param in definition.params.items()}
     exits: dict[str, Any] = {n: v.default if isinstance(v, Parameter) else v for n, v in definition.settings.items()}
+    off = {name for name in SETTINGS if getattr(definition.cls, name) is False}
     reentry = given["exits"].pop("reentry", definition.cls.reentry)
     if reentry not in REENTRY:
         raise StrategyProblem(f"{path} 的 [exits] reentry 必須是 {'、'.join(REENTRY)} 其中之一，收到 {reentry!r}")
@@ -243,11 +247,16 @@ def build(target: str, settings: Settings, *, config: str | None = None, overrid
             if name in values:
                 values[name] = definition.params[name].check(name, value)
             elif name in SETTINGS and not where.endswith("[params]"):
-                exits[name] = None if value is False else check_setting(name, value)
+                if value is False:
+                    turned_off(name)
+                    exits.pop(name, None)
+                    off.add(name)
+                else:
+                    exits[name] = check_setting(name, value)
             else:
                 known = [*values, *(() if where.endswith("[params]") else SETTINGS)]
                 raise StrategyProblem(f"策略沒有 {name} 這個參數；{suggest(name, known) if known else '這個策略沒有參數'}")
-    exits = {name: exits[name] for name in SETTINGS if exits.get(name) is not None}
+    exits = complete_exits(exits, off)
     if "rank_out" in exits and "rank" not in definition.uses:
         raise StrategyProblem(f"rank_out（跌出排名就賣）要搭配 {definition.path} 裡的 rank 方法")
     with _at(str(path)):
@@ -293,13 +302,14 @@ def _field(loc: Sequence[str | int], request: Request) -> str:
     if head in ("period", "execution", "cost"):
         return f"[{head}] {rest[0]}" if rest else f"[{head}]"
     if head == "portfolio":
-        return "[exits] reentry" if rest[:1] == ["reentry"] else "max_positions"
+        return "[exits] reentry" if rest[:1] == ["reentry"] else rest[0] if rest else "max_positions"
     if head == "universe":
         return "[stocks] symbols"
-    if head in ("validation", "constraints", "objective", "max_trials", "seed", "space"):
-        return f"[optimize] {rest[0] if head in ('validation', 'constraints') and rest else head if head != 'space' else 'params'}"
+    if head in ("validation", "constraints", "objective", "max_trials", "seed", "space", "ordered"):
+        return f"[optimize] {rest[0] if head in ('validation', 'constraints') and rest else head if head not in ('space', 'ordered') else 'params'}"
     if head == "exits" and rest and rest[0] != "0":
-        return f"[exits] {[*request.exits][int(rest[0]) - 1]}"
+        block = list(dict.fromkeys(SETTINGS[name].block for name in request.exits))[int(rest[0]) - 1]
+        return f"[exits] {REGISTRY[block].setting_names.get(rest[-1], block)}"
     return f"[params] {rest[-1]}" if "params" in rest else head
 
 

@@ -141,6 +141,23 @@ ISSUED_SHARES_COLUMNS = [
     "source",
 ]
 
+# 月營收（元）；``date`` 是所屬月份的第一天。``last_*`` 是同一份報表列的上月與去年當月，算增減率要用它們，
+# 不能拿庫內前期的 ``revenue_twd``（2013 年起改為合併營收，口徑不同）。
+# ``first_seen`` 是每日採集第一次看到這家公司的日期；回補的列為空。
+MONTHLY_REVENUE_COLUMNS = [
+    "symbol",
+    "market",
+    "date",
+    "revenue_twd",
+    "last_month_twd",
+    "last_year_twd",
+    "industry",
+    "first_seen",
+    "source",
+]
+# 法定申報期限：次月 10 日（遇休市順延到下一個交易日）
+REVENUE_DUE_DAY = 10
+
 # ``adj_event.kind`` 的值域：現金股利／股票股利／現金加股票／減資／分割或面額變更／其他。
 # 用詞同契約 ``contracts/api/symbol_meta.schema.json``；storage 不檢查值域，由產生事件的 ingest 保證。
 ADJ_KINDS = ("cash_dividend", "stock_dividend", "cash_and_stock", "capital_reduction", "split", "other")
@@ -161,6 +178,7 @@ TABLES = {
     "calendar": CALENDAR_COLUMNS,
     "index_daily": INDEX_DAILY_COLUMNS,
     "issued_shares": ISSUED_SHARES_COLUMNS,
+    "monthly_revenue": MONTHLY_REVENUE_COLUMNS,
 }
 
 # 每張入庫表的冪等鍵（也是正本檔內的排序順序）。minute／tick 尚無入庫路徑，不列。
@@ -174,6 +192,7 @@ TABLE_KEYS: dict[str, tuple[str, ...]] = {
     "calendar": ("date", "market"),
     "index_daily": ("index_id", "date"),
     "issued_shares": ("symbol", "date"),
+    "monthly_revenue": ("symbol", "date"),
     "instrument": ("symbol",),
 }
 
@@ -188,6 +207,7 @@ TABLE_DATE_COLUMN: dict[str, str] = {
     "calendar": "date",
     "index_daily": "date",
     "issued_shares": "date",
+    "monthly_revenue": "date",
 }
 
 # 同鍵來源優先序（設計文件 D1）：數字大者勝，同級 last-wins，低級只能補洞。
@@ -332,6 +352,17 @@ TABLE_DTYPES: dict[str, dict[str, pl.DataType]] = {
         "market": pl.Utf8,
         "date": pl.Date,
         "shares_issued": pl.Int64,  # 股（ETF 為受益權單位數）
+        "source": pl.Utf8,
+    },
+    "monthly_revenue": {
+        "symbol": pl.Utf8,
+        "market": pl.Utf8,
+        "date": pl.Date,  # 所屬月份的第一天
+        "revenue_twd": pl.Int64,  # 可為負數
+        "last_month_twd": pl.Int64,
+        "last_year_twd": pl.Int64,
+        "industry": pl.Utf8,
+        "first_seen": pl.Date,
         "source": pl.Utf8,
     },
 }

@@ -62,6 +62,7 @@ def test_axes_reach_every_part_of_the_strategy():
     [
         ([{"path": "entry.nope", "values": [1, 2]}], {}, ("space", 0, "path"), "沒有這個參數"),
         ([{"path": "ranking.days", "values": [1, 2]}], {}, ("space", 0, "path"), "沒有設定排名"),
+        ([{"path": "weight.days", "values": [1, 2]}], {}, ("space", 0, "path"), "沒有設定權重"),
         ([{"path": "filters.0.days", "values": [1, 2]}], {}, ("space", 0, "path"), "沒有設定過濾"),
         ([{"path": "universe.symbols", "values": ["2330", "2317"]}], {}, ("space", 0, "path"), "代碼"),
         ([{"path": "portfolio.lot", "values": [1, 2]}], {}, ("space", 0, "path"), "不能搜尋"),
@@ -83,6 +84,62 @@ def test_bad_requests_point_at_the_field(axes, changes, loc, text):
     with pytest.raises(SpecError) as caught:
         resolved(request(DAYS, axes, **changes))
     assert caught.value.loc == loc and text in caught.value.reason
+
+
+HOLD = {"filters": [{"block": "min_turnover", "params": {}}],
+        "exits": [{"block": "signal_off", "params": {}}, {"block": "max_hold", "params": {"days": 20}}, {"block": "stop_loss", "params": {}}]}
+DAYS_AXIS = {"path": "filters.0.days", "values": [5, 10, 30], "also": ["exits.1.days"]}
+
+
+def test_shared_positions_change_together():
+    document = resolved(request(DAYS, [DAYS_AXIS, SLOW], base=HOLD, ordered=[["exits.1.days", "entry.slow"]]))
+    assert schema_errors("optimize_spec", document) == [] and space.total(document) == 6
+    found = [space.candidate(document, point, CONTRACTS) for point in space.points(document)]
+    kept = [(s["filters"][0]["params"]["days"], s["exits"][1]["params"]["days"], s["entry"]["params"]["slow"]) for s in found if s]
+    assert kept == [(5, 5, 10), (5, 5, 20), (10, 10, 20)], "兩處一起改；順序相反的不執行"
+    assert space.params_at(document, (1, 1)) == {"filters.0.days": 10, "entry.slow": 20}, "結果仍以 path 為鍵"
+
+
+def test_requests_without_sharing_keep_their_hash():
+    plain, spelled = resolved(request(DAYS, [FAST])), resolved(request(DAYS, [{**FAST, "also": []}], ordered=[]))
+    assert plain == spelled and "also" not in plain["space"][0] and "ordered" not in plain
+
+
+@pytest.mark.parametrize(
+    ("axis", "ordered", "loc", "text"),
+    [
+        ({"also": ["exits.7.days"]}, [], ("space", 0, "also", 0), "沒有設定出場"),
+        ({"also": ["exits.1.days", "entry.nope"]}, [], ("space", 0, "also", 1), "沒有這個參數"),
+        ({"also": ["exits.2.pct"]}, [], ("space", 0, "also", 0), "型別"),
+        ({"also": ["portfolio.reentry"]}, [], ("space", 0, "also", 0), "型別"),
+        ({"values": [5, 400]}, [], ("space", 0, "values", 1), "介於"),
+        ({}, [["entry.fast", "ranking.n"]], ("ordered", 0, 1), "沒有設定排名"),
+        ({}, [["portfolio.reentry", "entry.fast"]], ("ordered", 0, 0), "只能比較數字"),
+        ({}, [["entry.slow", "filters.0.days"], ["filters.0.days", "entry.slow"]], ("space",), "互相矛盾"),
+    ],
+)
+def test_bad_sharing_points_at_the_position(axis, ordered, loc, text):
+    with pytest.raises(SpecError) as caught:
+        resolved(request(DAYS, [{**DAYS_AXIS, **axis}], base=HOLD, ordered=ordered))
+    assert caught.value.loc == loc and text in caught.value.reason
+
+
+def test_all_twelve_exits_can_be_searched():
+    """契約、模型與搜尋範圍的位置上限要一致：exits.0～exits.11。"""
+    names = ("signal_off", "stop_loss", "take_profit", "trailing_stop", "max_hold", "rank_out",
+             "breakeven", "stale_exit", "profit_lock", "atr_stop", "atr_trail", "time_exit")
+    base = {"exits": [{"block": name, "params": {}} for name in names], "ranking": {"block": "momentum", "params": {}}}
+    document = resolved(request(DAYS, [{"path": "exits.11.days", "values": [20, 40]}, {"path": "exits.8.trail", "values": [0.05, 0.1]}], base=base))
+    assert schema_errors("optimize_spec", document) == [] and space.total(document) == 4
+    beyond = {**document, "space": [{"path": "exits.12.days", "values": [20, 40]}]}
+    assert schema_errors("optimize_spec", beyond)
+    with pytest.raises(ValueError, match="exits"):
+        resolved(request(DAYS, [{"path": "exits.12.days", "values": [20, 40]}], base=base))
+
+
+def test_a_position_can_only_be_used_once():
+    with pytest.raises(ValueError, match="不可重複"):
+        resolved(request(DAYS, [DAYS_AXIS, {"path": "exits.1.days", "values": [1, 2]}], base=HOLD))
 
 
 def test_the_name_does_not_change_the_hash():

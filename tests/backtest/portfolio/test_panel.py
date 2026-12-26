@@ -6,12 +6,13 @@ import json
 from datetime import date
 
 import numpy as np
+import polars as pl
 import pytest
 from portfolio_support import CONTRACTS, golden, make_settings, seed_market, seed_table
 
 import backtest_ref
 
-from kstock.backtest.panel import PanelError, StalePanel, View, load_panel
+from kstock.backtest.panel import PanelError, StalePanel, View, industry, load_panel
 from kstock.backtest.panel.fields import EXECUTIONS, FIELDS, latest
 
 
@@ -93,6 +94,73 @@ def test_market_cap_uses_a_snapshot_strictly_before_the_day(tmp_path):
     np.testing.assert_array_equal(panel.extra("market_cap")[2:], [[1000, 2000]] * 3)
 
 
+def _reported(month: str, revenue: int | None, year_ago: int | None = 100, last_month: int | None = 100, seen: str | None = None) -> dict:
+    return {"symbol": "1101", "market": "TSE", "date": date.fromisoformat(month), "revenue_twd": revenue, "last_month_twd": last_month,
+            "last_year_twd": year_ago, "industry": "水泥工業", "first_seen": seen and date.fromisoformat(seen), "source": "twse_mops"}
+
+
+def _revenue_panel(tmp_path, days: list[str], rows: list[dict]):
+    settings = make_settings(tmp_path)
+    seed_market(settings, {"sessions": days, "symbols": [_flat("1101", days), _flat("1102", days)]})
+    if rows:
+        seed_table(settings, "monthly_revenue", rows)
+    return load_panel(settings)
+
+
+def _by_day(days: list[str], values: np.ndarray) -> dict[str, float | None]:
+    return {day: None if np.isnan(value) else round(float(value), 6) for day, value in zip(days, values, strict=True)}
+
+
+def test_revenue_is_visible_from_the_filing_deadline(tmp_path):
+    """2024-03-10 是週日，2 月營收順延到 11 日晚上才可得；3-08 看到的仍是 1 月。"""
+    days = ["2024-02-07", "2024-02-15", "2024-02-16", "2024-03-08", "2024-03-11", "2024-03-12", "2024-04-09", "2024-04-10", "2024-04-11"]
+    panel = _revenue_panel(tmp_path, days, [_reported("2024-01-01", 120), _reported("2024-02-01", 150, 100, 120)])
+    assert _by_day(days, panel.extra("revenue_yoy")[:, 0]) == {
+        "2024-02-07": None, "2024-02-15": 0.2, "2024-02-16": 0.2, "2024-03-08": 0.2, "2024-03-11": 0.5, "2024-03-12": 0.5,
+        "2024-04-09": 0.5, "2024-04-10": None, "2024-04-11": None,  # 3 月營收沒有資料：不沿用 2 月
+    }
+    assert panel.extra("revenue_mom")[4, 0] == pytest.approx(0.25)
+    assert panel.extra("revenue")[4, 0] == 150 and np.isnan(panel.extra("revenue")[:, 1]).all()
+
+
+def test_revenue_filed_late_waits_and_filed_early_does_not_move(tmp_path):
+    days = ["2024-02-15", "2024-03-05", "2024-03-11", "2024-03-14", "2024-03-15", "2024-03-18"]
+    late = [_reported("2024-01-01", 120, seen="2024-02-05"), _reported("2024-02-01", 150, seen="2024-03-15")]
+    values = _by_day(days, _revenue_panel(tmp_path, days, late).extra("revenue")[:, 0])
+    assert values == {"2024-02-15": 120, "2024-03-05": 120, "2024-03-11": None, "2024-03-14": None, "2024-03-15": 150, "2024-03-18": 150}
+
+
+def test_revenue_growth_needs_a_positive_base_and_three_full_months(tmp_path):
+    days = ["2024-02-15", "2024-03-11", "2024-04-10", "2024-05-10", "2024-06-11"]
+    rows = [
+        _reported("2024-01-01", 100, 0, 0), _reported("2024-02-01", -50, 100, None), _reported("2024-03-01", 370, 100),
+        _reported("2024-05-01", 100),  # 4 月缺
+    ]
+    panel = _revenue_panel(tmp_path, days, rows)
+    assert list(_by_day(days, panel.extra("revenue_yoy")[:, 0]).values()) == [None, -1.5, 2.7, None, 0.0]
+    assert list(_by_day(days, panel.extra("revenue_mom")[:, 0]).values()) == [None, None, 2.7, None, 0.0]
+    three = _by_day(days, panel.extra("revenue_yoy_3m")[:, 0])
+    assert list(three.values()) == [None, None, 1.1, None, None]  # (100−50+370) ÷ (0+100+100) − 1
+
+
+def test_revenue_three_months_wait_for_the_latest_filing(tmp_path):
+    days = ["2024-04-10", "2024-04-12", "2024-04-15"]
+    rows = [_reported("2024-01-01", 100), _reported("2024-02-01", 100, seen="2024-04-12"), _reported("2024-03-01", 100)]
+    assert list(_by_day(days, _revenue_panel(tmp_path, days, rows).extra("revenue_yoy_3m")[:, 0]).values()) == [None, 0.0, 0.0]
+
+
+def test_revenue_weekly_uses_the_last_day_not_a_stale_value(tmp_path):
+    days = ["2024-03-08", "2024-04-08", "2024-04-09", "2024-04-10", "2024-04-11", "2024-04-15"]
+    panel = _revenue_panel(tmp_path, days, [_reported("2024-02-01", 150)])
+    assert panel.extra("revenue")[2, 0] == 150  # 4-09 還在用 2 月
+    assert np.isnan(View(panel, timeframe="1w")["revenue"][1, 0])  # 週線在 4-11 判斷，3 月應已公告卻沒有
+
+
+def test_revenue_table_missing_gives_missing_not_an_error(tmp_path):
+    days = _sessions(2)
+    assert np.isnan(_revenue_panel(tmp_path, days, []).extra("revenue_yoy_3m")).all()
+
+
 def test_no_snapshot_gives_missing_not_an_error(tmp_path):
     days = _sessions(2)
     settings = make_settings(tmp_path)
@@ -137,6 +205,17 @@ def test_weekly_flows_sum_and_balances_take_the_last_day(tmp_path):
     assert expanded[:, 0].tolist() == [0, 0, 0, 0, 1, 0, 1]
 
 
+def test_industry_merges_spellings_and_falls_back_to_revenue_reports():
+    listed = {"2801": "金融保險", "2882": "金融保險業", "2311": "電子工業", "9999": ""}
+    reports = pl.DataFrame(
+        [("9999", date(2020, 1, 1), "其他"), ("9999", date(2012, 1, 1), "光電業"), ("5820", date(2015, 1, 1), "金融業"),
+         ("5820", date(2016, 1, 1), "管理股票"), ("2801", date(2020, 1, 1), "航運業")],
+        schema=industry.SCHEMA, orient="row",
+    )
+    found = industry.industries(["2801", "2882", "2311", "9999", "5820", "1234"], listed, reports)
+    assert found == ["金融保險業", "金融保險業", "電子工業", "其他業", "金融保險業", "未分類"]
+
+
 def test_changed_data_is_not_mixed_into_an_old_panel(tmp_path):
     days = _sessions(3)
     settings = make_settings(tmp_path)
@@ -155,5 +234,6 @@ def test_empty_store_is_reported(tmp_path):
 def test_same_day_fill_accepts_only_prices_and_market_cap():
     allowed = set(EXECUTIONS["same_close"][1])
     late = {name for name, field in FIELDS.items() if field.available not in allowed}
-    assert late == {"volume", "turnover", "foreign_net", "trust_net", "dealer_net", "margin_balance", "short_balance"}
+    chips = {"foreign_net", "trust_net", "dealer_net", "margin_balance", "short_balance"}
+    assert late == {"volume", "turnover", *chips, "revenue", "revenue_yoy", "revenue_mom", "revenue_yoy_3m"}
     assert latest(["prior", "evening", "close"]) == "evening" and latest([]) == "prior"

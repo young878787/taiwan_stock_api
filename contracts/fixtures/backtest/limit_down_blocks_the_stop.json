@@ -1,0 +1,175 @@
+{
+  "case": "limit_down_blocks_the_stop",
+  "covers": ["B11", "B23"],
+  "description": "開盤就跌停而且跌破停損線：當天賣不掉（收盤打開也一樣），隔天才賣；盤中才跌到停損線的照常成交。",
+  "market": {
+    "sessions": ["2020-03-02", "2020-03-03", "2020-03-04", "2020-03-05", "2020-03-06"],
+    "symbols": [
+      {
+        "symbol": "1101",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2020-03-02", 100.0, 100.0, 100.0, 100.0, "twse"],
+          ["2020-03-03", 100.0, 100.0, 100.0, 100.0, "twse"],
+          ["2020-03-04", 90.0, 95.0, 90.0, 95.0, "twse"],
+          ["2020-03-05", 94.0, 96.0, 93.0, 95.0, "twse"],
+          ["2020-03-06", 95.0, 95.0, 95.0, 95.0, "twse"]
+        ],
+        "events": []
+      },
+      {
+        "symbol": "1102",
+        "category": "stock",
+        "common": true,
+        "rows": [
+          ["2020-03-02", 100.0, 100.0, 100.0, 100.0, "twse"],
+          ["2020-03-03", 100.0, 100.0, 100.0, 100.0, "twse"],
+          ["2020-03-04", 97.0, 98.0, 90.0, 90.0, "twse"],
+          ["2020-03-05", 90.0, 90.0, 90.0, 90.0, "twse"],
+          ["2020-03-06", 90.0, 90.0, 90.0, 90.0, "twse"]
+        ],
+        "events": []
+      }
+    ]
+  },
+  "signals": {
+    "entry": [
+      [1, 0, 0, 0, 0],
+      [1, 0, 0, 0, 0]
+    ],
+    "exit": [
+      [0, 0, 0, 0, 0],
+      [0, 0, 0, 0, 0]
+    ],
+    "allow": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1]
+    ],
+    "pool": [
+      [1, 1, 1, 1, 1],
+      [1, 1, 1, 1, 1]
+    ],
+    "score": [
+      [0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.0, 0.0, 0.0, 0.0, 0.0]
+    ],
+    "signal_day": [1, 1, 1, 1, 1]
+  },
+  "settings": {
+    "capital_twd": 1000000.0,
+    "max_positions": 2,
+    "max_weight": 1.0,
+    "reentry": "after_reset",
+    "execution": "next_close",
+    "lot": 1,
+    "slippage": 0.0,
+    "commission_discount": 1.0,
+    "min_commission_twd": 20.0,
+    "stop_loss": 0.05,
+    "take_profit": null,
+    "trailing_stop": null,
+    "max_hold": null,
+    "rank_out": null,
+    "price_limits": true,
+    "atr_stop": null,
+    "atr_stop_days": 20,
+    "breakeven": null,
+    "profit_lock": null,
+    "profit_lock_trail": 0.12,
+    "atr_trail": null,
+    "atr_trail_days": 20,
+    "stale_exit": null,
+    "stale_exit_gain": 0.05,
+    "time_exit": null,
+    "time_exit_gain": 0.0
+  },
+  "expected": {
+    "excluded": {},
+    "anomalies": [],
+    "final": [
+      [],
+      []
+    ],
+    "equity": [1000000.0, 998577.28, 946558.768, 939490.3456000001, 939490.3456000001],
+    "cash": [1000000.0, 177.28000000002794, 472318.76800000004, 939490.3456000001, 939490.3456000001],
+    "largest": [0.0, 499200.0, 474240.0, 0.0, 0.0],
+    "trades": [
+      {
+        "symbol": "1101",
+        "status": "closed",
+        "signal_date": "2020-03-02",
+        "entry_date": "2020-03-03",
+        "entry_price": 100.0,
+        "entry_shares": 4992,
+        "entry_amount": 499200.0,
+        "entry_cost": 711.36,
+        "exit_date": "2020-03-05",
+        "exit_price": 94.0,
+        "exit_shares": 4992.0,
+        "exit_amount": 469248.0,
+        "exit_cost": 2076.4224000000004,
+        "exit_reason": "stop_loss",
+        "last_price": 94.0,
+        "holding_days": 2,
+        "delayed": 1,
+        "net_profit_twd": -32739.782399999967,
+        "net_return": -0.06549117507551733
+      },
+      {
+        "symbol": "1102",
+        "status": "closed",
+        "signal_date": "2020-03-02",
+        "entry_date": "2020-03-03",
+        "entry_price": 100.0,
+        "entry_shares": 4992,
+        "entry_amount": 499200.0,
+        "entry_cost": 711.36,
+        "exit_date": "2020-03-04",
+        "exit_price": 95.0,
+        "exit_shares": 4992.0,
+        "exit_amount": 474240.0,
+        "exit_cost": 2098.512,
+        "exit_reason": "stop_loss",
+        "last_price": 95.0,
+        "holding_days": 1,
+        "delayed": 0,
+        "net_profit_twd": -27769.871999999974,
+        "net_return": -0.055549591831639863
+      }
+    ],
+    "unfilled": [],
+    "metrics": {
+      "total_return": -0.06050965439999989,
+      "annual_return": -0.9966524265690757,
+      "sharpe": -9.767846107967035,
+      "sortino": -9.194455679500907,
+      "volatility": 0.39332303767688814,
+      "max_drawdown": 0.06050965439999989,
+      "longest_drawdown_days": 4,
+      "calmar": -16.470965442649717
+    },
+    "orders": {
+      "closed_trades": 2,
+      "open_positions": 0,
+      "buy_orders": 2,
+      "sell_orders": 2,
+      "unfilled_cash": 0,
+      "unfilled_lot": 0,
+      "unfilled_limit_up": 0,
+      "delayed_limit_down": 1,
+      "win_rate": 0.0,
+      "profit_factor": 0.0,
+      "avg_win_twd": null,
+      "avg_loss_twd": -30254.82719999997,
+      "avg_return": -0.060520383453578595,
+      "avg_holding_days": 1.5
+    },
+    "yearly": [
+      {"period": "2020", "net_profit_twd": -60509.65439999988, "net_return": -0.06050965439999989, "max_drawdown": 0.06050965439999989}
+    ],
+    "monthly": [
+      {"period": "2020-03", "net_profit_twd": -60509.65439999988, "net_return": -0.06050965439999989, "max_drawdown": 0.06050965439999989}
+    ]
+  }
+}

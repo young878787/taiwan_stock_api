@@ -75,6 +75,15 @@ def test_everything_needed_to_look_back_is_saved(kbt):
     assert "TAIEX" in done.out and done.out.index("口徑") < done.out.index("淨績效") < done.out.index("逐年")
 
 
+def test_reading_the_industry_is_a_stated_limitation(kbt):
+    grouped = MOMENTUM.replace('(data["volume"] > 0)', '(data["close"] >= ta.group_mean(data["close"], data.industry, data.members))')
+    kbt.write("mom", MOMENTUM)
+    kbt.write("grouped", grouped)
+    said = [kbt("run", name, "--json", "--no-save").json() for name in ("mom", "grouped")]
+    warned = [any("產業是今天的分類" in note for note in done["result"]["limitations"]) for done in said]
+    assert warned == [False, True] and said[1]["run"]["fields"]["entry"] == ["close", "industry"]
+
+
 def test_no_save_and_json_keep_stdout_clean(kbt):
     kbt.write("mom", MOMENTUM)
     done = kbt("run", "mom", "--no-save", "--json")
@@ -104,11 +113,48 @@ def test_order_of_overrides(kbt):
     other.write_text(ALL.replace("10_000_000", "500_000"), encoding="utf-8")
     config = kbt("run", "mom", "--json", "--no-save", "--set", "leave=9").json()["config"]
     assert config["params"] == {"days": 15, "leave": 9}
-    assert config["exits"] == {"stop_loss": False, "take_profit": False, "trailing_stop": False, "max_hold": 20, "rank_out": False, "reentry": "after_reset"}
+    unused = dict.fromkeys(("stop_loss", "take_profit", "trailing_stop", "rank_out", "breakeven", "stale_exit", "profit_lock", "atr_stop", "atr_trail", "time_exit"), False)
+    assert config["exits"] == {**unused, "max_hold": 20, "reentry": "after_reset"}  # 沒有用到的附屬參數不列
     config = kbt("run", "mom", "--json", "--no-save", "--config", str(other), "--slippage-bps", "3").json()["config"]
     assert config["params"] == {"days": 10, "leave": 5} and config["exits"]["stop_loss"] == 0.08
     assert config["capital_twd"] == 500_000 and config["execution"]["slippage_bps"] == 3
     assert config["period"]["end"] == "2020-12-29"  # 省略時到資料的最後一天
+
+
+def test_built_in_exits_with_their_second_parameter(kbt):
+    """附屬參數省略時用預設值；停用主設定時一起不用；報告寫出全部設定與賣出原因，存檔可以重跑。"""
+    body = MOMENTUM.replace("stop_loss = 0.08", "stale_exit = 30\n    stale_exit_gain = 0.08\n    atr_stop = 2\n    breakeven = Float(0.05, low=0.02, high=0.1, step=0.01)")
+    kbt.write("mom", body, ALL + "[exits]\natr_stop_days = 5\ntime_exit = 8\n")
+    done = kbt("run", "mom", "--set", "stale_exit=false")
+    assert done.code == 0, done.err
+    exits = json.loads((kbt.runs[0] / "config.json").read_text(encoding="utf-8"))["exits"]
+    used = {"atr_stop": 2.0, "atr_stop_days": 5, "breakeven": 0.05, "time_exit": 8, "time_exit_gain": 0.0}
+    assert {name: value for name, value in exits.items() if value is not False and name != "reentry"} == used and exits["stale_exit"] is False
+    for text in ("漲過 5.0% 後跌回保本線就賣", "跌破成本 − 2 × ATR（5 日）就賣", "抱滿 8 個交易日、獲利不到 0.0% 就賣", "ATR 停損", "時間停損"):
+        assert text in done.out, text
+    assert "回到保本線就賣" not in done.out
+    assert kbt("run", str(kbt.runs[0])).code == 0
+    first, again = kbt.runs
+    assert (first / "result.json").read_bytes() == (again / "result.json").read_bytes()
+    result = json.loads((first / "result.json").read_text(encoding="utf-8"))
+    assert schema_errors("api/backtest_result", result) == []
+    off = kbt("run", "mom", "--json", "--no-save", *(part for name in ("stale_exit", "atr_stop", "breakeven", "time_exit") for part in ("--set", f"{name}=false")))
+    assert not any(value for name, value in off.json()["config"]["exits"].items() if name != "reentry")
+
+
+def test_price_limits_from_the_file_or_the_command(kbt):
+    """設定檔與指令都可以開關；報告寫明口徑，統計只在開啟時出現。"""
+    kbt.write("mom", MOMENTUM, ALL + "[execution]\nprice_limits = true\n")
+    on = kbt("run", "mom").out
+    assert "模擬漲跌停" in on and "不模擬漲跌停" not in on and "因跌停而延後賣出" in on and "未考慮漲跌停" not in on
+    off = kbt("run", "mom", "--price-limits", "off").out
+    assert "不模擬漲跌停" in off and "因跌停而延後賣出" not in off and "未考慮漲跌停" in off
+    assert kbt("run", "mom", "--price-limits", "on", "--json", "--no-save").json()["config"]["execution"]["price_limits"] is True
+    assert "模擬漲跌停" in kbt("check", "mom").out
+    compared = kbt("compare", *(run.name for run in kbt.runs)).out
+    assert "成交方式不同" in compared and "不模擬漲跌停" in compared
+    kbt.write("bad", MOMENTUM, ALL + "[execution]\nprice_limits = \"on\"\n")
+    assert "[execution] price_limits" in kbt("run", "bad").err
 
 
 @pytest.mark.parametrize(("symbols", "count"), [("top5", 5), ("liquid3", 3), ("all", 12)])
@@ -218,6 +264,9 @@ STOCKS = '[stocks]\nsymbols = "all"\n'
         (GOOD, STOCKS + "[exits]\nstop_loss = 1.5\n", [], ["[exits]", "stop_loss必須介於"]),
         (GOOD, STOCKS + "[exits]\nrank_out = 5\n", [], ["rank_out", "rank 方法"]),
         (GOOD, STOCKS + "[exits]\nreentry = 'x'\n", [], ["[exits] reentry"]),
+        (GOOD, STOCKS + "[exits]\nstale_exit_gain = 0.05\n", [], ["寫了 stale_exit_gain，但沒有設定 stale_exit"]),
+        (GOOD, ALL, ["--set", "atr_trail=3", "--set", "atr_trail_days=false"], ["--set", "atr_trail_days 不能單獨停用"]),
+        (GOOD, ALL, ["--set", "profit_lock=0.3", "--set", "profit_lock_trail=0.95"], ["--set", "profit_lock_trail必須介於"]),
         (TWINS["ema_cross"][0], ALL, ["--set", "fast=5", "--set", "slow=4"], ["fast（5）必須小於 slow（4）"]),
         (GOOD, ALL, ["--symbols", "9999"], ["正本沒有這些代碼的日K：9999"]),
         (GOOD, ALL, ["--symbols", "top0"], ["--symbols", "檔數必須介於 1～2000"]),

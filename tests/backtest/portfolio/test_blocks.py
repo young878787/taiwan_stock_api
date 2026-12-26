@@ -91,7 +91,8 @@ def test_whole_backtest_never_looks_ahead(panel, truncated, timeframe):
         timeframe=timeframe,
         filters=[{"block": "min_turnover", "params": {"days": 5, "amount": 1e6}}],
         ranking={"block": "momentum", "params": {"days": 10}},
-        exits=[{"block": "signal_off", "params": {}}, {"block": "stop_loss", "params": {"pct": 0.06}}, {"block": "rank_out", "params": {"n": 8}}],
+        exits=[{"block": "signal_off", "params": {}}, {"block": "stop_loss", "params": {"pct": 0.06}}, {"block": "atr_stop", "params": {"days": 5}},
+               {"block": "atr_trail", "params": {"days": 5}}, {"block": "breakeven", "params": {"pct": 0.05}}, {"block": "rank_out", "params": {"n": 8}}],
     )
     outcomes = []
     for source in (panel, truncated):
@@ -241,7 +242,7 @@ def test_bad_settings_are_rejected_with_a_location(changes, loc, word):
     assert caught.value.loc == loc and word in caught.value.reason
 
 
-@pytest.mark.parametrize("name", ["inst_net_buy", "inst_buy_streak", "margin_change", "min_turnover", "volume_surge"])
+@pytest.mark.parametrize("name", ["inst_net_buy", "inst_buy_streak", "margin_change", "min_turnover", "volume_surge", "revenue_growth"])
 def test_evening_data_cannot_trade_at_the_same_close(name):
     with pytest.raises(SpecError) as caught:
         spec_of(filters=[{"block": name}], execution={"price": "same_close"})

@@ -83,6 +83,7 @@ export function result({ benchmark = true, adjusted = true }: Variant = {}): Bac
     period: { start: day(0), end: day(-1), bars: PERIOD.length },
     conventions: {
       ...base.conventions,
+      price_limits: false,
       returns: adjusted ? "backward_adjusted_total_return" : "unadjusted_price_return",
       benchmark: benchmark ? "taiex_total_return" : "unavailable",
     },

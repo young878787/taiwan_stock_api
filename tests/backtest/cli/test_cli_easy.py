@@ -8,6 +8,7 @@ from cli_support import MOMENTUM, REPO, Kbt, link_market, saved_market
 from kstock.backtest.cli.config import read, strategy_names
 from kstock.backtest.panel.fields import FIELDS
 from kstock.backtest.strategy import ta
+from kstock.backtest.strategy.loader import SETTINGS
 from kstock.config.settings import Settings
 
 EXAMPLES = strategy_names(Settings(project_root=REPO))
@@ -71,4 +72,7 @@ def test_fields_lists_everything_a_strategy_can_use(kbt):
     assert all(name in out for name in FIELDS) and all(f"ta.{name}(" in out for name in ta.__all__)
     volume = next(line for line in out.splitlines() if line.strip().startswith("volume"))
     close = next(line for line in out.splitlines() if line.strip().startswith("close"))
+    assert all(any(line.split()[:1] == [name] for line in out.splitlines()) for name in SETTINGS)  # 全部出場設定
+    assert next(line for line in out.splitlines() if line.strip().startswith("stale_exit_gain")).split()[1] == "0.05"
+    assert "data.market" in out and "data.industry" in out and "現行分類" in out
     assert "18:00" in volume and "next_open" in volume and "same_close" in close

@@ -86,6 +86,7 @@
   "settings": {
     "capital_twd": 60000.0,
     "max_positions": 3,
+    "max_weight": 1.0,
     "reentry": "immediate",
     "execution": "next_open",
     "lot": 1,
@@ -96,7 +97,19 @@
     "take_profit": null,
     "trailing_stop": null,
     "max_hold": null,
-    "rank_out": null
+    "rank_out": null,
+    "price_limits": false,
+    "atr_stop": null,
+    "atr_stop_days": 20,
+    "breakeven": null,
+    "profit_lock": null,
+    "profit_lock_trail": 0.12,
+    "atr_trail": null,
+    "atr_trail_days": 20,
+    "stale_exit": null,
+    "stale_exit_gain": 0.05,
+    "time_exit": null,
+    "time_exit_gain": 0.0
   },
   "expected": {
     "excluded": {},
@@ -108,6 +121,7 @@
     ],
     "equity": [60000.0, 59940.0, 60759.5, 61004.2905, 61269.2905, 61680.8555, 61660.8555, 61660.8555],
     "cash": [60000.0, 80.0, 80.0, 20249.2905, 19.790499999999156, 41221.8555, 61660.8555, 61660.8555],
+    "largest": [0.0, 19960.0, 20235.0, 20520.0, 20520.0, 20459.0, 0.0, 0.0],
     "trades": [
       {
         "symbol": "0050",
@@ -126,6 +140,7 @@
         "exit_reason": "signal",
         "last_price": 72.0,
         "holding_days": 4,
+        "delayed": 0,
         "net_profit_twd": 509.47999999999956,
         "net_return": 0.025512268402603885
       },
@@ -146,6 +161,7 @@
         "exit_reason": "signal",
         "last_price": 40.5,
         "holding_days": 2,
+        "delayed": 0,
         "net_profit_twd": 189.29049999999916,
         "net_return": 0.009473998998998957
       },
@@ -166,6 +182,7 @@
         "exit_reason": "signal",
         "last_price": 36.5,
         "holding_days": 4,
+        "delayed": 0,
         "net_profit_twd": 752.5849999999991,
         "net_return": 0.03768577866800196
       },
@@ -186,6 +203,7 @@
         "exit_reason": "signal",
         "last_price": 41.0,
         "holding_days": 2,
+        "delayed": 0,
         "net_profit_twd": 209.5,
         "net_return": 0.010356163029239477
       }
@@ -208,6 +226,8 @@
       "sell_orders": 4,
       "unfilled_cash": 0,
       "unfilled_lot": 0,
+      "unfilled_limit_up": 0,
+      "delayed_limit_down": 0,
       "win_rate": 1.0,
       "profit_factor": null,
       "avg_win_twd": 415.21387499999946,
