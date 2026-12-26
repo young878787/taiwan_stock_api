@@ -57,6 +57,7 @@ uv run python -m kstock.backfill --tables monthly_revenue
 systemctl --user start kstock-collector
 ```
 
+- 正式資料已在 2026-12-26 回補完成（375,185 列）；之後由每日工作接續，只有重建或補洞時才要再跑。各年缺漏見[計畫書 7.4](../plans/completed/2026-12-26-backtest-issues.md)。
 - **越早回補越好**：官方重新產生歷史報表時，會拿掉後來下市的公司，補不回來。重抓時報表少了的公司，庫內舊列不刪。
 - 只抓已經結束的月份。次月還沒走完的那個月記 `partial`，下次執行會再抓。
 - 回補的列 `first_seen` 是空的；每日採集已經記下的日期不會被洗掉。
