@@ -71,14 +71,14 @@ describe("清單行情的更新時機", () => {
     const { state, store, asked } = setup();
     store.want(["2330", "2317"]);
     await settle();
-    store.sync("2026-12-17+00000001");
-    store.refresh();
+    store.settle("2026-12-17+00000001", false);
+    store.settle(state.version, true);
     state.now = 60_000;
-    store.refresh();
+    store.settle(state.version, true);
     await settle();
     state.version = "2026-12-18+00000002";
-    store.sync(state.version);
-    store.sync(state.version);
+    store.settle(state.version, true); // 回前景、恢復與換版同一輪：不受 10 秒限制，也只查一次
+    store.settle(state.version, false);
     await settle();
     expect(asked()).toHaveLength(3);
     expect(store.items.value.get("2317")?.date).toBe("2026-12-18");
@@ -101,13 +101,39 @@ describe("清單行情的更新時機", () => {
     await settle();
     state.fail = true;
     state.now = 60_000;
-    store.refresh();
+    store.settle(state.version, true);
     await settle();
     expect(store.failed.value).toBe(true);
     expect(store.items.value.has("2330")).toBe(true);
     state.fail = false;
-    store.refresh();
+    store.settle(state.version, true);
     await settle();
     expect(store.failed.value).toBe(false);
+  });
+
+  it("換版時還在路上的那次重新讀；第一次得知版本不算換版", async () => {
+    const { state, store, asked } = setup();
+    store.want(["2330"]);
+    store.settle(state.version, false);
+    await settle();
+    expect(asked()).toEqual(["2330"]);
+    store.want(["2330", "2317"]);
+    state.version = "2026-12-18+00000002";
+    store.settle(state.version, false);
+    await settle();
+    expect(asked()).toEqual(["2330", "2317", "2330,2317"]);
+    expect([...store.items.value.values()].map((q) => q.date)).toEqual(["2026-12-18", "2026-12-18"]);
+  });
+
+  it("版本沒變、超過間隔後切回分頁：重讀一次，才拿得到更正後的暫定標記", async () => {
+    const { state, store, asked } = setup();
+    store.want(["2330"]);
+    await settle();
+    store.settle(state.version, false);
+    state.now = 60_000;
+    store.settle(state.version, false);
+    expect(asked()).toHaveLength(1);
+    store.settle(state.version, true);
+    expect(asked()).toHaveLength(2);
   });
 });

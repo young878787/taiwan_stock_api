@@ -9,6 +9,8 @@ import {
   createIdbCache,
   createLocalJson,
   createOutbox,
+  createShare,
+  isVisible,
   loadSymbolList,
   openEventFeed,
   rememberUser,
@@ -37,6 +39,7 @@ import { createPrefs } from "./watchlist/prefs";
 import { createQuotes } from "./watchlist/quotes";
 import { createMarketCap } from "./watchlist/use_detail";
 import { createChartController } from "./workspace/controller";
+import { createRefresh } from "./workspace/refresh";
 
 export interface Route {
   page: "chart" | "backtest" | "research" | "system";
@@ -73,6 +76,9 @@ interface Notice {
 export function createServices() {
   const { user, api, preferences } = currentAccount();
   const cache = createIdbCache();
+  /** 主圖、比較圖與回測的 K 線：同時要同一檔時共用一次讀取。 */
+  const share = createShare();
+  const createLoader = () => createBarsLoader({ api, cache, share });
   const session = createSession(user.user_id);
   const pointers = session.load();
 
@@ -103,6 +109,9 @@ export function createServices() {
   const savedTheme = preferences.read("theme");
   const theme = signal<ThemeName>(savedTheme === "light" || savedTheme === "dark" ? savedTheme : preferred);
   const route = signal(parseRoute(location.hash));
+  const onChart = computed(() => route.value.page === "chart");
+  /** 看盤頁顯示過：從別頁開始時，籌碼、比較與側欄的資料等切過來才讀。 */
+  const charted = signal(onChart.peek());
 
   const layouts = createCollection<Layout>({
     label: "版面",
@@ -144,7 +153,7 @@ export function createServices() {
     clientId,
     symbol: watching,
     watchlist: computed(() => watchlists.current.value?.id ?? null),
-    active: computed(() => route.value.page === "chart"),
+    active: onChart,
   });
   const listed = computed(() => overlayQuotes(quotes.items.value, live.quotes.value));
   const chart = createChartController({
@@ -156,7 +165,7 @@ export function createServices() {
       adoptLegacy: user.role === "admin",
       onError: () => notify("瀏覽器無法保存待送的線條：關閉分頁前請確認狀態列顯示「已儲存」", true),
     }),
-    loader: createBarsLoader({ api, cache }),
+    loader: createLoader(),
     live: live.quotes,
     layout: shownLayout,
     theme: () => theme.peek(),
@@ -172,11 +181,11 @@ export function createServices() {
   });
   const extras = createExtrasFeed({
     api,
-    createLoader: () => createBarsLoader({ api, cache }),
-    layout: () => layouts.current.value,
+    createLoader,
+    layout: () => (charted.value ? layouts.current.value : null),
     updateLayout: layouts.update,
     port: chart.port,
-    symbol: computed(() => chart.shown.value?.symbol ?? null),
+    symbol: computed(() => (charted.value ? (chart.shown.value?.symbol ?? null) : null)),
     notify,
   });
   /** 網址記住標的：重新整理、書籤、多開分頁各看各的。push＝留一筆「上一頁」。 */
@@ -241,18 +250,32 @@ export function createServices() {
 
   const symbols = signal<readonly SymbolItem[]>([]);
   const symbolsFailed = signal(false);
+  let symbolsTurn = 0;
   const loadSymbols = async () => {
+    const turn = ++symbolsTurn;
     try {
       const { list } = await loadSymbolList({ api, cache });
+      if (turn !== symbolsTurn) return;
       symbols.value = list.symbols;
       symbolsFailed.value = false;
     } catch {
-      symbolsFailed.value = true;
+      if (turn === symbolsTurn) symbolsFailed.value = true;
     }
   };
 
+  /** 待送的寫入：分頁隱藏時也要送。 */
+  const flushAll = (): void => {
+    for (const { flush } of [layouts, watchlists, chart, preferences]) void flush();
+  };
+  const refresh = createRefresh({
+    active: onChart,
+    renew: share.renew,
+    quotes,
+    extras,
+    intraday: chart.intraday,
+    chart: { load: chart.load, reopen: () => void chart.open(chart.requested.peek()) },
+  });
   const status = signal<StatusState>({ kind: "loading" });
-  let dataVersion: string | null = null;
   const poller = createStatusPoller({
     fetch: (signal) => api.getSystemStatus(signal),
     onChange: (next) => {
@@ -261,27 +284,11 @@ export function createServices() {
       if (next.kind !== "ok") return;
       // 伺服器恢復：補讀沒讀到的、補送沒存到的
       if (recovered) {
-        for (const collection of [layouts, watchlists]) {
-          if (collection.state.peek() === "offline") void collection.load();
-          else void collection.flush();
-        }
-        void chart.flush();
-        void preferences.flush();
-        quotes.refresh();
-        extras.refresh();
-        chart.intraday.refresh();
-        if (symbolsFailed.peek()) void loadSymbols();
-        if (chart.load.peek().kind === "error") openSymbol(chart.requested.peek());
+        flushAll();
+        for (const collection of [layouts, watchlists]) if (collection.state.peek() === "offline") void collection.load();
       }
-      const version = next.status.data_version;
-      quotes.sync(version);
-      if (dataVersion !== null && version !== null && version !== dataVersion) {
-        void loadSymbols();
-        extras.refresh();
-        chart.intraday.refresh();
-        if (chart.load.peek().kind === "ready") void chart.open(chart.requested.peek());
-      }
-      dataVersion = version ?? dataVersion;
+      const changed = refresh.settled(next.status.data_version, recovered);
+      if (changed || (recovered && symbolsFailed.peek())) void loadSymbols();
     },
   });
 
@@ -302,19 +309,30 @@ export function createServices() {
       void chart.flush();
       void preferences.flush();
     };
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") onHidden();
-      else {
-        void poller.refresh();
-        quotes.refresh();
-      }
+    /** 隱藏期間推送斷過：回前景再補讀線條。 */
+    let missed = false;
+    const readDrawings = () => {
+      missed = !isVisible();
+      if (!missed) void chart.refreshDrawings();
     };
-    const onOnline = () => void poller.refresh();
+    const onVisibility = () => {
+      if (!isVisible()) return onHidden();
+      // 狀態由輪詢自己補查，回來後一併決定要重讀哪些
+      refresh.returned();
+      if (missed) readDrawings();
+    };
+    const onOnline = () => {
+      if (isVisible()) poller.check();
+      else flushAll();
+    };
+    const onOffline = () => {
+      if (isVisible()) void poller.refresh();
+    };
     window.addEventListener("hashchange", onHash);
     window.addEventListener("pagehide", onHidden);
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("online", onOnline);
-    window.addEventListener("offline", onOnline);
+    window.addEventListener("offline", onOffline);
     const stopTheme = effect(() => {
       document.documentElement.dataset.theme = theme.value;
       chart.setTheme(theme.value);
@@ -330,13 +348,17 @@ export function createServices() {
       watching.value = chart.requested.value;
       live.want(watchlists.current.value?.symbols ?? []);
     });
+    const stopCharted = effect(() => {
+      if (onChart.value) charted.value = true;
+    });
+    const stopRefresh = refresh.start();
     const stopLive = live.start();
     const closeFeed = openEventFeed({
       userId: user.user_id,
       onEvent: chart.receive,
       onQuote: live.receive,
       onConnect: () => {
-        void chart.refreshDrawings();
+        readDrawings();
         live.connected();
       },
     });
@@ -350,10 +372,12 @@ export function createServices() {
       window.removeEventListener("pagehide", onHidden);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("online", onOnline);
-      window.removeEventListener("offline", onOnline);
+      window.removeEventListener("offline", onOffline);
       stopTheme();
       stopTitle();
       stopWatching();
+      stopCharted();
+      stopRefresh();
       stopLive();
       closeFeed();
       poller.stop();
@@ -386,6 +410,7 @@ export function createServices() {
       preferences.write("theme", theme.value);
     },
     route,
+    charted,
     layouts,
     layoutReady,
     patchLayout,
@@ -399,7 +424,7 @@ export function createServices() {
     dialog,
     preview,
     /** 回測頁專用：載入器只保留最後一次載入，和主圖共用會互相取消。 */
-    backtestLoader: createBarsLoader({ api, cache }),
+    backtestLoader: createLoader(),
     openSymbol,
     stepSymbol,
     removals,

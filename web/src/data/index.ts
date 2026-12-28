@@ -12,6 +12,8 @@ export { decodeKbr, KbrError, MISSING_PRICE, type KbrErrorCode } from "./kbr1";
 export * from "./events";
 export * from "./loader";
 export * from "./outbox";
+export * from "./reading/polling";
+export * from "./reading/share";
 export type * from "./types/account";
 export type * from "./types/backtest";
 export type * from "./types/market";

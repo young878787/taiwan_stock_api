@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { describeProgress, followJob } from "../../../src/backtest/job";
 import { ApiError, describeError, type BacktestJob } from "../../../src/data";
+import { fakePage } from "../data/fake_page";
 import { job, RESULT } from "./backtest_support";
 
 function fakeApi(replies: (BacktestJob | Error)[]) {
@@ -49,6 +50,27 @@ describe("followJob", () => {
     const { done, calls } = run([job("queued"), missing, job("done", { result: RESULT })]);
     await expect(done).rejects.toBe(missing);
     expect(calls).toHaveLength(2);
+  });
+
+  it("分頁隱藏時不問進度，回前景才補讀；隱藏中也能取消", async () => {
+    const page = fakePage();
+    try {
+      page.show(false);
+      const { done, calls } = run([job("queued"), job("done", { result: RESULT })]);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(calls).toEqual(["submit"]);
+      page.show(true);
+      expect((await done).state).toBe("done");
+      page.show(false);
+      const controller = new AbortController();
+      const stopped = run([job("queued")], controller.signal);
+      await new Promise((resolve) => setTimeout(resolve));
+      controller.abort();
+      await expect(stopped.done).rejects.toMatchObject({ name: "AbortError" });
+      expect(stopped.calls).toEqual(["submit"]);
+    } finally {
+      page.restore();
+    }
   });
 
   it("取消後不再輪詢", async () => {

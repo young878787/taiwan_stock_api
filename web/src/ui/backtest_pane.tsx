@@ -29,6 +29,7 @@ export function BacktestPane({ services, active }: { services: Services; active:
       {Page ? (
         <Page
           api={services.api}
+          active={active}
           loader={services.backtestLoader}
           theme={services.theme.value}
           symbol={services.chart.requested.value}

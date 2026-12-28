@@ -92,7 +92,7 @@ export function App({ services }: { services: Services }) {
           <ChartArea services={services} />
           <DrawingOverlay services={services} onIndicators={onIndicators} />
           <RangeBar services={services} />
-          {tab && (
+          {tab && services.charted.value && (
             <section class="side" role="tabpanel" aria-label={name}>
               {tab === "watchlist" && <WatchlistPanel services={services} />}
               {tab === "indicators" && <IndicatorPanel services={services} />}

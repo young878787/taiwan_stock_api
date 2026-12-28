@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { createApiClient } from "../../../src/data/api";
 import { createIdbCache, type DataCache } from "../../../src/data/cache";
 import { columnsToRows } from "../../../src/data/columns";
-import { createBarsLoader, loadSymbolList, type LoadEvent } from "../../../src/data/loader";
+import { createBarsLoader, loadSymbolList, type BarsLoader, type LoadEvent } from "../../../src/data/loader";
+import { createShare } from "../../../src/data/reading/share";
 import type { SymbolMeta } from "../../../src/data/types/market";
 import { contractBytes, contractJson } from "./fixtures";
 
@@ -243,6 +244,45 @@ describe("切換標的", () => {
       expect(r.summary()).toEqual(["meta:2330", "meta:2317", "tail:2317:4", "complete:2317:7"]);
     });
   }
+
+  describe("主圖與比較圖共用進行中的讀取", () => {
+    const pair = () => {
+      const net = server({ "2330": metaFor("2330") });
+      const share = createShare();
+      const cache = freshCache();
+      const [main, compare] = [0, 1].map(() => createBarsLoader({ api: net.api, cache, share })) as [BarsLoader, BarsLoader];
+      return { net, main, compare, share };
+    };
+
+    it("同時要同一檔：meta 與兩個分塊各抓一次，兩邊都拿到完整資料", async () => {
+      const { net, main, compare } = pair();
+      const seen: number[] = [];
+      const keep = (event: LoadEvent) => void (event.type === "complete" && seen.push(event.bars.n));
+      expect(await Promise.all([main.load("2330", keep), compare.load("2330", keep)])).toEqual(["complete", "complete"]);
+      expect(seen).toEqual([7, 7]);
+      expect([...net.requests].sort()).toEqual([chunkUrl("2330", "hist", "bbbbbbbb"), chunkUrl("2330", "tail", "aaaaaaaa"), "/api/v2/symbols/2330/meta"].sort());
+    });
+
+    it("取消其中一個，另一個照常完成", async () => {
+      const { main, compare } = pair();
+      const outcomes = Promise.all([main.load("2330", () => {}), compare.load("2330", () => {})]);
+      main.cancel();
+      expect(await outcomes).toEqual(["aborted", "complete"]);
+    });
+
+    it("換版後重新驗證 meta，不等先前的請求", async () => {
+      const { net, main, compare, share } = pair();
+      const metas = () => net.requests.filter((url) => url.endsWith("/meta")).length;
+      const release = net.hold("/api/v2/symbols/2330/meta");
+      const first = main.load("2330", () => {});
+      await until(() => metas() === 1);
+      share.renew();
+      const second = compare.load("2330", () => {});
+      await until(() => metas() === 2);
+      release();
+      expect(await Promise.all([first, second])).toEqual(["complete", "complete"]);
+    });
+  });
 
   it("在事件回呼裡切換標的，舊載入不再回報", async () => {
     const s = server({ "2330": metaFor("2330"), "2317": metaFor("2317") });

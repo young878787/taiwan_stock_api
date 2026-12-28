@@ -1,7 +1,7 @@
 /** 一件工作從送出到結束的畫面狀態；離開頁面只停止輪詢，伺服器上的工作照常跑完。 */
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { ApiError, describeError } from "../data";
+import { ApiError, describeError, untilVisible } from "../data";
 import { followJob, type Job, type JobApi } from "./job";
 
 export type Status =
@@ -12,10 +12,27 @@ export type Status =
 
 export type JobControl = ReturnType<typeof useJob>;
 
-export function useJob(api: JobApi, pollMs?: number) {
+/** active：回測頁正在顯示；切到別頁或分頁隱藏時暫停追蹤，回來時補讀。 */
+export function useJob(api: JobApi, pollMs?: number, active = true) {
   const [status, setStatus] = useState<Status>({ phase: "idle" });
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => running.current?.abort(), []);
+  const showing = useRef(active);
+  const resume = useRef<() => void>(() => {});
+  useEffect(() => {
+    showing.current = active;
+    if (active) resume.current();
+  }, [active]);
+  const shown = async (signal: AbortSignal): Promise<void> => {
+    await untilVisible(signal);
+    while (!showing.current && !signal.aborted) {
+      await new Promise<void>((resolve) => {
+        resume.current = resolve;
+        signal.addEventListener("abort", () => resolve(), { once: true });
+      });
+      await untilVisible(signal);
+    }
+  };
 
   /** `onInvalid` 收 422 的明細；沒有給就當一般錯誤顯示。 */
   const start = async (first: (signal: AbortSignal) => Promise<Job>, onInvalid?: (detail: readonly unknown[]) => void): Promise<void> => {
@@ -26,6 +43,7 @@ export function useJob(api: JobApi, pollMs?: number) {
     try {
       const job = await followJob(api, first, {
         signal: controller.signal,
+        shown,
         onUpdate: (next) => setStatus((now) => ({ phase: "running", job: next, cancelling: now.phase === "running" && now.cancelling })),
         ...(pollMs !== undefined && { intervalMs: pollMs }),
       });

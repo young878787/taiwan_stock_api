@@ -1,6 +1,6 @@
 /**
- * 清單的行情：一次查一整份清單。更新時機只有三個——清單多了沒查過的代碼、切回分頁、資料版本變了；
- * 行情是收盤資料，不輪詢。
+ * 清單的行情：一次查一整份清單。更新時機只有三個——清單多了沒查過的代碼（只補那幾檔）、
+ * 切回分頁或伺服器恢復（版本沒變也可能更正暫定成交量）、資料版本變了；行情是收盤資料，不輪詢。
  */
 import { signal } from "@preact/signals";
 
@@ -60,15 +60,16 @@ export function createQuotes({ api, now = Date.now }: { api: Pick<ApiClient, "ge
       const fresh = symbols.filter((code) => !known.has(code));
       if (fresh.length > 0) void fetch(fresh);
     },
-    /** 切回分頁或伺服器恢復。 */
-    refresh(): void {
-      if (failed.peek() || now() - last >= REFRESH_GAP_MS) void fetch(wanted);
-    },
-    /** 狀態端點回報的資料版本；同一版本只重查一次。 */
-    sync(current: string | null): void {
-      if (current === null || current === asked) return;
-      asked = current;
-      if (version !== null && version !== current) void fetch(wanted);
+    /**
+     * 一輪只判斷一次。current：狀態端點回報的資料版本，同一版本只重查一次；resumed：剛切回分頁或伺服器恢復。
+     * 換版與上次失敗不受間隔限制。
+     */
+    settle(current: string | null, resumed: boolean): void {
+      const newer = current !== null && current !== asked;
+      // 還在路上的那次早於換版：重新讀，不等它
+      const outdated = newer && version !== current && (version !== null || asked !== null);
+      if (newer) asked = current;
+      if (outdated || (resumed && (failed.peek() || now() - last >= REFRESH_GAP_MS))) void fetch(wanted);
     },
   };
 }

@@ -4,6 +4,7 @@ import { tolerantCache, type DataCache } from "./cache";
 import { concatColumns, emptyColumns, type BarColumns } from "./columns";
 import { ApiError } from "./http";
 import { decodeKbr } from "./kbr1";
+import { createShare, type Share } from "./reading/share";
 import type { SymbolListResponse, SymbolMeta } from "./types/market";
 
 export type LoadEvent =
@@ -28,6 +29,8 @@ export interface LoaderDeps {
   api: Pick<ApiClient, "getSymbolMeta" | "getChunk">;
   cache: DataCache;
   onCacheError?: (error: unknown) => void;
+  /** 同一頁的載入器給同一個，同時要同一檔時只送一次請求。 */
+  share?: Share;
 }
 
 interface Snapshot<T> {
@@ -58,7 +61,7 @@ async function revalidate<T>(
   }
 }
 
-export function createBarsLoader({ api, cache: rawCache, onCacheError = () => {} }: LoaderDeps): BarsLoader {
+export function createBarsLoader({ api, cache: rawCache, onCacheError = () => {}, share = createShare() }: LoaderDeps): BarsLoader {
   const cache = tolerantCache(rawCache, onCacheError);
   let current: AbortController | null = null;
 
@@ -73,6 +76,10 @@ export function createBarsLoader({ api, cache: rawCache, onCacheError = () => {}
   const loadChunk = async (chunk: Chunk | undefined, signal: AbortSignal): Promise<BarColumns> => {
     if (!chunk) return emptyColumns();
     const key = `chunk:${chunk.url}`;
+    // 連同讀寫快取一起共用：剛下載完還沒寫進快取時，別人不會再抓一次
+    return share.read(key, (shared) => fetchChunk(chunk, key, shared), signal);
+  };
+  const fetchChunk = async (chunk: Chunk, key: string, signal: AbortSignal): Promise<BarColumns> => {
     const hit = await cache.get(key);
     if (hit instanceof ArrayBuffer) {
       try {
@@ -102,8 +109,10 @@ export function createBarsLoader({ api, cache: rawCache, onCacheError = () => {}
       data: meta,
       etag,
       offline,
-    } = await revalidate<SymbolMeta>(cache, `meta:${symbol}`, (cachedEtag) =>
-      api.getSymbolMeta(symbol, { etag: cachedEtag, signal }),
+    } = await share.read(
+      `meta:${symbol}`,
+      (shared) => revalidate<SymbolMeta>(cache, `meta:${symbol}`, (cachedEtag) => api.getSymbolMeta(symbol, { etag: cachedEtag, signal: shared })),
+      signal,
     );
     signal.throwIfAborted();
     if (meta.symbol !== symbol) throw new Error(`meta 的代碼 ${meta.symbol} 與要求的 ${symbol} 不符`);
