@@ -52,17 +52,18 @@ class FakeClock:
 
 
 class FakeSource:
-    """`reply(targets, now)` 回傳快照清單，或丟出例外。"""
+    """`reply(targets, now)` 回傳快照清單，或丟出例外；`generated` 是來源產生內容的時刻。"""
 
     def __init__(self, reply: Callable[[list[str], datetime], list[Snapshot]]) -> None:
         self.reply = reply
+        self.generated: Callable[[datetime], datetime | None] = lambda now: None
         self.calls: list[tuple[datetime, list[str]]] = []
         self.closed = False
 
     def fetch(self, targets, at: datetime) -> MisReply:
         symbols = [symbol for symbol, _ in targets]
         self.calls.append((at, symbols))
-        return MisReply(tuple(self.reply(symbols, at)), 5.0)
+        return MisReply(tuple(self.reply(symbols, at)), 5.0, self.generated(at))
 
     def close(self) -> None:
         self.closed = True

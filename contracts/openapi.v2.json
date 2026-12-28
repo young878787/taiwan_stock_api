@@ -8962,7 +8962,7 @@
     },
     "/api/v2/live/focus": {
       "post": {
-        "description": "回報正在看的標的（優先查詢），並回傳這一檔目前的行情。",
+        "description": "回報這個頁面正在看的標的與自選清單，並回傳這一檔目前的行情；不直接觸發對來源的查詢。",
         "operationId": "post_live_focus_api_v2_live_focus_post",
         "requestBody": {
           "content": {

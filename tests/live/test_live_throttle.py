@@ -12,15 +12,12 @@ from kstock.live.throttle import Throttle
 NOW = at("10:00:00")
 
 
+def test_starts_at_the_base_interval():
+    assert Throttle(5, 60).interval() == 5 and Throttle(15, 60).interval() == 15
+
+
 def _fail(throttle: Throttle, times: int) -> list[bool]:
     return [throttle.failed(NOW) for _ in range(times)]
-
-
-def test_base_intervals():
-    t = Throttle(5, 60)
-    assert (t.interval(), t.interval(watching=False), t.interval(fill=True)) == (5, 15, 30)
-    t = Throttle(15, 60)
-    assert (t.interval(), t.interval(watching=False), t.interval(fill=True)) == (15, 15, 30)
 
 
 @pytest.mark.parametrize(("base", "expected"), [(5, [10, 20, 40, 60, 60]), (15, [30, 60, 60])])
@@ -30,7 +27,7 @@ def test_failures_double_up_to_the_cap(base, expected):
     for _ in expected:
         t.failed(NOW)
         steps.append(t.interval())
-    assert steps == expected and t.interval(fill=True) == 60
+    assert steps == expected
 
 
 def test_six_successes_speed_up_one_level():

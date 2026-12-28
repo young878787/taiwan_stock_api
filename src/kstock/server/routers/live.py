@@ -75,9 +75,9 @@ def get_live_quotes(
 
 @router.post("/live/focus", response_model=LiveQuotesResponse, responses=errors(413, 415, 422))
 def post_live_focus(request: Request, user: CurrentUser, body: LiveFocusRequest) -> Response:
-    """回報正在看的標的（優先查詢），並回傳這一檔目前的行情。"""
+    """回報這個頁面正在看的標的與自選清單，並回傳這一檔目前的行情；不直接觸發對來源的查詢。"""
     live = request.app.state.live
     if live is None:
         return uncached(_OFF)
-    live.focus(f"{user.id}:{body.client_id}", body.symbol)
+    live.focus(user.id, body.client_id, body.symbol, body.watchlist_id)
     return uncached(live.document([body.symbol]))

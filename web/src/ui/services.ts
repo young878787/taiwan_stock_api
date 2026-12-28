@@ -139,7 +139,13 @@ export function createServices() {
   const clientId = uuid();
   /** 盤中行情要跟著的標的；圖表建立後才接上。 */
   const watching = signal("");
-  const live = createLiveFeed({ api, clientId, symbol: watching });
+  const live = createLiveFeed({
+    api,
+    clientId,
+    symbol: watching,
+    watchlist: computed(() => watchlists.current.value?.id ?? null),
+    active: computed(() => route.value.page === "chart"),
+  });
   const listed = computed(() => overlayQuotes(quotes.items.value, live.quotes.value));
   const chart = createChartController({
     api,
@@ -331,7 +337,7 @@ export function createServices() {
       onQuote: live.receive,
       onConnect: () => {
         void chart.refreshDrawings();
-        live.refresh();
+        live.connected();
       },
     });
     poller.start();

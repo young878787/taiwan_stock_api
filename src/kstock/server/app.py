@@ -53,7 +53,7 @@ async def _lifespan(app: FastAPI):
     if settings.live_source != "off":
         live_service = LiveService(
             settings,
-            watched=states.watched_symbols,
+            members=states.watchlist_members,
             publish=app.state.event_hub.publish_quotes,
         )
         if live_service.start():

@@ -63,6 +63,22 @@ def test_watched_symbols_are_per_user_and_skip_disabled_accounts(test_settings, 
     assert states.watched_symbols() == [["2330", "2317", "0050"], ["2330"]]
 
 
+def test_watchlist_members_are_read_per_owner(test_settings, accounts):
+    states = UserStates(test_settings)
+    updated = example("watchlist", "valid_core.json")["updated_at"]
+    own, other, off = (ensure_user(test_settings, name).id for name in ("a", "b", "c"))
+    first, second, gone = (f"0000000{i}-0000-4000-8000-000000000001" for i in range(3))
+    for user_id, list_id, symbols in ((own, first, ["2330", "2317"]), (other, second, ["8299"]), (off, first, ["1101"])):
+        states.of(user_id).put_watchlist({"id": list_id, "name": "x", "symbols": symbols, "updated_at": updated})
+    accounts.set_disabled(off, True)
+    assert states.watchlist_members([]) == {}
+    # 別人的清單、不存在的清單、停用的帳號都不會出現
+    assert states.watchlist_members({(own, first), (own, second), (own, gone), (off, first)}) == {(own, first): ["2330", "2317"]}
+    assert states.watchlist_members({(own, first), (other, second)}).keys() == {(own, first), (other, second)}
+    states.of(own).delete_watchlist(first)
+    assert states.watchlist_members({(own, first)}) == {}
+
+
 @pytest.mark.parametrize(
     "act", [lambda a, uid: a.set_disabled(uid, True), lambda a, uid: a.set_password(uid, USER_PASSWORD + "-new")]
 )
