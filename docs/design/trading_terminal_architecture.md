@@ -445,8 +445,8 @@ uv run python -m kstock.ops alerts --open
 | GET | `/serve/bars/daily/{symbol}.{tail\|hist}.{hash}.kbr` | KBR1 分塊（靜態檔） | immutable |
 | GET | `/api/v2/bars/{symbol}?interval=1d&start&end&adjust=none\|forward&format=json\|kbr` | 任意區間查詢（第三方、除錯） | ETag |
 | GET | `/api/v2/bars/{symbol}/intraday?start&end` | 15 分K（2026-12-23 新增）：時間鍵 `YYYY-MM-DDTHH:MM`＝台北時間的 K 棒開始時刻，`complete=false` 代表該根行情有缺漏；1 小時、4 小時由前端合成 | ETag |
-| GET | `/api/v2/live/quotes?symbols=2330,2317` | 盤中行情與連線狀態（即時／延遲／中斷／已收盤／未啟用）；沒有行情的代碼略過 | no-store |
-| POST | `/api/v2/live/focus` | 回報正在看的標的（每 30 秒一次、90 秒失效），回傳該檔行情 | no-store |
+| GET | `/api/v2/live/quotes?symbols=2330,2317` | 盤中行情與連線狀態（即時／延遲／中斷／已收盤／未啟用）；沒有行情的代碼略過；`covered` 是各檔最近一次確認到的時刻（2026-12-28 新增） | no-store |
+| POST | `/api/v2/live/focus` | 回報正在看的標的與使用中的自選清單 `watchlist_id`（選填，2026-12-28 新增；每 30 秒一次、90 秒失效），回傳該檔行情。只查有人回報的標的（[ADR 0020](../decisions/0020-mis-on-demand.md)） | no-store |
 | GET | `/api/v2/chips/{symbol}?kind=institutional\|margin&start&end` | 籌碼副圖、詳情卡 | ETag |
 | GET | `/api/v2/query/bars?symbols&market&start&end&sort&filter&cursor&limit&format=json\|csv` | 跨標的日K（2026-12-25 新增）：多檔 × 區間，或不帶 `symbols` 時單日全市場；`sort=-close`、`filter=close:gte:100`（可重複）；游標分頁，每頁最多 5,000 列，CSV 的下一頁在 `X-Next-Cursor`。單句 10 秒逾時，每人同時最多 2 個 | ETag |
 | GET | `/api/v2/query/chips?kind=institutional\|margin&…` | 跨標的籌碼，參數同上 | ETag |

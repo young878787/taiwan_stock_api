@@ -44,7 +44,7 @@ def intraday_bars(ctx: JobContext) -> JobResult:
         restored = journal.restore(ctx.settings, day)
         frame, report = settle(restored.book, official)
         write_audited(ctx, "bars_15m", frame)
-        _save_report(ctx, day, report | {"requests": restored.requests, "failures": restored.failures, "delay_s": _delay(restored.delays)})
+        _save_report(ctx, day, report | _polling(restored))
         journal.compress(ctx.settings, day)
         rows += frame.height
         changed |= set(frame["symbol"].unique())
@@ -118,9 +118,17 @@ def compare(bars: list[Bar], official: dict, *, whole: bool, day: date) -> dict[
     return {c: {"intraday": total[c], "official": official[c]} for c in wrong}
 
 
-def _delay(delays: Sequence[float]) -> dict[str, float | None]:
-    """收到快照時落後幾秒的中位數與 95 百分位。"""
-    values = pl.Series(delays, dtype=pl.Float64)
+def _polling(restored: journal.Restored) -> dict:
+    """當天查詢的情形：次數、失敗分類、收到時落後幾秒、每批幾檔、新焦點等了幾秒。"""
+    return {
+        "requests": restored.requests, "failures": restored.failures, "failure_kinds": dict(restored.failure_kinds),
+        "delay_s": _spread(restored.delays), "batch_symbols": _spread(restored.batches), "focus_wait_s": _spread(restored.focus_waits),
+    }
+
+
+def _spread(numbers: Sequence[float]) -> dict[str, float | None]:
+    """中位數與 95 百分位；沒有資料時為 None。"""
+    values = pl.Series(numbers, dtype=pl.Float64, strict=False)
     return {"median": values.median(), "p95": values.quantile(0.95, "nearest")}
 
 

@@ -15,7 +15,7 @@ adapters（TWSE／TPEx／ISIN 一覽表）→ normalizers → models/schema.py
 官方端點（TWSE／TPEx／公開資訊觀測站）→ ingest（閘門、audit、collector 鎖）→ PostgreSQL market ＋ data/normalized/
   → serving（復權因子、KBR1 分塊、目錄）→ data/serve/
   → server（登入、前端、分塊、API v2，都在 http://localhost:8010）→ web/
-盤中（預設關閉）：證交所 MIS → live（API 程序內輪詢、組 15 分K）→ SSE → web/
+盤中（預設關閉）：證交所 MIS → live（API 程序內，有人看才輪詢、組 15 分K）→ SSE → web/
   └ 留檔 data/raw/mis/ ─ 收盤後 collector 的 intraday_bars 與官方日K 核對 → bars_15m
 回測：server 寫入佇列（app.backtest_runs）→ backtest/worker（獨立行程）讀 data/normalized/ 計算 → 結果寫回同一張表
 命令列回測（kbt）：strategy/<名稱>/ ＋ data/normalized/ → 同一份引擎 → data/backtests/（不連資料庫）
@@ -36,7 +36,7 @@ daemon 排程呼叫入庫與重建兩步；狀態寫 PostgreSQL ops schema，ser
 | `src/kstock/backtest/` | 投組回測：`panel/`（正本 → 交易日 × 標的矩陣、欄位可得時點）→ `blocks/`（策略積木與目錄、設定檢查）→ `sim/`（Numba 逐日撮合、績效指標）→ `optimize/`（參數搜尋、保留期與滾動驗證、折減後 Sharpe）→ `worker/`（常駐服務與報告組裝，`python -m kstock.backtest.worker`）。命令列工具 `kbt`：`strategy/`（策略類別、參數、`ta`、轉成積木、檢查有沒有偷看未來）→ `cli/`（設定檔、執行、存檔與報告），計算用同一份 `worker` 引擎。`engine.py` 是凍結的向量化引擎，只給 qlab 用 |
 | `src/kstock/obs/` | 跨層的日誌、錯誤分類、指標、告警、健康規則；只依賴標準庫、`kstock.config` 與 `kstock.db` |
 | `src/kstock/ingest/` | 每日工作本體：價量、籌碼、月營收、除權息、日曆、跨來源比對；品質閘門、audit、collector 鎖 |
-| `src/kstock/live/` | 盤中行情：輪詢節流、名單、記憶體組 15 分K、留檔（以上在 API 程序內），以及收盤後的核對入庫 `settle`（由 collector 執行） |
+| `src/kstock/live/` | 盤中行情：訂閱與排程、輪詢節流、記憶體組 15 分K、留檔（以上在 API 程序內），以及收盤後的核對入庫 `settle`（由 collector 執行） |
 | `src/kstock/universe/` | 市值排名（`market_cap`：快照日收盤 × 同日發行股數，API 與 qlab 共用）、上市全市場清單、每週更新 |
 | `src/kstock/serving/` | 由正本重建服務層：復權因子、KBR1 分塊、標的目錄與 meta；由服務層彙整多檔最後交易日行情（`quotes.py`） |
 | `src/kstock/indicators/` | 指標正式實作（與前端 `web/src/indicators/` 共用黃金樣本）；不取代 `features/` |

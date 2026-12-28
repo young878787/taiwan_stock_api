@@ -33,23 +33,38 @@ class Demand:
     focus: Mapping[str, Sequence[str]]  # 帳號 → 各頁的焦點
     lists: frozenset[ListKey]
 
+    @property
+    def focused(self) -> frozenset[str]:
+        """正在看的代碼，不分帳號。"""
+        return frozenset(s for own in self.focus.values() for s in own)
+
 
 class Subscriptions:
     """不含鎖：由 `LiveService` 在鎖內使用。"""
 
     def __init__(self) -> None:
         self._pages: dict[tuple[str, str], tuple[Subscription, datetime]] = {}
+        self._asked: dict[str, datetime] = {}  # 剛有人開始看、還沒查到的代碼 → 回報時刻
 
     def renew(self, user_id: str, client_id: str, wanted: Subscription, now: datetime) -> bool:
         """整份取代這一頁的需求；回傳需求是否改變（單純續期為 False）。"""
         key = (user_id, client_id)
         previous = self._pages.get(key)
         self._pages[key] = (wanted, now + FOCUS_TTL)
-        return previous is None or previous[1] <= now or previous[0] != wanted
+        fresh = previous is None or previous[1] <= now
+        if fresh or previous[0].symbol != wanted.symbol:
+            self._asked.setdefault(wanted.symbol, now)
+        return fresh or previous[0] != wanted
+
+    def answered(self, symbols: Iterable[str]) -> list[datetime]:
+        """這些代碼查到了；回傳其中新焦點當初的回報時刻（每個焦點只算一次）。"""
+        return [self._asked.pop(s) for s in symbols if s in self._asked]
 
     def active(self, now: datetime) -> Demand | None:
         """清掉過期的；沒有任何有效訂閱時為 None。"""
         self._pages = {key: page for key, page in self._pages.items() if page[1] > now}
+        watched = {wanted.symbol for wanted, _ in self._pages.values()}
+        self._asked = {s: at for s, at in self._asked.items() if s in watched}
         if not self._pages:
             return None
         focus: dict[str, list[str]] = {}
@@ -111,7 +126,7 @@ class Planner:
         self._watched = Rotation()
 
     def next_batch(self, demand: Demand, members: Mapping[ListKey, Sequence[str]]) -> list[Target]:
-        focused = {s for s in _flatten(demand.focus.values()) if s in self._listed}
+        focused = demand.focused & self._listed.keys()
         first = self._focus.pick(demand.focus, self._listed, self._limit, self._batch)
         watched: dict[str, list[str]] = {}
         for (user_id, _), symbols in sorted(members.items()):
@@ -120,7 +135,3 @@ class Planner:
             watched, self._listed, max(self._limit - len(focused), 0), self._batch - len(first)
         )
         return [(symbol, self._listed[symbol]) for symbol in [*first, *rest]]
-
-
-def _flatten(groups: Iterable[Iterable[str]]) -> Iterable[str]:
-    return (item for group in groups for item in group)

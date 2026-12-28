@@ -38,7 +38,7 @@ def _record(settings, *series, day: date = DAY) -> None:
     book = DayBook(day)
     log = journal.Journal(journal.journal_path(settings, day))
     for snapshot in sorted((s for one in series for s in one), key=lambda s: s.time):
-        log.success(NOW, 60, snapshot.time, book.apply([snapshot]))
+        log.success(NOW, 60, snapshot.time, book.apply([snapshot]), journal.Batch(1, 1))
     log.close()
 
 
@@ -73,6 +73,8 @@ def test_matching_day_is_stored_with_eighteen_bars(ctx, store, test_settings):
     report = _report(test_settings)
     assert (report["whole_days"], report["whole_matched"], report["rejected"]) == (1, 1, [])
     assert report["requests"] == 271 and report["delay_s"].keys() == {"median", "p95"}
+    assert report["batch_symbols"] == {"median": 1.0, "p95": 1.0} and report["focus_wait_s"] == {"median": None, "p95": None}
+    assert report["failure_kinds"] == {}
     assert not journal.journal_path(test_settings, DAY).exists()  # 已壓縮
 
 

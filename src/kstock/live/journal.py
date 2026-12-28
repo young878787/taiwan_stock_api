@@ -2,6 +2,8 @@
 
 - 行數＝當日已用的請求數，重啟後每日上限接著算。
 - 成功的行記涵蓋時刻、有變動的快照與沒變動的代碼；依序重播到 `DayBook` 就是當時的狀態。
+- 每行另記這一批的檔數、其中正在看的檔數與失敗分類，成功的行再記新焦點等了幾秒；只有數字，不記帳號與清單。
+  2026-12-28 以前的行沒有這些欄位，照樣能重播。
 - 收盤入庫後由 collector 壓成 `.jsonl.gz`，讀取兩種都接受。
 """
 
@@ -10,8 +12,9 @@ from __future__ import annotations
 import gzip
 import json
 import os
-from collections.abc import Iterator
-from dataclasses import astuple, dataclass
+from collections import Counter
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import astuple, dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -38,6 +41,21 @@ class Restored:
     failures: int = 0
     broken_lines: int = 0
     delays: tuple[float, ...] = ()  # 每次成功回應收到時落後快照幾秒；收盤後的不計
+    # 以下三項舊行沒有記錄，只統計有記的
+    batches: tuple[int, ...] = ()  # 每次請求查幾檔
+    focus_waits: tuple[float, ...] = ()  # 新焦點從回報到第一次查到等了幾秒
+    failure_kinds: Mapping[str, int] = field(default_factory=dict)  # 失敗分類 → 次數
+
+
+@dataclass(frozen=True)
+class Batch:
+    """一批請求的組成。"""
+
+    symbols: int
+    focused: int
+
+    def packed(self) -> dict:
+        return {"n": self.symbols, "focus": self.focused}
 
 
 class Journal:
@@ -50,19 +68,23 @@ class Journal:
         if path.stat().st_size and not _ends_with_newline(path):
             self._file.write(b"\n")  # 上次寫到一半中斷：該行作廢，仍算一次請求
 
-    def success(self, at: datetime, elapsed_ms: int, covered: datetime | None, applied: Applied) -> None:
+    def success(
+        self, at: datetime, elapsed_ms: int, covered: datetime | None, applied: Applied, batch: Batch, waits: Sequence[float] = ()
+    ) -> None:
         self._append(
             {
                 "at": at.isoformat(timespec="milliseconds"),
                 "ms": elapsed_ms,
+                **batch.packed(),
+                **({"waits": [round(w, 1) for w in waits]} if waits else {}),
                 "covered": None if covered is None else covered.strftime(_CLOCK),
                 "rows": [_pack(s) for s in applied.changed],
                 "seen": list(applied.seen),
             }
         )
 
-    def failure(self, at: datetime, elapsed_ms: int, error: str) -> None:
-        self._append({"at": at.isoformat(timespec="milliseconds"), "ms": elapsed_ms, "error": error})
+    def failure(self, at: datetime, elapsed_ms: int, error: str, kind: str, batch: Batch) -> None:
+        self._append({"at": at.isoformat(timespec="milliseconds"), "ms": elapsed_ms, **batch.packed(), "error": error, "kind": kind})
 
     def _append(self, line: dict) -> None:
         self._file.write(json.dumps(line, ensure_ascii=False, separators=(",", ":")).encode() + b"\n")
@@ -111,12 +133,20 @@ def restore(settings: Settings, day: date) -> Restored:
     """重播當日留檔。讀不懂的行略過但計數。"""
     book, requests, failures, broken = DayBook(day), 0, 0, 0
     delays: list[float] = []
+    batches: list[int] = []
+    waits: list[float] = []
+    kinds: Counter[str] = Counter()
     for raw in _lines(settings, day):
         requests += 1
         try:
             line = json.loads(raw)
+            if "n" in line:
+                batches.append(int(line["n"]))
+            waits += map(float, line.get("waits", ()))
             if "error" in line:
                 failures += 1
+                if "kind" in line:
+                    kinds[line["kind"]] += 1
             elif line["covered"] is not None:
                 covered = _at(day, line["covered"])
                 rows = [_unpack(row, day) for row in line["rows"]]
@@ -127,7 +157,7 @@ def restore(settings: Settings, day: date) -> Restored:
                     delays.append((received - covered).total_seconds())
         except (ValueError, KeyError, TypeError):
             broken += 1
-    return Restored(book, requests, failures, broken, tuple(delays))
+    return Restored(book, requests, failures, broken, tuple(delays), tuple(batches), tuple(waits), dict(kinds))
 
 
 def compress(settings: Settings, day: date) -> Path | None:

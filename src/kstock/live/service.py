@@ -166,7 +166,7 @@ class LiveService:
         if not targets:
             return IDLE_CHECK_S
         try:
-            self._request(targets, now)
+            self._request(targets, now, focused=len(demand.focused & {symbol for symbol, _ in targets}))
         finally:  # 中途出錯也要隔開，否則新訂閱的喚醒會造成連續請求
             # 來源慢到超過間隔時，回應後仍留一段空檔，不接連送
             self._due = max(now + timedelta(seconds=self._throttle.interval()), self._now() + REST)
@@ -199,7 +199,8 @@ class LiveService:
         members = self._members(demand.lists) if demand.lists else {}
         return self._planner.next_batch(demand, members)
 
-    def _request(self, targets: Sequence[Target], now: datetime) -> None:
+    def _request(self, targets: Sequence[Target], now: datetime, focused: int) -> None:
+        batch = journal.Batch(len(targets), focused)
         if self._journal is None:
             self._journal = journal.Journal(journal.journal_path(self.settings, now.date()))
         self._throttle.sent(now)
@@ -209,7 +210,7 @@ class LiveService:
             reply = self._source.fetch(targets, now)
         except KstockError as exc:
             elapsed = round((time.monotonic() - started) * 1000)
-            self._journal.failure(now, elapsed, type(exc).__name__)
+            self._journal.failure(now, elapsed, type(exc).__name__, classify(exc), batch)
             paused = self._throttle.failed(self._now())
             log_event(_log, "WARNING" if paused else "INFO", "live_paused" if paused else "live_fetch_failed",
                       f"{exc}{'；連續失敗，暫停 5 分鐘' if paused else ''}", source="mis",
@@ -223,7 +224,10 @@ class LiveService:
             applied = self._book.apply(reply.snapshots, covered)
             if covered is not None:
                 self._resuming = False
-        self._journal.success(now, elapsed, covered, applied)
+            asked = self._subscriptions.answered([s.symbol for s in applied.changed] + list(applied.seen))
+        opened = datetime.combine(now.date(), POLL_FROM, now.tzinfo)  # 開盤前就開著的頁面從開始查詢算起
+        waits = [(self._now() - max(at, opened)).total_seconds() for at in asked]
+        self._journal.success(now, elapsed, covered, applied, batch, waits)
         self._throttle.succeeded(fresh=self._book.as_of != before, source_interval_s=reply.min_interval_s)
         changed = [s.symbol for s in applied.changed]
         self._announce(changed, [*changed, *applied.seen])

@@ -68,7 +68,7 @@ pnpm -C web lint && pnpm -C web test && pnpm -C web build    # 動到 web/ 必�
 - **契約先行**：Schema、排程、指標、OpenAPI 改動先改 `contracts/`，前端型別由它產生，不手寫。
 - **認證與隔離**：每人一個帳號，登入後以 Cookie 識別；`/api`、`/serve`、`/metrics` 底下除登入端點外一律要登入。個人資料（自選、版面、線條、回測、偏好）一律先綁定 `user_id` 才能查，別人的資料回 404；日誌、工作紀錄、告警明細、`/metrics` 限管理者。
 - **正式服務直接跑這個工作目錄的程式**：要改程式先開 worktree；切分支或改到一半時服務重啟，就會載入未完成的版本。
-- **盤中行情**（[ADR 0012](docs/decisions/0012-intraday-in-api-process.md)、[0014](docs/decisions/0014-single-release-postgres.md)）：`KSTOCK_LIVE_SOURCE=mis` 只在正式 API 開啟，限家中成員登入後使用，不得公開或轉送外人、不得調高頻率上限。分K（`bars_15m`）只供看盤，**不得用於回測或因子**；API 只寫 `data/raw/mis/`，正本由 collector 寫。
+- **盤中行情**（[ADR 0012](docs/decisions/0012-intraday-in-api-process.md)、[0014](docs/decisions/0014-single-release-postgres.md)、[0020](docs/decisions/0020-mis-on-demand.md)）：`KSTOCK_LIVE_SOURCE=mis` 只在正式 API 開啟，有人開著看盤頁才查詢，限家中成員登入後使用，不得公開或轉送外人、不得調高頻率上限。分K（`bars_15m`）只供看盤，**不得用於回測或因子**；API 只寫 `data/raw/mis/`，正本由 collector 寫。
 - 部署、備份、燈號與錯誤處置見 `docs/guides/operations.md`。
 - **研究宇宙**：正式口徑為市值前 100 名企業（見「評估規則」）。全市場回補完成、舊 h5 備份之前，不要重跑任何 `qlab export*`；順序見 `docs/guides/backfill.md`「回補後重建 qlab 資料」。
 

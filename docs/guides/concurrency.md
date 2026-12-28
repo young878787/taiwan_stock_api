@@ -17,6 +17,7 @@
 | 本機大量讀寫檔案 | `with ThreadPoolExecutor(max_workers=N)`，逐一取 `future.result()` 並隔離單筆失敗 | `src/kstock/serving/build.py` |
 | 吃滿 CPU 又可能卡死的計算 | 放在自己的常駐程序：一條工作執行緒計算，主執行緒每秒回報進度、處理取消與逾時；停不下來就結束程序，由 systemd 重啟 | `src/kstock/backtest/worker/service.py` 的 `Worker` |
 | 一件計算裡有很多組互不相依的模擬 | `with ThreadPoolExecutor(max_workers=N)`；計算在會釋放 GIL 的編譯核心裡，只預排執行緒數兩倍的組數，依序收結果，結果才與執行緒數無關 | `src/kstock/backtest/optimize/search.py` 的 `run_all` |
+| 同時到達的相同計算只做一次 | `InFlight.run`，完成或失敗即釋放；要留住結果的行情回應用 `ResponseCache` | `src/kstock/server/responses.py` |
 | 常駐輪詢 | 一條 `daemon=True` 執行緒，以 `Event.wait(秒)` 等待，停機時 `set()` 就會醒 | `src/kstock/live/service.py` 的 `_run` |
 | 從執行緒推給瀏覽器 | `EventHub.publish…`，內部走 `call_soon_threadsafe`；執行緒不得直接碰 `asyncio.Queue` | `src/kstock/server/routers/user/events.py` |
 | 寫行情或 `data/serve` | 在 collector 鎖內寫，行情一律經 `MarketStore`；工作由 daemon 執行時已經持鎖 | `src/kstock/ingest/lock.py`、`src/kstock/storage/market.py` |
@@ -29,7 +30,8 @@
 |---|---|---|
 | 互不相依的多個請求 | `Promise.all`；允許部分失敗用 `Promise.allSettled` | `web/src/ui/watchlist/use_detail.ts` |
 | 換標的或卸載時取消 | `AbortController`，在 cleanup 裡 `abort()` | 同上 |
-| 定時更新 | `setInterval`，並在 cleanup 或 `stop()` 裡 `clearInterval` | `web/src/ui/state/status.ts` |
+| 定時更新 | `createPolling`：隱藏時暫停、回前景補讀、不重疊；cleanup 時 `stop()` | `web/src/ui/system/use_query.ts` |
+| 兩個畫面同時要同一份資料 | `createShare().read(key, …)`，取消一個不影響另一個 | `web/src/data/loader.ts` |
 | 等後端工作完成 | 可取消的輪詢，連續失敗有上限 | `web/src/backtest/job.ts` |
 | 刻意不等結果 | `void f()`，而且 `f` 自己處理錯誤 | `web/src/ui/state/status.ts` 的 `start` |
 

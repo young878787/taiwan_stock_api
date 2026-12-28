@@ -399,3 +399,31 @@ def test_coverage_is_conservative(times, generated, expected):
     reply = MisReply(tuple(snap(t, 100.0, 1000) for t in times), 5.0, generated and at(generated))
     assert coverage(reply, DAY) == (expected and at(expected))
     assert coverage(reply, DAY + timedelta(days=1)) is None
+
+
+def test_journal_records_batches_and_how_long_a_new_focus_waited(world, test_settings):
+    clock = FakeClock("08:30:00")
+    service, source, _ = world(clock, _fresh, lists={(USER, "w"): ["2330", "2317", "8299"]})
+    page, other = (USER, CLIENT, "2330", "w"), ("u2", CLIENT, "2330", None)
+    _run(service, clock, 1800 + 60, pages=(page, other))  # 08:30 就開著，08:59 才開始查、09:00 才有行情
+    _run(service, clock, 5, pages=(page, other))
+    service.focus(USER, CLIENT, "2317", "w")
+    asked = clock.now
+    _run(service, clock, 60, pages=((USER, CLIENT, "2317", "w"), other))
+    answered = next(at for at, symbols in source.calls if at >= asked and "2317" in symbols)
+    service.close()
+    restored = journal.restore(test_settings, DAY)
+    assert set(restored.batches) == {3}
+    first, second = restored.focus_waits  # 兩人看同一檔只算一次，續期不算
+    assert 60 <= first < 80 and second == (answered - asked).total_seconds() < 16
+    text = journal.journal_path(test_settings, DAY).read_text()
+    assert USER not in text and CLIENT not in text and '"focus":2' in text
+
+
+def test_a_failed_request_is_recorded_with_its_kind(world, test_settings):
+    clock = FakeClock("10:00:00")
+    service, _, _ = world(clock, _down)
+    _run(service, clock, 20)
+    service.close()
+    restored = journal.restore(test_settings, DAY)
+    assert restored.failure_kinds == {"network": restored.failures} and restored.focus_waits == ()

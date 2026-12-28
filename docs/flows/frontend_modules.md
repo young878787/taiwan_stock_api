@@ -73,7 +73,7 @@ flowchart TD
 | 個人偏好（指標樣版與收藏、最近看過、清單顯示、線條預設、主題） | `data/account/preferences.ts` | `/user/preferences/{key}` | `server/routers/user/documents.py` | `app.preferences` |
 | 跨標的查詢與 CSV 下載 | 沒有畫面，只有 API | `GET /query/bars`、`/query/chips` | `server/routers/query.py`、`storage/market_read.py` | `market` schema |
 | 15 分、1 時、4 時 K | `ui/live/intraday.ts` | `GET /bars/{symbol}/intraday` | `server/routers/live.py` | `normalized/bars_15m`（快取）＋記憶體 |
-| 盤中報價 | `ui/live/feed.ts`、`data/events.ts` | `GET /live/quotes`、`POST /live/focus`、`GET /user/events` | `live/service.py` | 記憶體、`raw/mis/` |
+| 盤中報價（看盤頁可見才訂閱） | `ui/live/feed.ts`、`data/events.ts` | `GET /live/quotes`、`POST /live/focus`、`GET /user/events` | `live/service.py`、`live/demand.py` | 記憶體、`raw/mis/` |
 | 指標 | `indicators/`、`chart/kline/indicator_layer.ts` | 不呼叫 | 後端另有 `indicators/`，供 API 使用者 | — |
 | 法人、融資券疊圖 | `ui/extras/feed.ts` | `GET /chips/{symbol}` | `server/routers/market.py` | `market.institutional`、`margin` |
 | 自選清單的價格 | `ui/watchlist/quotes.ts` | `GET /quotes` | `serving/quotes.py` | `serve/` |
@@ -84,5 +84,11 @@ flowchart TD
 | 參數最佳化 | `backtest/optimize/`（搜尋範圍表單、樣本內外對照、參數熱圖、排行）；策略設定與進度沿用策略回測 | `POST /optimizations`，其餘同上 | `server/routers/backtest.py`、`backtest/optimize/`、`backtest/worker/optimization.py` | 同上 |
 | 量化研究（qlab 報告，唯讀） | `research/` | `GET /research/reports` | `server/routers/research.py` | `qlab/*.md`、CSV |
 | 燈號與系統頁 | `ui/state/status.ts`、`ui/system/` | `GET /system/status`、`jobs`、`alerts`、`logs` | `server/routers/system.py`、`obs/health.py` | `ops` schema、`logs/` |
+
+**何時重讀**
+
+- 定時讀取一律用 `data/reading/polling.ts`：分頁隱藏時暫停，回前景立即補讀，讀完才開始算下一次。寫入不受影響。
+- 回前景、伺服器恢復、資料換版由 `ui/workspace/refresh.ts` 合成一次判斷，每種資料最多重讀一次；不在看盤頁時先記著，切回來才讀。
+- 主圖、比較圖與回測的 K 線以 `data/reading/share.ts` 共用進行中的 meta 與分塊讀取；完成或失敗即釋放，換版後不加入先前送出的請求。
 
 前後端的共同依據是 `contracts/`：`web/scripts/gen-types.mjs` 由它產生 `data/types/`，後端以測試驗證回應符合同一份 Schema。

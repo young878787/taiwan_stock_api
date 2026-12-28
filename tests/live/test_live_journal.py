@@ -11,6 +11,7 @@ from kstock.live import journal
 from kstock.live.bars import DayBook
 
 NOW = at("09:00:00").replace(tzinfo=TAIPEI)
+BATCH = journal.Batch(2, 1)
 
 
 def _write(settings, batches) -> DayBook:
@@ -19,7 +20,7 @@ def _write(settings, batches) -> DayBook:
     for snapshots in batches:
         applied = book.apply(snapshots)
         covered = max((s.time for s in snapshots), default=None)
-        log.success(NOW, 60, covered, applied)
+        log.success(NOW, 60, covered, applied, BATCH)
     log.close()
     return book
 
@@ -47,13 +48,13 @@ def test_replay_keeps_coverage_of_quiet_symbols(test_settings):
 def test_failures_and_truncated_lines_still_count_as_requests(test_settings):
     path = journal.journal_path(test_settings, DAY)
     log = journal.Journal(path)
-    log.failure(NOW, 20_000, "NetworkError")
-    log.success(NOW, 60, at("09:01:00"), DayBook(DAY).apply([snap("09:01:00", 100.0, 1000)]))
+    log.failure(NOW, 20_000, "NetworkError", "network", BATCH)
+    log.success(NOW, 60, at("09:01:00"), DayBook(DAY).apply([snap("09:01:00", 100.0, 1000)]), BATCH)
     log.close()
     with path.open("ab") as handle:
         handle.write(b'{"at":"2026-12-23T09:0')  # 寫到一半斷電
     log = journal.Journal(path)
-    log.failure(NOW, 5, "RateLimited")
+    log.failure(NOW, 5, "RateLimited", "rate_limited", BATCH)
     log.close()
     restored = journal.restore(test_settings, DAY)
     assert (restored.requests, restored.failures, restored.broken_lines) == (4, 2, 1)
@@ -69,7 +70,7 @@ def test_compress_is_lossless_and_repeatable(test_settings):
     assert _state(journal.restore(test_settings, DAY).book) == _state(book)
 
     log = journal.Journal(journal.journal_path(test_settings, DAY))  # 壓縮後又查了一次
-    log.success(NOW, 60, at("09:02:00"), DayBook(DAY).apply([snap("09:02:00", 101.0, 3000, high=101.0)]))
+    log.success(NOW, 60, at("09:02:00"), DayBook(DAY).apply([snap("09:02:00", 101.0, 3000, high=101.0)]), BATCH)
     log.close()
     restored = journal.restore(test_settings, DAY)
     assert restored.requests == 2 and restored.book.price("2330") == 101.0
@@ -86,7 +87,39 @@ def test_missing_journal_is_an_empty_day(test_settings):
 def test_delay_is_measured_at_arrival_and_stops_at_the_close(test_settings):
     log = journal.Journal(journal.journal_path(test_settings, DAY))
     for received, ms, covered in (("10:00:30", 2000, "10:00:00"), ("10:01:00", 0, "10:00:50"), ("13:34:00", 0, "13:30:00")):
-        log.success(at(received).replace(tzinfo=TAIPEI), ms, at(covered), DayBook(DAY).apply([]))
-    log.failure(NOW, 20_000, "NetworkError")
+        log.success(at(received).replace(tzinfo=TAIPEI), ms, at(covered), DayBook(DAY).apply([]), BATCH)
+    log.failure(NOW, 20_000, "NetworkError", "network", BATCH)
     log.close()
     assert journal.restore(test_settings, DAY).delays == (32.0, 10.0)
+
+
+def test_batch_sizes_waits_and_failure_kinds_are_numbers_only(test_settings):
+    path = journal.journal_path(test_settings, DAY)
+    log = journal.Journal(path)
+    applied = DayBook(DAY).apply([snap("09:01:00", 100.0, 1000)])
+    log.success(NOW, 60, at("09:01:00"), applied, journal.Batch(24, 3), [4.04, 31.0])
+    log.success(NOW, 60, at("09:01:00"), applied, journal.Batch(8, 3))
+    log.failure(NOW, 20_000, "NetworkError", "network", journal.Batch(8, 3))
+    log.close()
+    first, second, third = map(json.loads, path.read_text().splitlines())
+    assert (first["n"], first["focus"], first["waits"]) == (24, 3, [4.0, 31.0]) and "waits" not in second
+    assert third.keys() == {"at", "ms", "n", "focus", "error", "kind"}
+    restored = journal.restore(test_settings, DAY)
+    assert restored.batches == (24, 8, 8) and restored.focus_waits == (4.0, 31.0)
+    assert restored.failure_kinds == {"network": 1}
+
+
+def test_lines_written_before_the_new_fields_still_replay(test_settings):
+    """2026-12-28 以前的留檔：同樣的行情、次數與延遲，沒記的欄位留空。"""
+    path = journal.journal_path(test_settings, DAY)
+    book = _write(test_settings, [[snap("09:01:00", 100.0, 1000)], [snap("09:02:00", 101.0, 3000, high=101.0)]])
+    log = journal.Journal(path)
+    log.failure(NOW, 5, "NetworkError", "network", BATCH)
+    log.close()
+    current = journal.restore(test_settings, DAY)
+    old = [{k: v for k, v in json.loads(raw).items() if k not in ("n", "focus", "waits", "kind")} for raw in path.read_text().splitlines()]
+    path.write_text("".join(json.dumps(line) + "\n" for line in old))
+    restored = journal.restore(test_settings, DAY)
+    assert _state(restored.book) == _state(book) == _state(current.book)
+    assert (restored.requests, restored.failures, restored.broken_lines, restored.delays) == (3, 1, 0, current.delays)
+    assert (restored.batches, restored.focus_waits, restored.failure_kinds) == ((), (), {})

@@ -91,7 +91,8 @@ KSTOCK_LIVE_SOURCE=mis            # 只在一台機器開；開發機保持 off�
 systemctl --user restart kstock-api
 ```
 
-- 只在交易日 08:59～13:35 查詢，最多 100 檔：所有人正在看的 → 輪流從每個人的自選各取一檔 → 市值前段補滿。排不進去的標的顯示盤後資料。
+- 只在交易日 08:59～13:35、**有人開著看盤頁時**查詢：正在看的標的，加上使用中的那份自選清單，最多 100 檔。關掉或隱藏看盤頁 90 秒後停止。
+- 沒人看的時段沒有分K，之後不會補；日K 與盤後工作不受影響。要累積某檔的分K，就讓看盤頁開著。
 - 對來源只有一條輪詢，**人數變多不會多打請求**。
 - 報價通常落後數十秒到一兩分鐘，狀態列顯示「行情即時／延遲 N 秒／中斷／已收盤」。
 - 自動放慢、連續失敗暫停、每日 4,000 次上限都是內建的。來源長期穩定（狀態多半是「即時」）再把
@@ -112,7 +113,7 @@ systemctl --user start kstock-collector
 
 #### 盤中驗收（開啟後第一個完整交易日）
 
-開盤前就要開著，中途不要重啟 API。`intraday_bars` 跑完後看當天的報告：
+開盤前就要開著看盤頁（分頁要看得到，隱藏會停止查詢），中途不要重啟 API。`intraday_bars` 跑完後看當天的報告：
 
 ```bash
 python3 - data/quality/intraday-<日期>.json <<'PY'
@@ -391,11 +392,13 @@ curl -s -b "$J" 'http://localhost:8010/api/v2/live/quotes?symbols=2330'         
 
 | `status.reason` | 意思 |
 |---|---|
-| `starting` | 剛開盤或剛啟動，還沒收到第一份快照 |
+| `starting` | 剛開盤、剛啟動或剛開始有人看，還沒收到新的快照 |
 | `failures` | 連續失敗 10 次，暫停 5 分鐘 |
 | `stale` | 查得到，但快照落後超過 5 分鐘 |
 | `daily_limit` | 到達當日上限 |
 
+- 沒有請求不一定是故障：沒人開著看盤頁時本來就不查。
+- 查詢情形看 `data/quality/intraday-<日期>.json`：`failure_kinds` 失敗分類、`batch_symbols` 每批檔數、`focus_wait_s` 換到新標的後等了幾秒（中位數與 95 百分位）。
 - 全天沒有行情：先查 `.env` 是否為 `mis`、日誌有沒有 `live_already_running`（另一個 API 程序占著鎖）。
 - 分K 沒入庫：留檔還在 `data/raw/mis/<日期>.jsonl` 就代表還沒處理，日K 補齊後 `ops rerun intraday_bars --date <日期>`。
 - 某檔某天沒有分K：看 `data/quality/intraday-<日期>.json` 的 `rejected`，有列出與官方日K 不同的欄位。
