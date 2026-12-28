@@ -1,4 +1,4 @@
-import { signal } from "@preact/signals";
+import { batch, signal } from "@preact/signals";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { LiveFocusRequest, LiveQuotesResponse } from "../../../src/data";
@@ -176,6 +176,21 @@ describe("盤中行情的回報與接收", () => {
     symbol.value = "2317"; // 已讀過，只換訂閱
     await flush();
     expect(asked()).toHaveLength(2);
+  });
+
+  it("切股時清單在回報排入前就更新：新標的仍只由回報帶回", async () => {
+    const { symbol, feed, focused, asked } = setup();
+    symbol.value = "2330";
+    feed.start();
+    feed.connected();
+    await flush();
+    batch(() => {
+      symbol.value = "6488";
+      feed.want(["2330", "6488"]);
+    });
+    await flush();
+    expect(focused().map((focus) => focus.symbol)).toEqual(["2330", "6488"]);
+    expect(asked()).toEqual([]);
   });
 
   it("超過 100 檔的清單分批讀完", async () => {

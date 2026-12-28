@@ -106,11 +106,8 @@ export function createLiveFeed({ api, clientId, symbol, watchlist, active, now =
     });
   }
 
-  /** 還沒讀過的代碼。正在看的那檔由回報帶回來，不另外查。 */
-  const missing = (): string[] => {
-    const own = queued || sending ? symbol.peek() : null;
-    return [...new Set([symbol.peek(), ...wanted])].filter((code) => code !== "" && code !== own && !synced.has(code));
-  };
+  /** 清單中還沒讀過的代碼。正在看的那檔一律由回報帶回來，不另外查。 */
+  const missing = (): string[] => [...new Set(wanted)].filter((code) => code !== symbol.peek() && !synced.has(code));
   const read = async (): Promise<void> => {
     if (reading) return;
     reading = true;
