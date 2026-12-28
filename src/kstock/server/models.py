@@ -260,11 +260,13 @@ class LiveQuotesResponse(ContractModel):
     schema_version: SchemaVersion
     status: LiveStatus
     quotes: Annotated[list[LiveQuote], Field(max_length=100)]
+    covered: Annotated[dict[Symbol, TaipeiDateTime], Field(max_length=100)] = None
 
 
 class LiveFocusRequest(ContractModel):
     client_id: UuidStr
     symbol: Symbol
+    watchlist_id: UuidStr = None
 
 
 class InstitutionalColumns(ContractModel):

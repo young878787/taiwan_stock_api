@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "status": {
+    "state": "live",
+    "reason": null,
+    "as_of": "2026-12-23T09:21:05+08:00",
+    "delay_s": 4
+  },
+  "quotes": [],
+  "covered": {
+    "台積電": "2026-12-23T09:21:05+08:00"
+  }
+}

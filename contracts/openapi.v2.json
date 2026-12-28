@@ -3384,6 +3384,12 @@
             "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
             "title": "Symbol",
             "type": "string"
+          },
+          "watchlist_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Watchlist Id",
+            "type": "string"
           }
         },
         "required": [
@@ -3518,6 +3524,17 @@
       "LiveQuotesResponse": {
         "additionalProperties": false,
         "properties": {
+          "covered": {
+            "maxProperties": 100,
+            "patternProperties": {
+              "^[0-9]{4}[0-9A-Z]{0,2}$": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "title": "Covered",
+            "type": "object"
+          },
           "quotes": {
             "items": {
               "$ref": "#/components/schemas/LiveQuote"

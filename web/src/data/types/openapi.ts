@@ -354,6 +354,7 @@ export interface components {
         LiveFocusRequest: {
             client_id: string;
             symbol: string;
+            watchlist_id?: string;
         };
         LiveQuote: {
             bar: components["schemas"]["LiveBar"] | null;
@@ -369,6 +370,9 @@ export interface components {
             volume_shares: number;
         };
         LiveQuotesResponse: {
+            covered?: {
+                [key: string]: string;
+            };
             quotes: components["schemas"]["LiveQuote"][];
             /** @constant */
             schema_version: 1;
