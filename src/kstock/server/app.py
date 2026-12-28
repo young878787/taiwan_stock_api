@@ -23,7 +23,7 @@ from kstock.server.auth.guard import DATABASE_DOWN, Guard, is_loopback
 from kstock.server.auth.throttle import LoginThrottle
 from kstock.server.auth.watch import SessionWatch
 from kstock.server.middleware import BodyLimit, RequestContext
-from kstock.server.responses import ResponseCache, error
+from kstock.server.responses import InFlight, ResponseCache, error
 from kstock.server.routers import backtest, indicators, live, market, query, research, system, universe, user
 from kstock.server.routers.query import QuerySlots
 from kstock.server.routers.user.events import EventHub
@@ -53,7 +53,7 @@ async def _lifespan(app: FastAPI):
     if settings.live_source != "off":
         live_service = LiveService(
             settings,
-            watched=states.watched_symbols,
+            members=states.watchlist_members,
             publish=app.state.event_hub.publish_quotes,
         )
         if live_service.start():
@@ -125,6 +125,7 @@ def create_app(
     app.state.login_throttle = LoginThrottle()
     app.state.event_hub = EventHub()
     app.state.cache = ResponseCache()
+    app.state.status_build = InFlight()
     app.state.query_slots = QuerySlots()
     app.state.live = None  # 盤中行情服務；未啟用時為 None
     app.state.system_source = system_source or CollectorSource(settings)

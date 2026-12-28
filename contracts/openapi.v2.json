@@ -3384,6 +3384,12 @@
             "pattern": "^[0-9]{4}[0-9A-Z]{0,2}$",
             "title": "Symbol",
             "type": "string"
+          },
+          "watchlist_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "title": "Watchlist Id",
+            "type": "string"
           }
         },
         "required": [
@@ -3518,6 +3524,17 @@
       "LiveQuotesResponse": {
         "additionalProperties": false,
         "properties": {
+          "covered": {
+            "maxProperties": 100,
+            "patternProperties": {
+              "^[0-9]{4}[0-9A-Z]{0,2}$": {
+                "format": "date-time",
+                "type": "string"
+              }
+            },
+            "title": "Covered",
+            "type": "object"
+          },
           "quotes": {
             "items": {
               "$ref": "#/components/schemas/LiveQuote"
@@ -8945,7 +8962,7 @@
     },
     "/api/v2/live/focus": {
       "post": {
-        "description": "回報正在看的標的（優先查詢），並回傳這一檔目前的行情。",
+        "description": "回報這個頁面正在看的標的與自選清單，並回傳這一檔目前的行情；不直接觸發對來源的查詢。",
         "operationId": "post_live_focus_api_v2_live_focus_post",
         "requestBody": {
           "content": {

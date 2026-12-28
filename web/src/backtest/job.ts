@@ -1,5 +1,5 @@
 /** 送出工作並輪詢到終態（無 DOM）。回測與最佳化共用。 */
-import { ApiError, type ApiClient, type BacktestJob } from "../data";
+import { ApiError, untilVisible, type ApiClient, type BacktestJob } from "../data";
 
 export type Job = BacktestJob;
 export type JobApi = Pick<ApiClient, "getBacktest" | "cancelBacktest">;
@@ -9,6 +9,8 @@ export interface FollowOptions {
   onUpdate(job: Job): void;
   intervalMs?: number;
   sleep?(ms: number, signal: AbortSignal): Promise<void>;
+  /** 畫面看不到時等到看得到（或取消）才繼續問；工作在伺服器上照常跑。 */
+  shown?(signal: AbortSignal): Promise<void>;
 }
 
 /** 連續這麼多次暫時性錯誤後放棄。 */
@@ -41,13 +43,14 @@ export async function followJob(
   first: (signal: AbortSignal) => Promise<Job>,
   options: FollowOptions,
 ): Promise<Job> {
-  const { signal, onUpdate, intervalMs = 700, sleep = delay } = options;
+  const { signal, onUpdate, intervalMs = 700, sleep = delay, shown = untilVisible } = options;
   let job = await first(signal);
   if (signal.aborted) throw aborted();
   onUpdate(job);
   let failures = 0;
   while (isActive(job.state)) {
     await sleep(intervalMs, signal);
+    await shown(signal);
     if (signal.aborted) throw aborted();
     try {
       job = await api.getBacktest(job.job_id, signal);

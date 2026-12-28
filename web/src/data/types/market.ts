@@ -267,15 +267,19 @@ export interface IntradayBarsResponse {
 }
 /**
  * POST /api/v2/live/focus
- * 回報這個頁面正在看哪一檔：優先查詢，並讓輪詢維持基本頻率。頁面可見時每 30 秒重報一次，90 秒沒有重報視為離開。
+ * 回報這個頁面正在看哪一檔，以及畫面上的自選清單：只有被回報的標的才會向來源查詢。頁面可見時每 30 秒重報一次，90 秒沒有重報視為離開；每次回報整份取代上一次的內容。
  */
 export interface LiveFocusRequest {
   client_id: string;
   symbol: StockSymbol;
+  /**
+   * 使用中的自選清單；成員由伺服器依登入者讀取，每輪利用剩餘名額輪流查詢。省略、不存在或不是自己的清單時，只查焦點
+   */
+  watchlist_id?: string;
 }
 /**
  * GET /api/v2/live/quotes、POST /api/v2/live/focus 的回應，與 SSE `quote` 事件的 data
- * 盤中行情。REST 回應含要求的全部代碼（沒有行情的略過）；SSE 事件只含有變動的代碼，沒有變動時 quotes 為空、只更新 status。
+ * 盤中行情。REST 回應含要求的代碼中今天有行情的；SSE 事件只含有變動的代碼，沒有變動時 quotes 為空、只更新 status 與 covered。
  */
 export interface LiveQuotesResponse {
   schema_version: 1;
@@ -333,6 +337,12 @@ export interface LiveQuotesResponse {
       complete: boolean;
     } | null;
   }[];
+  /**
+   * 代碼 → 這一檔的行情已確認到哪個時刻（來源時間）。status 說的是整個服務，這裡才是個別標的的新鮮度；quotes[].time 是最近一次變動，沒有成交時會停住，不代表斷線。SSE 事件列出這一輪查到的全部代碼，含沒有變動的
+   */
+  covered?: {
+    [k: string]: TaipeiDateTime;
+  };
 }
 /**
  * GET /api/v2/query/bars

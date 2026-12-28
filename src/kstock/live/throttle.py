@@ -11,8 +11,6 @@ from __future__ import annotations
 from collections import deque
 from datetime import datetime, timedelta
 
-FILL_INTERVAL_S = 30.0  # 補滿的市值前段
-IDLE_INTERVAL_S = 15.0  # 沒有人開著看盤頁
 SAME_INTERVAL_S = 10.0
 SAME_LIMIT = 3
 SPEED_UP_AFTER = 6
@@ -34,10 +32,9 @@ class Throttle:
         self._recent: deque[datetime] = deque(maxlen=BURST)
         self.paused_until: datetime | None = None
 
-    def interval(self, *, watching: bool = True, fill: bool = False) -> float:
-        """同一組兩次請求的間隔（秒）。"""
-        seconds = FILL_INTERVAL_S if fill else self._base_s if watching else max(self._base_s, IDLE_INTERVAL_S)
-        seconds = max(seconds, self._source_s, SAME_INTERVAL_S if self._same >= SAME_LIMIT else 0)
+    def interval(self) -> float:
+        """兩次請求的間隔（秒）。"""
+        seconds = max(self._base_s, self._source_s, SAME_INTERVAL_S if self._same >= SAME_LIMIT else 0)
         return min(max(self._max_s, self._source_s), seconds * 2**self._level)
 
     def ready_at(self, due: datetime) -> datetime:

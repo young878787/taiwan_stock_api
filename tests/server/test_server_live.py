@@ -15,15 +15,20 @@ from server_support import (  # noqa: F401
     client,
     make_client,
     make_settings,
+    sign_in,
     schema_errors,
     seed_all,
     settings,
+    user_store,
+    watchlist_doc,
+    WATCHLIST_ID,
 )
 
 from kstock.adapters.intraday.mis import MisReply, Snapshot
 from kstock.live.service import LiveService
 from kstock.models.schema import TABLE_DTYPES
 from kstock.storage.market import MarketStore
+from kstock.userstate import UserStates
 
 URL = "/api/v2/bars/2330/intraday"
 CLIENT = "aaaaaaaa-0000-4000-8000-000000000001"
@@ -83,7 +88,11 @@ NOW = datetime(2026, 2, 13, 10, 1, tzinfo=TAIPEI)  # 測試日K 最後一天的�
 
 
 class _Source:
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
     def fetch(self, targets, at) -> MisReply:
+        self.calls.append([symbol for symbol, _ in targets])
         moment = datetime(2026, 2, 13, 10, 0, 55)
         return MisReply(
             tuple(Snapshot(s, moment, 120.0, moment, 119.0, 121.0, 118.0, 117.0, 5_000) for s, _ in targets), 5.0
@@ -96,25 +105,58 @@ class _Source:
 @pytest.fixture
 def live(client, settings):  # noqa: F811
     service = LiveService(
-        settings, watched=lambda: [["2330"]], publish=client.app.state.event_hub.publish_quotes, source=_Source(),
+        settings, members=UserStates(settings).watchlist_members, publish=client.app.state.event_hub.publish_quotes, source=_Source(),
         clock=lambda: NOW,
     )
     client.app.state.live = service
+    service.source = service._source
     yield service
     client.app.state.live = None
 
 
-def test_focus_returns_the_current_quote(client, live):  # noqa: F811
-    live.step()
-    response = client.post("/api/v2/live/focus", json={"client_id": CLIENT, "symbol": "2330"})
+def _watch(client, symbol: str = "2330", **fields):  # noqa: F811
+    response = client.post("/api/v2/live/focus", json={"client_id": CLIENT, "symbol": symbol, **fields})
     assert_contract(response, "api/live_quotes")
-    body = response.json()
+    return response.json()
+
+
+def test_focus_returns_the_current_quote(client, live):  # noqa: F811
+    assert _watch(client)["quotes"] == [] and live.source.calls == [], "路由只登記，不直接查來源"
+    live.step()
+    body = _watch(client)
+    assert body["covered"] == {"2330": "2026-02-13T10:00:55+08:00"}
     assert body["status"]["state"] == "live" and body["quotes"][0]["close"] == 120.0
     assert client.get("/api/v2/live/quotes?symbols=2330,2317,9999").json()["quotes"][0]["symbol"] == "2330"
 
 
+def test_reading_the_cache_is_not_a_subscription(client, live):  # noqa: F811
+    client.get("/api/v2/live/quotes?symbols=2330,2317")
+    client.get(URL)
+    live.step()
+    assert live.source.calls == []
+
+
+def test_only_my_own_watchlist_is_followed(client, live, settings):  # noqa: F811
+    """別人的清單識別碼不會讓伺服器去查，也看不出它存在。"""
+    owner, family = user_store(settings), user_store(settings, "family", "member")
+    owner.put_watchlist(watchlist_doc(symbols=["2317"]))
+    sign_in(client, settings, "family", "member")
+    hidden, unknown = (_watch(client, watchlist_id=i) for i in (WATCHLIST_ID, "99999999-9999-4999-8999-999999999999"))
+    assert hidden == unknown
+    _watch(client, watchlist_id=WATCHLIST_ID)
+    live.step()
+    assert live.source.calls == [["2330"]]
+    mine = "77777777-7777-4777-8777-777777777777"
+    family.put_watchlist(watchlist_doc(id=mine, symbols=["2317"]))
+    _watch(client, watchlist_id=mine)
+    live._due = None
+    live.step()
+    assert live.source.calls[-1] == ["2330", "2317"]
+
+
 def test_todays_bars_follow_the_stored_ones_until_settled(client, live, settings):  # noqa: F811
     _seed(settings)
+    _watch(client)
     live.step()
     body = client.get(URL).json()
     assert body["live_date"] == "2026-02-13" and body["columns"]["time"][-1] == "2026-02-13T10:00"
@@ -129,6 +171,7 @@ def test_todays_bars_follow_the_stored_ones_until_settled(client, live, settings
 
 def test_quote_events_reach_the_stream(client, live):  # noqa: F811
     hub = client.app.state.event_hub
+    _watch(client)
 
     def run() -> None:
         while hub.subscribers == 0:

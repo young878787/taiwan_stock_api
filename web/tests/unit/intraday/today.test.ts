@@ -131,4 +131,16 @@ describe("清單與狀態", () => {
     expect(at({ state: "down", reason: "daily_limit" })).toMatchObject({ text: "行情中斷", tone: "warn", hint: "已達每日請求上限，明天恢復；最近一份行情 10:21" });
     expect(at({ state: "off", as_of: null, delay_s: null })).toBeNull();
   });
+
+  it("只說正在看的那一檔：別檔的新時間不代替，沒有成交也不算斷線", () => {
+    const { status } = documentOf([]); // 服務確認到 10:21:05，落後 5 秒
+    const at = (covered: string | null, clock?: string) =>
+      liveText({ ...status, receivedAt: 0 }, 0, covered && `2026-12-23T${covered}+08:00`, clock && `2026-12-23T${clock}+08:00`);
+    expect(at("10:21:05", "09:40:00")).toEqual({ text: "行情即時", tone: "ok", hint: "這一檔確認到 10:21；最近變動 09:40" });
+    expect(at("10:20:05")).toMatchObject({ text: "行情延遲 65 秒", tone: "warn" });
+    expect(at("09:21:05")?.text).toBe("行情延遲 60 分鐘");
+    expect(at(null)?.text).toBe("行情更新中");
+    expect(liveText({ ...status, state: "down", reason: "starting", receivedAt: 0 }, 0)?.text).toBe("行情更新中");
+    expect(liveText({ ...status, state: "down", reason: "failures", receivedAt: 0 }, 0, null)?.text).toBe("行情中斷");
+  });
 });

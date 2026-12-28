@@ -65,6 +65,7 @@ flowchart TD
 - API 對行情（`market` schema、`data/normalized/`）與 `data/serve/` 只讀；會寫的只有 `app` schema、`raw/mis/`、日誌，以及盤中請求達每日上限時寫進 `ops` schema 的告警。
 - 回測與參數最佳化（`POST /optimizations`）走同一條路：同一張佇列表、同一個服務，全服務一次一件。
 - 圖中省略：本體超過 1 MiB 回 413、一般使用者讀管理者端點回 403、別人的資料回 404、資料庫連不上回 503；`research.py` 讀 `data/qlab/` 的報告，`indicators.py` 讀 `contracts/`。
+- 同時到達的燈號查詢各自驗證登入，共用一份正在建立的健康快照；完成或失敗即釋放，下一個請求重新計算。
 - 路由預設要登入：新路由放在 `/api`、`/serve`、`/metrics` 底下就受保護，不靠各自宣告。
 
 前端功能與後端程式的對應見 [G](frontend_modules.md)。

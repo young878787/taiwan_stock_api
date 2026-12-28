@@ -5,7 +5,7 @@
 ## F. 盤中行情到圖表
 
 階段：上半是 API 程序內的背景執行緒（`LiveService`），會連網與寫留檔；下半在收盤後由 collector 執行。
-決策見 [0012](../decisions/0012-intraday-in-api-process.md)、[0014](../decisions/0014-single-release-postgres.md)。
+決策見 [0012](../decisions/0012-intraday-in-api-process.md)、[0014](../decisions/0014-single-release-postgres.md)、[0020](../decisions/0020-mis-on-demand.md)。
 
 ![盤中行情流程](images/intraday_live-1.png)
 
@@ -17,7 +17,9 @@ flowchart TD
   Off["⏭️ 這個程序不查詢"]
   Session{"交易日 08:59–13:35<br/>且未達每日上限？"}
   Idle["⏭️ 30 秒後再看"]
-  Plan["排名單：所有人正在看 → 各人自選輪流 → 市值前段<br/>live/universe.py"]
+  Watched{"有人正在看？<br/>live/demand.py"}
+  Quiet["⏭️ 不查詢<br/>有人開始看就提早醒來"]
+  Plan["排這一批：正在看的先排<br/>剩餘名額給使用中的自選<br/>live/demand.py"]
   Fetch[["證交所 MIS<br/>adapters/intraday/mis.py"]]
   Ok{"查詢成功？"}
   Slow["⚠️ 放慢或暫停<br/>live/throttle.py"]
@@ -34,7 +36,10 @@ flowchart TD
   Start -- "是" --> Session
   Session -- "否" --> Idle
   Idle -.-> Session
-  Session -- "是" --> Plan
+  Session -- "是" --> Watched
+  Watched -- "否" --> Quiet
+  Quiet -.-> Session
+  Watched -- "是" --> Plan
   Plan --> Fetch
   Fetch --> Ok
   Ok -- "否" --> Slow
@@ -51,7 +56,12 @@ flowchart TD
 
 </details>
 
-- 對來源只有一條輪詢，結果推給所有已登入的分頁；人數變多不會多打請求。超過 100 檔時，每個人的自選都輪流分到名額，排不進去的顯示盤後資料。
-- 前端每 30 秒以 `POST /api/v2/live/focus` 回報正在看哪一檔，後端據此優先查詢。
+- **有人看才查**：看盤頁可見時，每 30 秒以 `POST /api/v2/live/focus` 回報正在看的標的與使用中的自選清單；切股、切清單立刻回報。90 秒沒有回報就失效，全部失效時不送請求，也不讀自選。
+- 只查正在看的標的與使用中清單的成員，同一檔只查一次；不再用市值前段補滿，也不掃描其他清單。
+- 對來源只有一條輪詢，結果推給所有已登入的分頁；人數變多不會多打請求。排不下時正在看的先排，其餘按帳號輪流，一輪一輪換。
+- 切股會提早排進下一批，但不能突破間隔、退避、暫停與每日上限。
+- `covered` 是每一檔各自確認到的時刻；還沒查到的標的，狀態列顯示「行情更新中」，不拿別檔的時間代替。
+- 沒人看的時段沒有分K，之後也不補造；官方日K 照常由盤後工作更新。
 - 切到 15 分、1 時、4 時才呼叫 `GET /api/v2/bars/{symbol}/intraday`：正本 `bars_15m` 加上記憶體中的今天；1 時與 4 時由前端合成。
+- 留檔每行記這一批的檔數與失敗分類，不記帳號與清單；每日報告 `data/quality/` 由它算出每批檔數與新焦點的等待秒數。
 - 查詢間隔預設 15 秒（`KSTOCK_LIVE_INTERVAL_S`），每日上限 4,000 次（`KSTOCK_LIVE_DAILY_REQUESTS`）。

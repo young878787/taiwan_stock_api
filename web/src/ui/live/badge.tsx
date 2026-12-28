@@ -11,21 +11,44 @@ const REASONS = {
   failures: "來源連續失敗，暫停後會自動重試",
   daily_limit: "已達每日請求上限，明天恢復",
   stale: "來源的行情太舊",
-  starting: "還沒拿到第一份行情",
 } as const;
+const UPDATING = { text: "行情更新中", tone: "ok", hint: "有人看才查詢，排到這一檔後就會更新" } as const;
 
-export function liveText({ state, reason, as_of, delay_s, receivedAt }: LiveStatus, now: number): { text: string; tone: "ok" | "warn"; hint: string } | null {
+const delayText = (seconds: number): string => (seconds < 600 ? `${seconds} 秒` : `${Math.floor(seconds / 60)} 分鐘`);
+
+/**
+ * 正在看的那一檔的新鮮度。`covered` 是這一檔確認到的時刻，null＝還沒查到，省略＝伺服器沒有提供、以整個服務的時刻代替；
+ * `changedAt` 是最近一次變動，沒有成交時會停住，不代表斷線。
+ */
+export function liveText(
+  { state, reason, as_of, delay_s, receivedAt }: LiveStatus,
+  now: number,
+  covered?: string | null,
+  changedAt?: string,
+): { text: string; tone: "ok" | "warn"; hint: string } | null {
   if (state === "off") return null;
   const at = as_of === null ? "" : `最近一份行情 ${clockText(as_of)}`;
   if (state === "closed") return { text: "行情已收盤", tone: "ok", hint: at || "非盤中時段" };
-  if (state === "down") return { text: "行情中斷", tone: "warn", hint: [reason && REASONS[reason], at].filter(Boolean).join("；") };
+  if (state === "down") {
+    if (reason === "starting") return UPDATING;
+    return { text: "行情中斷", tone: "warn", hint: [reason && REASONS[reason], at].filter(Boolean).join("；") };
+  }
   // 推送停了也要看得出來：從收到的那一刻繼續往上數
-  const delay = (delay_s ?? 0) + Math.max(0, Math.floor((now - receivedAt) / 1000));
-  return delay <= LIVE_S ? { text: "行情即時", tone: "ok", hint: at } : { text: `行情延遲 ${delay} 秒`, tone: "warn", hint: at };
+  const service = (delay_s ?? 0) + Math.max(0, Math.floor((now - receivedAt) / 1000));
+  if (covered === null) return UPDATING;
+  // 其他標的的新時間不能代表這一檔
+  const behind = covered === undefined || as_of === null ? 0 : Math.max(0, Math.round((Date.parse(as_of) - Date.parse(covered)) / 1000));
+  const own = covered === undefined ? at : `這一檔確認到 ${clockText(covered)}`;
+  const hint = [own, changedAt && `最近變動 ${clockText(changedAt)}`].filter(Boolean).join("；");
+  const delay = service + behind;
+  return delay <= LIVE_S ? { text: "行情即時", tone: "ok", hint } : { text: `行情延遲 ${delayText(delay)}`, tone: "warn", hint };
 }
 
 export function LiveBadge({ services }: { services: Services }) {
-  const status = services.live.status.value;
+  const { live, chart, route } = services;
+  const status = live.status.value;
+  const symbol = chart.requested.value;
+  const covered = live.covered.value;
   const [now, setNow] = useState(Date.now);
   const ticking = status?.state === "live" || status?.state === "delayed";
   useEffect(() => {
@@ -33,7 +56,11 @@ export function LiveBadge({ services }: { services: Services }) {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [ticking]);
-  const shown = status && liveText(status, Math.max(now, status.receivedAt));
+  // 其他頁面不回報也不讀，數字沒有意義
+  const shown =
+    status &&
+    route.value.page === "chart" &&
+    liveText(status, Math.max(now, status.receivedAt), covered === null ? undefined : (covered.get(symbol) ?? null), live.quotes.value.get(symbol)?.time);
   if (!shown) return null;
   return (
     <span class={shown.tone === "warn" ? "badge warn" : undefined} title={shown.hint} data-testid="live-status">

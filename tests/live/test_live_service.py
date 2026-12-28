@@ -1,42 +1,51 @@
-"""輪詢服務：以假時鐘逐步推進，檢查時段、節流、上限、重啟接續與狀態。"""
+"""輪詢服務：以假時鐘逐步推進，檢查按需查詢、時段、節流、上限、重啟接續與狀態。"""
 
 from __future__ import annotations
 
-import shutil
+import threading
 from datetime import date, timedelta
 
 import polars as pl
 import pytest
-from live_support import DAY, FakeClock, FakeSource, snap
+from live_support import DAY, FakeClock, FakeSource, at, snap
 
 from conftest import make_daily_bars
 
+from kstock.adapters.intraday.mis import MisReply
 from kstock.live import journal
-from kstock.live.service import LIMIT_RULE, LiveService
+from kstock.live.service import LIMIT_RULE, LiveService, coverage
 from kstock.models.schema import TABLE_DTYPES
 from kstock.obs import NetworkError
 from kstock.obs.alerts import AlertStore
 from kstock.serving.layout import dumps, symbols_path, write_atomic
 
-CLIENT = "aaaaaaaa-0000-4000-8000-000000000001"
+USER, CLIENT = "u1", "aaaaaaaa-0000-4000-8000-000000000001"
+CODES = [f"{1000 + i}" for i in range(150)]
 
 
 @pytest.fixture
 def world(test_settings, store):
-    """兩檔自選＋一檔補滿的服務層；回傳建立服務的函式。"""
-    rows = [("2330", "TSE"), ("8299", "OTC"), ("2317", "TSE")]
+    """掛牌的 2330、8299、2317 與 150 檔編號標的；回傳建立服務的函式。`lists` 是（帳號, 清單）→ 成員。"""
+    rows = [("2330", "TSE"), ("8299", "OTC"), ("2317", "TSE"), *((code, "TSE") for code in CODES)]
     write_atomic(
         symbols_path(test_settings.serve_dir),
         dumps({"symbols": [{"symbol": s, "market": m, "status": "active"} for s, m in rows]}),
     )
-    store.write_normalized("daily", pl.concat([make_daily_bars(s, ["2026-12-22"], [99.0]) for s, _ in rows]))
+    store.write_normalized("daily", pl.concat([make_daily_bars(s, ["2026-12-22"], [99.0]) for s, _ in rows[:3]]))
 
-    def build(clock, reply, *, settings=test_settings, people=(("2330",),)):
+    def build(clock, reply, *, settings=test_settings, lists=None, **options):
         source, events = FakeSource(reply), []
+        lookups: list[set] = []
+
+        def members(wanted):
+            lookups.append(set(wanted))
+            return {key: list((lists or {})[key]) for key in wanted if key in (lists or {})}
+
         service = LiveService(
-            settings, watched=lambda: people, publish=events.append, source=source, clock=clock,
-            alerts=AlertStore(settings, clock=clock),
+            settings, members=members, publish=events.append, source=source, clock=clock,
+            alerts=AlertStore(settings, clock=clock), **options,
         )
+        service.lookups = lookups
         return service, source, events
 
     return build
@@ -54,10 +63,15 @@ def _down(symbols, now):
     raise NetworkError("mis getStockInfo 連線失敗：ReadTimeout")
 
 
-def _run(service, clock, seconds: float) -> None:
-    end = clock.now + timedelta(seconds=seconds)
+def _run(service, clock, seconds: float, pages=((USER, CLIENT, "2330"),)) -> None:
+    """推進時間；`pages` 的每一頁都開著，每 30 秒回報一次。"""
+    end, beat = clock.now + timedelta(seconds=seconds), clock.now
     while clock.now < end:
-        clock.advance(max(service.step(), 0.5))
+        if clock.now >= beat:
+            for page in pages:
+                service.focus(*page)
+            beat = clock.now + timedelta(seconds=30)
+        clock.advance(max(min(service.step(), 30), 0.5))
 
 
 def test_polls_only_during_the_session(world):
@@ -66,9 +80,131 @@ def test_polls_only_during_the_session(world):
     _run(service, clock, 8 * 3600)
     times = [at for at, _ in source.calls]
     assert times[0].strftime("%H:%M") == "08:59" and times[-1].strftime("%H:%M") == "13:34"
-    gaps = [b - a for a, b in zip([t for t, s in source.calls if "2330" in s], [t for t, s in source.calls if "2330" in s][1:])]
-    assert min(gaps) >= timedelta(seconds=15)
-    assert len(times) < 2000  # 基本間隔 15 秒全天約 1,650 次
+    assert min(b - a for a, b in zip(times, times[1:])) >= timedelta(seconds=15)
+    assert 1000 < len(times) < 1120  # 間隔 15 秒，4 小時 36 分
+
+
+def test_nobody_watching_means_no_requests_and_no_lookups(world):
+    clock = FakeClock("08:50:00")
+    service, source, _ = world(clock, _fresh, lists={(USER, "w"): CODES})
+    _run(service, clock, 5 * 3600, pages=())
+    assert source.calls == [] and service.lookups == []
+
+
+def test_stops_after_the_last_page_expires(world):
+    clock = FakeClock("10:00:00")
+    service, source, _ = world(clock, _fresh, lists={(USER, "w"): ["2317"]})
+    _run(service, clock, 60, pages=((USER, CLIENT, "2330", "w"),))
+    left = clock.now
+    _run(service, clock, 600, pages=())
+    assert source.calls[-1][0] <= left + timedelta(seconds=90)
+    count, lookups = len(source.calls), len(service.lookups)
+    _run(service, clock, 600, pages=())
+    assert (len(source.calls), len(service.lookups)) == (count, lookups)
+    assert service.document(["2330"])["quotes"][0]["symbol"] == "2330"  # 快取還在
+
+
+def test_replaying_the_journal_does_not_restore_subscriptions(world):
+    clock = FakeClock("10:00:00")
+    service, source, _ = world(clock, _fresh)
+    _run(service, clock, 60)
+    again, resumed, _ = world(clock, _fresh)
+    _run(again, clock, 600, pages=())
+    assert source.calls and resumed.calls == []
+    assert again.document(["2330"])["quotes"]
+    assert again.document(["2330"])["status"]["reason"] == "starting"  # 沒有人看而沒查，不是來源中斷
+
+
+def test_three_people_share_one_symbol_until_nobody_needs_it(world):
+    """計畫 §1.1：甲、乙看 2330，丙的清單也有 2330；依序離開。"""
+    clock = FakeClock("10:00:00")
+    lists = {("c", "has"): ["2317", "2330"], ("c", "without"): ["2317"]}
+    service, source, _ = world(clock, _fresh, lists=lists)
+    a, b, c = ("a", CLIENT, "2330"), ("b", CLIENT, "2330"), ("c", CLIENT, "8299", "has")
+
+    def asked(seconds, pages):
+        start = len(source.calls)
+        _run(service, clock, seconds, pages)
+        return [symbols for _, symbols in source.calls[start:]]
+
+    assert all(call == ["2330", "8299", "2317"] for call in asked(120, (a, b, c)))
+    assert all(call[:2] == ["2330", "8299"] for call in asked(300, (b, c)))
+    last = asked(300, (c,))[-1]
+    assert last[0] == "8299" and sorted(last[1:]) == ["2317", "2330"], "降為 P1，排在焦點後面"
+    later = asked(300, ((*c[:3], "without"),))
+    assert all(call == ["8299", "2317"] for call in later), "切換清單立即取代"
+    assert service.document(["2330"])["quotes"], "保留快取"
+
+
+def test_first_round_after_a_switch_asks_for_the_new_focus(world):
+    clock = FakeClock("10:00:00")
+    service, source, _ = world(clock, _fresh)
+    service.focus(USER, CLIENT, "2330")
+    service.step()
+    for _ in range(5):  # 還沒到期：切股與喚醒都不會讓下一次請求提早
+        clock.advance(1)
+        service.focus(USER, CLIENT, "8299")
+        assert service.step() > 0
+    _run(service, clock, 15, pages=())
+    assert [symbols for _, symbols in source.calls] == [["2330"], ["8299"]]
+    assert source.calls[1][0] - source.calls[0][0] == timedelta(seconds=15)
+
+
+def test_switching_does_not_reset_the_backoff(world):
+    clock = FakeClock("10:00:00")
+    service, source, _ = world(clock, _down)
+    start = clock.now
+    for i in range(1200):
+        service.focus(USER, CLIENT, CODES[i % 150])
+        service.step()
+        clock.advance(0.5)
+    gaps = [(b - a).total_seconds() for (a, _), (b, _) in zip(source.calls, source.calls[1:])]
+    assert gaps[0] >= 30 and min(gaps[1:]) >= 60 and clock.now - start == timedelta(minutes=10)
+
+
+def test_an_unexpected_error_still_leaves_a_gap(world):
+    """請求途中的程式錯誤也算一次：喚醒不得造成連續請求。"""
+    clock = FakeClock("10:00:00")
+
+    def broken(symbols, now):
+        raise RuntimeError("boom")
+
+    service, source, _ = world(clock, broken)
+    service.focus(USER, CLIENT, "2330")
+    with pytest.raises(RuntimeError):
+        service.step()
+    service.focus(USER, CLIENT, "8299")
+    assert service.step() > 0 and len(source.calls) == 1
+
+
+def test_only_a_changed_demand_wakes_the_scheduler(world):
+    clock = FakeClock("10:00:00")
+    service, _, _ = world(clock, _fresh)
+    woken = []
+    for page in ((USER, CLIENT, "2330"), (USER, CLIENT, "2330"), (USER, CLIENT, "2330", "w"), (USER, CLIENT, "2330", "w"), (USER, CLIENT, "2317", "w")):
+        service._wake.clear()
+        service.focus(*page)
+        woken.append(service._wake.is_set())
+    assert woken == [True, False, True, False, True]
+    clock.advance(91)
+    service._wake.clear()
+    service.focus(USER, CLIENT, "2317", "w")
+    assert service._wake.is_set(), "過期後回來等同新的訂閱"
+
+
+def test_a_page_wakes_a_waiting_thread(world):
+    """真的執行緒：沒有人看時在等 30 秒，新訂閱要立刻查。"""
+    clock = FakeClock("10:00:00")
+    asked = threading.Event()
+    service, source, _ = world(clock, lambda s, now: asked.set() or _fresh(s, now))
+    assert service.start()
+    try:
+        assert not asked.wait(0.2)
+        service.focus(USER, CLIENT, "2330")
+        assert asked.wait(5)
+    finally:
+        service.close()
+    assert [symbols for _, symbols in source.calls] == [["2330"]]
 
 
 @pytest.mark.parametrize("day", [date(2026, 12, 26), date(2026, 12, 25)], ids=["weekend", "calendar holiday"])
@@ -84,41 +220,37 @@ def test_no_requests_on_closed_days(world, store, day):
     assert source.calls == [] and service.document(["2330"])["status"]["state"] == "closed"
 
 
-def test_focus_joins_the_priority_batch_and_expires(world):
-    clock = FakeClock("10:00:00")
-    service, source, _ = world(clock, _fresh)
-    service.step()
-    assert source.calls[0][1] == ["2330"]
-    service.focus(CLIENT, "8299")
-    _run(service, clock, 40)
-    assert source.calls[-1][1][0] in ("8299", "2317") and any(s == ["8299", "2330"] for _, s in source.calls)
-    _run(service, clock, 120)
-    assert [s for _, s in source.calls if "2330" in s][-1] == ["2330"]
-    assert any("8299" in s and "2330" not in s for _, s in source.calls)  # 離開後改在補滿組，分K 不中斷
-
-
-def test_five_people_with_ten_tabs_cost_the_same_requests_as_one(world, test_settings):
-    codes = [f"{1000 + i}" for i in range(150)]
-    listing = {"symbols": [{"symbol": s, "market": "TSE", "status": "active"} for s in codes]}
-    write_atomic(symbols_path(test_settings.serve_dir), dumps(listing))
-    lists = [codes[:90], *(codes[start : start + 5] for start in (100, 110, 120, 130))]  # 第一個人的清單長到能占滿名額
+def test_five_people_with_ten_tabs_cost_the_same_requests_as_one(world):
+    lists = {("p0", "w"): CODES[:90]} | {(f"p{i}", "w"): CODES[80 + 10 * i : 85 + 10 * i] for i in range(1, 5)}
 
     def session(people, tabs):
         clock = FakeClock("10:00:00")
-        service, source, _ = world(clock, _fresh, people=people)
-        for _ in range(20):
-            for tab in range(tabs):
-                service.focus(f"{tab:08d}-0000-4000-8000-000000000001", codes[140 + tab])
-            _run(service, clock, 30)
+        service, source, _ = world(clock, _fresh, lists=lists)
+        _run(service, clock, 600, [(f"p{p}", f"{t}", CODES[140 + t], "w") for p in range(people) for t in range(tabs)])
         service.close()
-        shutil.rmtree(test_settings.data_dir / "raw")  # 兩次都從零開始計數
         return source.calls
 
-    alone, crowd = session(lists[:1], 1), session(lists, 10)
-    assert len(crowd) == len(alone) > 40
-    asked = {symbol for _, symbols in crowd for symbol in symbols}
-    assert len(asked) <= 100 and all(set(own) & asked for own in lists)
-    assert all(set(own) <= asked for own in lists[1:]), "短清單要全部排得進去"
+    alone, crowd = session(1, 1), session(5, 10)
+    assert len(crowd) == len(alone) == 40
+    assert all(len(symbols) == len(set(symbols)) <= 50 for _, symbols in crowd)
+    early = {symbol for _, symbols in crowd[:2] for symbol in symbols}
+    assert all(set(lists[f"p{i}", "w"]) <= early for i in range(1, 5)), "短清單不被長清單擠掉"
+    assert {s for own in lists.values() for s in own} <= {s for _, symbols in crowd for s in symbols}
+
+
+def test_list_changes_apply_at_the_next_round(world):
+    clock = FakeClock("10:00:00")
+    lists = {(USER, "w"): ["2317"]}
+    service, source, _ = world(clock, _fresh, lists=lists)
+    page = ((USER, CLIENT, "2330", "W"),)  # 識別碼不分大小寫
+    _run(service, clock, 20, page)
+    lists[USER, "w"] = ["8299"]
+    _run(service, clock, 20, page)
+    del lists[USER, "w"]  # 刪除或帳號停用：不沿用舊成員
+    _run(service, clock, 20, page)
+    seen = [symbols for _, symbols in source.calls]
+    assert seen[0] == ["2330", "2317"] and ["2330", "8299"] in seen and seen[-1] == ["2330"]
+    assert len(service.lookups) == len(source.calls) and all(look == {(USER, "w")} for look in service.lookups)
 
 
 def test_backs_off_pauses_and_recovers(world):
@@ -126,6 +258,7 @@ def test_backs_off_pauses_and_recovers(world):
     state = {"down": True}
     service, source, events = world(clock, lambda s, now: _down(s, now) if state["down"] else _fresh(s, now))
     while len(source.calls) < 10:
+        service.focus(USER, CLIENT, "2330")
         clock.advance(max(service.step(), 0.5))
     paused_at = source.calls[-1][0]
     assert service.document([])["status"] == {"state": "down", "reason": "failures", "as_of": None, "delay_s": None}
@@ -145,6 +278,7 @@ def test_daily_limit_survives_a_restart(world, test_settings, monkeypatch):
     clock = FakeClock("10:00:00")
     service, source, _ = world(clock, _fresh, settings=limited)
     while len(source.calls) < 12:
+        service.focus(USER, CLIENT, "2330")
         clock.advance(max(service.step(), 0.5))
     again, resumed, events = world(clock, _fresh, settings=limited)
     _run(again, clock, 1800)
@@ -163,6 +297,7 @@ def test_restart_continues_the_same_bars(world, test_settings):
     _run(service, clock, 120)
     before = service.today("2330")
     again, _, _ = world(clock, _down)
+    again.focus(USER, CLIENT, "2330")
     again.step()
     assert again.today("2330") == before and before
     assert journal.restore(test_settings, DAY).failures == 1
@@ -171,6 +306,7 @@ def test_restart_continues_the_same_bars(world, test_settings):
 def test_document_matches_the_latest_snapshot(world):
     clock = FakeClock("10:00:00")
     service, _, events = world(clock, _fresh)
+    service.focus(USER, CLIENT, "2330")
     service.step()
     quote = service.document(["2330", "9999"])["quotes"]
     assert [q["symbol"] for q in quote] == ["2330"]
@@ -184,6 +320,7 @@ def test_status_follows_the_snapshot_time_not_the_request_time(world):
     old = [snap("10:04:50", 100.0, 1000)]
     service, _, _ = world(clock, lambda s, now: old)
     assert service.document([])["status"]["state"] == "closed"  # 還沒開始
+    service.focus(USER, CLIENT, "2330")
     service.step()
     assert service.document([])["status"] == {
         "state": "live", "reason": None, "as_of": "2026-12-23T10:04:50+08:00", "delay_s": 10,
@@ -197,6 +334,7 @@ def test_status_follows_the_snapshot_time_not_the_request_time(world):
 def test_closed_once_the_closing_snapshot_arrives(world):
     clock = FakeClock("13:30:20")
     service, _, events = world(clock, lambda s, now: [snap("13:30:00", 100.0, 9000)])
+    service.focus(USER, CLIENT, "2330")
     service.step()
     assert events[-1]["status"]["state"] == "closed" and events[-1]["quotes"][0]["close"] == 100.0
 
@@ -212,3 +350,80 @@ def test_only_one_process_polls_the_same_data(world):
     third, _, _ = world(clock, _fresh)
     assert third.start()
     third.close()
+
+
+def test_each_symbol_reports_its_own_coverage(world):
+    """不能用其他股票的新時間替代；沒有成交也不等於沒有更新。"""
+    clock = FakeClock("10:05:00")
+    traded = {"2330": "10:04:50", "2317": "10:04:50"}
+    service, _, events = world(clock, lambda symbols, now: [snap(traded[s], 100.0, 1000, symbol=s) for s in symbols])
+    _run(service, clock, 1, pages=((USER, CLIENT, "2330"),))
+    assert events[-1]["covered"] == {"2330": "2026-12-23T10:04:50+08:00"}
+    clock.advance(120)
+    traded["2317"] = "10:06:55"  # 之後只有另一檔在更新
+    _run(service, clock, 1, pages=((USER, CLIENT, "2317"),))
+    document = service.document(["2330", "2317", "8299"])
+    assert document["covered"] == {"2330": "2026-12-23T10:04:50+08:00", "2317": "2026-12-23T10:06:55+08:00"}
+    assert document["status"]["as_of"] == "2026-12-23T10:06:55+08:00"
+
+
+def test_a_quiet_stock_keeps_its_coverage_moving(world):
+    """整批只有一檔冷門股：最後一筆成交停在很久以前，來源仍在更新，不是中斷。"""
+    clock = FakeClock("10:40:00")
+    volumes = {"at": "10:00:10", "shares": 5000}
+    service, source, events = world(clock, lambda s, now: [snap(volumes["at"], 100.0, volumes["shares"])])
+    source.generated = lambda now: now.replace(tzinfo=None) - timedelta(seconds=5)
+    _run(service, clock, 60)
+    document = service.document(["2330"])
+    assert document["status"]["state"] == "delayed" and document["status"]["delay_s"] < 180
+    assert document["quotes"][0]["time"] == "2026-12-23T10:00:10+08:00" < document["covered"]["2330"]
+    assert events[-1]["quotes"] == [] and "2330" in events[-1]["covered"], "沒有變動也推送涵蓋時間"
+    volumes |= {"at": clock.now.strftime("%H:%M:%S"), "shares": 6000}
+    _run(service, clock, 20)
+    (bar,) = service.today("2330")
+    assert (bar.time, bar.volume_shares) == (at("10:30:00"), 1000)
+
+
+@pytest.mark.parametrize(
+    ("times", "generated", "expected"),
+    [
+        (["10:00:00", "10:04:00"], None, "10:04:00"),
+        (["10:00:00"], "10:05:00", "10:03:00"),
+        (["10:04:00"], "10:05:00", "10:04:00"),
+        (["13:20:00"], "13:34:00", "13:29:59"),  # 沒看到收盤快照就不算收盤
+        (["13:30:00"], "13:34:00", "13:30:00"),
+        ([], "10:05:00", None),
+    ],
+)
+def test_coverage_is_conservative(times, generated, expected):
+    reply = MisReply(tuple(snap(t, 100.0, 1000) for t in times), 5.0, generated and at(generated))
+    assert coverage(reply, DAY) == (expected and at(expected))
+    assert coverage(reply, DAY + timedelta(days=1)) is None
+
+
+def test_journal_records_batches_and_how_long_a_new_focus_waited(world, test_settings):
+    clock = FakeClock("08:30:00")
+    service, source, _ = world(clock, _fresh, lists={(USER, "w"): ["2330", "2317", "8299"]})
+    page, other = (USER, CLIENT, "2330", "w"), ("u2", CLIENT, "2330", None)
+    _run(service, clock, 1800 + 60, pages=(page, other))  # 08:30 就開著，08:59 才開始查、09:00 才有行情
+    _run(service, clock, 5, pages=(page, other))
+    service.focus(USER, CLIENT, "2317", "w")
+    asked = clock.now
+    _run(service, clock, 60, pages=((USER, CLIENT, "2317", "w"), other))
+    answered = next(at for at, symbols in source.calls if at >= asked and "2317" in symbols)
+    service.close()
+    restored = journal.restore(test_settings, DAY)
+    assert set(restored.batches) == {3}
+    first, second = restored.focus_waits  # 兩人看同一檔只算一次，續期不算
+    assert 60 <= first < 80 and second == (answered - asked).total_seconds() < 16
+    text = journal.journal_path(test_settings, DAY).read_text()
+    assert USER not in text and CLIENT not in text and '"focus":2' in text
+
+
+def test_a_failed_request_is_recorded_with_its_kind(world, test_settings):
+    clock = FakeClock("10:00:00")
+    service, _, _ = world(clock, _down)
+    _run(service, clock, 20)
+    service.close()
+    restored = journal.restore(test_settings, DAY)
+    assert restored.failure_kinds == {"network": restored.failures} and restored.focus_waits == ()

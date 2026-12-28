@@ -1,7 +1,8 @@
 /**
  * 系統狀態輪詢。燈號只呈現後端的判定；讀不到時一律換成「連不上」，不沿用舊燈號。
+ * 分頁隱藏時暫停；回前景、網路恢復與定時撞在一起時只查一次。
  */
-import { ApiError, type SystemStatus } from "../../data";
+import { ApiError, createPolling, type SystemStatus } from "../../data";
 
 export type StatusState =
   | { kind: "loading" }
@@ -20,7 +21,6 @@ export function createStatusPoller({
   intervalMs?: number;
   onChange: (state: StatusState) => void;
 }) {
-  let timer: ReturnType<typeof setInterval> | undefined;
   let sequence = 0;
   /** 已採用的最新一次請求序號；比它舊的回應忽略。 */
   let applied = 0;
@@ -31,7 +31,8 @@ export function createStatusPoller({
     onChange(state);
   };
 
-  const refresh = async (): Promise<void> => {
+  /** 回傳有沒有讀到。 */
+  const load = async (): Promise<boolean> => {
     const mine = ++sequence;
     // 睡眠或背景節流後，舊燈號不再可信
     if (current.kind === "ok" && Date.now() - updated > intervalMs * 2.5) set({ kind: "loading" });
@@ -45,27 +46,30 @@ export function createStatusPoller({
     });
     try {
       const status = await Promise.race([fetch(controller.signal), deadline]);
-      if (mine < applied) return;
+      if (mine < applied) return true;
       applied = mine;
       updated = Date.now();
       set({ kind: "ok", status });
+      return true;
     } catch (error) {
-      if (mine < applied) return;
+      if (mine < applied) return false;
       applied = mine;
       set({ kind: "offline", code: error instanceof ApiError ? error.status : 0 });
+      return false;
     } finally {
       clearTimeout(timeout);
     }
   };
 
+  const polling = createPolling(load, intervalMs);
   return {
-    refresh,
-    start(): void {
-      void refresh();
-      timer = setInterval(() => void refresh(), intervalMs);
-    },
+    /** 需要最新狀態；同一輪的其他觸發合併成一次。 */
+    check: polling.check,
+    /** 不等進行中的那一次，立即重查。 */
+    refresh: polling.force,
+    start: polling.start,
     stop(): void {
-      clearInterval(timer);
+      polling.stop();
       applied = Infinity;
     },
   };

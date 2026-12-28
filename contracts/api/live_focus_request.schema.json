@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kstock.local/contracts/api/live_focus_request.schema.json",
   "title": "POST /api/v2/live/focus",
-  "description": "回報這個頁面正在看哪一檔：優先查詢，並讓輪詢維持基本頻率。頁面可見時每 30 秒重報一次，90 秒沒有重報視為離開。",
+  "description": "回報這個頁面正在看哪一檔，以及畫面上的自選清單：只有被回報的標的才會向來源查詢。頁面可見時每 30 秒重報一次，90 秒沒有重報視為離開；每次回報整份取代上一次的內容。",
   "type": "object",
   "required": [
     "client_id",
@@ -15,7 +15,13 @@
       "format": "uuid"
     },
     "symbol": {
-      "$ref": "common.schema.json#/$defs/symbol"
+      "$ref": "common.schema.json#/$defs/symbol",
+      "description": "焦點：每輪優先查詢"
+    },
+    "watchlist_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "使用中的自選清單；成員由伺服器依登入者讀取，每輪利用剩餘名額輪流查詢。省略、不存在或不是自己的清單時，只查焦點"
     }
   }
 }

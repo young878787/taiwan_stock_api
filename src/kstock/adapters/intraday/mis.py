@@ -6,6 +6,7 @@
 - 成交價在 `trade`（`z` 價、`t` 時間）；`z` 欄多半是 `-`，有值時與 `trade` 相同。不用買賣中價。
 - `v` 當日累計張數，`o`／`h`／`l` 當日開高低，`y` 昨收（除權息當天為參考價）。
 - `ts=1` 是試撮，價格不是成交價。
+- `queryTime` 的 `sysDate`／`sysTime` 是內容產生的時刻，會和內容一起被快取。個股資料另外落後它 30～90 秒（2026-12-24 實測）。
 - 來源有快取：同一份或較舊的快照會重複出現，由呼叫端比時間與累計量後丟棄。
 """
 
@@ -50,6 +51,7 @@ class Snapshot:
 class MisReply:
     snapshots: tuple[Snapshot, ...]
     min_interval_s: float  # 來源宣告的更新週期（`userDelay`）
+    generated_at: datetime | None = None  # 來源產生內容的時刻；沒有或讀不懂時為 None
 
 
 class MisClient:
@@ -83,7 +85,17 @@ def parse(payload: object) -> MisReply:
         delay = float(payload.get("userDelay") or 0) / 1000
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
         raise UpstreamSchemaChanged(f"mis getStockInfo 欄位改變：{type(exc).__name__}: {exc}") from exc
-    return MisReply(tuple(rows), delay)
+    return MisReply(tuple(rows), delay, _generated_at(payload.get("queryTime")))
+
+
+def _generated_at(query_time: object) -> datetime | None:
+    """只用來補充新鮮度，讀不懂時不當成錯誤。"""
+    if not isinstance(query_time, dict):
+        return None
+    try:
+        return datetime.strptime(f"{query_time['sysDate']} {query_time['sysTime']}", "%Y%m%d %H:%M:%S")
+    except (KeyError, ValueError):
+        return None
 
 
 def _snapshot(row: dict) -> Snapshot:

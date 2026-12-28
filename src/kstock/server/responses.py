@@ -1,4 +1,4 @@
-"""回應共用：JSON 序列化、gzip、內容雜湊 ETag／304、行情回應的記憶體快取、錯誤本體（contracts/api/error.schema.json）。"""
+"""回應共用：JSON 序列化、gzip、內容雜湊 ETag／304、行情回應的記憶體快取、進行中計算的共用、錯誤本體（contracts/api/error.schema.json）。"""
 
 from __future__ import annotations
 
@@ -8,14 +8,17 @@ import json
 import threading
 from collections import OrderedDict
 from collections.abc import Callable
+from concurrent.futures import Future
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeVar
 
 from fastapi import Request, Response
 
 from kstock.obs import current_context
 from kstock.server.models import ErrorBody
+
+T = TypeVar("T")
 
 JSON_TYPE = "application/json"
 NO_STORE = "no-store"
@@ -160,6 +163,38 @@ class ResponseCache:
     def _drop(self, source: str) -> None:
         for key in [k for k in self._entries if k[0] == source]:
             self.size -= self._entries.pop(key).size
+
+
+class InFlight:
+    """同時到達的相同計算只做一次：後到的人等進行中的那一份。
+
+    成功或失敗都立即釋放，不留下結果；下一個請求重新計算。等的人和計算的人得到同樣的結果或錯誤。
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._running: Future | None = None
+
+    def run(self, build: Callable[[], T]) -> T:
+        with self._lock:
+            running, mine = self._running, Future()
+            if running is None:
+                self._running = mine
+        if running is not None:
+            return running.result()
+        try:
+            result = build()
+        except BaseException as exc:
+            self._release()
+            mine.set_exception(exc)
+            raise
+        self._release()
+        mine.set_result(result)
+        return result
+
+    def _release(self) -> None:
+        with self._lock:
+            self._running = None
 
 
 def error(status_code: int, detail: Any, headers: dict[str, str] | None = None) -> Response:

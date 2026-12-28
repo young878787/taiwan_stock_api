@@ -66,10 +66,12 @@ def _since(value: str | None) -> date | datetime | None:
 
 
 @router.get("/api/v2/system/status", response_model=SystemStatus, responses=errors())
-def get_status(settings: AppSettings, source: Source) -> Response:
+def get_status(request: Request, settings: AppSettings, source: Source) -> Response:
     """燈號總覽；判定規則唯一來源為 `kstock.obs.health`。"""
     rules = load_freshness_rules(settings.contracts_dir)
-    return uncached(evaluate(source.snapshot(), rules).to_status())
+    # 登入已由中介層各自驗證；同時到達的請求只共用這一份健康快照
+    snapshot: HealthSnapshot = request.app.state.status_build.run(source.snapshot)
+    return uncached(evaluate(snapshot, rules).to_status())
 
 
 @router.get("/api/v2/system/jobs", dependencies=_ADMIN, response_model=JobRunsResponse, responses=errors(422))

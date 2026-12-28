@@ -38,6 +38,8 @@ export interface BacktestPageProps {
   end?: string;
   /** 工作狀態輪詢間隔（毫秒）。 */
   pollMs?: number;
+  /** 這一頁正在顯示；切到別頁時暫停背景讀取。 */
+  active?: boolean;
 }
 
 type Tab = "run" | "optimize" | "history";
@@ -48,15 +50,15 @@ const TABS: [Tab, string][] = [
 ];
 const HISTORY_MS = 3000;
 
-export function BacktestPage({ api, loader, createChart = createChartPort, theme = "light", symbol = "", start = "", end = "", pollMs }: BacktestPageProps) {
+export function BacktestPage({ api, loader, createChart = createChartPort, theme = "light", symbol = "", start = "", end = "", pollMs, active = true }: BacktestPageProps) {
   const [tab, setTab] = useState<Tab>("run");
   const [catalog, setCatalog] = useState<StrategyCatalog | null>(null);
   const [values, setValues] = useState<FormValues | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [message, setMessage] = useState("");
   const preset = useRef<Preset>({ symbol, start, end });
-  const backtest = useJob(api, pollMs);
-  const optimization = useJob(api, pollMs);
+  const backtest = useJob(api, pollMs, active);
+  const optimization = useJob(api, pollMs, active);
   const [search, setSearch] = useState<SearchValues>(initialSearch);
   /** 有結果時收起表單，結果才在畫面最上面。 */
   const [setup, setSetup] = useState(true);
@@ -175,7 +177,7 @@ export function BacktestPage({ api, loader, createChart = createChartPort, theme
         )}
       </div>
       <div hidden={tab !== "history"}>
-        <HistoryView api={api} active={tab === "history"} refreshMs={pollMs ?? HISTORY_MS} onOpen={(jobId) => void open(jobId)} />
+        <HistoryView api={api} active={active && tab === "history"} refreshMs={pollMs ?? HISTORY_MS} onOpen={(jobId) => void open(jobId)} />
       </div>
     </div>
   );

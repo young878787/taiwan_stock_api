@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 
 import pytest
@@ -13,6 +15,7 @@ from server_support import (
     make_client,
     make_settings,
     settings,  # noqa: F401
+    sign_in,
 )
 
 from kstock.daemon.runstore import RunStore
@@ -175,3 +178,85 @@ def test_metrics_survives_broken_source(settings):  # noqa: F811
     with make_client(settings, system_source=Broken()) as client:
         response = client.get("/metrics")
     assert response.status_code == 200 and "# TYPE api_requests_total counter" in response.text
+
+
+# ── 同時到達的狀態查詢 ──
+
+
+class Gated(FakeSystemSource):
+    """快照停在半路，等測試放行；可指定失敗。"""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.built = 0
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        self.broken = False
+
+    def snapshot(self):
+        self.built += 1
+        self.entered.set()
+        assert self.release.wait(5)
+        if self.broken:
+            raise OSError("讀取失敗")
+        return super().snapshot()
+
+
+def _overlap(settings, monkeypatch, source: Gated, check):  # noqa: F811
+    """兩個帳號同時查狀態：第二個確定在等第一個的快照時才放行。"""
+    waiting = threading.Event()
+    with make_client(settings, system_source=source) as client:
+        accounts, build = client.app.state.accounts, client.app.state.status_build
+        cookies = [{"Cookie": f"kstock_session={sign_in(client, settings, name)}"} for name in ("owner", "second")]
+        client.cookies.clear()
+        seen: list[str] = []
+        original = accounts.session_user
+        monkeypatch.setattr(accounts, "session_user", lambda token: seen.append(token) or original(token))
+        with ThreadPoolExecutor(2) as pool:
+            first = pool.submit(client.get, f"{BASE}/status", headers=cookies[0])
+            assert source.entered.wait(5)
+            result = build._running.result
+            build._running.result = lambda: waiting.set() or result(5)
+            second = pool.submit(client.get, f"{BASE}/status", headers=cookies[1])
+            assert waiting.wait(5)
+            source.release.set()
+            check(first, second)
+        assert len(set(seen)) == 2  # 各自驗證登入
+        assert source.built == 1
+        source.broken = False
+        assert client.get(f"{BASE}/status", headers=cookies[0]).status_code == 200
+        assert source.built == 2  # 完成或失敗都不留結果
+
+
+def test_overlapping_status_requests_share_one_snapshot(settings, monkeypatch):  # noqa: F811
+    def check(first, second):
+        answers = [first.result(5), second.result(5)]
+        assert [a.status_code for a in answers] == [200, 200]
+        assert all(a.headers["cache-control"] == "no-store" for a in answers)
+        assert answers[0].json() == answers[1].json()
+
+    _overlap(settings, monkeypatch, Gated(), check)
+
+
+def test_a_failed_snapshot_is_not_kept(settings, monkeypatch):  # noqa: F811
+    source = Gated()
+    source.broken = True
+
+    def check(first, second):
+        for answer in (first, second):
+            assert answer.result(5).status_code == 500
+
+    _overlap(settings, monkeypatch, source, check)
+
+
+def test_status_needs_a_login_even_while_a_snapshot_is_running(settings):  # noqa: F811
+    source = Gated()
+    with make_client(settings, system_source=source) as client:
+        cookie = "; ".join(f"{k}={v}" for k, v in client.cookies.items())
+        client.cookies.clear()
+        with ThreadPoolExecutor(1) as pool:
+            first = pool.submit(client.get, f"{BASE}/status", headers={"Cookie": cookie})
+            assert source.entered.wait(5)
+            assert client.get(f"{BASE}/status").status_code == 401
+            source.release.set()
+            assert first.result(5).status_code == 200

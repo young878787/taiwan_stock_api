@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime
 from typing import Any, TypeVar
 from zoneinfo import ZoneInfo
@@ -77,6 +77,21 @@ class UserStates:
         for row in rows:
             watched.setdefault(row["user_id"], {}).update(dict.fromkeys(row["symbols"]))
         return [list(symbols) for symbols in watched.values()]
+
+    def watchlist_members(self, wanted: Collection[tuple[str, str]]) -> dict[tuple[str, str], list[str]]:
+        """（帳號, 清單）→ 成員。不是本人的、已刪除的清單與停用的帳號不會出現在結果裡。"""
+        if not wanted:
+            return {}
+        users, lists = zip(*wanted, strict=True)
+        with self.database.connection() as conn:
+            rows = conn.execute(
+                "SELECT w.user_id::text AS user_id, w.id::text AS id, w.body -> 'symbols' AS symbols "
+                "FROM unnest(%s::uuid[], %s::uuid[]) AS q (user_id, id) "
+                "JOIN app.watchlists w ON w.user_id = q.user_id AND w.id = q.id "
+                "JOIN app.users u ON u.id = w.user_id WHERE u.disabled_at IS NULL",
+                (list(users), list(lists)),
+            ).fetchall()
+        return {(row["user_id"], row["id"]): row["symbols"] for row in rows}
 
 
 class UserStateStore:

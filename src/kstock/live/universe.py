@@ -1,18 +1,16 @@
-"""盤中查詢名單：正在看的 → 自選股 → 今天看過的 → 市值前段補滿，合計不超過上限。
+"""盤中用到的標的資料：掛牌市場、交易日、昨收、名單輪流取用，與分K回補用的排名。
 
-名單由所有使用者共用，請求數不隨人數增加；自選股輪流從每個人各取一檔，長清單不會占滿名額。
+盤中要查哪些標的由 `kstock.live.demand` 依有效訂閱決定；這裡的排名只給 `kstock.backfill_intraday` 圈範圍。
 """
 
 from __future__ import annotations
 
 from collections import deque
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
 from datetime import date, timedelta
 
 import polars as pl
 
-from kstock.adapters.intraday.mis import MAX_BATCH
 from kstock.config.settings import Settings
 from kstock.ingest.audit import read_between
 from kstock.ingest.trading_calendar import calendar_says
@@ -25,14 +23,6 @@ from kstock.universe.market_cap import NoUsableSnapshot, rank_market_cap
 MAX_SNAPSHOT_AGE = timedelta(days=60)
 _LOOKBACK = timedelta(days=30)
 _log = get_logger("api", "live")
-
-Target = tuple[str, str]  # (代碼, 市場)
-
-
-@dataclass(frozen=True)
-class Plan:
-    priority: tuple[Target, ...]  # 正在看的與自選股，最多一批
-    fill: tuple[tuple[Target, ...], ...]  # 其餘，每次輪一批
 
 
 def markets(settings: Settings) -> dict[str, str]:
@@ -56,19 +46,6 @@ def take_turns(lists: Iterable[Sequence[str]], listed: Mapping[str, str]) -> lis
             if queue:
                 taken[queue.popleft()] = None
     return list(taken)
-
-
-def make_plan(
-    listed: Mapping[str, str], focus: Iterable[str], watched: Iterable[Sequence[str]], seen: Iterable[str], ranked: Sequence[str],
-    limit: int,
-) -> Plan:
-    """`watched` 是每位使用者各自的自選股。"""
-    urgent = [s for s in dict.fromkeys([*focus, *take_turns(watched, listed)]) if s in listed][:limit]
-    rest = [s for s in dict.fromkeys([*urgent, *seen, *ranked]) if s in listed][:limit]
-    first = urgent[:MAX_BATCH]
-    others = [(s, listed[s]) for s in rest if s not in set(first)]
-    batches = tuple(tuple(others[i : i + MAX_BATCH]) for i in range(0, len(others), MAX_BATCH))
-    return Plan(tuple((s, listed[s]) for s in first), batches)
 
 
 def ranked_symbols(settings: Settings, today: date, limit: int) -> list[str]:

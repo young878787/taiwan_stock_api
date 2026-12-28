@@ -164,6 +164,11 @@ class DayBook:
         track = self._tracks.get(symbol)
         return None if track is None else track.last
 
+    def covered(self, symbol: str) -> datetime | None:
+        """這一檔的行情已確認到哪個時刻。"""
+        track = self._tracks.get(symbol)
+        return None if track is None else track.covered
+
     def price(self, symbol: str) -> float | None:
         """最近一筆成交價（試撮期間維持上一筆）。"""
         track = self._tracks.get(symbol)

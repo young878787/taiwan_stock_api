@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kstock.local/contracts/api/live_quotes.schema.json",
   "title": "GET /api/v2/live/quotes、POST /api/v2/live/focus 的回應，與 SSE `quote` 事件的 data",
-  "description": "盤中行情。REST 回應含要求的全部代碼（沒有行情的略過）；SSE 事件只含有變動的代碼，沒有變動時 quotes 為空、只更新 status。",
+  "description": "盤中行情。REST 回應含要求的代碼中今天有行情的；SSE 事件只含有變動的代碼，沒有變動時 quotes 為空、只更新 status 與 covered。",
   "type": "object",
   "required": [
     "schema_version",
@@ -191,6 +191,17 @@
           }
         }
       }
+    },
+    "covered": {
+      "type": "object",
+      "maxProperties": 100,
+      "propertyNames": {
+        "$ref": "common.schema.json#/$defs/symbol"
+      },
+      "additionalProperties": {
+        "$ref": "common.schema.json#/$defs/datetime_tpe"
+      },
+      "description": "代碼 → 這一檔的行情已確認到哪個時刻（來源時間）。status 說的是整個服務，這裡才是個別標的的新鮮度；quotes[].time 是最近一次變動，沒有成交時會停住，不代表斷線。SSE 事件列出這一輪查到的全部代碼，含沒有變動的"
     }
   }
 }

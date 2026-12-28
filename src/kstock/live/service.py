@@ -1,5 +1,6 @@
 """盤中輪詢服務：單一背景執行緒，跟著 API 程序啟動與停止。
 
+有人在看才查：名單只來自有效訂閱（`kstock.live.demand`），全部失效就不送請求。
 `step()` 是一次決策（查或不查、多久後再來），時間由 `clock` 提供，測試用假時鐘逐步推進。
 當日狀態可由留檔完整重建，所以程序重啟不需要另外存狀態。
 """
@@ -11,22 +12,23 @@ import os
 import threading
 import time
 from collections.abc import Callable, Iterable, Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Protocol
 
-from kstock.adapters.intraday.mis import MisClient, MisReply
+from kstock.adapters.intraday.mis import MAX_BATCH, MisClient, MisReply
 from kstock.config.settings import Settings
 from kstock.live import journal, universe
 from kstock.live.bars import Bar, DayBook
+from kstock.live.demand import Demand, Members, Planner, Subscription, Subscriptions, Target
 from kstock.live.session import POLL_FROM, POLL_UNTIL, closing
 from kstock.live.throttle import Throttle
 from kstock.obs import TAIPEI, Clock, ErrorType, KstockError, classify, get_logger, log_event, now_taipei
 from kstock.obs.alerts import AlertStore
 from kstock.storage.parquet import ParquetStore
 
-FOCUS_TTL = timedelta(seconds=90)
-REST = timedelta(seconds=5)  # 收到回應後至少隔多久才查同一組
-IDLE_CHECK_S = 30.0  # 非盤中時多久看一次時鐘
+REST = timedelta(seconds=5)  # 收到回應後至少隔多久才送下一次
+IDLE_CHECK_S = 30.0  # 非盤中或沒有人在看時，多久檢查一次；新訂閱會提早喚醒
+SOURCE_LAG = timedelta(minutes=2)  # 個股資料最多落後來源產生時刻多久（實測 30～90 秒，取寬）
 LIVE_DELAY_S = 20  # 落後在此之內標「即時」：來源 5 秒快照加上一輪輪詢
 STALE_DELAY_S = 300  # 超過就標「中斷」
 MAX_QUOTES = 100  # 契約 live_quotes 的上限
@@ -35,7 +37,7 @@ _log = get_logger("api", "live")
 
 
 class Source(Protocol):
-    def fetch(self, targets: Sequence[universe.Target], at: datetime) -> MisReply: ...
+    def fetch(self, targets: Sequence[Target], at: datetime) -> MisReply: ...
 
     def close(self) -> None: ...
 
@@ -45,22 +47,25 @@ class LiveService:
         self,
         settings: Settings,
         *,
-        watched: Callable[[], Iterable[Sequence[str]]],  # 每位使用者各自的自選股
+        members: Members,  # 依（帳號, 清單）查成員；別人的與不存在的不在結果裡
         publish: Callable[[dict], None],
         source: Source | None = None,
         clock: Clock | None = None,
         alerts: AlertStore | None = None,
+        batch: int = MAX_BATCH,
     ) -> None:
         self.settings = settings
-        self._watched = watched
+        self._members = members
+        self._batch = batch
         self._publish = publish
         self._source = source or MisClient(settings)
         self._clock = clock
         self._alerts = alerts or AlertStore(settings)
         self._store = ParquetStore(settings_=settings)
-        self._lock = threading.Lock()  # 保護 book、focus；輪詢執行緒寫、請求執行緒讀
-        self._focus: dict[str, tuple[str, datetime]] = {}
+        self._lock = threading.Lock()  # 保護 book、subscriptions；輪詢執行緒與請求執行緒共用
+        self._subscriptions = Subscriptions()
         self._stop = threading.Event()
+        self._wake = threading.Event()  # 需求改變或要停止：提早結束等待
         self._thread: threading.Thread | None = None
         self._lock_fd: int | None = None
         self._throttle = Throttle(settings.live_interval_s, settings.live_max_interval_s)
@@ -71,9 +76,9 @@ class LiveService:
         self._limited = False
         self._previous: dict[str, float] = {}
         self._listed: dict[str, str] = {}
-        self._ranked: list[str] = []
-        self._due: dict[bool, datetime] = {}  # 是否為補滿組 → 下次時刻
-        self._turn = 0
+        self._planner: Planner | None = None
+        self._due: datetime | None = None  # 下次最早可送出的時刻；沒有人看的期間也保留
+        self._resuming = True  # 剛開始有人看，還沒拿到新的行情
         self._last_state: tuple[str, str | None] | None = None
 
     # ---------------------------------------------------------------- 生命週期
@@ -89,6 +94,7 @@ class LiveService:
 
     def close(self, timeout_s: float = 5.0) -> None:
         self._stop.set()
+        self._wake.set()
         if self._thread is not None:
             self._thread.join(timeout_s)  # 進行中的請求最久 20 秒；daemon 執行緒不擋停機
         if self._thread is None or not self._thread.is_alive():
@@ -102,7 +108,8 @@ class LiveService:
                 log_event(_log, "ERROR", "live_step_failed", f"{type(exc).__name__}: {exc}",
                           error_type=classify(exc), exc_info=exc)
                 wait = self.settings.live_max_interval_s
-            self._stop.wait(wait)
+            self._wake.wait(wait)
+            self._wake.clear()
         self._release()
 
     def _acquire(self) -> bool:
@@ -146,21 +153,23 @@ class LiveService:
         if self._requests >= self.settings.live_daily_requests:
             self._hit_limit(now)
             return IDLE_CHECK_S
-        plan = self._plan(now)
-        due = {fill: self._throttle.ready_at(self._due.get(fill, now)) for fill in (False, True)
-               if (plan.fill if fill else plan.priority)}
-        if not due:
+        with self._lock:
+            demand = self._subscriptions.active(now)
+            if demand is None:
+                self._resuming = True
+        if demand is None:
             return IDLE_CHECK_S
-        fill = min(due, key=lambda k: (due[k], k))
-        if due[fill] > now:
-            # 名單隨時會變（切換標的、改自選），不睡過頭
-            return min((due[fill] - now).total_seconds(), IDLE_CHECK_S)
-        targets = plan.fill[self._turn % len(plan.fill)] if fill else plan.priority
-        self._turn += fill
-        self._request(targets, now)
-        interval = self._throttle.interval(watching=bool(self._focus), fill=fill)
-        # 來源慢到超過間隔時，回應後仍留一段空檔，不接連送
-        self._due[fill] = max(now + timedelta(seconds=interval), self._now() + REST)
+        ready = self._throttle.ready_at(max(self._due or now, now))
+        if ready > now:
+            return min((ready - now).total_seconds(), IDLE_CHECK_S)
+        targets = self._targets(demand)
+        if not targets:
+            return IDLE_CHECK_S
+        try:
+            self._request(targets, now, focused=len(demand.focused & {symbol for symbol, _ in targets}))
+        finally:  # 中途出錯也要隔開，否則新訂閱的喚醒會造成連續請求
+            # 來源慢到超過間隔時，回應後仍留一段空檔，不接連送
+            self._due = max(now + timedelta(seconds=self._throttle.interval()), self._now() + REST)
         return 0.0
 
     def _open_day(self, now: datetime) -> None:
@@ -173,13 +182,11 @@ class LiveService:
                 self._journal.close()
             self._journal = None
             self._book, self._requests, self._limited = restored.book, restored.requests, False
-            self._trading, self._due, self._turn = trading, {}, 0
+            self._trading, self._due, self._resuming = trading, None, True
             self._throttle = Throttle(self.settings.live_interval_s, self.settings.live_max_interval_s)
             self._previous = universe.previous_closes(self.settings, day) if trading else {}
             self._listed = universe.markets(self.settings) if trading else {}
-            self._ranked = (
-                universe.ranked_symbols(self.settings, day, self.settings.live_max_symbols) if trading else []
-            )
+            self._planner = Planner(self._listed, limit=self.settings.live_max_symbols, batch=self._batch)
         self._alerts.resolve(LIMIT_RULE, "mis", "新的一天，請求數重新計算")
         log_event(_log, "INFO", "live_day_opened", f"盤中行情 {day}：{'交易日' if trading else '休市'}",
                   trade_date=day, requests=restored.requests, broken_lines=restored.broken_lines)
@@ -187,15 +194,13 @@ class LiveService:
     def _in_session(self, now: datetime) -> bool:
         return self._trading and POLL_FROM <= now.time() < POLL_UNTIL
 
-    def _plan(self, now: datetime) -> universe.Plan:
-        with self._lock:
-            self._focus = {c: (s, until) for c, (s, until) in self._focus.items() if until > now}
-            focus = [symbol for symbol, _ in self._focus.values()]
-        return universe.make_plan(
-            self._listed, focus, self._watched(), self._book.symbols, self._ranked, self.settings.live_max_symbols
-        )
+    def _targets(self, demand: Demand) -> list[Target]:
+        """這一輪要查的標的。清單成員只在這裡讀一次，不沿用上一輪的。"""
+        members = self._members(demand.lists) if demand.lists else {}
+        return self._planner.next_batch(demand, members)
 
-    def _request(self, targets: Sequence[universe.Target], now: datetime) -> None:
+    def _request(self, targets: Sequence[Target], now: datetime, focused: int) -> None:
+        batch = journal.Batch(len(targets), focused)
         if self._journal is None:
             self._journal = journal.Journal(journal.journal_path(self.settings, now.date()))
         self._throttle.sent(now)
@@ -205,7 +210,7 @@ class LiveService:
             reply = self._source.fetch(targets, now)
         except KstockError as exc:
             elapsed = round((time.monotonic() - started) * 1000)
-            self._journal.failure(now, elapsed, type(exc).__name__)
+            self._journal.failure(now, elapsed, type(exc).__name__, classify(exc), batch)
             paused = self._throttle.failed(self._now())
             log_event(_log, "WARNING" if paused else "INFO", "live_paused" if paused else "live_fetch_failed",
                       f"{exc}{'；連續失敗，暫停 5 分鐘' if paused else ''}", source="mis",
@@ -215,11 +220,17 @@ class LiveService:
         elapsed = round((time.monotonic() - started) * 1000)
         with self._lock:
             before = self._book.as_of
-            applied = self._book.apply(reply.snapshots)
-            covered = max((s.time for s in reply.snapshots if s.time.date() == self._book.day), default=None)
-        self._journal.success(now, elapsed, covered, applied)
+            covered = coverage(reply, self._book.day)
+            applied = self._book.apply(reply.snapshots, covered)
+            if covered is not None:
+                self._resuming = False
+            asked = self._subscriptions.answered([s.symbol for s in applied.changed] + list(applied.seen))
+        opened = datetime.combine(now.date(), POLL_FROM, now.tzinfo)  # 開盤前就開著的頁面從開始查詢算起
+        waits = [(self._now() - max(at, opened)).total_seconds() for at in asked]
+        self._journal.success(now, elapsed, covered, applied, batch, waits)
         self._throttle.succeeded(fresh=self._book.as_of != before, source_interval_s=reply.min_interval_s)
-        self._announce([s.symbol for s in applied.changed])
+        changed = [s.symbol for s in applied.changed]
+        self._announce(changed, [*changed, *applied.seen])
 
     def _hit_limit(self, now: datetime) -> None:
         if self._limited:
@@ -231,26 +242,40 @@ class LiveService:
         self._alerts.raise_alert(LIMIT_RULE, "mis", "yellow", message)
         self._announce()
 
-    def _announce(self, symbols: Sequence[str] = ()) -> None:
-        """推送有變動的代碼；沒有變動時只在狀態或原因改變才推。"""
-        document = self.document(symbols)
+    def _announce(self, changed: Sequence[str] = (), covered: Sequence[str] = ()) -> None:
+        """推送有變動的行情與這一輪確認過的代碼；都沒有時只在狀態或原因改變才推。"""
+        document = self._document(changed, covered)
         state = (document["status"]["state"], document["status"]["reason"])
-        if symbols or state != self._last_state:
+        if covered or state != self._last_state:
             self._last_state = state
             self._publish(document)
 
     # ---------------------------------------------------------------- 請求端
 
-    def focus(self, client_id: str, symbol: str) -> None:
+    def focus(self, user_id: str, client_id: str, symbol: str, watchlist_id: str | None = None) -> None:
+        """回報一個頁面正在看的標的與自選清單。需求改變才喚醒排程；何時送出仍由節流決定。"""
+        wanted = Subscription(symbol, None if watchlist_id is None else watchlist_id.lower())
         with self._lock:
-            self._focus[client_id] = (symbol, self._now() + FOCUS_TTL)
+            changed = self._subscriptions.renew(user_id, client_id, wanted, self._now())
+        if changed:
+            self._wake.set()
 
     def document(self, symbols: Iterable[str]) -> dict:
-        """契約 `live_quotes`。"""
+        """契約 `live_quotes`；只讀記憶體。"""
+        wanted = list(dict.fromkeys(symbols))
+        return self._document(wanted, wanted)
+
+    def _document(self, symbols: Sequence[str], covered: Sequence[str]) -> dict:
         now = self._now()
         with self._lock:
-            quotes = [q for q in map(self._quote, dict.fromkeys(symbols)) if q is not None]
-            return {"schema_version": 1, "status": self._status(now), "quotes": quotes[:MAX_QUOTES]}
+            quotes = [q for q in map(self._quote, symbols) if q is not None]
+            confirmed = {} if self._book is None else {s: at for s in covered if (at := self._book.covered(s)) is not None}
+            return {
+                "schema_version": 1,
+                "status": self._status(now),
+                "quotes": quotes[:MAX_QUOTES],
+                "covered": {s: _iso(at) for s, at in list(confirmed.items())[:MAX_QUOTES]},
+            }
 
     def today(self, symbol: str) -> list[Bar]:
         """記憶體中的當日 15 分K。"""
@@ -271,8 +296,8 @@ class LiveService:
         paused = self._throttle.paused_until
         if paused is not None and now < paused:
             return "down", "failures"
-        if delay is None:
-            return "down", "starting"
+        if delay is None or (self._resuming and delay > STALE_DELAY_S):
+            return "down", "starting"  # 沒有人看的期間不查，舊的時刻不代表來源中斷
         if delay > STALE_DELAY_S:
             return "down", "stale"
         return ("live" if delay <= LIVE_DELAY_S else "delayed"), None
@@ -295,6 +320,18 @@ class LiveService:
             "volume_shares": snapshot.volume_shares,
             "bar": bar_document(bars[-1]) if bars else None,
         }
+
+
+def coverage(reply: MisReply, day: date) -> datetime | None:
+    """這個回應涵蓋到的時刻。
+
+    取其中最新的快照時間；整批都是冷門股時它會停在最後一筆成交，改用來源產生內容的時刻扣掉已知的落後。
+    後者一律早於收盤：是否看到收盤只認真正的收盤快照。
+    """
+    times = [s.time for s in reply.snapshots if s.time.date() == day]
+    if times and reply.generated_at is not None and reply.generated_at.date() == day:
+        times.append(min(reply.generated_at - SOURCE_LAG, closing(day) - timedelta(seconds=1)))
+    return max(times, default=None)
 
 
 def bar_document(bar: Bar) -> dict:

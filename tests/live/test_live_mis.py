@@ -45,6 +45,12 @@ def test_closing_snapshot_keeps_the_auction_time_not_the_after_hours_one():
     assert (quote.time, quote.price_time, quote.price) == (at("13:30:00"), at("13:30:00"), 2065.0)
 
 
+def test_generation_time_is_optional():
+    assert parse(CLOSE).generated_at == at("15:46:45")
+    for query_time in (None, {}, {"sysDate": "20261223"}, {"sysDate": "-", "sysTime": "-"}, "x"):
+        assert parse(CLOSE | {"queryTime": query_time}).generated_at is None
+
+
 def test_trial_match_and_previous_day_trade_are_not_prices():
     payload = copy.deepcopy(SESSION[0]["payload"])
     _row(payload, "2330")["ts"] = "1"

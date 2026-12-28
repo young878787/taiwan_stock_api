@@ -1,7 +1,7 @@
 /** 自己的歷史紀錄：釘選、改名、刪除、重新開啟；有工作在跑時自動更新。 */
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { describeError, type ApiClient, type BacktestList, type BacktestUpdate } from "../../data";
+import { createPolling, describeError, type ApiClient, type BacktestList, type BacktestUpdate } from "../../data";
 import { count, dateTime, decimal, EMPTY, percent, tone, twd } from "../format";
 import { isActive } from "../job";
 
@@ -29,8 +29,12 @@ export function HistoryView({ api, active, refreshMs, onOpen }: Props) {
   const latest = useRef(0);
   const shown = Math.max(PAGE, items?.length ?? 0);
 
-  const load = async (limit: number): Promise<void> => {
+  const loading = useRef(0);
+
+  /** 回傳有沒有讀到。 */
+  const load = async (limit: number): Promise<boolean> => {
     const turn = ++latest.current;
+    loading.current += 1;
     try {
       const found: Item[] = [];
       let size = 0;
@@ -40,12 +44,16 @@ export function HistoryView({ api, active, refreshMs, onOpen }: Props) {
         size = page.total;
         if (page.next_offset === null) break;
       } while (found.length < limit);
-      if (turn !== latest.current) return;
+      if (turn !== latest.current) return true;
       setItems(found);
       setTotal(size);
       setError("");
+      return true;
     } catch (reason) {
       if (turn === latest.current) setError(describeError(reason));
+      return false;
+    } finally {
+      loading.current -= 1;
     }
   };
 
@@ -55,8 +63,10 @@ export function HistoryView({ api, active, refreshMs, onOpen }: Props) {
   }, [active, api]);
   useEffect(() => {
     if (!active || !busy) return;
-    const timer = setInterval(() => void load(shown), refreshMs);
-    return () => clearInterval(timer);
+    // 正在手動讀取時略過這一輪，不蓋掉它
+    const polling = createPolling(async () => loading.current > 0 || load(shown), refreshMs);
+    polling.start(false);
+    return polling.stop;
   }, [active, busy, shown, refreshMs]);
 
   const act = async (work: () => Promise<unknown>): Promise<void> => {
