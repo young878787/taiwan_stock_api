@@ -1,11 +1,11 @@
 # 台股公開資料 API 指南（TWSE / TPEx）
 
-> 這份原是開工前的端點探索筆記，2026-12-25 依現行程式與文件對齊。資料只來自官方端點（[ADR 0015](../../decisions/0015-official-only-sources.md)）。下列內容有自己的正本，有出入時以正本為準：
+> 這份原是開工前的端點探索筆記，2026-12-25 依現行程式與文件對齊。資料只來自官方端點（[ADR 0015](../decisions/0015-official-only-sources.md)）。下列內容有自己的正本，有出入時以正本為準：
 >
-> - 端點參數、欄位、單位、歷史深度：skill `twse-api` 的[端點清單](../../../.claude/skills/twse-api/references/endpoints.md)
-> - 排程時間、重試與截止：[`contracts/jobs.json`](../../../contracts/jobs.json)
-> - 盤中即時行情的決定：[ADR 0012](../../decisions/0012-intraday-in-api-process.md)、[0014](../../decisions/0014-single-release-postgres.md)
-> - 回補操作：[回補操作說明](../../guides/backfill.md)
+> - 端點參數、欄位、單位、歷史深度：skill `twse-api` 的[端點清單](../../.claude/skills/twse-api/references/endpoints.md)
+> - 排程時間、重試與截止：[`contracts/jobs.json`](../../contracts/jobs.json)
+> - 盤中即時行情的決定：[ADR 0012](../decisions/0012-intraday-in-api-process.md)、[0014](../decisions/0014-single-release-postgres.md)
+> - 回補操作：[回補操作說明](backfill.md)
 
 ## 總覽：`openapi.twse.com.tw` 的定位與限制
 
@@ -96,7 +96,7 @@ https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_2330.tw|tse_t00.tw|
 
 ### 2. 限流與封鎖
 - TWSE 是**突發式限流**：批次請求累積到一定量回 HTTP 428（也見過 429／403），整批封鎖數分鐘；也可能回 HTTP 200 但內容是 HTML 封鎖頁。**兩者都不是「沒資料」**，不得當成空回應寫入。
-- **本專案做法**（`kstock.adapters.official`）：每個主機間隔 6 秒（每分鐘不超過 10 次）；大量回補遇限流退避 60／180／420 秒。2008 年起全量回補的估算時間見[回補操作說明](../../guides/backfill.md)（天數級，不是分鐘級）。
+- **本專案做法**（`kstock.adapters.official`）：每個主機間隔 6 秒（每分鐘不超過 10 次）；大量回補遇限流退避 60／180／420 秒。2008 年起全量回補的估算時間見[回補操作說明](backfill.md)（天數級，不是分鐘級）。
 - **MIS 盤中輪詢**（`kstock.live`）：預設關閉（`KSTOCK_LIVE_SOURCE=mis` 才開）；基本間隔 15 秒、逾時 20 秒，失敗加倍到 60 秒、連續 10 次失敗停 5 分鐘；任 5 秒最多 2 次、每日最多 4,000 次、最多 100 檔。
 - **使用範圍**：證交所使用條款禁止未經同意以自動程式下載。MIS 限家中成員登入後使用，不得公開或轉送外人；商用要改走已授權的開放資料或取得書面同意。
 - 全市場即時串流免費官方端點負荷不了。券商 API（永豐 Shioaji、富邦 Fugle）是日後的選項：Shioaji 尚未實作；Fugle 目前只用於選配的 15 分K 歷史回補。
@@ -125,7 +125,7 @@ https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_2330.tw|tse_t00.tw|
 ## 三、資料管線分工（現行）
 
 ### 1. 歷史回補（一次性／補漏）
-`uv run python -m kstock.backfill`：走 TWSE `rwd/zh/` 與 TPEx `www/zh-tw/`，以「日」為單位循序抓取，可中斷續跑。見[回補操作說明](../../guides/backfill.md)。
+`uv run python -m kstock.backfill`：走 TWSE `rwd/zh/` 與 TPEx `www/zh-tw/`，以「日」為單位循序抓取，可中斷續跑。見[回補操作說明](backfill.md)。
 
 ### 2. 每日排程（`kstock.daemon`，台北時間）
 
@@ -141,4 +141,4 @@ https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_2330.tw|tse_t00.tw|
 | 週日 10:00 | `weekly_refresh` | 股票清單（ISIN）、下市清單、覆蓋率 |
 
 ### 3. 盤中即時更新（09:00～13:30）
-正式 API 程序內的背景執行緒輪詢 MIS（08:59～13:35），經 SSE 推給看盤頁；盤中快照只附加到 `data/raw/mis/`，收盤後由 collector 合成 15 分K，與官方日 K 核對後入庫。分K 只供看盤，**不得用於回測或因子**。細節見[盤中行情流程](../../flows/intraday_live.md)。
+正式 API 程序內的背景執行緒輪詢 MIS（08:59～13:35），經 SSE 推給看盤頁；盤中快照只附加到 `data/raw/mis/`，收盤後由 collector 合成 15 分K，與官方日 K 核對後入庫。分K 只供看盤，**不得用於回測或因子**。細節見[盤中行情流程](../flows/intraday_live.md)。
