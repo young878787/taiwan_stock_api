@@ -1,6 +1,6 @@
 /**
  * 盤中行情：SSE 推送變動；看盤頁可見時定時回報正在看哪一檔、用哪一份自選清單，伺服器只查有人回報的標的。
- * 伺服器沒開盤中行情（off）時不再回報。
+ * 伺服器沒開盤中行情（off）時不再回報。沒有動作滿 30 分鐘也停止回報，一有動作或回到前景就恢復（ADR 0021）。
  *
  * 讀過的代碼之後靠推送保持最新，所以只補讀還沒讀過的；推送斷過（事件不補送）才全部重讀一次。
  */
@@ -11,6 +11,10 @@ import type { ApiClient, LiveQuote, LiveQuotesResponse } from "../../data";
 /** 契約：每 30 秒回報一次，90 秒沒有回報視為離開。 */
 const FOCUS_MS = 30_000;
 const TIMEOUT_MS = 10_000;
+/** 多久沒有動作就不再回報；伺服器在最後一次回報的 90 秒後停查。 */
+const IDLE_MS = 30 * 60_000;
+/** 算「有動作」的事件。不聽 scroll：程式自己捲動也會觸發，而使用者捲動必有滾輪、觸控、按鍵或拖捲軸。 */
+const ACTIONS = ["pointermove", "pointerdown", "wheel", "touchmove", "keydown"] as const;
 /** 開頁時先等推送連上再讀，免得連上後又重讀一次；別的分頁持有連線時不會收到通知，不久等。 */
 const CONNECT_WAIT_MS = 300;
 /** 契約 live_quotes 一次最多回這麼多檔。 */
@@ -38,6 +42,9 @@ export function createLiveFeed({ api, clientId, symbol, watchlist, active, now =
   const quotes = signal<ReadonlyMap<string, LiveQuote>>(new Map());
   /** 代碼 → 行情已確認到的時刻；伺服器還不支援時為 null。 */
   const covered = signal<ReadonlyMap<string, string> | null>(null);
+  /** 太久沒有動作，已停止回報。 */
+  const idle = signal(false);
+  let actedAt = now();
   let wanted: readonly string[] = [];
   /** 這次推送連線期間讀過的代碼。 */
   const synced = new Set<string>();
@@ -50,9 +57,10 @@ export function createLiveFeed({ api, clientId, symbol, watchlist, active, now =
   let reading = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let waiting: ReturnType<typeof setTimeout> | undefined;
+  let resting: ReturnType<typeof setTimeout> | undefined;
 
   const enabled = (): boolean =>
-    ready && active.peek() && symbol.peek() !== "" && document.visibilityState === "visible" && status.peek()?.state !== "off";
+    ready && !idle.peek() && active.peek() && symbol.peek() !== "" && document.visibilityState === "visible" && status.peek()?.state !== "off";
 
   const receive = (document: LiveQuotesResponse): void => {
     status.value = { ...document.status, receivedAt: now() };
@@ -119,6 +127,24 @@ export function createLiveFeed({ api, clientId, symbol, watchlist, active, now =
     reading = false;
   };
 
+  /** 期間有過動作就補等剩下的時間，所以每次動作只需要記時刻。 */
+  const rest = (): void => {
+    const left = actedAt + IDLE_MS - now();
+    if (left > 0) {
+      resting = setTimeout(rest, left);
+      return;
+    }
+    idle.value = true;
+    clearTimeout(timer);
+  };
+  const act = (): void => {
+    actedAt = now();
+    if (!idle.peek()) return;
+    idle.value = false;
+    rest();
+    report();
+  };
+
   const resume = (): void => {
     clearTimeout(waiting);
     ready = true;
@@ -130,6 +156,7 @@ export function createLiveFeed({ api, clientId, symbol, watchlist, active, now =
     status,
     quotes,
     covered,
+    idle,
     receive,
     /** 推送（重新）連上：斷線期間的變動不補送；伺服器也可能剛重啟，不記得這一頁在看什麼。 */
     connected(): void {
@@ -145,21 +172,29 @@ export function createLiveFeed({ api, clientId, symbol, watchlist, active, now =
     /** 回傳停止函式。 */
     start(): () => void {
       waiting = setTimeout(resume, CONNECT_WAIT_MS);
+      actedAt = now();
+      rest();
       const stop = effect(() => {
         void [symbol.value, watchlist.value, active.value];
         untracked(report);
       });
       const onVisibility = () => {
-        if (document.visibilityState === "visible") report();
-        else clearTimeout(timer);
+        if (document.visibilityState === "visible") {
+          act();
+          report();
+        } else clearTimeout(timer);
       };
       document.addEventListener("visibilitychange", onVisibility);
+      // capture：圖表與對話框會攔下事件，不往上傳
+      for (const action of ACTIONS) document.addEventListener(action, act, { capture: true, passive: true });
       return () => {
         ready = false;
         stop();
         clearTimeout(waiting);
         clearTimeout(timer);
+        clearTimeout(resting);
         document.removeEventListener("visibilitychange", onVisibility);
+        for (const action of ACTIONS) document.removeEventListener(action, act, { capture: true });
       };
     },
   };

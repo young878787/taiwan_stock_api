@@ -13,20 +13,23 @@ const REASONS = {
   stale: "來源的行情太舊",
 } as const;
 const UPDATING = { text: "行情更新中", tone: "ok", hint: "有人看才查詢，排到這一檔後就會更新" } as const;
+const PAUSED = { text: "已暫停更新，動一下就恢復", tone: "ok", hint: "30 分鐘沒有動作，暫停查詢行情" } as const;
 
 const delayText = (seconds: number): string => (seconds < 600 ? `${seconds} 秒` : `${Math.floor(seconds / 60)} 分鐘`);
 
 /**
  * 正在看的那一檔的新鮮度。`covered` 是這一檔確認到的時刻，null＝還沒查到，省略＝伺服器沒有提供、以整個服務的時刻代替；
- * `changedAt` 是最近一次變動，沒有成交時會停住，不代表斷線。
+ * `changedAt` 是最近一次變動，沒有成交時會停住，不代表斷線。`idle`＝這一頁太久沒有動作，已停止續期。
  */
 export function liveText(
   { state, reason, as_of, delay_s, receivedAt }: LiveStatus,
   now: number,
   covered?: string | null,
   changedAt?: string,
+  idle = false,
 ): { text: string; tone: "ok" | "warn"; hint: string } | null {
   if (state === "off") return null;
+  if (idle) return PAUSED;
   const at = as_of === null ? "" : `最近一份行情 ${clockText(as_of)}`;
   if (state === "closed") return { text: "行情已收盤", tone: "ok", hint: at || "非盤中時段" };
   if (state === "down") {
@@ -60,7 +63,13 @@ export function LiveBadge({ services }: { services: Services }) {
   const shown =
     status &&
     route.value.page === "chart" &&
-    liveText(status, Math.max(now, status.receivedAt), covered === null ? undefined : (covered.get(symbol) ?? null), live.quotes.value.get(symbol)?.time);
+    liveText(
+      status,
+      Math.max(now, status.receivedAt),
+      covered === null ? undefined : (covered.get(symbol) ?? null),
+      live.quotes.value.get(symbol)?.time,
+      live.idle.value,
+    );
   if (!shown) return null;
   return (
     <span class={shown.tone === "warn" ? "badge warn" : undefined} title={shown.hint} data-testid="live-status">

@@ -132,6 +132,13 @@ describe("清單與狀態", () => {
     expect(at({ state: "off", as_of: null, delay_s: null })).toBeNull();
   });
 
+  it("狀態文字：太久沒動作先說已暫停；沒開盤中行情時仍不顯示", () => {
+    const at = (changes: object) => liveText({ ...documentOf([], changes).status, receivedAt: 0 }, 0, null, undefined, true)?.text;
+    for (const changes of [{}, { state: "delayed", delay_s: 48 }, { state: "down", reason: "failures" }, { state: "closed" }])
+      expect(at(changes)).toBe("已暫停更新，動一下就恢復");
+    expect(at({ state: "off", as_of: null, delay_s: null })).toBeUndefined();
+  });
+
   it("只說正在看的那一檔：別檔的新時間不代替，沒有成交也不算斷線", () => {
     const { status } = documentOf([]); // 服務確認到 10:21:05，落後 5 秒
     const at = (covered: string | null, clock?: string) =>
