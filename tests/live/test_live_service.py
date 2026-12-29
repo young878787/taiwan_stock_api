@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import threading
 from datetime import date, timedelta
+from pathlib import Path
 
 import polars as pl
 import pytest
@@ -13,7 +15,8 @@ from conftest import make_daily_bars
 
 from kstock.adapters.intraday.mis import MisReply
 from kstock.live import journal
-from kstock.live.service import LIMIT_RULE, LiveService, coverage
+from kstock.live.service import LIMIT_RULE, LiveService, coverage, finished
+from kstock.live.session import CATCH_UP_UNTIL
 from kstock.models.schema import TABLE_DTYPES
 from kstock.obs import NetworkError
 from kstock.obs.alerts import AlertStore
@@ -427,3 +430,160 @@ def test_a_failed_request_is_recorded_with_its_kind(world, test_settings):
     service.close()
     restored = journal.restore(test_settings, DAY)
     assert restored.failure_kinds == {"network": restored.failures} and restored.focus_waits == ()
+
+
+# ── 打開就補當天行情（ADR 0021） ──
+
+
+def test_opening_mid_session_brings_the_whole_day_at_once(world):
+    """10:40 才有人看：第一次查到就是全天的開高低與累計量，不是從 10:40 起算。"""
+    clock = FakeClock("09:00:00")
+    whole = {"open": 101.0, "high": 109.0, "low": 95.0}
+    service, source, events = world(clock, lambda s, now: [snap(now.strftime("%H:%M:%S"), 104.0, 8_000_000, symbol=x, **whole) for x in s])
+    _run(service, clock, 100 * 60, pages=())
+    assert source.calls == []
+    _run(service, clock, 1)
+    assert [at.strftime("%H:%M") for at, _ in source.calls] == ["10:40"]
+    (quote,) = events[-1]["quotes"]
+    assert {k: quote[k] for k in whole} == whole and (quote["close"], quote["volume_shares"]) == (104.0, 8_000_000)
+    assert quote["prev_close"] == 99.0 and quote["date"] == "2026-12-23"
+
+
+def test_one_idle_page_does_not_stop_another_watching_the_same_symbol(world):
+    clock = FakeClock("10:00:00")
+    service, source, _ = world(clock, _fresh)
+    idle, watching = (USER, CLIENT, "2330"), ("u2", CLIENT, "2330")
+    _run(service, clock, 60, pages=(idle, watching))
+    before = len(source.calls)
+    _run(service, clock, 600, pages=(watching,))  # 停止續期的那一頁不再回報
+    assert len(source.calls) - before == 40 and {tuple(s) for _, s in source.calls} == {("2330",)}
+    before = len(source.calls)
+    _run(service, clock, 600, pages=())
+    assert len(source.calls) - before <= 6, "都停了：90 秒內停查"
+
+
+def _close(symbols, now):
+    """收盤後的最終快照。"""
+    return [snap("13:30:00", 104.0, 20_000_000, symbol=s, open=101.0, high=109.0, low=95.0) for s in symbols]
+
+
+def _generated(now):
+    return now.replace(tzinfo=None) - timedelta(seconds=5)
+
+
+def test_after_the_close_each_symbol_is_asked_once(world, test_settings):
+    clock = FakeClock("13:46:00")
+    service, source, events = world(clock, _close, lists={(USER, "w"): ["2317", "2330"]})
+    source.generated = _generated
+    page = ((USER, CLIENT, "2330", "w"),)
+    _run(service, clock, 1200, pages=page)
+    assert [symbols for _, symbols in source.calls] == [["2330", "2317"]]
+    assert events[-1]["status"]["state"] == "closed" and events[-1]["covered"].keys() == {"2330", "2317"}
+    quote = service.document(["2330"])["quotes"][0]
+    assert (quote["open"], quote["high"], quote["low"], quote["close"], quote["volume_shares"]) == (101.0, 109.0, 95.0, 104.0, 20_000_000)
+    assert quote["bar"] is None and service.today("2330") == []
+    _run(service, clock, 60, pages=((USER, CLIENT, "8299", "w"),))
+    assert [symbols for _, symbols in source.calls[1:]] == [["8299"]], "切股只補查新的那一檔"
+
+    again, resumed, _ = world(clock, _close, lists={(USER, "w"): ["2317", "2330"]})
+    _run(again, clock, 600, pages=page)
+    assert resumed.calls == [] and again.today("2330") == []
+    assert again.document(["2330"])["quotes"] == service.document(["2330"])["quotes"]
+    assert journal.restore(test_settings, DAY).requests == 2
+
+
+def test_after_the_close_the_journal_is_free_to_be_compressed(world, test_settings):
+    clock = FakeClock("13:46:00")
+    service, _, _ = world(clock, _close)
+    _run(service, clock, 5)
+    assert service._journal is None and journal.compress(test_settings, DAY) is not None
+    _run(service, clock, 60, pages=((USER, CLIENT, "8299"),))  # 壓縮後又補查一檔
+    assert service._journal is None and journal.restore(test_settings, DAY).closed == {"2330", "8299"}
+
+
+def test_watched_through_the_close_needs_no_extra_request(world):
+    clock = FakeClock("13:28:00")
+    service, source, _ = world(clock, lambda s, now: _fresh(s, now) if now.strftime("%H:%M") < "13:30" else _close(s, now))
+    _run(service, clock, 3600)
+    assert source.calls[-1][0].strftime("%H:%M") == "13:34"
+    assert [bar.time for bar in service.today("2330")] == [at("13:15:00")]
+
+
+def test_leaving_before_the_close_catches_up_without_changing_the_bars(world):
+    clock = FakeClock("10:00:00")
+    service, source, _ = world(clock, lambda s, now: _fresh(s, now) if now.hour < 13 else _close(s, now))
+    _run(service, clock, 600)
+    bars = service.today("2330")
+    clock.advance(4 * 3600)
+    before = len(source.calls)
+    _run(service, clock, 300)
+    assert len(source.calls) == before + 1 and service.today("2330") == bars
+    assert service.document(["2330"])["quotes"][0]["close"] == 104.0
+
+
+def test_catching_up_backs_off_like_the_session(world):
+    clock = FakeClock("13:46:00")
+    state = {"down": True}
+    service, source, _ = world(clock, lambda s, now: _down(s, now) if state["down"] else _close(s, now))
+    _run(service, clock, 300)
+    gaps = [(b - a).total_seconds() for (a, _), (b, _) in zip(source.calls, source.calls[1:])]
+    assert gaps[0] >= 30 and min(gaps[1:]) >= 60
+    state["down"] = False
+    before = len(source.calls)
+    _run(service, clock, 600)
+    assert len(source.calls) == before + 1
+
+
+def test_catching_up_ignores_a_stale_cached_reply(world):
+    """來源快取送回收盤前的內容：不算查完，下一輪再查。"""
+    clock = FakeClock("13:46:00")
+    old = [snap("13:24:55", 100.0, 5000)]
+    service, source, _ = world(clock, lambda s, now: old if len(source.calls) < 3 else _close(s, now))
+    source.generated = lambda now: at("13:25:10") if len(source.calls) < 3 else _generated(now)
+    _run(service, clock, 600)
+    assert len(source.calls) == 3 and service.document(["2330"])["quotes"][0]["close"] == 104.0
+
+
+@pytest.mark.parametrize(
+    ("generated", "expected"),
+    [("13:46:00", ["2330", "2317", "1101"]), (None, ["2330", "2317", "1101"]), ("13:31:00", ["2330"])],
+)
+def test_symbols_without_a_closing_trade_are_not_asked_forever(generated, expected):
+    """2317 最後成交在 11 點、1101 停牌不在回應裡：來源內容夠新就算查完。"""
+    snapshots = (snap("13:30:00", 100.0, 9000), snap("11:00:00", 50.0, 1000, symbol="2317"))
+    reply = MisReply(snapshots, 5.0, generated and at(generated))
+    assert finished(reply, [("2330", "TSE"), ("2317", "TSE"), ("1101", "TSE")], DAY) == expected
+
+
+@pytest.mark.parametrize("case", ["nobody", "holiday", "official", "late"])
+def test_no_catching_up_when_it_is_not_needed(world, store, case):
+    clock = FakeClock("16:00:00" if case == "late" else "13:46:00", date(2026, 12, 26) if case == "holiday" else DAY)
+    if case == "official":
+        store.write_normalized("daily", make_daily_bars("1101", [DAY.isoformat()], [30.0]))  # 上市已入庫
+    service, source, _ = world(clock, _close)
+    _run(service, clock, 3600, pages=() if case == "nobody" else ((USER, CLIENT, "2330"),))
+    assert source.calls == []
+
+
+def test_catching_up_counts_toward_the_daily_limit(world, test_settings, monkeypatch):
+    monkeypatch.setenv("KSTOCK_LIVE_DAILY_REQUESTS", "3")
+    limited = type(test_settings)(project_root=test_settings.project_root, data_dir=test_settings.data_dir)
+    clock = FakeClock("13:46:00")
+    service, source, _ = world(clock, _down, settings=limited)
+    _run(service, clock, 3600)
+    assert len(source.calls) == 3 and journal.restore(limited, DAY).requests == 3
+
+
+def test_catching_up_stops_as_each_market_is_stored(world, store):
+    """上市先入庫、上櫃還沒：只補查上櫃的。"""
+    clock = FakeClock("14:40:00")
+    store.write_normalized("daily", make_daily_bars("2330", [DAY.isoformat()], [104.0]))
+    service, source, _ = world(clock, _close, lists={(USER, "w"): ["2317", "8299"]})
+    _run(service, clock, 300, pages=((USER, CLIENT, "2330", "w"),))
+    assert [symbols for _, symbols in source.calls] == [["8299"]]
+
+
+def test_catching_up_ends_at_the_deadline_of_prices():
+    jobs = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "jobs.json").read_text(encoding="utf-8"))["jobs"]
+    (prices,) = [job for job in jobs if job["name"] == "prices"]
+    assert prices["deadline"]["at"] == CATCH_UP_UNTIL.strftime("%H:%M")

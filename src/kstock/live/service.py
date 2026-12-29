@@ -1,6 +1,7 @@
 """盤中輪詢服務：單一背景執行緒，跟著 API 程序啟動與停止。
 
 有人在看才查：名單只來自有效訂閱（`kstock.live.demand`），全部失效就不送請求。
+收盤後到 `prices` 截止前，官方日K 還沒入庫的標的有人看時補查一次收盤行情，只更新報價（ADR 0021）。
 `step()` 是一次決策（查或不查、多久後再來），時間由 `clock` 提供，測試用假時鐘逐步推進。
 當日狀態可由留檔完整重建，所以程序重啟不需要另外存狀態。
 """
@@ -11,7 +12,7 @@ import fcntl
 import os
 import threading
 import time
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from datetime import date, datetime, timedelta
 from typing import Protocol
 
@@ -20,7 +21,7 @@ from kstock.config.settings import Settings
 from kstock.live import journal, universe
 from kstock.live.bars import Bar, DayBook
 from kstock.live.demand import Demand, Members, Planner, Subscription, Subscriptions, Target
-from kstock.live.session import POLL_FROM, POLL_UNTIL, closing
+from kstock.live.session import CATCH_UP_UNTIL, POLL_FROM, POLL_UNTIL, closing
 from kstock.live.throttle import Throttle
 from kstock.obs import TAIPEI, Clock, ErrorType, KstockError, classify, get_logger, log_event, now_taipei
 from kstock.obs.alerts import AlertStore
@@ -77,6 +78,7 @@ class LiveService:
         self._previous: dict[str, float] = {}
         self._listed: dict[str, str] = {}
         self._planner: Planner | None = None
+        self._closed: set[str] = set()  # 收盤後已補查完的代碼
         self._due: datetime | None = None  # 下次最早可送出的時刻；沒有人看的期間也保留
         self._resuming = True  # 剛開始有人看，還沒拿到新的行情
         self._last_state: tuple[str, str | None] | None = None
@@ -126,9 +128,7 @@ class LiveService:
 
     def _release(self) -> None:
         with self._lock:
-            if self._journal is not None:
-                self._journal.close()
-                self._journal = None
+            self._close_journal()
             fd, self._lock_fd = self._lock_fd, None
         if fd is not None:
             os.close(fd)
@@ -144,12 +144,12 @@ class LiveService:
         now = self._now()
         if self._book is None or self._book.day != now.date():
             self._open_day(now)
-        if not self._in_session(now):
-            if self._journal is not None:
-                self._journal.close()  # 收盤入庫會壓縮留檔
-                self._journal = None
+        in_session = self._in_session(now)
+        if not in_session:
+            self._close_journal()  # 收盤入庫會壓縮留檔
             self._announce()
-            return IDLE_CHECK_S
+            if not self._catching_up(now):
+                return IDLE_CHECK_S
         if self._requests >= self.settings.live_daily_requests:
             self._hit_limit(now)
             return IDLE_CHECK_S
@@ -162,12 +162,15 @@ class LiveService:
         ready = self._throttle.ready_at(max(self._due or now, now))
         if ready > now:
             return min((ready - now).total_seconds(), IDLE_CHECK_S)
-        targets = self._targets(demand)
+        targets = self._targets(demand, now, in_session)
         if not targets:
             return IDLE_CHECK_S
         try:
-            self._request(targets, now, focused=len(demand.focused & {symbol for symbol, _ in targets}))
+            focused = len(demand.focused & {symbol for symbol, _ in targets})
+            self._request(targets, now, journal.Batch(len(targets), focused, after_close=not in_session))
         finally:  # 中途出錯也要隔開，否則新訂閱的喚醒會造成連續請求
+            if not in_session:
+                self._close_journal()
             # 來源慢到超過間隔時，回應後仍留一段空檔，不接連送
             self._due = max(now + timedelta(seconds=self._throttle.interval()), self._now() + REST)
         return 0.0
@@ -178,9 +181,8 @@ class LiveService:
         restored = journal.restore(self.settings, day)
         trading = universe.is_trading_day(self._store, day)
         with self._lock:
-            if self._journal is not None:
-                self._journal.close()
-            self._journal = None
+            self._close_journal()
+            self._closed = set(restored.closed)
             self._book, self._requests, self._limited = restored.book, restored.requests, False
             self._trading, self._due, self._resuming = trading, None, True
             self._throttle = Throttle(self.settings.live_interval_s, self.settings.live_max_interval_s)
@@ -191,16 +193,38 @@ class LiveService:
         log_event(_log, "INFO", "live_day_opened", f"盤中行情 {day}：{'交易日' if trading else '休市'}",
                   trade_date=day, requests=restored.requests, broken_lines=restored.broken_lines)
 
+    def _close_journal(self) -> None:
+        if self._journal is not None:
+            self._journal.close()
+            self._journal = None
+
     def _in_session(self, now: datetime) -> bool:
         return self._trading and POLL_FROM <= now.time() < POLL_UNTIL
 
-    def _targets(self, demand: Demand) -> list[Target]:
+    def _catching_up(self, now: datetime) -> bool:
+        return self._trading and POLL_UNTIL <= now.time() < CATCH_UP_UNTIL
+
+    def _targets(self, demand: Demand, now: datetime, in_session: bool) -> list[Target]:
         """這一輪要查的標的。清單成員只在這裡讀一次，不沿用上一輪的。"""
         members = self._members(demand.lists) if demand.lists else {}
-        return self._planner.next_batch(demand, members)
+        if in_session:
+            return self._planner.next_batch(demand, members)
+        wanted = {s for symbols in (demand.focused, *members.values()) for s in symbols}
+        missing = {s: self._listed[s] for s in wanted if s in self._listed and not self._has_close(s, now.date())}
+        if not missing:
+            return []
+        # 上市與上櫃分別入庫；正本每次重讀，所以入庫後的下一輪就不查
+        settled = universe.settled_markets(self._store, now.date())
+        missing = {s: market for s, market in missing.items() if market not in settled}
+        return Planner(missing, limit=self.settings.live_max_symbols, batch=self._batch).next_batch(demand, members)
 
-    def _request(self, targets: Sequence[Target], now: datetime, focused: int) -> None:
-        batch = journal.Batch(len(targets), focused)
+    def _has_close(self, symbol: str, day: date) -> bool:
+        if symbol in self._closed:
+            return True
+        snapshot = self._book.snapshot(symbol)  # 暫緩收盤的個股過了 13:30 仍在試撮，還沒有成交價
+        return snapshot is not None and snapshot.time >= closing(day) and snapshot.price is not None
+
+    def _request(self, targets: Sequence[Target], now: datetime, batch: journal.Batch) -> None:
         if self._journal is None:
             self._journal = journal.Journal(journal.journal_path(self.settings, now.date()))
         self._throttle.sent(now)
@@ -221,13 +245,15 @@ class LiveService:
         with self._lock:
             before = self._book.as_of
             covered = coverage(reply, self._book.day)
-            applied = self._book.apply(reply.snapshots, covered)
+            applied = (self._book.close if batch.after_close else self._book.apply)(reply.snapshots, covered)
+            closed = finished(reply, targets, self._book.day) if batch.after_close else []
+            self._closed.update(closed)
             if covered is not None:
                 self._resuming = False
             asked = self._subscriptions.answered([s.symbol for s in applied.changed] + list(applied.seen))
         opened = datetime.combine(now.date(), POLL_FROM, now.tzinfo)  # 開盤前就開著的頁面從開始查詢算起
         waits = [(self._now() - max(at, opened)).total_seconds() for at in asked]
-        self._journal.success(now, elapsed, covered, applied, batch, waits)
+        self._journal.success(now, elapsed, covered, applied, batch, waits, closed)
         self._throttle.succeeded(fresh=self._book.as_of != before, source_interval_s=reply.min_interval_s)
         changed = [s.symbol for s in applied.changed]
         self._announce(changed, [*changed, *applied.seen])
@@ -332,6 +358,17 @@ def coverage(reply: MisReply, day: date) -> datetime | None:
     if times and reply.generated_at is not None and reply.generated_at.date() == day:
         times.append(min(reply.generated_at - SOURCE_LAG, closing(day) - timedelta(seconds=1)))
     return max(times, default=None)
+
+
+def finished(reply: MisReply, targets: Collection[Target], day: date) -> list[str]:
+    """收盤後補查完、不必再查的代碼。
+
+    來源內容已晚於收盤時，這一批都算查完：沒有收盤成交或停牌的標的，再查也不會變。
+    來源快取送回收盤前的內容時，只有帶收盤快照的才算。
+    """
+    if reply.generated_at is None or reply.generated_at - SOURCE_LAG >= closing(day):
+        return [symbol for symbol, _ in targets]
+    return [s.symbol for s in reply.snapshots if s.time >= closing(day) and s.price is not None]
 
 
 def bar_document(bar: Bar) -> dict:

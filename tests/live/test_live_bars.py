@@ -49,6 +49,22 @@ def test_starting_inside_the_first_bar_counts_everything_since_open():
     assert _rows(_book(snap("09:10:00", 101.0, 5000, high=102.0))) == [("09:00", 100.0, 102.0, 100.0, 101.0, 5000, True)]
 
 
+def test_a_quote_after_the_close_never_touches_the_bars():
+    """收盤後補查只當報價：沒看過的不產生 K 棒，看過一段的 K 棒與涵蓋範圍都不變（ADR 0021）。"""
+    book = _book(snap("10:00:00", 100.0, 5000), snap("10:01:00", 101.0, 6000, high=101.0))
+    before = _rows(book), _rows(book, final=True), book.whole_day("2330")
+    final = snap("13:30:00", 104.0, 90_000, high=105.0, low=98.0)
+    other = snap("13:30:00", 50.0, 7000, symbol="2317")
+    applied = book.close([final, other], at("13:30:00"))
+    assert [s.symbol for s in applied.changed] == ["2330", "2317"]
+    assert (_rows(book), _rows(book, final=True), book.whole_day("2330")) == before
+    assert book.bars("2317") == [] and book.symbols == ["2330"], "入庫只看 symbols"
+    assert (book.snapshot("2330"), book.price("2330"), book.covered("2330")) == (final, 104.0, at("13:30:00"))
+    assert book.price("2317") == 50.0 and book.as_of == at("13:30:00")
+    again = book.close([final, snap("13:20:00", 99.0, 80_000)], at("13:30:00"))
+    assert (again.changed, again.seen) == ((), ("2330",)) and book.price("2330") == 104.0, "舊快照不蓋掉"
+
+
 def test_volume_is_the_difference_and_new_extremes_join_the_current_bar():
     book = _book(
         snap("09:14:00", 100.0, 5000),

@@ -118,6 +118,8 @@ describe("清單與狀態", () => {
     const merged = overlayQuotes(new Map([["2330", item]]), live);
     expect(merged.get("2330")).toMatchObject({ date: "2026-12-23", close: 103, base: 100, change: 3, avg_volume_30d_shares: 9, provisional: true, liveAt: "10:21" });
     expect(merged.has("1101")).toBe(false);
+    // 收盤後才打開：只有報價、沒有當下的 K 棒
+    expect(overlayQuotes(new Map([["2330", item]]), new Map([["2330", quoteAt("13:30", { bar: null })]])).get("2330")).toMatchObject({ close: 103, change: 3, liveAt: "13:30" });
     const settled = new Map([["2330", { ...item, date: "2026-12-23" }]]);
     expect(overlayQuotes(settled, live).get("2330")?.liveAt).toBeUndefined();
   });

@@ -169,6 +169,21 @@ def test_todays_bars_follow_the_stored_ones_until_settled(client, live, settings
     assert body["live_date"] is None and body["columns"]["close"][-1] == 102.5  # 已入庫，以正本為準
 
 
+def test_opening_after_the_close_shows_the_quote_but_no_intraday_bar(client, live, settings):  # noqa: F811
+    _seed(settings)
+    live._clock = lambda: NOW.replace(hour=13, minute=46)
+    moment = datetime(2026, 2, 13, 13, 30)
+    live.source.fetch = lambda targets, at: MisReply(
+        tuple(Snapshot(s, moment, 120.0, moment, 119.0, 121.0, 118.0, 117.0, 5_000) for s, _ in targets), 5.0
+    )
+    assert _watch(client)["quotes"] == []
+    live.step()
+    body = _watch(client)
+    assert body["status"]["state"] == "closed" and body["quotes"][0]["close"] == 120.0 and body["quotes"][0]["bar"] is None
+    intraday = client.get(URL).json()
+    assert intraday["live_date"] is None and intraday["columns"]["time"][-1] == "2026-01-06T09:00"
+
+
 def test_quote_events_reach_the_stream(client, live):  # noqa: F811
     hub = client.app.state.event_hub
     _watch(client)
