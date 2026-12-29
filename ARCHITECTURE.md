@@ -15,7 +15,7 @@ adapters（TWSE／TPEx／ISIN 一覽表）→ normalizers → models/schema.py
 官方端點（TWSE／TPEx／公開資訊觀測站）→ ingest（閘門、audit、collector 鎖）→ PostgreSQL market ＋ data/normalized/
   → serving（復權因子、KBR1 分塊、目錄）→ data/serve/
   → server（登入、前端、分塊、API v2，都在 http://localhost:8010）→ web/
-盤中（預設關閉）：證交所 MIS → live（API 程序內，有人看才輪詢、組 15 分K）→ SSE → web/
+盤中（預設關閉）：證交所 MIS → live（API 程序內，有人看才輪詢、組 15 分K；收盤後只補查報價）→ SSE → web/
   └ 留檔 data/raw/mis/ ─ 收盤後 collector 的 intraday_bars 與官方日K 核對 → bars_15m
 回測：server 寫入佇列（app.backtest_runs）→ backtest/worker（獨立行程）讀 data/normalized/ 計算 → 結果寫回同一張表
 命令列回測（kbt）：strategy/<名稱>/ ＋ data/normalized/ → 同一份引擎 → data/backtests/（不連資料庫）

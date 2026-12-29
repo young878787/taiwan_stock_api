@@ -27,7 +27,8 @@ ADR 只記「為什麼」。**現行規則看 `docs/guides/coding-style.md`、`d
 | [0017](0017-backtest-cli.md) | 回測命令列工具：在自己的程序計算，策略寫成 Python 檔 | 採用 | 架構 | 補充 0016 第 2、7 條 | `rule:service-taipei-clock`、`test:tests/backtest/strategy/`、`test:tests/backtest/cli/` |
 | [0018](0018-monthly-revenue.md) | 月營收：來源、可得日與倖存者偏差 | 採用 | 資料 | — | `test:tests/ingest/revenue/`、`test:tests/backtest/portfolio/test_panel.py` |
 | [0019](0019-backtest-fills.md) | 回測可以模擬漲跌停、內建保本與 ATR 等出場；維持一次買進、一次全部賣出 | 採用 | 評估 | 取代 0016 第 4 條的「不模擬漲跌停」 | `test:tests/backtest/portfolio/test_price_limits.py`、`test:tests/backtest/portfolio/test_built_in_exits.py`、`test:tests/backtest/portfolio/test_sim_matches_reference.py` |
-| [0020](0020-mis-on-demand.md) | 盤中行情有人看才查，不再用市值前段補滿 | 採用 | 架構 | 補充 0012 第 2 條的查詢名單 | `test:tests/live/test_live_demand.py`、`test:tests/live/test_live_service.py`、`test:tests/server/test_server_live.py` |
+| [0020](0020-mis-on-demand.md) | 盤中行情有人看才查，不再用市值前段補滿 | 採用 | 架構 | 補充 0012 第 2 條的查詢名單；第 1 條由 0021 補充 | `test:tests/live/test_live_demand.py`、`test:tests/live/test_live_service.py`、`test:tests/server/test_server_live.py` |
+| [0021](0021-view-backfill.md) | 沒有動作就停止追蹤；收盤後打開補查一次行情 | 採用 | 架構 | 補充 0020 第 1 條 | `test:web/tests/unit/intraday/live_feed.test.ts`、`test:tests/live/test_live_service.py`、`test:tests/live/test_live_settle.py` |
 
 ## 引用寫法
 
