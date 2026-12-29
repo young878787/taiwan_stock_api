@@ -11,6 +11,7 @@
 - 兩次快照相隔超過 `GAP` 且期間有成交：相關的 K 棒標 `complete=False`；跨棒時該段的量與高低
   無法歸屬，不分配。
 - 沒有成交的時段沒有 K 棒。
+- 收盤後補查的快照（`close`）只當報價，不組 K 棒，也不改變已組好的 K 棒與涵蓋範圍（ADR 0021）。
 
 以相同順序重播同一批快照會得到相同結果：重啟接續與收盤入庫都靠這一點。
 """
@@ -66,6 +67,7 @@ class DayBook:
         self.day = day
         self.as_of: datetime | None = None
         self._tracks: dict[str, _Track] = {}
+        self._closed: dict[str, tuple[Snapshot, datetime]] = {}  # 收盤後補查的報價與確認到的時刻
 
     @property
     def symbols(self) -> list[str]:
@@ -95,6 +97,22 @@ class DayBook:
         for symbol in symbols:
             if (track := self._tracks.get(symbol)) is not None:
                 track.covered = max(track.covered, covered)
+
+    def close(self, snapshots: Iterable[Snapshot], covered: datetime | None) -> Applied:
+        """收盤後補查：只更新報價。`covered` 是這個回應涵蓋到的時刻。"""
+        if covered is None or covered.date() != self.day:
+            return Applied()
+        self.as_of = covered if self.as_of is None else max(self.as_of, covered)
+        changed, seen = [], []
+        for now in snapshots:
+            last = self.snapshot(now.symbol)
+            if now.time.date() != self.day or (
+                last is not None and (now.time < last.time or now.volume_shares < last.volume_shares)
+            ):
+                continue
+            (seen if now == last else changed).append(now)
+            self._closed[now.symbol] = (now, max(covered, self.covered(now.symbol) or covered))
+        return Applied(tuple(changed), tuple(s.symbol for s in seen))
 
     def _apply_one(self, now: Snapshot, covered: datetime) -> bool | None:
         """有變動 True、沒變動 False、舊快照丟棄 None。"""
@@ -161,16 +179,22 @@ class DayBook:
     # ---------------------------------------------------------------- 讀取
 
     def snapshot(self, symbol: str) -> Snapshot | None:
+        if symbol in self._closed:
+            return self._closed[symbol][0]
         track = self._tracks.get(symbol)
         return None if track is None else track.last
 
     def covered(self, symbol: str) -> datetime | None:
         """這一檔的行情已確認到哪個時刻。"""
+        if symbol in self._closed:
+            return self._closed[symbol][1]
         track = self._tracks.get(symbol)
         return None if track is None else track.covered
 
     def price(self, symbol: str) -> float | None:
         """最近一筆成交價（試撮期間維持上一筆）。"""
+        if symbol in self._closed and (price := self._closed[symbol][0].price) is not None:
+            return price
         track = self._tracks.get(symbol)
         return None if track is None else track.price
 

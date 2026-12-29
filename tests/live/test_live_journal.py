@@ -109,6 +109,24 @@ def test_batch_sizes_waits_and_failure_kinds_are_numbers_only(test_settings):
     assert restored.failure_kinds == {"network": 1}
 
 
+def test_lines_after_the_close_count_as_requests_but_only_restore_quotes(test_settings):
+    book = _write(test_settings, [[snap("10:00:00", 100.0, 5000)], [snap("10:01:00", 101.0, 6000, high=101.0)]])
+    bars = book.bars("2330", final=True)
+    after = journal.Batch(3, 1, after_close=True)
+    log = journal.Journal(journal.journal_path(test_settings, DAY))
+    log.failure(NOW, 20_000, "NetworkError", "network", after)
+    final = [snap("13:30:00", 104.0, 90_000, high=104.0), snap("13:30:00", 50.0, 7000, symbol="2317")]
+    for _ in range(2):  # 第二次沒有變動，只記代碼
+        applied = book.close(final, at("13:30:00"))
+        log.success(NOW, 60, at("13:30:00"), applied, after, closed=["2330", "2317", "1101"])
+    log.close()
+    restored = journal.restore(test_settings, DAY)
+    assert (restored.requests, restored.failures, restored.broken_lines) == (5, 1, 0)
+    assert restored.closed == {"2330", "2317", "1101"} and len(restored.delays) == 2
+    assert _state(restored.book) == _state(book) and restored.book.bars("2330", final=True) == bars
+    assert restored.book.price("2317") == 50.0 and restored.book.bars("2317") == []
+
+
 def test_lines_written_before_the_new_fields_still_replay(test_settings):
     """2026-12-28 以前的留檔：同樣的行情、次數與延遲，沒記的欄位留空。"""
     path = journal.journal_path(test_settings, DAY)

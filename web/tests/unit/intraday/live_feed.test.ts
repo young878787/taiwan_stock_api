@@ -9,16 +9,18 @@ import { documentOf, intradayOf, quoteAt } from "./live_support";
 const flush = () => vi.advanceTimersByTimeAsync(0);
 
 describe("盤中行情的回報與接收", () => {
-  const page = { visibilityState: "visible", listeners: new Set<() => void>() };
+  const page = { visibilityState: "visible", listeners: new Map<string, Set<() => void>>() };
+  const fire = (event: string) => page.listeners.get(event)?.forEach((l) => l());
   beforeEach(() => {
     vi.useFakeTimers();
     page.visibilityState = "visible";
+    page.listeners.clear();
     vi.stubGlobal("document", {
       get visibilityState() {
         return page.visibilityState;
       },
-      addEventListener: (_: string, l: () => void) => page.listeners.add(l),
-      removeEventListener: (_: string, l: () => void) => page.listeners.delete(l),
+      addEventListener: (event: string, l: () => void) => page.listeners.set(event, (page.listeners.get(event) ?? new Set()).add(l)),
+      removeEventListener: (event: string, l: () => void) => page.listeners.get(event)?.delete(l),
     });
   });
   afterEach(() => {
@@ -40,7 +42,7 @@ describe("盤中行情的回報與接收", () => {
   };
   const show = (visible: boolean) => {
     page.visibilityState = visible ? "visible" : "hidden";
-    page.listeners.forEach((l) => l());
+    fire("visibilitychange");
   };
 
   it("換標的立刻回報，之後每 30 秒；停止後不再報", async () => {
@@ -58,7 +60,7 @@ describe("盤中行情的回報與接收", () => {
     symbol.value = "2317";
     await vi.advanceTimersByTimeAsync(60_000);
     expect(api.postLiveFocus).toHaveBeenCalledTimes(3);
-    expect(page.listeners.size).toBe(0);
+    expect([...page.listeners.values()].every((l) => l.size === 0)).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -93,6 +95,81 @@ describe("盤中行情的回報與接收", () => {
     active.value = true;
     await flush();
     expect(api.postLiveFocus).toHaveBeenCalledTimes(2);
+  });
+
+  describe("沒有動作 30 分鐘就停", () => {
+    const MINUTE = 60_000;
+    const opened = async () => {
+      const world = setup();
+      world.symbol.value = "2330";
+      world.feed.start();
+      world.feed.connected();
+      await flush();
+      return { ...world, sent: () => world.api.postLiveFocus.mock.calls.length };
+    };
+
+    it("29 分鐘仍每 30 秒續期；滿 30 分鐘後不再有任何請求", async () => {
+      const { feed, api, sent, symbol } = await opened();
+      await vi.advanceTimersByTimeAsync(29 * MINUTE);
+      expect([sent(), feed.idle.value]).toEqual([1 + 58, false]);
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(feed.idle.value).toBe(true);
+      const before = sent();
+      symbol.value = "2317"; // 不是使用者動作造成的切換也不續期
+      feed.want(["2303"]);
+      feed.connected();
+      await vi.advanceTimersByTimeAsync(120 * MINUTE);
+      expect([sent(), api.getLiveQuotes.mock.calls.length]).toEqual([before, 0]);
+    });
+
+    it.each(["pointermove", "pointerdown", "wheel", "touchmove", "keydown"])("%s 立刻恢復續期並補讀清單", async (action) => {
+      const { feed, sent, asked, focused } = await opened();
+      await vi.advanceTimersByTimeAsync(40 * MINUTE);
+      feed.want(["2317"]);
+      const before = sent();
+      fire(action);
+      await flush();
+      expect([sent(), feed.idle.value, asked()]).toEqual([before + 1, false, [["2317"]]]);
+      expect(focused().at(-1)?.symbol).toBe("2330");
+      await vi.advanceTimersByTimeAsync(29 * MINUTE);
+      expect(sent()).toBe(before + 1 + 58);
+      await vi.advanceTimersByTimeAsync(10 * MINUTE);
+      expect([feed.idle.value, sent() <= before + 1 + 60]).toEqual([true, true]);
+    });
+
+    it("從最後一次動作起算；有動作時不多送", async () => {
+      const { feed, sent } = await opened();
+      await vi.advanceTimersByTimeAsync(20 * MINUTE);
+      for (let i = 0; i < 100; i++) fire("pointermove");
+      await flush();
+      expect(sent()).toBe(1 + 40);
+      await vi.advanceTimersByTimeAsync(29 * MINUTE);
+      expect([sent(), feed.idle.value]).toEqual([1 + 98, false]);
+      await vi.advanceTimersByTimeAsync(MINUTE);
+      expect(feed.idle.value).toBe(true);
+    });
+
+    it("隱藏很久後回到前景算有動作，立刻續期一次", async () => {
+      const { feed, sent } = await opened();
+      show(false);
+      await vi.advanceTimersByTimeAsync(60 * MINUTE);
+      expect([sent(), feed.idle.value]).toEqual([1, true]);
+      show(true);
+      await flush();
+      expect([sent(), feed.idle.value]).toEqual([2, false]);
+    });
+
+    it("停下時正在送的回報回來後，不再排下一次", async () => {
+      const { api, sent } = await opened();
+      await vi.advanceTimersByTimeAsync(29 * MINUTE);
+      let release = () => {};
+      api.postLiveFocus.mockImplementationOnce(() => new Promise((resolve) => (release = () => resolve(documentOf([])))));
+      await vi.advanceTimersByTimeAsync(5 * MINUTE);
+      const before = sent();
+      release();
+      await vi.advanceTimersByTimeAsync(5 * MINUTE);
+      expect(sent()).toBe(before);
+    });
   });
 
   it("切股、切清單與定時回報同時發生只送最新一次", async () => {

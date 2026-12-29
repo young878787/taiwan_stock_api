@@ -9,6 +9,8 @@ CLOSE = time(13, 30)
 # 輪詢時段：開盤前一分鐘到收盤後五分鐘（暫緩收盤的個股最晚 13:33 撮合）
 POLL_FROM = time(8, 59)
 POLL_UNTIL = time(13, 35)
+# 收盤後補查到 `prices` 的截止時間（contracts/jobs.json），之後由官方日K 負責
+CATCH_UP_UNTIL = time(16, 0)
 STEP = timedelta(minutes=15)
 BARS_PER_DAY = 18
 

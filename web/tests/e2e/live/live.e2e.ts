@@ -122,6 +122,25 @@ test.describe("看盤頁", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
 
+  test("30 分鐘沒動作就暫停，在圖上動一下就恢復", async ({ page }) => {
+    await page.clock.install();
+    await mockShell(page);
+    const live = await mockLive(page, DATA);
+    await openShell(page);
+    const badge = page.getByTestId("live-status");
+    await expect(badge).toHaveText("行情即時");
+    await page.clock.fastForward("31:00");
+    await expect(badge).toHaveText("已暫停更新，動一下就恢復");
+    const paused = live.focus.length;
+    await page.clock.runFor(120_000);
+    expect(live.focus).toHaveLength(paused);
+    const box = await area(page).boundingBox();
+    if (!box) throw new Error("圖表沒有顯示");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(badge).not.toHaveText("已暫停更新，動一下就恢復");
+    await expect.poll(() => live.focus.length).toBe(paused + 1);
+  });
+
   test("狀態：延遲、中斷、收盤", async ({ page }) => {
     await mockShell(page);
     const live = await mockLive(page, DATA);

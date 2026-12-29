@@ -74,6 +74,11 @@ def is_trading_day(store: ParquetStore, day: date) -> bool:
     return day.weekday() < 5 if known is None else known
 
 
+def settled_markets(store: ParquetStore, day: date) -> frozenset[str]:
+    """這一天的官方日K 已入庫的市場。"""
+    return frozenset(read_between(store, "daily", day, day)["market"].unique().to_list())
+
+
 def previous_closes(settings: Settings, today: date) -> dict[str, float]:
     """前一個交易日的官方收盤；庫內還沒有那一天的標的不列。"""
     store = ParquetStore(settings_=settings)

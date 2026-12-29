@@ -118,6 +118,8 @@ describe("清單與狀態", () => {
     const merged = overlayQuotes(new Map([["2330", item]]), live);
     expect(merged.get("2330")).toMatchObject({ date: "2026-12-23", close: 103, base: 100, change: 3, avg_volume_30d_shares: 9, provisional: true, liveAt: "10:21" });
     expect(merged.has("1101")).toBe(false);
+    // 收盤後才打開：只有報價、沒有當下的 K 棒
+    expect(overlayQuotes(new Map([["2330", item]]), new Map([["2330", quoteAt("13:30", { bar: null })]])).get("2330")).toMatchObject({ close: 103, change: 3, liveAt: "13:30" });
     const settled = new Map([["2330", { ...item, date: "2026-12-23" }]]);
     expect(overlayQuotes(settled, live).get("2330")?.liveAt).toBeUndefined();
   });
@@ -130,6 +132,13 @@ describe("清單與狀態", () => {
     expect(at({ state: "closed" })?.text).toBe("行情已收盤");
     expect(at({ state: "down", reason: "daily_limit" })).toMatchObject({ text: "行情中斷", tone: "warn", hint: "已達每日請求上限，明天恢復；最近一份行情 10:21" });
     expect(at({ state: "off", as_of: null, delay_s: null })).toBeNull();
+  });
+
+  it("狀態文字：太久沒動作先說已暫停；沒開盤中行情時仍不顯示", () => {
+    const at = (changes: object) => liveText({ ...documentOf([], changes).status, receivedAt: 0 }, 0, null, undefined, true)?.text;
+    for (const changes of [{}, { state: "delayed", delay_s: 48 }, { state: "down", reason: "failures" }, { state: "closed" }])
+      expect(at(changes)).toBe("已暫停更新，動一下就恢復");
+    expect(at({ state: "off", as_of: null, delay_s: null })).toBeUndefined();
   });
 
   it("只說正在看的那一檔：別檔的新時間不代替，沒有成交也不算斷線", () => {

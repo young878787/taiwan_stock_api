@@ -78,6 +78,36 @@ def test_matching_day_is_stored_with_eighteen_bars(ctx, store, test_settings):
     assert not journal.journal_path(test_settings, DAY).exists()  # 已壓縮
 
 
+def test_quotes_after_the_close_never_become_bars(ctx, store, test_settings):
+    """只有收盤後補查的檔、與盤中看過一段又補查的檔：都不多出 K 棒，也不影響核對（ADR 0021）。"""
+    _record(test_settings, _full_day(start=100, stop=200))  # 2330 只看了 10:40～12:19
+    book = journal.restore(test_settings, DAY).book
+    closing = [Snapshot(s, at("13:30:00"), 105.0, at("13:30:00"), 100.0, 107.0, 98.0, 99.0, 271_000) for s in ("2330", "2317")]
+    log = journal.Journal(journal.journal_path(test_settings, DAY))
+    applied = book.close(closing, at("13:30:00"))
+    log.success(NOW, 60, at("13:30:00"), applied, journal.Batch(2, 1, after_close=True), closed=["2330", "2317"])
+    log.close()
+    _official(store, s2330=GOOD, s2317=GOOD)
+    intraday_bars(ctx)
+    bars = store.read_normalized("bars_15m").sort("date")
+    assert set(bars["symbol"]) == {"2330"} and bars.height == 8 and bars["volume_shares"].min() > 0
+    assert bars["date"].max() == at("12:15:00")
+    report = _report(test_settings)
+    assert (report["stored"], report["whole_days"], report["rejected"], report["requests"]) == (1, 0, [], 101)
+    assert not journal.journal_path(test_settings, DAY).exists()
+
+
+def test_a_day_with_only_quotes_after_the_close_settles_to_nothing(ctx, store, test_settings):
+    final = Snapshot("2330", at("13:30:00"), 105.0, at("13:30:00"), 100.0, 107.0, 98.0, 99.0, 271_000)
+    log = journal.Journal(journal.journal_path(test_settings, DAY))
+    applied = DayBook(DAY).close([final], at("13:30:00"))
+    log.success(NOW, 60, at("13:30:00"), applied, journal.Batch(1, 1, after_close=True), closed=["2330"])
+    log.close()
+    _official(store, s2330=GOOD)
+    assert intraday_bars(ctx).rows == 0 and store.read_normalized("bars_15m").is_empty()
+    assert not journal.journal_path(test_settings, DAY).exists(), "照常壓縮"
+
+
 def test_mismatch_is_kept_out_of_the_store_and_reported(ctx, store, test_settings, caplog):
     _record(test_settings, _full_day(), _full_day("2317"))
     _official(store, s2330=GOOD, s2317=(100.0, 107.0, 98.0, 104.5))
